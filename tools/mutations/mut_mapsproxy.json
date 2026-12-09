@@ -445,6 +445,15 @@
     "cmd": "node scripts/mapsworkertest.mjs"
   },
   {
+    "name": "地圖轉接：只看 details 的最後一筆",
+    "why": "（事前寫：2026-12-09，Demo Key 實測之後）真的 Google 回兩筆 details，ErrorInfo 在前、LocalizedMessage（沒有 reason）在後；只看最後一筆就認不出 API_KEY_INVALID。M15 改照實測的形狀造之後，預期只紅 M15「API_KEY_INVALID（HTTP 400）」那條（其他 M15 的假回應只有一筆 details，不受影響）。",
+    "expect": ["M15 上游 API_KEY_INVALID"],
+    "file": "workers/maps-upstream.mjs",
+    "find": "  const reasons = (Array.isArray(err.details) ? err.details : [])",
+    "replace": "  const reasons = (Array.isArray(err.details) ? err.details.slice(-1) : [])",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
     "name": "地圖轉接：金鑰無效看狀態碼不看 reason",
     "why": "（事前寫：2026-12-09）預期紅 M15「API_KEY_INVALID（HTTP 400）：410 invalid、列被刪」與三條 denied（403 被當成無效）。推論：M23 也紅、刪掉之後那條也紅。",
     "expect": ["M15 上游 API_KEY_INVALID", "M15 上游 API_KEY_HTTP_REFERRER_BLOCKED", "M15 上游 SERVICE_DISABLED", "M15 上游 BILLING_DISABLED"],

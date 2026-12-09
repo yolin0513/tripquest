@@ -453,7 +453,12 @@ const msgs = {};
   upstream = null;
   yes(qq.status === 429 && qq.j.reason === 'google-quota' && keyRows() === 1, 'M15 上游 429：回 google-quota、列還在', qq.text);
   nextMinute();
-  upstream = () => gErr(400, 'API_KEY_INVALID', 'INVALID_ARGUMENT');
+  // 形狀照 2026-12-09 實測（故意打錯的金鑰打 places:searchText）：HTTP 400、error.status INVALID_ARGUMENT、
+  // details 兩筆——ErrorInfo（reason API_KEY_INVALID、metadata 只有 service）＋LocalizedMessage（沒有 reason）
+  upstream = () => new Response(JSON.stringify({ error: { code: 400, message: 'synthetic', status: 'INVALID_ARGUMENT', details: [
+    { '@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'API_KEY_INVALID', domain: 'googleapis.com', metadata: { service: 'places.googleapis.com' } },
+    { '@type': 'type.googleapis.com/google.rpc.LocalizedMessage', locale: 'en-US', message: 'synthetic' },
+  ] } }), { status: 400, headers: { 'content-type': 'application/json' } });
   const inv = await q('nearby', { cat: 'parking', lat: 25, lng: 121.5 });
   upstream = null;
   yes(inv.status === 410 && inv.j.reason === 'invalid' && keyRows() === 0, 'M15 上游 API_KEY_INVALID（HTTP 400）：410 invalid、列被刪', inv.status + ' ' + inv.text + ' 列 ' + keyRows());

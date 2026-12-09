@@ -24,8 +24,9 @@
 //   nearby    Nearby Search，id／名稱／地址／座標／googleMapsUri＋currentOpeningHours.openNow
 //                                                                → 文件只列父欄位 currentOpeningHours 屬 Enterprise；子欄位照父欄位推論＝Enterprise
 //
-// 錯誤回應的形狀（google.rpc 的 error.details[].reason）**官方 Places 文件沒寫**，是照 Google API 的通用錯誤格式寫的——
-// 推論、沒有對真的 Google 驗過；部署前要用一把故意打錯的測試金鑰實測一次（STATUS 列為部署前待辦）。
+// 錯誤回應的形狀（google.rpc 的 error.details[].reason）官方 Places 文件沒寫。**2026-12-09 實測**（故意打錯的金鑰打 places:searchText）：
+// HTTP 400、error.status INVALID_ARGUMENT、details＝ErrorInfo（reason API_KEY_INVALID）＋LocalizedMessage——跟下面 classify 的判斷一致
+// （mapsworkertest M15 照這個形狀造）。其他錯誤（403 API 沒啟用、429 配額）仍是照通用格式推論、沒實測。
 
 const BASE = 'https://places.googleapis.com/v1';
 const TIMEOUT_MS = 10000;
