@@ -1,0 +1,24 @@
+[
+  {
+    "name": "1210 §0-11：景點庫那一塊的標題放回清單容器裡（被清掉）",
+    "why": "（事前寫：2026-12-10）回到 v1.102 的寫法：標題跟清單同一個容器，drawResults 的 replaceChildren 把標題清掉。預期紅 U14 標題那一條。",
+    "expect": [
+      "U14 Google 結果下面有「景點資料庫也有"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "      cur.append(h('p', { class: 'form-hint fs-ghead fs-curhead' }, '景點資料庫也有（加這裡的會自動出拍照任務）：'), list);\n      drawResults(curated, list);",
+    "replace": "      cur.append(h('p', { class: 'form-hint fs-ghead fs-curhead' }, '景點資料庫也有（加這裡的會自動出拍照任務）：'), list);\n      drawResults(curated, cur);",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1210 §0-11：景點庫候選不帶 id、回到靠名字比對",
+    "why": "（事前寫：2026-12-10）回到修之前：只送名字進 generateForTrip。小樽運河名字比得到，所以照樣是景點庫那一筆、有任務（前兩條 U14 照樣綠）；差別是 matchInput 留下名字。預期只紅 U14 matchInput 那一條。",
+    "expect": [
+      "U14 這一筆不是靠名字比對來的"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "      items: [{ name: cand.name, day: d, startMin, stayMin, ...(cand.curated && cand.curated.id ? { placeId: cand.curated.id } : {}) }],",
+    "replace": "      items: [{ name: cand.name, day: d, startMin, stayMin }],",
+    "cmd": "node scripts/mapsuitest.mjs"
+  }
+]

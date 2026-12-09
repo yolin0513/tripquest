@@ -398,6 +398,37 @@ try {
   yes(p2.val === '' && p2.status.includes('長按'),
     'U13 剪貼簿不是金鑰：不填、教他長按輸入框貼上', J(p2));
 
+  // U14（2026-12-10 簡化排行程 §0-11）：預設走 Google 時，景點庫也有的那一塊講明「會自動出拍照任務」；
+  // 從那一塊加入 → 用景點庫那一筆（source curated、placeId＝景點庫 id、有任務），不靠名字再比一次
+  await A.evaluate(() => document.querySelector('.modal-actions .btn')?.click());
+  searchMode = 'ok';
+  const fC = await findOn(A, '小樽運河');
+  const curHead = await A.evaluate(() => document.querySelector('.fs-results .fs-curhead')?.textContent || '');
+  yes(fC.ghead && curHead.includes('拍照任務') && fC.names.filter((n) => n === '小樽運河').length >= 2,
+    'U14 Google 結果下面有「景點資料庫也有（…會自動出拍照任務）」那一塊、裡面有小樽運河', J({ fC, curHead }));
+  const addC = await A.evaluate(() => {
+    const row = [...document.querySelectorAll('.fs-results .fs-row')].find((r) => !r.classList.contains('fs-grow') && r.querySelector('.fs-name')?.textContent === '小樽運河');
+    const b = row && row.querySelector('.fs-add');
+    if (!b) return false;
+    b.click();
+    const go = [...row.querySelectorAll('.fs-panel .btn')].find((x) => x.textContent.includes('加入'));
+    if (!go) return false;
+    go.click(); return true;
+  });
+  let madeC = null;
+  for (const t0 = Date.now(); Date.now() - t0 < 10000;) {
+    madeC = await A.evaluate(async (tid) => {
+      const s = await import('./js/store.js');
+      const sp = s.spotsOf(tid).find((x) => x.name === '小樽運河');
+      return sp ? { src: sp.source, pid: sp.placeId, q: s.questsOf(sp.id).length, mi: sp.matchInput === undefined ? '(沒有)' : sp.matchInput } : null;
+    }, TRIP);
+    if (madeC && madeC.q > 0) break; await sleep(200);   // 景點先存、任務後存：等到任務也寫進去
+  }
+  yes(addC && madeC && madeC.src === 'curated' && madeC.pid === 'sap-otaru' && madeC.q > 0,
+    'U14 從景點資料庫那一塊加入小樽運河：存成景點庫那一筆（placeId sap-otaru）、有拍照任務', J({ addC, madeC }));
+  // 帶景點庫 id 進去＝跟階層選擇同一條路，沒有拿名字再比一次 → matchInput 是 null（名字比對才會留下送去比對的那串字）
+  yes(madeC && madeC.mi === null, 'U14 這一筆不是靠名字比對來的（matchInput＝null，跟階層選擇一樣）', J(madeC));
+
   // U09 全程瀏覽器沒有直接打 Google 地圖的 API（字型 fonts.googleapis.com 不算）。
   // 對照：貼金鑰時那一次直連測試確實發生了、走的是合成的 routes.test——不然「0 個」可能只是那條路根本沒跑
   const MAPS_HOST = /^https:\/\/(places|routes|maps)\.googleapis\.com\//;

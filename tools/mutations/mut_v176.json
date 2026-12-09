@@ -71,7 +71,7 @@
   { "name": "原本名字：null 也當成要比", "why": "（事前寫 2026-11-10）不是嚴格比較：null（階層選擇）被拿去比、比不回。預期只紅 matchinputtest「null（階層選擇）與沒有這個欄位」。",
     "file": "js/theme.js", "find": "if (typeof spot.matchInput === 'string') {", "replace": "if (spot.matchInput !== undefined) {",
     "cmd": "node scripts/matchinputtest.mjs", "done": "^原本打的名字：\\d+ 項通過" },
-  { "name": "原本名字：沒登記的檔寫 matchInput", "why": "（事前寫 2026-11-10）findspot.js 自己帶 matchInput。預期只紅 matchinputtest「真實：碰到 matchInput 的檔正好是…」「真實：每一處都符合登記」。",
-    "file": "js/views/findspot.js", "find": "items: [{ name: cand.name, day: d, startMin, stayMin }],", "replace": "items: [{ name: cand.name, day: d, startMin, stayMin, matchInput: cand.name }],",
+  { "name": "原本名字：沒登記的檔寫 matchInput", "why": "（事前寫 2026-11-10）findspot.js 自己帶 matchInput（2026-12-10 find 改指向新的那一行：findspot 多帶景點庫 id，原本的 find 對不到）。預期只紅 matchinputtest「真實：碰到 matchInput 的檔正好是…」「真實：每一處都符合登記」。",
+    "file": "js/views/findspot.js", "find": "items: [{ name: cand.name, day: d, startMin, stayMin, ...(", "replace": "items: [{ name: cand.name, day: d, startMin, stayMin, matchInput: cand.name, ...(",
     "cmd": "node scripts/matchinputtest.mjs", "done": "^原本打的名字：\\d+ 項通過" }
 ]

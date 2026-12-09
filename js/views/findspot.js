@@ -152,7 +152,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
         .filter((p) => p.lat != null && p.lng != null)
         .slice(0, 3)
         .map((p) => ({ name: p.name, fullName: [p.cityName, p.district].filter(Boolean).join(' '),
-          lat: p.lat, lng: p.lng, tag: '📖 景點資料庫', curated: p }));
+          lat: p.lat, lng: p.lng, tag: '📖 景點資料庫・有拍照任務', curated: p }));
       if (gOk) {
         const r = await mp.search(tripId, q, centroid());
         if (r.ok && r.results.length) {
@@ -244,8 +244,11 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     const cur = h('div', {});
     results.replaceChildren(...googleRows(gs), cur, osmBtn);
     if (curated.length) {
-      cur.append(h('p', { class: 'form-hint fs-ghead' }, '景點資料庫裡也有：'));
-      drawResults(curated, cur);
+      // 2026-12-10（簡化排行程投票 §0-11）：講明加這一筆才會出拍照任務——預設走 Google 之後，使用者多半點 Google 那一列（不出題）
+      // 標題放在清單外面：drawResults 會 replaceChildren 整個容器（v1.102 以前標題放在同一個容器裡，一畫清單就被清掉、從沒顯示過）
+      const list = h('div', {});
+      cur.append(h('p', { class: 'form-hint fs-ghead fs-curhead' }, '景點資料庫也有（加這裡的會自動出拍照任務）：'), list);
+      drawResults(curated, list);
     }
   }
   function googleRows(list) {
@@ -317,7 +320,8 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     // 走既有的產生流程（配任務、配主題）；座標以使用者挑的候選為準寫進去
     const { spots: gs, quests: gq } = await generateForTrip({
       tripId, region: t.region || '',
-      items: [{ name: cand.name, day: d, startMin, stayMin }],
+      // 景點資料庫的候選帶它的 id 進去（跟階層選擇同一條路）：不靠名字再比一次，確定對到的是使用者點的那一筆、會出題
+      items: [{ name: cand.name, day: d, startMin, stayMin, ...(cand.curated && cand.curated.id ? { placeId: cand.curated.id } : {}) }],
     });
     if (!gs.length) { toast('建立失敗，換個名字再試一次'); return; }
     // 那天最大的 order ＋1（2026-12-10）：原本用「那天有幾筆」，刪過景點留下空號時會跟最後一站同號
