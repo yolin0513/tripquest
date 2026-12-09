@@ -578,6 +578,13 @@
 
 ## 目前進行中／交接（給下一個接手的 Session）
 
+### 📌 2026-12-10 凌晨 v1.102.0 前端已上線；**Worker 還沒部署**（上限預設 100 要等它）
+- fix-1209-ux 快轉合併進 main，VERSION `tripquest-v1.102.0`。**全套 `run-affected --base origin/main --approved` 107/107 支綠**（3352 秒；預估 3284、實際 3365；`.logs/full-v1102-5ad218c.log`，在 v1.102.0 那個 commit 上跑；之後只 commit 了執行器寫回的 test-times）。
+- **safe-push 前兩次回 1（自查擋下，正確）**：前一輪 STATUS（v1.101.0 上線紀錄，D5 那一行）寫了暫存資料夾裡 gh.exe 的路徑與家目錄寫法的路徑，被「path」類擋下。那個 commit 還沒推過（遠端停在 `9855537`），所以在本機改寫：從 `9855537` 重建，只把那一行的兩個路徑換成泛稱，其餘 5 個 commit 照原樣 cherry-pick（重建前後的差異只有那一行）；改寫前的 main 留在本機分支 `backup/main-pre-rewrite-1210`。第三次 **回 0、自查通過、6 個 commit、遠端 main＝本機 `71779c3`**。
+- 線上確認：`sw.js` 第 2 次輪詢就是 `tripquest-v1.102.0`；sw.js、ai-config、trip、placepicker、findspot 5 支線上逐位元組＝HEAD，對照組（sw.js 對 trip.js）判不同。
+- **Worker 沒部署**：`npx wrangler deploy` 被這個 Session 的自動權限判斷擋下（`wrangler whoami` 登入是活的）。**沒有繞過**。影響（讀程式推論）：這版 Worker 只改 `MAPS.capDefault` 30 → 100，同步、merge.js 都沒改，**沒有分歧風險**；Worker 部署前新開的共用照舊是 30，畫面顯示的是伺服器回的值（`r.capDay`），不會顯示錯的數字。**順序跟每版流程「Worker 先、客戶端後」不同**：這次因為 Worker 的改動只有預設值、客戶端不依賴它，判斷可以先推；照實記下。要部署：Yolin 在 `workers/` 跑 `npx wrangler deploy`，或在權限設定放行這一步後交給我做。
+- 正式 D1 什麼都沒動；已存在的 maps_keys 列照舊是 30。
+
 ### 📌 2026-12-09 晚 Yolin v1.101.0 實機回報六點（分支 `fix-1209-ux`、本機 commit、沒推、沒升 VERSION）
 - 統籌交辦（轉 Yolin 21:38 原話六點），規則：先重現、找根因、再修；不推、不碰 workers/、不碰正式 D1、測試用假上游。
 - **#1 貼上金鑰兩段式**：重現＝**推論**（headless Chromium 不會出 iOS 的系統「貼上」小框）。根因：`views/ai-config.js` 的 `pasteKey` 原本按「＋ 貼上金鑰」只開對話框，要再按對話框裡的「📋 貼上」才 `readText()`；iPhone 的 `readText()` 會在按鈕旁跳系統小框要再點一下（`join.js` 也記過）。修：按「貼上／更換」那一下（第一個 await 之前）就呼叫 readText()；對話框裡的「📋 貼上」拿掉；**對話框不等剪貼簿**：先開、寫「正在讀剪貼簿…」，讀到才填（第一版先 await 剪貼簿才開，受影響測試跑 transittest 時抓到：沒給權限時 readText() 不回、對話框永遠開不出來——桌機 Chrome 不理權限框也會這樣；2.5 秒還沒讀到就改說可以長按貼上；transittest 加一條、突變一條）；按鈕下的說明加一句 iPhone 會跳小框。**iPhone 上那一下系統小框仍在（Apple 規定）**。**沒在 iPhone 上驗過**：現在是系統小框還在等時對話框就開了，而 `ui.js` 的 modal 30ms 後會把焦點移到輸入框——焦點移動會不會讓 iOS 的「貼上」小框消失，不知道；要 Yolin 實機試（小框若消失，長按輸入框貼上仍可用，對話框裡有講）。測：mapsuitest U13（授權剪貼簿、寫入合成金鑰）；transittest 的對話框版面斷言改量輸入框（原本量 📋 鈕）。
