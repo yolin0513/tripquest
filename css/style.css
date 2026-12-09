@@ -1565,7 +1565,18 @@ textarea.field { resize: vertical; line-height: 1.6; }
   border-radius: 14px; padding: 10px 12px; margin-top: 14px; z-index: 5;
 }
 .pb-count { font-weight: 800; font-size: 0.9rem; }
-.pb-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; max-height: 96px; overflow-y: auto; }
+/* 2026-12-09：原本 max-height 96px 裝不下兩列 46px 的標籤＋間距，第二列的下框線被切掉（實機「框內的線不見」）；
+   選多了整塊又蓋住上面的景點卡。現在高度由 js/placepicker.js 量成整數列（fitChips），選超過 3 個預設收成一行。 */
+.picked-bar.pb-closed { padding-top: 4px; padding-bottom: 4px; }
+.pb-head { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.pb-sum { flex: 1; min-width: 0; color: var(--muted); font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-toggle {
+  appearance: none; margin-left: auto; border: 1px solid var(--line); background: var(--bg-elev);
+  color: var(--primary-text); font: inherit; font-weight: 700; border-radius: 999px;
+  min-height: 44px; min-width: 64px; padding: 0 14px; cursor: pointer; flex: none;
+}
+.pb-chips { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; margin-top: 6px; padding: 2px 0; overflow-y: auto; }
+.place-card.in-trip { opacity: 0.6; cursor: default; }
 
 .quick-pick { display: flex; flex-wrap: wrap; gap: 10px; }
 .quick-pick button {

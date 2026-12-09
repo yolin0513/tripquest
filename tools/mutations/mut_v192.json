@@ -127,9 +127,9 @@
   },
   {
     "name": "類型圖示畫面：選景點卡片不畫圖",
-    "why": "（事前寫 2026-11-16 14:40，跑之前；開瀏覽器）建立行程的景點卡片退回原本的表情符號。預期只紅 H4-5。",
+    "why": "（事前寫 2026-11-16 14:40，跑之前；開瀏覽器）建立行程的景點卡片退回原本的表情符號。預期只紅 H4-5。（2026-12-09：選景點的畫面從 create.js 抽到 js/placepicker.js，file 跟著改；行為不變。）",
     "expect": ["H4-5 建立行程搜"],
-    "file": "js/views/create.js",
+    "file": "js/placepicker.js",
     "find": "      h('span', { class: 'pc-emoji' }, placeIconForEntry(p) ? placeIconImg(placeIconForEntry(p), p.emoji || '📍') : (p.emoji || '📍')),",
     "replace": "      h('span', { class: 'pc-emoji' }, p.emoji || '📍'),",
     "cmd": "node scripts/guesstruthtest.mjs"

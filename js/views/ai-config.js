@@ -151,7 +151,7 @@ export function aiConfigCard(tripId, refresh) {
         );
       } else {
         kids.push(h('button', { class: 'btn btn-primary btn-block', onclick: () => pasteKey(tripId, 'anthropic', draw) }, '＋ 貼上 Claude 金鑰'));
-        kids.push(h('p', { class: 'form-hint' }, 'console.anthropic.com 申請，建議建專用的一把並設 Billing 上限。'));
+        kids.push(h('p', { class: 'form-hint' }, 'console.anthropic.com 申請，建議建專用的一把並設 Billing 上限。先複製金鑰再按，' + PASTE_HINT_IOS));
       }
     }
 
@@ -258,7 +258,7 @@ export function mapsConfigCard(tripId) {
     } else {
       kids.push(h('button', { class: 'btn btn-primary btn-block', onclick: () => pasteKey(tripId, 'maps', draw) },
         '＋ 貼上 Google 金鑰'));
-      kids.push(h('p', { class: 'form-hint' }, '沒有也照常用，只是沒有大眾運輸班次。'));
+      kids.push(h('p', { class: 'form-hint' }, '沒有也照常用，只是沒有大眾運輸班次。先複製金鑰再按，' + PASTE_HINT_IOS));
       if (canShare && shared) kids.push(h('p', { class: 'sm muted' }, '這趟的 Google 地圖共用是在另一台手機開的，要從那台關閉。'));
     }
     card.replaceChildren(...kids.filter(Boolean));
@@ -337,21 +337,43 @@ async function checkStatus(tripId, mp) {
 }
 
 // ---------- 貼上金鑰 ----------
+// 2026-12-09 Yolin 實機 #1：「按了沒反應，要再點一次出現的貼上才可以，像是那個按鈕變成對話框了」。
+// 原本是兩段：按「＋ 貼上金鑰」只開對話框，再按對話框裡的「📋 貼上」才讀剪貼簿——而 iPhone 的 readText()
+// 會在按鈕旁跳出系統的「貼上」小框、要再點一下（Apple 規定、跳不掉，join.js 也有寫），看起來就像按鈕沒反應。
+// 現在：按「＋ 貼上金鑰」那一下就讀剪貼簿（必須在第一個 await 之前發出，才算在使用者的這一下裡），
+// 讀到像金鑰的就直接填好打開；讀不到（拒絕、沒權限、剪貼簿是別的東西）才開空的對話框，用一句話教長按貼上。
+// 對話框裡不再放那顆會變成系統小框的「📋 貼上」。
+const PASTE_HINT_IOS = 'iPhone 會先跳出系統的「貼上」小框，點它一下就好。';
 async function pasteKey(tripId, provider, refresh) {
   const isMaps = provider === 'maps';
+  const looks = isMaps ? looksLikeGoogleKey : looksLikeAnthropicKey;
+  let clip = Promise.resolve(null);
+  try { if (navigator.clipboard && navigator.clipboard.readText) clip = navigator.clipboard.readText().catch(() => null); } catch { /* 沒有剪貼簿 API */ }
+  // 不 await 剪貼簿再開對話框：瀏覽器沒給權限時 readText() 可能一直等（桌機 Chrome 等使用者按權限框、
+  // headless 永遠不回），對話框就開不出來。先開對話框寫「正在讀」，讀到了再填（iPhone 的系統「貼上」小框點了才回來）。
   const field = h('input', {
     class: 'field mono', type: 'password', autocomplete: 'off', spellcheck: false,
-    placeholder: isMaps ? 'AIza...' : 'sk-ant-...',
+    placeholder: isMaps ? 'AIza...' : 'sk-ant-...', value: '',
   });
-  const pasteBtn = h('button', { class: 'btn btn-soft', type: 'button', onclick: async () => {
-    try { field.value = (await navigator.clipboard.readText()).trim(); } catch { toast('請直接長按貼上'); }
-  } }, '📋 貼上');
+  const status = h('p', { class: 'form-hint key-paste-status' }, '正在讀剪貼簿…');
+  let clipDone = false;
+  setTimeout(() => { if (!clipDone && !field.value.trim()) status.textContent = '還沒讀到剪貼簿。也可以長按上面的輸入框，選「貼上」。'; }, 2500);
+  clip.then((raw) => {
+    clipDone = true;
+    const got = String(raw || '').trim();
+    if (got && looks(got) && !field.value.trim()) { field.value = got; status.textContent = '已從剪貼簿貼上（為了安全只顯示成點點）。'; return; }
+    if (field.value.trim()) { status.textContent = ''; return; }
+    status.textContent = got
+      ? '剪貼簿裡的不像金鑰。請長按上面的輸入框，選「貼上」。'
+      : '讀不到剪貼簿（瀏覽器沒給權限）。請長按上面的輸入框，選「貼上」。';
+  });
 
   // 這裡不再重複「只存這支手機」—— 設定頁底下已經講過一次了
   const res = await modal({
     title: isMaps ? '貼上 Google 金鑰' : '貼上 Claude 金鑰',
     body: h('div', {},
-      h('div', { class: 'numpad-row' }, field, pasteBtn),
+      field,
+      status,
       h('p', { class: 'form-hint' }, isMaps
         // 2026-12-09 地圖代理（規格 §6）：經同步伺服器代查的請求不是瀏覽器發的，鎖了 HTTP 參照網址會被 Google 拒絕。
         ? 'Google Cloud 要先啟用 Routes API 與 Places API (New)。金鑰的「API 限制」只勾這兩支，並把每支 API 的每日配額調低（不要低於 App 裡設的每天上限）。'

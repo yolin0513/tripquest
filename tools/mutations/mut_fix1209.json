@@ -1,0 +1,119 @@
+[
+  {
+    "name": "1209 #6：補圖欄位又算進任務頁的重畫簽章",
+    "why": "（事前寫：2026-12-09）回到修之前的行為：景點與任務照舊用 updatedAt 進簽章，補圖每寫回一筆就整頁重畫。預期紅 P05 補圖寫回那一條（重畫次數 > 0）。",
+    "expect": ["P05 補圖寫回"],
+    "file": "js/views/trip.js",
+    "find": "    if (r.type === 'spot' || r.type === 'quest') { content.push(r.id + ':' + contentSig(r)); continue; }",
+    "replace": "    if (r.type === 'spot' || r.type === 'quest') { content.push(r.id + ':' + contentSig(r)); }",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1209 #6：內容簽章什麼欄位都不看（改站名也不重畫）",
+    "why": "（事前寫：2026-12-09）反方向：把補圖以外的內容也一起忽略，P05 的「0 次重畫」會照樣成立，所以要靠對照那一條抓。預期只紅 P05 對照。",
+    "expect": ["P05 對照"],
+    "file": "js/views/trip.js",
+    "find": "  for (const k of Object.keys(r).sort()) if (!ENRICH_ONLY_FIELDS.has(k)) s += k + '=' + JSON.stringify(r[k]) + ';';",
+    "replace": "  for (const k of Object.keys(r).sort()) if (false && !ENRICH_ONLY_FIELDS.has(k)) s += k + '=' + JSON.stringify(r[k]) + ';';",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1209 #5：標籤區回到固定 96px（第二列被切掉半截）",
+    "why": "（事前寫：2026-12-09）修之前的高度。390 寬與 360 寬兩種展開都會有一列只露一截。預期紅 P03 展開、P03 小螢幕。",
+    "expect": ["P03 展開", "P03 小螢幕"],
+    "file": "js/placepicker.js",
+    "find": "    chips.style.maxHeight = (all <= cap ? all : fit) + 4 + 'px';    // +4：標籤的框線與內距，不被切到",
+    "replace": "    chips.style.maxHeight = '96px';",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1209 #5：選多了不自動收起",
+    "why": "（事前寫：2026-12-09）預期只紅 P03 選 7 個（框沒收成一行、高度超過 64px）。後面 P03 展開那一步是按切換鈕，會變成「收起」——可能連帶紅 P03 展開、P03 小螢幕。",
+    "expect": ["P03 選 7 個"],
+    "file": "js/placepicker.js",
+    "find": "const AUTO_COLLAPSE_OVER = 3;",
+    "replace": "const AUTO_COLLAPSE_OVER = 99;",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1209 #4b：打字也直接問免費地圖（autocomplete）",
+    "why": "（事前寫：2026-12-09）Nominatim 規範禁止打字即搜。打字時就送查詢，預期紅 P02 打「定山溪」（打字過程有請求）；P02 按了才問一次也會因次數不是剛好 1 而紅。（事後修正：2026-12-09 實跑，後一條的事前預測錯了——打字只送出 1 次查詢、鈕不見就沒有第 2 次，總數剛好是 1，所以不紅；打字過程送請求由前一條抓到。expect 改成只剩前一條。）",
+    "expect": ["P02 打「定山溪」"],
+    "file": "js/placepicker.js",
+    "find": "  searchField.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(drawSearch, 220); });",
+    "replace": "  searchField.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(() => { drawSearch(); if (searchField.value.trim()) osmSearch(); }, 220); });",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1209 #4b：免費地圖挑的不寫座標",
+    "why": "（事前寫：2026-12-09）applyPickedCoords 不做事：定山渓建進行程沒座標。預期紅 P04、P07 新景點那一條（lat 不是合成值）。",
+    "expect": ["P04 免費地圖挑的", "P07 選第 2 天"],
+    "file": "js/placepicker.js",
+    "find": "  const left = [...picked.values()].filter((v) => v.osm);",
+    "replace": "  const left = [];",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1209 #3：從清單挑的加進行程時排在那天的「個數」位置",
+    "why": "（事前寫：2026-12-09）pickertest 第一次跑實際抓到的錯：用那天的個數當 order，會插到既有景點中間。預期只紅 P07 選第 2 天。",
+    "expect": ["P07 選第 2 天"],
+    "file": "js/views/pickspot.js",
+    "find": "      let order = spotsNow().filter((x) => (x.day || 1) === d).reduce((m, x) => Math.max(m, Number.isFinite(x.order) ? x.order : -1), -1) + 1;",
+    "replace": "      let order = spotsNow().filter((x) => (x.day || 1) === d).length;",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1209 #3：已在行程的景點沒標出來",
+    "why": "（事前寫：2026-12-09）already 傳空集合。預期只紅 P06。",
+    "expect": ["P06 調整行程有"],
+    "file": "js/views/pickspot.js",
+    "find": "  const pp = await createPlacePicker({ startCity: t.region || '', already, onChange: () => label() });",
+    "replace": "  const pp = await createPlacePicker({ startCity: t.region || '', already: new Set(), onChange: () => label() });",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1209 #2：搜尋景點不先問 Google（回到結果下面另一顆鈕）",
+    "why": "（事前寫：2026-12-09）修之前的行為。預期紅 U10 兩條（沒有 Google 標頭、有「用 Google 找」鈕、問了免費地圖）。U11 的前提（先問 Google 失敗）也不成立，可能連帶紅 U11。",
+    "expect": ["U10 共用開著、開行程者", "U10 預設走 Google"],
+    "file": "js/views/findspot.js",
+    "find": "      if (gOk) {\n        const r = await mp.search(tripId, q, centroid());",
+    "replace": "      if (false && gOk) {\n        const r = await mp.search(tripId, q, centroid());",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1209 #2：Google 失敗時不講原因",
+    "why": "（事前寫：2026-12-09）預期只紅 U11。",
+    "expect": ["U11 Google 搜尋失敗"],
+    "file": "js/views/findspot.js",
+    "find": "      if (notice) results.prepend(h('p', { class: 'form-hint fs-gnote' }, notice));",
+    "replace": "      if (false && notice) results.prepend(h('p', { class: 'form-hint fs-gnote' }, notice));",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1209 #2：旅伴看不到為什麼用免費地圖",
+    "why": "（事前寫：2026-12-09）預期只紅 U12。",
+    "expect": ["U12 旅伴搜尋景點"],
+    "file": "js/views/findspot.js",
+    "find": "  if (gWhy) hint.after(h('p', { class: 'form-hint fs-gwhy' }, gWhy));",
+    "replace": "  if (false && gWhy) hint.after(h('p', { class: 'form-hint fs-gwhy' }, gWhy));",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1209 #1：按「貼上金鑰」不讀剪貼簿（回到兩段式）",
+    "why": "（事前寫：2026-12-09）讀剪貼簿那一行拿掉：剪貼簿有金鑰也不會填。預期紅 U13 剪貼簿是金鑰那一條；不是金鑰那一條的字會變成「讀不到剪貼簿…長按」，仍含「長按」、照樣綠。",
+    "expect": ["U13 剪貼簿是金鑰"],
+    "file": "js/views/ai-config.js",
+    "find": "  try { if (navigator.clipboard && navigator.clipboard.readText) clip = navigator.clipboard.readText().catch(() => null); } catch { /* 沒有剪貼簿 API */ }",
+    "replace": "  try { if (false) clip = navigator.clipboard.readText().catch(() => null); } catch { /* 沒有剪貼簿 API */ }",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1209 #1：先等剪貼簿讀完才開貼上對話框",
+    "why": "（事前寫：2026-12-09）推送前實跑 transittest 抓到的那個錯：沒給剪貼簿權限時 readText() 不回，對話框開不出來。預期紅 transittest 的「剪貼簿權限沒給」那一條（對話框 15 秒內沒開，opened＝-1）；對話框沒開時底下 390／360 兩輪各 4 項版面斷言照樣記成紅（共 8 行連帶紅，不另列 expect）。",
+    "expect": ["剪貼簿權限沒給"],
+    "file": "js/views/ai-config.js",
+    "find": "  const res = await modal({",
+    "replace": "  await clip;\n  const res = await modal({",
+    "cmd": "node scripts/transittest.mjs"
+  }
+]

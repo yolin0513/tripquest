@@ -2,19 +2,18 @@ import * as store from '../store.js';
 import { h, toast, mountPose } from '../ui.js';
 import { navigate } from '../router.js';
 import { uuid } from '../ids.js';
-import { generateForTrip, placeHierarchy, placesOfCity, searchPlaces } from '../quests/generate.js';
+import { generateForTrip, placeHierarchy } from '../quests/generate.js';
+import { createPlacePicker, pickedItems, applyPickedCoords } from '../placepicker.js';
 import { enrichTrip } from '../enrich.js';
 import { dateRangeField } from '../daterange.js';
 import { myDeviceId } from '../identity.js';
-import { placeIconForEntry, placeIconImg } from '../placeicon.js';
 
 export default async function create({ drawPage, setTop }) {
   setTop({ title: '建立新旅程' });
 
   const state = {
     members: ['我'],
-    picked: new Map(),          // placeId -> { name, cityId, blurb, emoji, primary }（都是景點庫那一筆的；primary 給已選小標籤挑圖示）
-    nav: { country: null, region: null, city: null, district: null },
+    picked: null,               // placepicker 的 Map（景點庫 id 或 osm:座標 → 摘要）
     dates: { start: '', end: '' },
   };
 
@@ -42,155 +41,15 @@ export default async function create({ drawPage, setTop }) {
   const addMember = (v) => { v = v.trim(); if (v && !state.members.includes(v)) { state.members.push(v); drawMembers(); } };
   drawMembers();
 
-  // ---- 階層選景點 ----
+  // ---- 階層選景點（js/placepicker.js；調整行程頁的「從景點清單挑」用同一份）----
+  const pp = await createPlacePicker();
   const idx = await placeHierarchy();
-  const crumb = h('div', { class: 'crumb' });
-  const picker = h('div', { class: 'picker' });
-  const pickedBar = h('div', { class: 'picked-bar', hidden: true });
-
-  function crumbLabel() {
-    const n = state.nav;
-    if (n.city) return null; // city 層在 picker 內自己畫行政區
-    const parts = [];
-    if (n.country) parts.push(cget('countries', n.country).name);
-    if (n.region) parts.push(cget2(n.country, n.region).name);
-    return parts;
-  }
-  function cget(_, id) { return idx.countries.find((c) => c.id === id); }
-  function cget2(cid, rid) { return cget(0, cid).regions.find((r) => r.id === rid); }
-  function cget3(cid, rid, ciId) { return cget2(cid, rid).cities.find((c) => c.id === ciId); }
-
-  function drawCrumb() {
-    const n = state.nav;
-    const steps = [{ label: '選地區', to: {} }];
-    if (n.country) steps.push({ label: cget(0, n.country).emoji + ' ' + cget(0, n.country).name, to: { country: n.country } });
-    if (n.region) steps.push({ label: cget2(n.country, n.region).name, to: { country: n.country, region: n.region } });
-    if (n.city) steps.push({ label: cget3(n.country, n.region, n.city).name, to: state.nav });
-    crumb.replaceChildren(...steps.map((s, i) => h('span', {},
-      i > 0 ? h('span', { class: 'crumb-sep' }, '›') : null,
-      h('button', {
-        class: 'crumb-btn' + (i === steps.length - 1 ? ' cur' : ''),
-        onclick: () => { state.nav = { ...s.to }; draw(); },
-      }, s.label),
-    )));
-  }
-
-  function draw() {
-    drawCrumb();
-    const n = state.nav;
-    picker.replaceChildren();
-
-    if (!n.country) {
-      picker.append(grid(idx.countries.map((c) =>
-        bigBtn(`${c.emoji} ${c.name}`, () => { state.nav = { country: c.id }; draw(); }))));
-      return;
-    }
-    if (!n.region) {
-      const c = cget(0, n.country);
-      picker.append(grid(c.regions.map((r) =>
-        bigBtn(r.name, () => { state.nav = { country: n.country, region: r.id }; draw(); }))));
-      return;
-    }
-    if (!n.city) {
-      const r = cget2(n.country, n.region);
-      picker.append(grid(r.cities.map((ci) =>
-        bigBtn(`${ci.emoji} ${ci.name}`, () => { state.nav = { country: n.country, region: n.region, city: ci.id }; state.nav.district = null; draw(); }))));
-      return;
-    }
-    // city 層：行政區篩選 + 地點卡
-    drawCity();
-  }
-
-  async function drawCity() {
-    const ci = cget3(state.nav.country, state.nav.region, state.nav.city);
-    picker.replaceChildren(h('div', { class: 'center-fill', style: 'min-height:120px' }, h('div', { class: 'spinner' })));
-    const all = await placesOfCity(ci.id);
-    const districts = ['全部', ...ci.districts.filter((d) => all.some((p) => matchDistrict(p.district, d)))];
-    const active = state.nav.district || '全部';
-
-    const chips = h('div', { class: 'quick-pick' }, ...districts.map((d) =>
-      h('button', { class: (active === d ? 'on' : '') + ' chip-sm', onclick: () => { state.nav.district = d === '全部' ? null : d; drawCity(); } }, d)));
-
-    const shown = active === '全部' ? all : all.filter((p) => matchDistrict(p.district, active));
-    const cards = h('div', { class: 'stack' }, ...shown.map((p) => placeCard(p, ci.id)));
-
-    picker.replaceChildren(chips, cards);
-  }
-
-  function matchDistrict(placeDist, chip) {
-    if (!placeDist) return false;
-    const base = chip.split('（')[0];
-    return placeDist === chip || placeDist.startsWith(base) || placeDist.includes(base);
-  }
-
-  function placeCard(p, cityId) {
-    const on = state.picked.has(p.id);
-    const card = h('button', {
-      class: 'place-card' + (on ? ' on' : ''),
-      onclick: () => {
-        if (state.picked.has(p.id)) state.picked.delete(p.id);
-        else state.picked.set(p.id, { name: p.name, cityId, cityName: p.cityName || cget3(state.nav.country, state.nav.region, state.nav.city)?.name || '', blurb: p.blurb, emoji: p.emoji, primary: p.primary });
-        card.classList.toggle('on');
-        card.querySelector('.pc-add').textContent = state.picked.has(p.id) ? '✓ 已選' : '＋';
-        drawPickedBar();
-        drawSearch();
-      },
-    },
-      // v1.92.0 景點庫的一筆照它的 primary 畫類型圖示（js/placeicon.js）；primary 不在表上照原本的表情符號
-      h('span', { class: 'pc-emoji' }, placeIconForEntry(p) ? placeIconImg(placeIconForEntry(p), p.emoji || '📍') : (p.emoji || '📍')),
-      h('span', { class: 'pc-main' },
-        h('span', { class: 'pc-name' }, p.name, p.hot ? h('span', { class: 'tag tag-hot' }, '熱門') : null),
-        p.blurb ? h('span', { class: 'pc-blurb' }, p.blurb) : null,
-        h('span', { class: 'pc-tags' }, ...(p.must || []).slice(0, 3).map((m) => h('span', { class: 'tag tag-must' }, m))),
-      ),
-      h('span', { class: 'pc-add' }, on ? '✓ 已選' : '＋'),
-    );
-    return card;
-  }
-
-  // ---- 搜尋（輔助）----
-  const searchField = h('input', { class: 'field', type: 'search', placeholder: '🔍 找不到？打幾個字搜（士林夜市、淡水、鼎泰豐…）' });
-  const searchResults = h('div', { class: 'stack', style: 'margin-top:8px' });
-  let searchTimer = null;
-  searchField.addEventListener('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(drawSearch, 220); });
-  async function drawSearch() {
-    const q = searchField.value.trim();
-    if (!q) { searchResults.replaceChildren(); return; }
-    const hits = await searchPlaces(q);
-    if (!hits.length) {
-      searchResults.replaceChildren(h('p', { class: 'muted sm', style: 'padding:8px 2px' },
-        `找不到「${q}」。可以在下面「進階」直接打字，系統會自動出題。`));
-      return;
-    }
-    searchResults.replaceChildren(...hits.map((p) => {
-      const card = placeCard(p, p.cityId);
-      card.prepend(h('span', { class: 'pc-city' }, `${p.cityName} · `));
-      return card;
-    }));
-  }
-
-  // ---- 已選欄 ----
-  let lastPickDel = 0;
-  function drawPickedBar() {
-    pickedBar.hidden = state.picked.size === 0;
-    if (!state.picked.size) return;
-    pickedBar.replaceChildren(
-      h('span', { class: 'pb-count' }, `已選 ${state.picked.size} 個`),
-      h('div', { class: 'pb-chips' }, ...[...state.picked.entries()].map(([id, v]) =>
-        // v1.94.0 已選小標籤也接類型圖示：v 是景點庫本身的一筆（上面 place-card 點選時存的 primary），跟清單同一支 placeIconForEntry
-        h('span', { class: 'chip chip-sm' }, placeIconForEntry(v) ? [placeIconImg(placeIconForEntry(v), v.emoji || '📍'), ' ', v.name] : `${v.emoji || '📍'} ${v.name}`,
-          h('button', { class: 'chip-x', type: 'button', onclick: () => {
-            if (Date.now() - lastPickDel < 350) return;
-            lastPickDel = Date.now();
-            state.picked.delete(id); drawPickedBar(); draw(); drawSearch();
-          } }, '×')))),
-    );
-  }
+  state.picked = pp.picked;
 
   // ---- 進階：貼行程文字 ----
   const itinField = h('textarea', {
     class: 'field mono', rows: 5,
-    placeholder: '一行一個景點，或用「、」分隔：\n第1天 清水寺、金閣寺\n第2天 大阪城、道頓堀\n（不在清單裡的也可以，系統會自動出題）',
+    placeholder: '一行一個景點，或用「、」分隔：\n第1天 清水寺、金閣寺\n第2天 大阪城、道頓堀\n（不在景點庫的也可以加，只是不會自動出題）',
   });
   const aiChk = h('input', { type: 'checkbox' });
 
@@ -253,8 +112,6 @@ export default async function create({ drawPage, setTop }) {
     onclick: () => submit({ planner: true }),
   }, '🔍 幫我規劃行程（用搜尋一個一個加）');
 
-  draw();
-
   async function submit(opts = {}) {
     // planner 只屬於這一次按鈕：不能存在 state —— 存了的話，名稱沒填被擋下之後，
     // 使用者改按「產生拍照任務」也會被帶去規劃流程（實機回報的怪流程之一）
@@ -286,12 +143,14 @@ export default async function create({ drawPage, setTop }) {
       const groupId = uuid();
       const tripId = uuid();
       const picks = [...state.picked.keys()];
-      const region = picks.length ? (state.picked.get(picks[0])?.cityName || '') : '';
-      const country = state.nav.country || countryOfCity(idx, state.picked.get(picks[0])?.cityId) || '';
+      const firstNamed = [...state.picked.values()].find((v) => v.cityName);
+      const region = firstNamed ? firstNamed.cityName : '';
+      const firstCurated = [...state.picked.values()].find((v) => v.cityId);
+      const country = pp.nav().country || countryOfCity(idx, firstCurated && firstCurated.cityId) || '';
 
-      // 依旅程天數把選到的景點平均分配
+      // 依旅程天數把選到的景點平均分配（免費地圖挑的也一樣分；座標在下面 applyPickedCoords 寫進去）
       const days = tripDays(state.dates.start, state.dates.end);
-      const items = picks.map((placeId, i) => ({ placeId, day: days > 1 ? Math.min(days, Math.floor(i / Math.ceil(picks.length / days)) + 1) : 1 }));
+      const items = pickedItems(state.picked, (i) => (days > 1 ? Math.min(days, Math.floor(i / Math.ceil(picks.length / days)) + 1) : 1));
       // 匯入的自己帶了第幾天與時間，不要被上面那套平均分配蓋掉
       for (const im of state.imported) items.push({ name: im.name, day: im.day, startMin: im.startMin, stayMin: im.stayMin, region });
 
@@ -317,6 +176,7 @@ export default async function create({ drawPage, setTop }) {
         if (scout) pk.busy(scout, false);
         return;
       }
+      applyPickedCoords(spots, state.picked);
       for (const s of spots) await store.put(s);
       for (const q of quests) await store.put(q);
 
@@ -349,10 +209,10 @@ export default async function create({ drawPage, setTop }) {
     fieldGroup('有誰要一起', h('div', {}, memberList, memberField)),
 
     h('div', { class: 'section-label' }, '選景點'),
-    crumb,
-    picker,
-    h('div', { style: 'margin-top:12px' }, searchField, searchResults),
-    pickedBar,
+    pp.crumb,
+    pp.picker,
+    pp.searchBox,
+    pp.pickedBar,
 
     h('div', { style: 'margin-top:14px' }, advDetails),
     submitBtn,

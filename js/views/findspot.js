@@ -84,9 +84,10 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     onclick: () => openManual(),
   }, '✍️ 查不到嗎？手動輸入地點');
 
+  const hint = h('p', { class: 'form-hint fs-hint' }, '輸入名稱或地名後按「搜尋」。景點與地標都查得到；巷弄小店在免費地圖上常常沒有，查不到就用手動輸入。');
   drawPage(h('div', { class: 'page compact' },
     h('div', { class: 'fs-bar' }, input, searchBtn),
-    h('p', { class: 'form-hint' }, '輸入名稱或地名後按「搜尋」。景點與地標都查得到；巷弄小店在免費地圖上常常沒有，查不到就用手動輸入。'),
+    hint,
     results,
     addedLine,
     manualToggle,
@@ -134,11 +135,17 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     );
   }
 
+  // 2026-12-09 Yolin 實機 #2：北海道行程搜「星野」只出現「札幌市立北野台中學校」，Google 第一筆就是星野度假村。
+  // 根因兩個：(1) 「用 Google 找」是排在結果最下面、要另外按的鈕；(2) 免費地圖的查詢會帶行程的 region（建行程時取第一個景點的城市＝札幌），
+  // 變成「星野 札幌」，Nominatim 照字面湊出北野的學校。現在：開行程者、這趟開了全行程共用 → **預設先問 Google**
+  // （候選依評論數排序），景點資料庫命中的並列在下面；Google 失敗或額度用完才退回免費地圖，並講出原因。
   async function doSearch() {
     const q = input.value.trim();
     if (!q) { input.focus(); return; }
     searchBtn.disabled = true;
     results.replaceChildren(h('p', { class: 'form-hint center' }, '搜尋中…'));
+    let gDone = false;
+    let notice = '';
     try {
       // 策展庫（本機、零成本、有中文介紹）優先，Nominatim 補
       const curated = (await searchPlaces(q).catch(() => []))
@@ -146,6 +153,20 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
         .slice(0, 3)
         .map((p) => ({ name: p.name, fullName: [p.cityName, p.district].filter(Boolean).join(' '),
           lat: p.lat, lng: p.lng, tag: '📖 景點資料庫', curated: p }));
+      if (gOk) {
+        const r = await mp.search(tripId, q, centroid());
+        if (r.ok && r.results.length) {
+          gDone = true;
+          drawGoogle(q, r.results, curated);
+          return;
+        }
+        if (r.ok) notice = `Google 找不到「${q}」，改用免費地圖找。`;
+        else {
+          const { fallbackNotice } = await import('../mapsproxy.js');
+          notice = fallbackNotice(r.reason) || 'Google 搜尋暫時不能用，先用免費的地圖資料。';
+          gOk = mp.shared(tripId);                                         // 關了、到期、額度用完：這次畫面不再先問 Google
+        }
+      }
       const osm = await geocodeSearch(q, { region: t.region || '', near: centroid() });   // 有行程座標就偏好附近
       if (osm === null && !curated.length) {
         results.replaceChildren(h('div', { class: 'empty' },
@@ -171,7 +192,8 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       drawResults(list);
     } finally {
       searchBtn.disabled = false;
-      if (gOk && q) results.append(googleBtn(q));
+      if (notice) results.prepend(h('p', { class: 'form-hint fs-gnote' }, notice));
+      if (gOk && q && !gDone) results.append(googleBtn(q));
     }
   }
 
@@ -180,10 +202,18 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
   // **座標不用 Google 的**（不准寫進記錄、不准畫上 OSM 地圖）：拿正式名稱與地址去問 Nominatim，問不到就是沒座標的景點。
   let gOk = false;
   let mp = null;
+  let gWhy = '';                       // 為什麼這次不用 Google（只有連著雲端同步時才講；單機、LAN 沒有代理，不提 Google）
   try {
     mp = await (await import('../mapsproxy.js')).live();
     gOk = mp.shared(tripId) && await mp.isOwner(tripId);
+    if (!gOk && mp.available(tripId)) {
+      gWhy = mp.shared(tripId)
+        ? '這趟有開 Google 地圖共用，但 Google 搜尋只有開啟的那支手機能用；這裡用的是免費地圖。'
+        : '這趟沒有開 Google 地圖共用，用的是免費地圖（開啟：旅程設定 → 地圖加值）。';
+    }
   } catch { gOk = false; }
+  if (gWhy) hint.after(h('p', { class: 'form-hint fs-gwhy' }, gWhy));
+  if (gOk) hint.textContent = '輸入名稱後按「搜尋」。這趟開了 Google 地圖共用，會先用 Google 找（依評論數排序，方便分辨同名的地方）；每搜一次算一次全行程共用的次數。';
   function googleBtn(q) {
     return h('button', { class: 'btn btn-soft btn-block fs-google', style: 'margin-top:8px', onclick: (e) => googleSearch(q, e.currentTarget) },
       `🔍 用 Google 找「${q}」`);
@@ -198,8 +228,29 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       return;
     }
     if (!r.results.length) { btn.textContent = `Google 也找不到「${q}」`; return; }
+    btn.replaceWith(...googleRows(r.results));
+  }
+  // 預設路徑：Google 的放最上面，景點資料庫命中的並列在下面（有中文介紹、會自動出題），最後一顆「改用免費地圖找」
+  function drawGoogle(q, gs, curated) {
+    const osmBtn = h('button', { class: 'btn btn-soft btn-block fs-osm', style: 'margin-top:8px',
+      onclick: async () => {
+        osmBtn.disabled = true; osmBtn.textContent = '免費地圖搜尋中…';
+        const osm = await geocodeSearch(q, { region: t.region || '', near: centroid() });
+        const box = h('div', {});
+        osmBtn.replaceWith(box);
+        if (!osm || !osm.length) { box.append(h('p', { class: 'form-hint' }, osm === null ? '沒有網路，免費地圖搜尋需要連線' : `免費地圖也找不到「${q}」`)); return; }
+        drawResults(osm.map((o) => ({ ...o, tag: o.wiki ? '📚 維基百科' : geoTypeLabel(o.cls, o.type) })), box);
+      } }, `🗺️ 改用免費地圖找「${q}」`);
+    const cur = h('div', {});
+    results.replaceChildren(...googleRows(gs), cur, osmBtn);
+    if (curated.length) {
+      cur.append(h('p', { class: 'form-hint fs-ghead' }, '景點資料庫裡也有：'));
+      drawResults(curated, cur);
+    }
+  }
+  function googleRows(list) {
     const head = h('p', { class: 'form-hint fs-ghead' }, 'Google 的結果（依評論數排序；評論數只在這裡顯示、不會存下來）：');
-    const rows = r.results.map((g) => {
+    const rows = list.map((g) => {
       const row = h('div', { class: 'fs-row fs-grow' });
       const addBtn = h('button', { class: 'btn btn-primary fs-add', onclick: () => toggle() }, '＋ 加入');
       row.append(h('div', { class: 'fs-head' },
@@ -220,7 +271,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       }
       return row;
     });
-    btn.replaceWith(head, ...rows);
+    return [head, ...rows];
   }
   async function nominatimFor(g) {
     // 先用「名稱＋地址」，再只用地址；都問不到就沒有座標（導航改用 place ID）
@@ -231,9 +282,9 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     return null;
   }
 
-  function drawResults(list) {
+  function drawResults(list, into = results) {
     const c = centroid();
-    results.replaceChildren(...list.map((cand) => {
+    into.replaceChildren(...list.map((cand) => {
       const dist = c ? haversine(c, cand) : null;
       const meta = [cand.tag, cand.fullName, dist != null ? `離行程約 ${fmtDist(dist)}` : '']
         .filter(Boolean).join('｜');

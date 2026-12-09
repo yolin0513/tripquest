@@ -323,6 +323,16 @@ try {
   // 四、重排（真實路徑：調整每天的行程 → 乙「往後移」）：甲 丙 乙 丁 戊
   await page.goto(`${ORIGIN}/#/trip/${tid}/plan`, { waitUntil: 'networkidle0' });
   await page.waitForSelector(`.plan-row[data-id="${B}"] .plan-arrow[aria-label="往後移"]`, { timeout: 10000 });
+  // 先捲到畫面中間再點（同上面第八段的理由）：2026-12-09 調整行程頁最上面多了「從景點清單挑」，
+  // 乙那一列往下移、落在底部分頁列後面，page.click 點到分頁列、沒重排（受影響測試實跑抓到）
+  const covB = await page.evaluate((b) => {
+    const el = document.querySelector(`.plan-row[data-id="${b}"] .plan-arrow[aria-label="往後移"]`);
+    const at = () => { const r = el.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return t === el || el.contains(t) ? '本身' : (t ? t.className || t.tagName : '畫面外'); };
+    const before = at();
+    el.scrollIntoView({ block: 'center', behavior: 'instant' });
+    return { before, after: at() };
+  }, B);
+  console.log(`  說明：乙「往後移」正中間在捲動前被「${covB.before}」蓋住、捲到中間後是「${covB.after}」`);
   await page.click(`.plan-row[data-id="${B}"] .plan-arrow[aria-label="往後移"]`);
   await sleep(800);
   await openItin();

@@ -61,6 +61,7 @@ const keyRow = () => db.prepare('SELECT cap_day FROM maps_keys WHERE group_id = 
 // ---------- 假的上游 Google（Worker 用 globalThis.fetch 打的）----------
 const upCalls = [];
 let upMode = 'ok';
+let searchMode = 'ok';
 const realFetch = globalThis.fetch;
 const gOk = (o) => new Response(JSON.stringify(o), { status: 200, headers: { 'content-type': 'application/json' } });
 globalThis.fetch = async (url, init = {}) => {
@@ -68,7 +69,17 @@ globalThis.fetch = async (url, init = {}) => {
   if (!u.includes('googleapis.com')) return realFetch(url, init);
   const body = init.body ? JSON.parse(String(init.body)) : {};
   upCalls.push({ url: u, body });
-  if (u.endsWith('/places:searchText')) return gOk({ places: [{ id: 'ChIJuiTest00001', displayName: { text: body.textQuery || 'x' } }] });
+  if (u.endsWith('/places:searchText')) {
+    // 2026-12-09 #2：搜尋景點（search）。同名的學校評論少、度假村評論多——Worker 要依評論數排序，畫面要把 Google 的放最上面
+    if (String(body.textQuery || '').includes('合成星野')) {
+      if (searchMode === 'fail') return new Response('{"error":{"code":500,"status":"INTERNAL"}}', { status: 500, headers: { 'content-type': 'application/json' } });
+      return gOk({ places: [
+        { id: 'ChIJuiStar00001', displayName: { text: '合成北野學校' }, formattedAddress: '合成市 1 號', types: ['school'], userRatingCount: 3 },
+        { id: 'ChIJuiStar00002', displayName: { text: '合成星野度假村' }, formattedAddress: '合成市 2 號', types: ['lodging'], userRatingCount: 900 },
+      ] });
+    }
+    return gOk({ places: [{ id: 'ChIJuiTest00001', displayName: { text: body.textQuery || 'x' } }] });
+  }
   if (u.endsWith('/places:searchNearby')) {
     if (upMode === 'fail') return new Response('{"error":{"code":500,"status":"INTERNAL"}}', { status: 500, headers: { 'content-type': 'application/json' } });
     const ty = (body.includedTypes || []).join(',');
@@ -99,6 +110,7 @@ function overpassFor(q) {
 
 // ---------- 攔截 ----------
 const blocked = [];          // 擋下的對外請求（不含本機與合成的端點）
+const geoHits = [];          // 免費地圖（合成的 geo.test＝Nominatim）收到的查詢 {who, q}
 let routesHits = 0;          // 貼金鑰時的直連測試（合成的 routes.test）
 const mapsReqs = [];         // 瀏覽器送到同步伺服器 /maps/* 的請求 {ctx, method, path, op, body}
 async function wire(page, who) {
@@ -124,6 +136,11 @@ async function wire(page, who) {
         return req.respond({ status: 200, headers: { ...cors, 'content-type': 'application/json' },
           body: JSON.stringify(overpassFor(decodeURIComponent(req.postData() || ''))) });
       }
+      if (u.startsWith('https://geo.test/')) {
+        geoHits.push({ who, q: new URL(u).searchParams.get('q') || '' });
+        return req.respond({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify([
+          { lat: String(C.lat), lon: String(C.lng), display_name: '合成北野OSM, 合成市', category: 'amenity', type: 'school', address: {} }]) });
+      }
       if (u.startsWith('https://routes.test/')) {
         routesHits++;
         return req.respond({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: '{}' });
@@ -147,6 +164,7 @@ async function phone(who, seed) {
   await page.evaluateOnNewDocument(() => {
     window.__TQ_OVERPASS_ENDPOINT = 'https://overpass.test/api/interpreter';
     window.__TQ_ROUTES_ENDPOINT = 'https://routes.test/directions';
+    window.__TQ_GEO_ENDPOINT = 'https://geo.test/search';
     window.__TQ_TILE_URL = location.origin + '/__no_tiles__/{z}/{x}/{y}.png';
   });
   page.on('pageerror', (e) => console.log(`  [${who} pageerror]`, e.message));
@@ -305,6 +323,80 @@ try {
   const sF = await sosLoaded(A, false);
   yes(!sF.proxy && group(sF, '警察').names.some((n) => n.includes('合成警局OSM')) && group(sF, '藥局').names.some((n) => n.includes('合成藥局OSM')),
     'U08 Google 回錯誤：緊急求助是地圖資料、不空白', J(sF.groups));
+
+  // ================= 2026-12-09 Yolin 實機回報 #2：搜尋景點預設用 Google =================
+  // U10 開行程者、共用開著：按「搜尋」就先問 Google（不用另外按鈕）、Google 的放最上面、依評論數排序；這一次沒有問免費地圖
+  const findOn = async (page, q) => {
+    await go(page, 'home'); await go(page, 'findspot?day=1');
+    await page.waitForSelector('.fs-bar input', { timeout: 10000 });
+    await sleep(300);                                                        // findspot 先問 mapsproxy 決定要不要用 Google
+    await page.evaluate((v) => { const i = document.querySelector('.fs-bar input'); i.value = v; }, q);
+    await tap(page, '.fs-bar button');
+    await page.waitForFunction(() => !!document.querySelector('.fs-results .fs-row, .fs-results .empty, .fs-results .fs-gnote'), { timeout: 15000 }).catch(() => {});
+    await sleep(300);
+    return page.evaluate(() => ({
+      names: [...document.querySelectorAll('.fs-results .fs-name')].map((x) => x.textContent),
+      ghead: !!document.querySelector('.fs-results .fs-ghead'),
+      note: document.querySelector('.fs-results .fs-gnote')?.textContent || '',
+      gBtn: !!document.querySelector('.fs-results .fs-google'),
+      osmBtn: !!document.querySelector('.fs-results .fs-osm'),
+      why: document.querySelector('.fs-gwhy')?.textContent || '',
+    }));
+  };
+  searchMode = 'ok';
+  const sq0 = upCalls.filter((c) => c.url.endsWith('/places:searchText') && String(c.body.textQuery).includes('合成星野')).length;
+  const geo0 = geoHits.length;
+  const fA = await findOn(A, '合成星野');
+  const sq1 = upCalls.filter((c) => c.url.endsWith('/places:searchText') && String(c.body.textQuery).includes('合成星野')).length;
+  yes(fA.ghead && fA.names[0] === '合成星野度假村' && fA.names[1] === '合成北野學校' && sq1 - sq0 === 1,
+    'U10 共用開著、開行程者：按搜尋就先問 Google、結果在最上面、評論多的排第一', J({ fA, up: sq1 - sq0 }));
+  yes(!fA.gBtn && fA.osmBtn && geoHits.length === geo0,
+    'U10 預設走 Google 時不再有「用 Google 找」那顆鈕、改成「改用免費地圖找」；這一次沒有問免費地圖', J({ fA, geo: geoHits.length - geo0 }));
+
+  // U11 Google 失敗（上游 500）：退回免費地圖、講出原因、留一顆「用 Google 找」可以重試
+  searchMode = 'fail';
+  const fF = await findOn(A, '合成星野');
+  yes(fF.note.includes('Google 查詢暫時不能用') && fF.names.includes('合成北野OSM') && fF.gBtn && geoHits.length > geo0,
+    'U11 Google 搜尋失敗：退回免費地圖的結果、上面一句講原因、可以再按「用 Google 找」', J({ fF, geo: geoHits.length - geo0 }));
+  searchMode = 'ok';
+
+  // U12 旅伴（共用開著、但沒有管理碼）：搜尋不送 /maps（search 只准開行程者）、講明為什麼用免費地圖
+  // 用一支新的旅伴手機（C）：B 在 U07 被回過「沒開」，這次畫面已記住「關了」，不是這裡要驗的情境
+  const Cp = await phone('C', { mapsShared: true, createdByDevice: 'devOtherSynth' });
+  const bq0 = countMaps('C');
+  const fB = await findOn(Cp, '合成星野');
+  yes(countMaps('C') === bq0 && fB.why.includes('只有開啟的那支手機') && fB.names.includes('合成北野OSM') && !fB.ghead,
+    'U12 旅伴搜尋景點：/maps 請求 0 個、用免費地圖、畫面講明 Google 搜尋只有開啟的那支手機能用', J({ fB, maps: countMaps('C') - bq0 }));
+
+  // ================= 2026-12-09 Yolin 實機回報 #1：貼上金鑰按一次就讀剪貼簿 =================
+  // U13 剪貼簿有金鑰：按「更換」（沒金鑰時是「＋ 貼上」，同一支 pasteKey）那一下就填好；對話框裡不再有會變成系統小框的「📋 貼上」
+  await A.browserContext().overridePermissions(ORIGIN, ['geolocation', 'clipboard-read', 'clipboard-write', 'clipboard-sanitized-write']);
+  await go(A, 'home'); await go(A, 'settings');
+  await wait(A, '.mp-off', 10000);
+  const openPaste = async (clipText) => {
+    await A.bringToFront();
+    await A.evaluate((v) => navigator.clipboard.writeText(v), clipText);
+    await A.evaluate(() => {
+      const row = [...document.querySelectorAll('.setting-row')].find((r) => r.textContent.includes('Google 金鑰'));
+      (row ? row.querySelector('button') : [...document.querySelectorAll('button')].find((b) => b.textContent.includes('貼上 Google 金鑰'))).click();
+    });
+    // 剪貼簿是讀完才填（對話框先開、寫「正在讀」），等那句換掉再量
+    await A.waitForFunction(() => { const t = document.querySelector('.modal-card .key-paste-status')?.textContent || ''; return t && !t.includes('正在讀'); }, { timeout: 8000 }).catch(() => {});
+    const st = await A.evaluate(() => ({
+      val: document.querySelector('.modal-card input')?.value || '',
+      status: document.querySelector('.modal-card .key-paste-status')?.textContent || '',
+      clipBtn: [...document.querySelectorAll('.modal-card button')].some((b) => b.textContent.includes('📋')),
+    }));
+    await A.evaluate(() => [...document.querySelectorAll('.modal-actions .btn')].find((b) => b.textContent.includes('取消'))?.click());
+    await sleep(300);
+    return st;
+  };
+  const p1 = await openPaste(KEY);
+  yes(p1.val === KEY && p1.status.includes('已從剪貼簿貼上') && !p1.clipBtn,
+    'U13 剪貼簿是金鑰：按一下就填好、講明已貼上，對話框裡沒有第二顆「📋 貼上」', J({ ...p1, val: p1.val === KEY ? '(金鑰)' : p1.val.slice(0, 6) }));
+  const p2 = await openPaste('不是金鑰的一段字');
+  yes(p2.val === '' && p2.status.includes('長按'),
+    'U13 剪貼簿不是金鑰：不填、教他長按輸入框貼上', J(p2));
 
   // U09 全程瀏覽器沒有直接打 Google 地圖的 API（字型 fonts.googleapis.com 不算）。
   // 對照：貼金鑰時那一次直連測試確實發生了、走的是合成的 routes.test——不然「0 個」可能只是那條路根本沒跑

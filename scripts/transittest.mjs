@@ -340,7 +340,21 @@ try {
       (row ? row.querySelector('button')
         : [...document.querySelectorAll('button')].find((b) => b.textContent.includes('貼上 Google 金鑰'))).click();
     });
-    await page.waitForSelector('.numpad-row', { timeout: 15000 });
+    // 2026-12-09（Yolin 實機 #1）：對話框裡的「📋 貼上」拿掉了（按「貼上／更換」那一下就讀剪貼簿），改量輸入框
+    // 2026-12-09 推送前實跑抓到：這裡沒給剪貼簿權限，headless 的 readText() 永遠不回；舊寫法先 await 剪貼簿才開
+    // 對話框 → 對話框永遠開不出來（桌機 Chrome 不理權限框時也一樣）。對話框要立刻開、剪貼簿讀不到時講明長按貼上。
+    const t0 = Date.now();
+    const opened = await page.waitForSelector('.modal-card .key-paste-status', { timeout: 15000 }).then(() => Date.now() - t0).catch(() => -1);
+    if (w === 390) {
+      const later = opened >= 0 ? await page.waitForFunction(() => (document.querySelector('.modal-card .key-paste-status')?.textContent || '').includes('長按'), { timeout: 6000 }).then(() => true).catch(() => false) : false;
+      yes(opened >= 0 && opened < 2000 && later,
+        '剪貼簿權限沒給（readText 不回）：貼上對話框照樣立刻開、過一下講明可以長按輸入框貼上', JSON.stringify({ opened, later }));
+    }
+    if (opened < 0) {
+      // 對話框沒開：底下五項照樣記成紅（不丟例外，項數才對得上、突變判得出紅在哪）
+      for (const m of ['對話框裡沒有第二顆「📋 貼上」（按一下就讀剪貼簿）', '金鑰輸入框在對話框裡、夠高好按', '對話框的動作按鈕文字也不折行', '對話框沒有橫向溢出']) yes(false, `${w}px／${fs}：${m}（對話框沒開出來）`);
+      continue;
+    }
     await sleep(300);
     const row = await page.evaluate(() => {
       // 「折了幾行」要量**文字本身**，不能拿 offsetHeight 去比行高 ——
@@ -351,23 +365,20 @@ try {
         r.selectNodeContents(el);
         return new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size || 1;
       };
-      const r = document.querySelector('.numpad-row');
-      const f = r.querySelector('.field'), b = r.querySelector('.btn');
-      const fr = f.getBoundingClientRect(), br = b.getBoundingClientRect();
+      const card = document.querySelector('.modal-card');
+      const f = card.querySelector('input.field');
+      const fr = f.getBoundingClientRect(), cr = card.getBoundingClientRect();
       const acts = [...document.querySelectorAll('.modal-actions .btn')].map((x) =>
         ({ t: x.textContent.trim(), lines: lines(x) }));
       return {
-        nowrap: getComputedStyle(b).whiteSpace,
-        sameTop: Math.abs(fr.top - br.top) <= 1,
-        sameH: Math.abs(fr.height - br.height) <= 2,
-        btnLines: lines(b),
+        clipBtn: [...card.querySelectorAll('button')].some((x) => x.textContent.includes('📋')),
+        inside: fr.left >= cr.left - 1 && fr.right <= cr.right + 1 && fr.height >= 40,
         acts,
         overflow: document.querySelector('.modal-card').scrollWidth - document.querySelector('.modal-card').clientWidth,
       };
     });
-    yes(row.nowrap === 'nowrap' && row.btnLines === 1,
-      `${w}px／${fs}：「📋 貼上」不折行（實測 ${row.btnLines} 行）`);
-    yes(row.sameTop && row.sameH, `${w}px／${fs}：輸入框與按鈕同一行、等高（不歪斜）`);
+    yes(!row.clipBtn, `${w}px／${fs}：對話框裡沒有第二顆「📋 貼上」（按一下就讀剪貼簿）`);
+    yes(row.inside, `${w}px／${fs}：金鑰輸入框在對話框裡、夠高好按`);
     yes(row.acts.every((a) => a.lines === 1),
       `${w}px／${fs}：對話框的動作按鈕文字也不折行（${row.acts.map((a) => a.t + ' ' + a.lines + ' 行').join('、')}）`);
     const rOv = M.within(row.overflow, '<=', 1, 'px', `${w}px／${fs} 對話框溢出`);

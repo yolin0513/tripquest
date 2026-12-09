@@ -1225,20 +1225,35 @@ function spotAddRow(s, tripId, questCount) {
 // 都不會讓這頁重畫（實機回報「一直沒更新」的一半原因）。改成看一份輕量的
 // 內容簽章：同步每次拉取都會 emit，簽章沒變就不重畫（避免整頁狂重繪）。
 let hereWatch = null;
+// 補圖（enrich.js）寫回景點與任務的欄位。這幾個改了**不整頁重畫**：補好的那一張由 startEnrich 的 onProgress
+// 叫 repaintQuestPhoto 只換那一張（同步過來、本機沒圖的，也是 startEnrich 去抓、同一條路換上）。
+// 2026-12-09 實機回報：剛建好行程時畫面一直跳——補圖每寫回一個景點就推高 updatedAt → 下面的簽章變了 → 整頁重畫
+// （實測建好後 30 秒內重畫 5 次），展開的任務卡、捲動位置跟著被重設。清單照 enrich.js 每一個 store.patch 列的；
+// blurb、wikiExtract 這一頁不顯示；lat／lng 不放進來（補到座標要重算路線，讓它照舊重畫）。
+const ENRICH_ONLY_FIELDS = new Set(['heroHash', 'heroAttr', 'heroUrl', 'heroSource', 'heroPool', '_noHero', '_enrichV',
+  'refHash', 'refAttr', 'refUrl', 'refGeneric', 'blurb', 'wikiExtract', 'updatedAt', 'deviceId']);
+function contentSig(r) {
+  let s = '';
+  for (const k of Object.keys(r).sort()) if (!ENRICH_ONLY_FIELDS.has(k)) s += k + '=' + JSON.stringify(r[k]) + ';';
+  return s;
+}
 function tripSignature(tripId) {
   const t = store.get(tripId);
   if (!t) return '';
   const recs = store.exportRecords();
-  let claims = 0, maxUp = t.updatedAt || 0;
+  let claims = 0, maxUp = 0;
+  const content = [contentSig(t)];
   for (const r of recs) {
     if (r.tripId !== tripId) continue;
     if (r.type === 'memberClaim') claims++;
+    // 景點與任務看內容（扣掉補圖欄位）；其他記錄（照片、讚、留言…）照舊看 updatedAt
+    if (r.type === 'spot' || r.type === 'quest') { content.push(r.id + ':' + contentSig(r)); continue; }
     if (r.updatedAt > maxUp) maxUp = r.updatedAt;
   }
   const spots = store.spotsOf(tripId);
   const quests = store.questsOfTrip(tripId);
   return [store.getHereSpot(tripId) || '', claims, spots.length, quests.length,
-    store.submissionsOfTrip(tripId).length, store.membersOf(t.groupId).length, maxUp].join('|');
+    store.submissionsOfTrip(tripId).length, store.membersOf(t.groupId).length, maxUp, content.join('\n')].join('|');
 }
 // 「還在行程頁本身嗎？」—— 白名單，不是黑名單。
 //
