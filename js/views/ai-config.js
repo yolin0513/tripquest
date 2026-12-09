@@ -90,6 +90,9 @@ export async function clearKeysSafely(tripId, what) {
     `${r.message}\n\n可以等連上網路再按一次。\n\n也可以現在只刪這支手機的金鑰：伺服器上那一份會繼續讓旅伴用到這趟行程結束後幾天（最多 60 天）自動刪除，期間沒有人能關掉它；要馬上停，得到 Google Cloud 後台把金鑰停用。`,
     { danger: true, okLabel: '只刪這支手機的' });
   if (!force) return false;
+  // 管理碼要跟著不見了：旗標也關掉，旅伴就不再送（伺服器那份留著等到期，但沒人會再用到它）；
+  // 不關的話，卡上會變成「是在另一台手機開的」，跟事實不符
+  try { const tr = store.get(tripId); if (tr && tr.mapsShared) await store.patch(tripId, { mapsShared: false }); } catch { /* noop */ }
   if (what === 'all') await clearTripKey(tripId);
   else await setTripKey(tripId, { mapsKey: '' }).then(() => import('../aikeys.js')).then((a) => a.setTripSecretFields(tripId, { mapsOwner: '' }));
   return true;
@@ -177,8 +180,9 @@ export function mapsConfigCard(tripId) {
     const shared = t.mapsShared === true;
     kids.push(h('p', { class: 'sm muted' },
       creator
-        ? '開了會多兩個功能：行程頁的「🚆 大眾運輸」查實際班次，找附近的停車場可以用 Google 再查一次。'
-          + (canShare ? '為這趟開啟後，全行程的人在「找附近」「緊急求助」都會先用 Google 的結果。' : '')
+        ? (canShare
+          ? '開了之後，全行程的人在「找附近」「緊急求助」都先用 Google 的結果，你也能查大眾運輸班次。'
+          : '開了會多兩個功能：行程頁的「🚆 大眾運輸」查實際班次，找附近的停車場可以用 Google 再查一次。')
         : '這趟由建立者提供。'));
     if (!creator) {
       // 旅伴零設定（Yolin 2026-12-09 14:41）：不顯示金鑰、上限、開關，只講現在是什麼狀態
@@ -268,11 +272,13 @@ export function mapsConfigCard(tripId) {
 // 只寫 place ID 進景點記錄（spot.placeId，merge.js 的 gplace 組）；名稱、地址、評論數只在這個對話框裡。
 async function resolvePlaces(tripId, mp) {
   const { pickDefault, fallbackNotice } = await import('../mapsproxy.js');
-  const todo = store.spotsOf(tripId).filter((s) => !s.placeId && s.name).slice(0, 20);   // Worker 一次最多 20 個
+  // Worker 一次最多 20 個，而且會濾掉 trim 後是空的名稱——送出前先濾，回來的結果才跟 todo 一一對齊
+  const todo = store.spotsOf(tripId).filter((s) => !s.placeId && typeof s.name === 'string' && s.name.trim()).slice(0, 20);
   if (!todo.length) { toast('每個景點都已經配好了'); return; }
   toast(`向 Google 查 ${todo.length} 個景點…`);
-  const r = await mp.resolve(tripId, todo.map((s) => (s.lat != null && s.lng != null ? { q: s.name, lat: s.lat, lng: s.lng } : { q: s.name })));
+  const r = await mp.resolve(tripId, todo.map((s) => (s.lat != null && s.lng != null ? { q: s.name.trim(), lat: s.lat, lng: s.lng } : { q: s.name.trim() })));
   if (!r.ok) { toast(fallbackNotice(r.reason) || 'Google 查詢暫時不能用'); return; }
+  if (r.results.length !== todo.length) { toast('Google 回來的筆數對不上，先不配（請再試一次）'); return; }
   const sels = [];
   const rows = todo.map((s, i) => {
     const res = r.results[i] || { candidates: [] };
@@ -353,7 +359,7 @@ async function pasteKey(tripId, provider, refresh) {
           + 'Google 的預算警示只會通知、不會停止計費。'
         : 'sk-ant- 開頭那一長串。'),
     ),
-    actions: [{ label: '取消', value: null }, { label: '測試並儲存', value: 'save', primary: true }],
+    actions: [{ label: '取消', value: null }, { label: isMaps && (await mapsClient()).available(tripId) && !(store.get(tripId) || {}).mapsShared ? '測試、儲存並開啟共用' : '測試並儲存', value: 'save', primary: true }],
   });
   if (res !== 'save') return;
   const val = field.value.trim();
@@ -367,12 +373,18 @@ async function pasteKey(tripId, provider, refresh) {
   await setTripKey(tripId, isMaps ? { mapsKey: val } : { key: val });
   toast(t.message);
   // 換了 Google 金鑰、而這趟正在全行程共用：伺服器上那一份也要換，不然旅伴還在用舊的（同一個管理碼重新 PUT＝覆蓋）
+  // 還沒共用、而這趟有雲端同步：貼上＝為這趟開啟全行程共用，一個動作（Yolin 2026-12-09 14:41 的 2a）
   if (isMaps) {
     const sec = await getTripKey(tripId);
     const tr = store.get(tripId);
+    const mp = await mapsClient();
     if (sec && sec.mapsOwner && tr && tr.mapsShared) {
-      const r = await (await mapsClient()).enable(tripId, { key: val });
+      const r = await mp.enable(tripId, { key: val });
       toast(r.ok ? '全行程共用也換成新金鑰了' : `新金鑰存在這支手機了，但伺服器上那一份沒換成：${r.message}`);
+    } else if (tr && !tr.mapsShared && mp.available(tripId)) {
+      const r = await mp.enable(tripId, { key: val });
+      if (r.ok && r.capDay) await (await import('../aikeys.js')).setTripSecretFields(tripId, { mapsCapDay: r.capDay });
+      toast(r.ok ? '已開啟：全行程共用 Google 地圖' : `金鑰存在這支手機了，但全行程共用沒開成：${r.message}`);
     }
   }
   refresh();

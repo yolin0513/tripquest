@@ -598,7 +598,7 @@ export const EMO_REGISTRY = [
   { file: 'js/views/nearby.js', needle: '`${meta.emoji} ${it.name || defName(it.kind)}`', kind: 'other', why: '附近的類別' },
   { file: 'js/views/recap.js', needle: "h('span', { class: 'recap-badge' }, `${b.emoji} ${b.name}`)", kind: 'other', why: '徽章' },
   { file: 'js/views/recap.js', needle: 'const chips = r.tripBadges.map((b) => `${b.emoji} ${b.name}`);', kind: 'other', why: '徽章' },
-  { file: 'js/views/sos.js', needle: "h('div', { class: 'sos-near-head' }, `${meta.emoji} ${meta.label}`)", kind: 'other', n: 2, why: '求救頁附近的類別（兩行一模一樣）' },
+  { file: 'js/views/sos.js', needle: "h('div', { class: 'sos-near-head' }, `${meta.emoji} ${meta.label}`)", kind: 'other', n: 3, why: '求救頁附近的類別（三行一模一樣：OSM 兩處＋2026-12-09 地圖代理的 Google 那一處；都是 KIND 表的固定類別圖示）' },
   { file: 'js/views/trip.js', needle: "shown ? shown.emoji + ' ' + shown.label : ''", kind: 'other', why: '主題表的符號（任務頁主題小標，類別由 trustedTheme 決定）' },
   { file: 'js/views/trip.js', needle: 'store.spotsOf(tripId).map((s) => [s.id, s.name, s.emoji, s.day', kind: 'sig', why: '行程分頁判斷要不要重畫的簽名' },
 ];

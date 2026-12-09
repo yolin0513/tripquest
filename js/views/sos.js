@@ -207,19 +207,29 @@ async function drawNearby(box, pos, tripId, spotArg) {
   let mp = null, fallbackNotice = () => null;
   try { const m = await import('../mapsproxy.js'); mp = await m.live(); fallbackNotice = m.fallbackNotice; } catch { mp = null; }
   if (!(mp && tripId && mp.shared(tripId))) return drawNearbyOsm(box, pos, spot, osmP, null, tripId);
-  const rs = await Promise.all(SOS_KINDS.map((k) =>
+  // 緊急畫面不等 Google：OSM 先到（常見：有快取）就先畫，Google 回來有結果再換上
+  const osmSafe = osmP.catch(() => ({ results: [], stale: true, failed: true }));
+  let early = null;                                     // OSM 先畫的那一次（Promise；畫完 box._nb 就是它的節點）
+  const gP = Promise.all(SOS_KINDS.map((k) =>
     mp.nearby(tripId, k, pos.lat, pos.lng, { radius: k === 'hospital' ? 5000 : 3000, max: 4, timeoutMs: 6000 })
       .catch(() => ({ ok: false, reason: 'error' }))));
+  let gDone = false;
+  osmSafe.then((o) => { if (!gDone && o.results.length) early = drawNearbyOsm(box, pos, spot, Promise.resolve(o), null, tripId); });
+  const rs = await gP;
+  gDone = true;
+  if (early) await early;
+  const cur = () => (early ? box._nb : spot);           // 現在畫面上那一塊
   const g = {};
   SOS_KINDS.forEach((k, i) => { if (rs[i].ok && rs[i].results.length) g[k] = rs[i].results; });
   if (!Object.keys(g).length) {
     const bad = rs.find((r) => !r.ok);
-    return drawNearbyOsm(box, pos, spot, osmP, bad ? fallbackNotice(bad.reason) : null, tripId);
+    const notice = bad ? fallbackNotice(bad.reason) : null;
+    if (early && !notice) return;                       // 已經畫好 OSM、也沒什麼要說的
+    return drawNearbyOsm(box, pos, cur(), osmSafe, notice, tripId);
   }
-  // 有任何一類拿到 Google 的：那幾類用 Google，其餘類等 OSM
+  // 有任何一類拿到 Google 的：那幾類用 Google，其餘類用 OSM
   const missing = SOS_KINDS.filter((k) => !g[k]);
-  const osm = missing.length ? await osmP : null;
-  if (!missing.length) osmP.catch(() => {});
+  const osm = missing.length ? await osmSafe : null;
   const wrap = h('div', { class: 'sos-proxy' });
   for (const k of SOS_KINDS) {
     const meta = KIND[k];
@@ -238,7 +248,7 @@ async function drawNearby(box, pos, tripId, spotArg) {
     class: 'btn btn-ghost btn-block sos-proxy-osm',
     onclick: () => { const ph = h('p', { class: 'muted' }, '…'); wrap.replaceWith(ph); drawNearbyOsm(box, pos, ph, nearbyFacilities(pos.lat, pos.lng), null, tripId); },
   }, '↩︎ 改看地圖資料（可離線）'));
-  spot.replaceWith(wrap);
+  cur().replaceWith(wrap);
   box._nb = wrap;
 }
 
