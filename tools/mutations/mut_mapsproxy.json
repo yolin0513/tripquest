@@ -1,0 +1,582 @@
+[
+  {
+    "name": "地圖：handleMaps 會建立不存在的群組",
+    "why": "（事前寫：2026-12-09）預期紅 M02 兩條：不存在的群組 PUT／q 不再回 404、群組被建立。後面的 M01 不受影響（M01 在 M02 之前跑）。",
+    "expect": ["M02 不存在的群組：PUT 與 q 回 404", "M02 不存在的群組沒有被建立"],
+    "file": "workers/worker.mjs",
+    "find": "const { error } = await authGroup(env, groupId, secret);          // 不建群組（createIfMissing 預設 false）",
+    "replace": "const { error } = await authGroup(env, groupId, secret, { createIfMissing: true });",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：祕鑰不符也放行",
+    "why": "（事前寫：2026-12-09）預期紅 M01 前兩條（403、計數與上游都沒變）。推論另外 M02、M03 也可能跟著紅（沒驗證的請求走進後面）。",
+    "expect": ["M01 祕鑰不符：PUT／q／status／DELETE 都回 403", "M01 祕鑰不符：rl 計數、maps_keys、上游請求都沒變"],
+    "file": "workers/worker.mjs",
+    "find": "if (error) { error.headers.set('cache-control', 'no-store'); return error; }",
+    "replace": "if (false) { error.headers.set('cache-control', 'no-store'); return error; }",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：驗證之前就寫一筆計數",
+    "why": "（事前寫：2026-12-09）預期紅 M01「rl 計數…都沒變」、M01「只收 Bearer…不寫計數」、M02「沒有寫 newgroup 或任何計數」、M03「行程不對：不寫計數…」。",
+    "expect": ["M01 祕鑰不符：rl 計數、maps_keys、上游請求都沒變", "M01 只收 Bearer", "M02 沒有寫 newgroup 或任何計數", "M03 行程不對：不寫計數"],
+    "file": "workers/worker.mjs",
+    "find": "  // 只收 Bearer：祕鑰不走 ?s= 進網址記錄",
+    "replace": "  await mapsBump(env, 'mapsmin', groupId, 1, 999999);\n  // 只收 Bearer：祕鑰不走 ?s= 進網址記錄",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：祕鑰也收 ?s=",
+    "why": "（事前寫：2026-12-09）預期只紅 M01「只收 Bearer：祕鑰放 ?s= 一律 400、不寫計數」（帶對的祕鑰走 ?s= 會 PUT 成功並寫計數）。推論：之後 TRIP 已有列、M19／M23 的「沒存列」會跟著紅。",
+    "expect": ["M01 只收 Bearer"],
+    "file": "workers/worker.mjs",
+    "find": "  const secret = bearer(request);\n  if (!secret) return mapsJson({ error: 'missing secret' }, 400);",
+    "replace": "  const secret = bearer(request) || url.searchParams.get('s');\n  if (!secret) return mapsJson({ error: 'missing secret' }, 400);",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：已刪除的行程也算存在",
+    "why": "（事前寫：2026-12-09）預期紅 M03 兩條（已刪除的行程不回 404，會打上游、存列）。",
+    "expect": ["M03 不存在／已刪除／別群組的行程", "M03 行程不對"],
+    "file": "workers/worker.mjs",
+    "find": "try { const r = JSON.parse(row.json); return !!r && !r.deleted; } catch { return false; }",
+    "replace": "try { const r = JSON.parse(row.json); return !!r; } catch { return false; }",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：行程查詢不限群組",
+    "why": "（事前寫：2026-12-09）預期紅 M03 兩條（別群組的行程被當成存在）。",
+    "expect": ["M03 不存在／已刪除／別群組的行程", "M03 行程不對"],
+    "file": "workers/worker.mjs",
+    "find": "const row = await env.DB.prepare(\"SELECT json FROM records WHERE group_id = ? AND id = ? AND type = 'trip'\")\n    .bind(groupId, tripId).first();",
+    "replace": "const row = await env.DB.prepare(\"SELECT json FROM records WHERE id = ? AND type = 'trip' AND ? IS NOT NULL\")\n    .bind(tripId, groupId).first();",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：計數出錯就放行（照抄 limited 的 fail-open）",
+    "why": "（事前寫：2026-12-09）預期紅 M11 前三條（q 不回 503、PUT 不擋、有打上游）。",
+    "expect": ["M11 計數出錯：q 回 503", "M11 計數出錯：PUT 也擋下", "M11 計數出錯：沒有打上游"],
+    "file": "workers/worker.mjs",
+    "find": "    return mapsJson({ error: 'counter failed', reason: 'counter',",
+    "replace": "    return null; ({ error: 'counter failed', reason: 'counter',",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：這趟每分鐘那層上限放大",
+    "why": "（事前寫：2026-12-09）預期紅 M10「每分鐘第 21 次」與 M10「三層的 429 文字各不相同」（拿不到 minute 的訊息）。",
+    "expect": ["M10 這趟每分鐘第 21 次", "M10 三層的 429 文字各不相同"],
+    "file": "workers/worker.mjs",
+    "find": "const l1 = await mapsBump(env, 'mapsmin', tk, 1, LIMITS.mapsmin.limit);",
+    "replace": "const l1 = await mapsBump(env, 'mapsmin', tk, 1, 99999);",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：每支裝置每天那層上限放大",
+    "why": "（事前寫：2026-12-09）預期紅 M10「同一支裝置…429 reason device」與「三層的 429 文字各不相同」。",
+    "expect": ["M10 同一支裝置當天", "M10 三層的 429 文字各不相同"],
+    "file": "workers/worker.mjs",
+    "find": "const l2 = await mapsBump(env, 'mapsdev', tk + '|' + dev, ca.units, LIMITS.mapsdev.limit);",
+    "replace": "const l2 = await mapsBump(env, 'mapsdev', tk + '|' + dev, ca.units, 99999);",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：裝置每天那層按次不按上游請求數",
+    "why": "（事前寫：2026-12-09）預期紅 M10「同一支裝置…」與「三層的 429 文字各不相同」：resolve 20 個名稱只算 1，第三次不會到 50。",
+    "expect": ["M10 同一支裝置當天", "M10 三層的 429 文字各不相同"],
+    "file": "workers/worker.mjs",
+    "find": "tk + '|' + dev, ca.units, LIMITS.mapsdev.limit);",
+    "replace": "tk + '|' + dev, 1, LIMITS.mapsdev.limit);",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：這趟每天那層不看 cap_day",
+    "why": "（事前寫：2026-12-09）預期紅 M10「這趟每天第 11 次」與「三層的 429 文字各不相同」。",
+    "expect": ["M10 這趟每天第 11 次", "M10 三層的 429 文字各不相同"],
+    "file": "workers/worker.mjs",
+    "find": "const l3 = await mapsBump(env, 'mapsday', tk, ca.units, Number(cur.cap_day));",
+    "replace": "const l3 = await mapsBump(env, 'mapsday', tk, ca.units, 99999);",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：PUT 限流放大",
+    "why": "（事前寫：2026-12-09）預期只紅 M10「PUT 每群組每分鐘第 4 次」。",
+    "expect": ["M10 PUT 每群組每分鐘第 4 次"],
+    "file": "workers/worker.mjs",
+    "find": "const lim = await mapsBump(env, 'mapsput', groupId, 1, LIMITS.mapsput.limit);",
+    "replace": "const lim = await mapsBump(env, 'mapsput', groupId, 1, 99999);",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：裝置那層的 429 文字跟每分鐘那層一樣",
+    "why": "（事前寫：2026-12-09）預期只紅 M10「三層的 429 文字各不相同」。",
+    "expect": ["M10 三層的 429 文字各不相同"],
+    "file": "workers/worker.mjs",
+    "find": "  mapsdev: () => '這支手機今天查地圖的次數用完了（每天 50 次，台灣時間早上 8 點歸零）。',",
+    "replace": "  mapsdev: () => '這趟行程查地圖太頻繁（每分鐘最多 20 次），等一分鐘再試。',",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：PUT 測金鑰不算進每日次數",
+    "why": "（事前寫：2026-12-09）預期只紅 M01 前置「驗證通過的 PUT 確實寫了 mapsput 與 mapsday 計數」。",
+    "expect": ["M01 前置"],
+    "file": "workers/worker.mjs",
+    "find": "const lim2 = await mapsBump(env, 'mapsday', tk, 1, capDay);",
+    "replace": "const lim2 = null;",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：加密不帶 AAD",
+    "why": "（事前寫：2026-12-09）預期只紅 M05「同一份密文搬到別的行程：解不開」。兩處（加密與解密）一起拿掉，否則只拿一邊會整個解不開、紅在別處。",
+    "expect": ["M05 同一份密文搬到別的行程"],
+    "file": "workers/worker.mjs",
+    "edits": [
+      { "find": "{ name: 'AES-GCM', iv, additionalData: aadOf(g, t) }", "replace": "{ name: 'AES-GCM', iv }" },
+      { "find": "{ name: 'AES-GCM', iv: buf.slice(0, 12), additionalData: aadOf(row.group_id, row.trip_id) }", "replace": "{ name: 'AES-GCM', iv: buf.slice(0, 12) }" }
+    ],
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：IV 固定",
+    "why": "（事前寫：2026-12-09）預期只紅 M04「每次加密用新的 IV」。",
+    "expect": ["M04 每次加密用新的 IV"],
+    "file": "workers/worker.mjs",
+    "find": "const iv = crypto.getRandomValues(new Uint8Array(12));        // 每次新的 IV",
+    "replace": "const iv = new Uint8Array(12);",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：D1 存明文金鑰",
+    "why": "（事前寫：2026-12-09）預期紅 M04「D1 裡存的是密文」。推論：之後解密都失敗，大半 q 會 503、跟著紅很多條（非預期的紅照實列）。",
+    "expect": ["M04 D1 裡存的是密文"],
+    "file": "workers/worker.mjs",
+    "find": ").bind(groupId, tripId, sealed.enc, sealed.kek_v,",
+    "replace": ").bind(groupId, tripId, key, sealed.kek_v,",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：沒設 KEK 也先打上游",
+    "why": "（事前寫：2026-12-09）預期只紅 M19「沒存列、沒打上游」（sealKey 之後仍回 503 kek，第一條照樣綠）。",
+    "expect": ["M19 沒設 MAPS_KEK：沒存列、沒打上游"],
+    "file": "workers/worker.mjs",
+    "find": "    if (!(await kekFor(env, kekVersion(env)))) {",
+    "replace": "    if (false) {",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：PUT 不比管理碼",
+    "why": "（事前寫：2026-12-09）預期紅 M06「管理碼不符：PUT 回 409」與「原本那把沒被換掉」。推論：KEY2 換上去之後，後面上游拿到的金鑰不同，M05 對照那條也可能紅。",
+    "expect": ["M06 已有列、管理碼不符：PUT 回 409", "M06 管理碼不符：原本那把沒被換掉"],
+    "file": "workers/worker.mjs",
+    "find": "    if (cur && !timingSafeEqual(cur.owner_hash, ownerHash)) {",
+    "replace": "    if (false) {",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：PATCH 不比管理碼",
+    "why": "（事前寫：2026-12-09）預期只紅 M06「PATCH 管理碼不符：409」。",
+    "expect": ["M06 PATCH 管理碼不符"],
+    "file": "workers/worker.mjs",
+    "find": "    if (!timingSafeEqual(cur.owner_hash, await sha256hex('maps-owner:' + owner))) {\n      return mapsJson({ error: 'owner mismatch', reason: 'owner' }, 409);",
+    "replace": "    if (false) {\n      return mapsJson({ error: 'owner mismatch', reason: 'owner' }, 409);",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：管理碼存原文",
+    "why": "（事前寫：2026-12-09）預期紅 M04「管理碼只存雜湊」。推論：之後比對雜湊永遠不符，M06 PATCH 正確碼、M09 PATCH 系列與 M10 會跟著紅（非預期的紅照實列）。",
+    "expect": ["M04 管理碼只存雜湊"],
+    "file": "workers/worker.mjs",
+    "find": "maskOf(key), ownerHash, capDay, expiresAt, now).run();",
+    "replace": "maskOf(key), owner, capDay, expiresAt, now).run();",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：DELETE 走不到",
+    "why": "（事前寫：2026-12-09，Yolin 14:41 改成要管理碼之後重寫）預期紅 M07「持管理碼者能關閉」與「已經沒有列時再刪」（掉到後面 → 404 not found）。M07「不帶管理碼…409」也會紅（回 404 不是 409，推論）。",
+    "expect": ["M07 持管理碼者能關閉", "M07 已經沒有列時再刪", "M07 不帶管理碼或管理碼不符"],
+    "file": "workers/worker.mjs",
+    "find": "  if (path === '/maps/key' && m === 'DELETE') {",
+    "replace": "  if (path === '/maps/key' && m === 'DELETE' && false) {",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：DELETE 不比管理碼（回到投票的任何成員可刪）",
+    "why": "（事前寫：2026-12-09）預期只紅 M07「不帶管理碼或管理碼不符：409、列還在」。推論：列被旅伴刪掉，後面 M07「持管理碼者能關閉」也紅（removed false）。",
+    "expect": ["M07 不帶管理碼或管理碼不符"],
+    "file": "workers/worker.mjs",
+    "find": "    if (!timingSafeEqual(cur.owner_hash, await sha256hex('maps-owner:' + owner))) {\n      return mapsJson({ error: 'owner mismatch', reason: 'owner', message: '只有開啟的人（開行程者）能關閉。' }, 409);",
+    "replace": "    if (false) {\n      return mapsJson({ error: 'owner mismatch', reason: 'owner', message: '只有開啟的人（開行程者）能關閉。' }, 409);",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：resolve／status／search 不檢查管理碼",
+    "why": "（事前寫：2026-12-09）預期紅 M25「沒有（或錯的）管理碼…都 403」與「被擋的請求不打上游、不吃額度」。",
+    "expect": ["M25 沒有（或錯的）管理碼", "M25 被擋的請求不打上游"],
+    "file": "workers/worker.mjs",
+    "find": "    if (OWNER_OPS.has(op)) {",
+    "replace": "    if (false) {",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：search 漏列在要管理碼的操作",
+    "why": "（事前寫：2026-12-09）預期紅 M25 前兩條（search 不帶管理碼也放行、打了上游）。",
+    "expect": ["M25 沒有（或錯的）管理碼", "M25 被擋的請求不打上游"],
+    "file": "workers/worker.mjs",
+    "find": "const OWNER_OPS = new Set(['resolve', 'status', 'search']);",
+    "replace": "const OWNER_OPS = new Set(['resolve', 'status']);",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：nearby 也要管理碼",
+    "why": "（事前寫：2026-12-09）預期紅 M25「旅伴不帶管理碼照樣能用 nearby」。推論：M10 每分鐘／每天兩條用不帶管理碼的 nearby 造情境，也會紅。",
+    "expect": ["M25 旅伴不帶管理碼照樣能用 nearby"],
+    "file": "workers/worker.mjs",
+    "find": "const OWNER_OPS = new Set(['resolve', 'status', 'search']);",
+    "replace": "const OWNER_OPS = new Set(['resolve', 'status', 'search', 'nearby']);",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖轉接：search 不排序",
+    "why": "（事前寫：2026-12-09）預期只紅 M26「search 依評論數排序」（以及因第一筆不同而連帶的「回類型與評論數」，推論）。",
+    "expect": ["M26 search 依評論數排序"],
+    "file": "workers/maps-upstream.mjs",
+    "find": "  out.sort((a, b) => b.reviews - a.reviews);",
+    "replace": "",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖轉接：search 多要座標",
+    "why": "（事前寫：2026-12-09）預期只紅 M26「search 的 FieldMask：沒有座標」。",
+    "expect": ["M26 search 的 FieldMask"],
+    "file": "workers/maps-upstream.mjs",
+    "find": "const F_SEARCH = 'places.id,places.displayName,places.formattedAddress,places.types,places.userRatingCount';",
+    "replace": "const F_SEARCH = 'places.id,places.displayName,places.formattedAddress,places.types,places.userRatingCount,places.location';",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖轉接：search 一次 20 筆",
+    "why": "（事前寫：2026-12-09）預期只紅 M26「search 關鍵字夾到 80 字、最多 10 筆」。",
+    "expect": ["M26 search 關鍵字夾到 80 字"],
+    "file": "workers/maps-upstream.mjs",
+    "find": "  const body = { textQuery: q, pageSize: 10, languageCode: 'zh-TW' };",
+    "replace": "  const body = { textQuery: q, pageSize: 20, languageCode: 'zh-TW' };",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：search 關鍵字不夾長度",
+    "why": "（事前寫：2026-12-09）預期只紅 M26「search 關鍵字夾到 80 字、最多 10 筆」。",
+    "expect": ["M26 search 關鍵字夾到 80 字"],
+    "file": "workers/worker.mjs",
+    "find": "    const q = typeof a.q === 'string' ? a.q.trim().slice(0, 80) : '';",
+    "replace": "    const q = typeof a.q === 'string' ? a.q.trim() : '';",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：op 白名單兩道一起拿掉",
+    "why": "（事前寫：2026-12-09）op 由 handleMaps 與 clampArgs 兩道擋（互為備援，單拿一道是等價突變、不會紅，§5.12），這裡兩道一起拿掉。預期紅 M08「白名單外的 op」（UPSTREAM 沒有那個操作 → 例外 → 500）。",
+    "expect": ["M08 白名單外的 op"],
+    "file": "workers/worker.mjs",
+    "edits": [
+      { "find": "    if (op !== 'resolve' && op !== 'status' && op !== 'nearby' && op !== 'search') return mapsJson({ error: 'bad op', reason: 'op' }, 400);", "replace": "" },
+      { "find": "  return { error: 'op' };\n}", "replace": "  return { args: {}, units: 1 };\n}" }
+    ],
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：nearby 類別不擋白名單",
+    "why": "（事前寫：2026-12-09）預期紅 M08「白名單外的類別」與 M08「參數不對：不打上游、不寫計數」（會寫計數；轉接層那道回 502 不是 400）。",
+    "expect": ["M08 白名單外的類別", "M08 參數不對"],
+    "file": "workers/worker.mjs",
+    "find": "    if (typeof a.cat !== 'string' || !Object.prototype.hasOwnProperty.call(NEARBY_TYPES, a.cat)) return { error: 'category' };",
+    "replace": "    if (typeof a.cat !== 'string') return { error: 'category' };",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：resolve 最多 30 個名稱",
+    "why": "（事前寫：2026-12-09）預期紅 M09「resolve 25 個名稱：只對上游發 20 個」與「resolve 回候選」（結果 25 筆）。推論：M10 不受影響（每次 20 個）。",
+    "expect": ["M09 resolve 25 個名稱", "M09 resolve 回候選"],
+    "file": "workers/worker.mjs",
+    "find": "maxNames: 20, maxIds: 20,",
+    "replace": "maxNames: 30, maxIds: 20,",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：status 最多 40 個 place ID",
+    "why": "（事前寫：2026-12-09）預期只紅 M09「status 最多 20 個 place ID」。",
+    "expect": ["M09 status 最多 20 個 place ID"],
+    "file": "workers/worker.mjs",
+    "find": "maxNames: 20, maxIds: 20,",
+    "replace": "maxNames: 20, maxIds: 40,",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：名稱夾到 800 字",
+    "why": "（事前寫：2026-12-09）預期只紅 M09「resolve 每個名稱夾到 80 字」。",
+    "expect": ["M09 resolve 每個名稱夾到 80 字"],
+    "file": "workers/worker.mjs",
+    "find": "const q = x && typeof x.q === 'string' ? x.q.trim().slice(0, 80) : '';",
+    "replace": "const q = x && typeof x.q === 'string' ? x.q.trim().slice(0, 800) : '';",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：半徑上限 50 公里",
+    "why": "（事前寫：2026-12-09）預期只紅 M09「nearby 半徑夾成 5000…」。",
+    "expect": ["M09 nearby 半徑夾成 5000"],
+    "file": "workers/worker.mjs",
+    "find": "minRadius: 100, maxRadius: 5000,",
+    "replace": "minRadius: 100, maxRadius: 50000,",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：capDay 下限 1",
+    "why": "（事前寫：2026-12-09）預期只紅 M09「PATCH capDay 5 夾成 10」。",
+    "expect": ["M09 PATCH capDay 5 夾成 10"],
+    "file": "workers/worker.mjs",
+    "find": "  capMin: 10, capMax: 1000, capDefault: 200,",
+    "replace": "  capMin: 1, capMax: 1000, capDefault: 200,",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：capDay 上限 10 萬",
+    "why": "（事前寫：2026-12-09）預期只紅 M09「PATCH capDay 99999 夾成 1000」。",
+    "expect": ["M09 PATCH capDay 99999 夾成 1000"],
+    "file": "workers/worker.mjs",
+    "find": "  capMin: 10, capMax: 1000, capDefault: 200,",
+    "replace": "  capMin: 10, capMax: 100000, capDefault: 200,",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：到期不夾 60 天",
+    "why": "（事前寫：2026-12-09）預期只紅 M09「endDate 很遠：夾成現在＋60 天」。",
+    "expect": ["M09 endDate 很遠"],
+    "file": "workers/worker.mjs",
+    "find": "const e = Math.min(t + 4 * DAY_MS, max);",
+    "replace": "const e = t + 4 * DAY_MS;",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：不合法日期給 60 天",
+    "why": "（事前寫：2026-12-09）預期只紅 M09「endDate 不合法：現在＋30 天」。",
+    "expect": ["M09 endDate 不合法"],
+    "file": "workers/worker.mjs",
+    "find": "  return now + 30 * DAY_MS;\n}",
+    "replace": "  return now + 60 * DAY_MS;\n}",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：行程結束很久也准開",
+    "why": "（事前寫：2026-12-09）預期只紅 M09「行程結束超過 3 天：400 reason ended」。",
+    "expect": ["M09 行程結束超過 3 天"],
+    "file": "workers/worker.mjs",
+    "find": "      return e > now ? e : null;",
+    "replace": "      return e;",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：/maps 回應不洗金鑰",
+    "why": "（事前寫：2026-12-09）預期只紅 M13「/maps/q 回應先洗掉金鑰樣式字串」。",
+    "expect": ["M13 /maps/q 回應先洗掉金鑰樣式字串"],
+    "file": "workers/worker.mjs",
+    "find": "  const res = new Response(scrubKeys(JSON.stringify(obj)), {",
+    "replace": "  const res = new Response(JSON.stringify(obj), {",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：最外層 500 不洗金鑰",
+    "why": "（事前寫：2026-12-09）預期只紅 M13「最外層 500 的訊息先洗掉金鑰」。",
+    "expect": ["M13 最外層 500"],
+    "file": "workers/worker.mjs",
+    "find": "      return json({ error: scrubKeys(String(e && e.message || e)) }, 500);",
+    "replace": "      return json({ error: String(e && e.message || e) }, 500);",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：status 回解開的金鑰當 mask",
+    "why": "（事前寫：2026-12-09）預期紅 M17「status 回遮罩字串」（洗過之後也對不上遮罩）。〔事後改，2026-12-09 第 2726 次：事前另寫了「status…不含金鑰」那條，實際沒紅——回應會先被洗掉金鑰樣式，那一條由洗白那道守、這條突變碰不到它；已從 expect 拿掉，這一行是事後寫的。〕",
+    "expect": ["M17 status 回遮罩字串"],
+    "file": "workers/worker.mjs",
+    "find": "    return mapsJson({ on: !expired, expired, mask: cur.mask,",
+    "replace": "    return mapsJson({ on: !expired, expired, mask: await openKey(env, cur),",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖轉接：金鑰放進網址",
+    "why": "（事前寫：2026-12-09）預期只紅 M14「金鑰不出現在上游網址」。推論：其餘照樣綠（假的上游用 endsWith／includes 認路，帶 ?key= 的 searchText 會認不得 → 也可能多紅 M04、M09；照實列）。",
+    "expect": ["M14 金鑰不出現在上游網址"],
+    "file": "workers/maps-upstream.mjs",
+    "find": "    res = await fetch(url, {",
+    "replace": "    res = await fetch(url + (url.includes('?') ? '&' : '?') + 'key=' + key, {",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖轉接：測金鑰的 FieldMask 多要一個 Pro 欄位",
+    "why": "（事前寫：2026-12-09）預期只紅 M04「PUT 先打一次免費的取 ID 查詢（FieldMask 只有 places.id）」。",
+    "expect": ["M04 PUT 先打一次免費的取 ID 查詢"],
+    "file": "workers/maps-upstream.mjs",
+    "find": "const F_TEST = 'places.id';",
+    "replace": "const F_TEST = 'places.id,places.displayName';",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖轉接：resolve 的 FieldMask 多要評分",
+    "why": "（事前寫：2026-12-09）預期只紅 M09「resolve 的 FieldMask 只要必要欄位」。",
+    "expect": ["M09 resolve 的 FieldMask 只要必要欄位"],
+    "file": "workers/maps-upstream.mjs",
+    "find": "const F_RESOLVE = 'places.id,places.displayName,places.formattedAddress,places.userRatingCount';",
+    "replace": "const F_RESOLVE = 'places.id,places.displayName,places.formattedAddress,places.userRatingCount,places.rating';",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖轉接：加油站對到錯的類型",
+    "why": "（事前寫：2026-12-09）預期只紅 M09「nearby 半徑夾成 5000、最多 5 筆、fuel→gas_station」。",
+    "expect": ["M09 nearby 半徑夾成 5000"],
+    "file": "workers/maps-upstream.mjs",
+    "find": "  fuel: 'gas_station',",
+    "replace": "  fuel: 'electric_vehicle_charging_station',",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖轉接：403 一律當成金鑰無效",
+    "why": "（事前寫：2026-12-09）預期紅 M15 三條 denied（列被刪）與 M23「金鑰測試被拒：PUT 回 400 reason denied」。推論：列被刪之後 M15 後面幾條也會紅（照實列）。",
+    "expect": ["M15 上游 API_KEY_HTTP_REFERRER_BLOCKED", "M15 上游 SERVICE_DISABLED", "M15 上游 BILLING_DISABLED", "M23 金鑰測試被拒：PUT 回 400 reason denied"],
+    "file": "workers/maps-upstream.mjs",
+    "find": "    return { reason: 'denied', detail: reasons[0] || String(res.status) };",
+    "replace": "    return { reason: 'invalid', detail: reasons[0] || String(res.status) };",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖轉接：金鑰無效看狀態碼不看 reason",
+    "why": "（事前寫：2026-12-09）預期紅 M15「API_KEY_INVALID（HTTP 400）：410 invalid、列被刪」與三條 denied（403 被當成無效）。推論：M23 也紅、刪掉之後那條也紅。",
+    "expect": ["M15 上游 API_KEY_INVALID", "M15 上游 API_KEY_HTTP_REFERRER_BLOCKED", "M15 上游 SERVICE_DISABLED", "M15 上游 BILLING_DISABLED"],
+    "file": "workers/maps-upstream.mjs",
+    "find": "  if (reasons.includes('API_KEY_INVALID')) return { reason: 'invalid', detail: 'API_KEY_INVALID' };",
+    "replace": "  if (res.status === 403) return { reason: 'invalid', detail: 'API_KEY_INVALID' };",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：denied 也刪金鑰",
+    "why": "（事前寫：2026-12-09）預期紅 M15 三條 denied（Worker 那層把 denied 也當刪除）。推論：列被刪之後 M15 後面幾條也紅。",
+    "expect": ["M15 上游 API_KEY_HTTP_REFERRER_BLOCKED", "M15 上游 SERVICE_DISABLED", "M15 上游 BILLING_DISABLED"],
+    "file": "workers/worker.mjs",
+    "find": "      if (r.reason === 'invalid') {",
+    "replace": "      if (r.reason === 'invalid' || r.reason === 'denied') {",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：上游 429 回成 502",
+    "why": "（事前寫：2026-12-09）預期只紅 M15「上游 429：回 google-quota、列還在」。",
+    "expect": ["M15 上游 429"],
+    "file": "workers/worker.mjs",
+    "find": "const st = r.reason === 'quota' ? 429 : r.reason === 'timeout' ? 504 : 502;",
+    "replace": "const st = r.reason === 'timeout' ? 504 : 502;",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：q 不擋過期列",
+    "why": "（事前寫：2026-12-09）預期只紅 M12「過期的列：q 回 410 reason expired」。",
+    "expect": ["M12 過期的列：q 回 410"],
+    "file": "workers/worker.mjs",
+    "find": "    if (Number(cur.expires_at) <= now) return mapsJson({ error: 'expired', reason: 'expired' }, 410);",
+    "replace": "",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：status 不看到期",
+    "why": "（事前寫：2026-12-09）預期只紅 M12「過期的列：status 回 on false、expired true」。",
+    "expect": ["M12 過期的列：status 回 on false"],
+    "file": "workers/worker.mjs",
+    "find": "    const expired = Number(cur.expires_at) <= now;",
+    "replace": "    const expired = false;",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：cron 沒接 sweepMapsKeys",
+    "why": "（事前寫：2026-12-09）預期只紅 M12「cron（sweepMapsKeys）刪掉過期列」。",
+    "expect": ["M12 cron（sweepMapsKeys）刪掉過期列"],
+    "file": "workers/worker.mjs",
+    "find": "    ctx.waitUntil(sweepMapsKeys(env).catch(() => console.error('sweepMapsKeys failed')));",
+    "replace": "",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：cron 連沒過期的也刪",
+    "why": "（事前寫：2026-12-09）預期只紅 M12「cron 不刪沒過期的列」。",
+    "expect": ["M12 cron 不刪沒過期的列"],
+    "file": "workers/worker.mjs",
+    "find": "'DELETE FROM maps_keys WHERE expires_at <= ?'",
+    "replace": "'DELETE FROM maps_keys WHERE expires_at <= ? + 864000000'",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：sweepRateLimits 清不到地圖計數",
+    "why": "（事前寫：2026-12-09）預期只紅 M21「sweepRateLimits 清得到地圖的計數種類」。",
+    "expect": ["M21 sweepRateLimits 清得到地圖的計數種類"],
+    "file": "workers/worker.mjs",
+    "find": "  for (const [kind, cfg] of Object.entries(LIMITS)) {",
+    "replace": "  for (const [kind, cfg] of Object.entries(LIMITS).filter(([k]) => !k.startsWith('maps'))) {",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：usedToday 不比視窗編號",
+    "why": "（事前寫：2026-12-09）預期只紅 M17「隔天（UTC）usedToday 歸零」。",
+    "expect": ["M17 隔天"],
+    "file": "workers/worker.mjs",
+    "find": "    return row && Number(row.win) === win ? Number(row.n) || 0 : 0;",
+    "replace": "    return row ? Number(row.n) || 0 : 0;",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：CORS 沒列 PATCH",
+    "why": "（事前寫：2026-12-09）預期只紅 M16「CORS 預檢允許 PATCH」。",
+    "expect": ["M16 CORS 預檢允許 PATCH"],
+    "file": "workers/worker.mjs",
+    "find": "'GET,POST,PUT,PATCH,DELETE,HEAD,OPTIONS'",
+    "replace": "'GET,POST,PUT,DELETE,HEAD,OPTIONS'",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：回應沒有 no-store",
+    "why": "（事前寫：2026-12-09）預期只紅 M18「/maps 回應帶 cache-control: no-store」。",
+    "expect": ["M18 /maps 回應帶 cache-control: no-store"],
+    "file": "workers/worker.mjs",
+    "find": "status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...extra },",
+    "replace": "status, headers: { 'content-type': 'application/json', ...extra },",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：每群組列數上限放寬",
+    "why": "（事前寫：2026-12-09）預期只紅 M20「第 21 列：400 reason rows」。",
+    "expect": ["M20 第 21 列"],
+    "file": "workers/worker.mjs",
+    "find": "if (Number(c && c.n) >= MAPS.maxRows)",
+    "replace": "if (Number(c && c.n) >= MAPS.maxRows + 5)",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：記錄查詢內容",
+    "why": "（事前寫：2026-12-09）預期只紅 M24「Worker 不 console.log 查詢內容…」。",
+    "expect": ["M24 Worker 不 console.log"],
+    "file": "workers/worker.mjs",
+    "find": "    const r = await UPSTREAM[op](key, ca.args);",
+    "replace": "    console.log('maps q', JSON.stringify(ca.args));\n    const r = await UPSTREAM[op](key, ca.args);",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：參數夾限之前就計數",
+    "why": "（事前寫：2026-12-09）預期紅 M08「參數不對：不打上游、不寫計數」。推論：每分鐘那層變成每次加 2，M10「每分鐘第 21 次」的 21 次之前就 429 → 那條可能也紅（照實列）。",
+    "expect": ["M08 參數不對"],
+    "file": "workers/worker.mjs",
+    "find": "    const ca = clampArgs(op, body.args);",
+    "replace": "    await mapsBump(env, 'mapsmin', tk, 1, 99999);\n    const ca = clampArgs(op, body.args);",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "地圖：金鑰測試沒過也存",
+    "why": "（事前寫：2026-12-09）預期紅 M23 兩條（回 200 不是 400、列被存）。",
+    "expect": ["M23 金鑰測試被拒：PUT 回 400", "M23 金鑰測試被拒：沒存列"],
+    "file": "workers/worker.mjs",
+    "find": "    if (!t.ok) return mapsJson({ error: 'key rejected', reason: t.reason, detail: t.detail || '' }, 400);",
+    "replace": "",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  }
+]

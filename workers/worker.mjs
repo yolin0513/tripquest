@@ -20,10 +20,23 @@
 // 合併規則：submission / reaction / comment / memberClaim 只新增（already-exists 就跳過）；
 // 其餘中繼資料用「後寫入者勝（updatedAt，deviceId 決勝）＋ 墓碑」。
 
-// 這個 Worker 只做同步（/health /push /pull /blob）。
-// AI 不經 Worker —— 每個行程由建立者在 App 內輸入自己的金鑰，瀏覽器直連供應商。
+// 這個 Worker 主要做同步（/health /push /pull /blob）。
+// AI（Anthropic）不經 Worker —— 每個行程由建立者在 App 內輸入自己的金鑰，瀏覽器直連供應商。
+//
+// **例外：Google 地圖代理（/maps/*，規格 docs/SPEC_Google地圖代理.md）。** 開行程者在「地圖加值」卡上
+// 為這趟親手「開啟」時（全行程共用，一個動作），App 把他的 Google 金鑰交給這裡，用 MAPS_KEK（wrangler secret）以
+// AES-GCM 加密存進 D1 的 maps_keys 表（不放 records，/pull 結構上讀不到）；旅伴只能經固定的幾個操作
+// 查 Google，拿不到金鑰本身。控制權只在開行程者（持管理碼者；Yolin 2026-12-09 14:41）。端點：
+//   PUT    /maps/key?t=<tripId>   {key, owner, capDay, endDate}   存（已有列要管理碼對得上，否則 409）
+//   PATCH  /maps/key?t=           {owner, capDay?, endDate?}       只改上限／到期（要管理碼）
+//   DELETE /maps/key?t=           {owner}                          關閉（要管理碼）
+//   GET    /maps/status?t=                                         { on, mask, usedToday, capDay, expiresAt }
+//   POST   /maps/q?t=             {op, args, deviceId, owner?}     固定操作的代理：nearby 任何成員；
+//                                                                 resolve／status／search 要管理碼
+// 都只收 Bearer 祕鑰、先驗群組、**不建立群組**、驗證通過後才寫計數；計數出錯一律擋下。
 
 import { mergeRecord, sanitizeF, APPEND_ONLY, TRACKED } from '../js/merge.js';
+import { UPSTREAM, NEARBY_TYPES } from './maps-upstream.mjs';
 // 需要讀 json 才能逐欄合併的型別——從 merge.js 生成，不要手抄一份（會漂移；
 // 而且所有本機測試都跑 LAN server，只有正式 Worker 會用到這份清單，漂了測不出來）
 const TRACKED_SQL = Object.keys(TRACKED).map((t) => `'${t}'`).join(',');
@@ -51,6 +64,12 @@ const LIMITS = {
   push:  { limit: 30,  period: 60 },   // 正常是 20 秒一次
   resolve: { limit: 5, period: 10 },   // 每次會對 Google 發最多 5 個請求
   newgroup: { limit: 3, period: 60 },  // 一家人一年建幾趟旅程
+  // 地圖代理（規格 §4.3）。這幾種**不走 limited()**（那個是計數壞掉就放行），走下面的 mapsBump()：
+  // 計數出錯就擋下。列在這裡是為了讓 sweepRateLimits 照各自的 period 清得到。
+  mapsput: { limit: 3, period: 60 },       // PUT /maps/key：每群組每分鐘 3 次（每次會打一次 Google 測金鑰）
+  mapsmin: { limit: 20, period: 60 },      // 這趟每分鐘 20 次查詢
+  mapsdev: { limit: 50, period: 86400 },   // 每支裝置每天 50 次上游請求（deviceId 可偽造，真的上限是下面那層）
+  mapsday: { limit: 200, period: 86400 },  // 這趟每天：上限是那一列的 cap_day（10～1000，預設 200），這裡的 200 只是預設值
 };
 
 async function limited(env, kind, who) {
@@ -136,6 +155,7 @@ export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(sweepPositions(env).catch((e) => console.error('sweepPositions', e)));
     ctx.waitUntil(sweepRateLimits(env));
+    ctx.waitUntil(sweepMapsKeys(env).catch(() => console.error('sweepMapsKeys failed')));
   },
 
   async fetch(request, env) {
@@ -197,6 +217,10 @@ export default {
       //
       // 修法：先讀一次群組列（POST/PUT 本來就要讀），祕鑰對得上才用祕鑰當 key
       // （維持「每個家庭各自一份額度」的原意），對不上就退回 IP。
+      // 地圖代理要在下面「POST/PUT 先讀群組、不存在就記 newgroup」那段**之前**分流：
+      // /maps/* 一律不建群組，未驗證的請求也不准碰任何計數（規格 §4.2，投票三票都點名）。
+      if (path === '/maps' || path.startsWith('/maps/')) return await handleMaps(request, env, url, path, groupId);
+
       const ip = request.headers.get('cf-connecting-ip') || 'anon';
       const writes = request.method === 'POST' || request.method === 'PUT';
       let row = null;
@@ -228,7 +252,8 @@ export default {
       if (albumMatch) return handleAlbum(request, env, groupId, secret, albumMatch[1]);
       return json({ error: 'not found' }, 404);
     } catch (e) {
-      return json({ error: String(e && e.message || e) }, 500);
+      // 例外訊息可能帶著金鑰（例如上游錯誤原文被包進 Error）——先洗再回（規格 §4.2）
+      return json({ error: scrubKeys(String(e && e.message || e)) }, 500);
     }
   },
 };
@@ -627,10 +652,360 @@ async function handleAlbum(request, env, groupId, secret, albumId) {
   return json({ ok: true, albumId, photos: hashes.length });
 }
 
+// ---------- 地圖代理（規格 docs/SPEC_Google地圖代理.md）----------
+//
+// 誠實的限度（規格 §4.1）：groups.secret 本來就明文在 D1，MAPS_KEK 跟 D1 又在同一個 Cloudflare 帳號。
+// 加密只擋「D1 匯出檔外流」；真正的防線是 Google 後台的 API 限制＋每日配額。
+// 這一段不 console.log 查詢內容、位置、Google 回應（規格 §4.2）。
+const MAPS = {
+  capMin: 10, capMax: 1000, capDefault: 200,
+  maxRows: 20,                     // 每個群組最多 20 列（防亂灌）
+  maxNames: 20, maxIds: 20, maxNearby: 5, minRadius: 100, maxRadius: 5000, defRadius: 1500,
+  maxBody: 8192,
+};
+const DAY_MS = 86400000;
+
+// 金鑰樣式（Google 的 AIza…）。所有 /maps 回應、以及最外層 500 都先洗過。
+const G_KEY_RE = /AIza[0-9A-Za-z_-]{20,}/g;
+// （不 export：Worker 主模組的具名匯出會被 workerd 當成進入點解讀；測試一律從 fetch 進來）
+function scrubKeys(s) { return String(s == null ? '' : s).replace(G_KEY_RE, '（金鑰已隱藏）'); }
+
+function mapsJson(obj, status = 200, extra = {}) {
+  const res = new Response(scrubKeys(JSON.stringify(obj)), {
+    status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', ...extra },
+  });
+  return cors(res);
+}
+
+// 依層別的 429 文字（現有 limited() 寫死「同步太頻繁」，地圖不能沿用）。
+// 「每天」＝UTC 日，台灣早上 8 點歸零——介面要講出來，所以文字裡就寫。
+const MAPS_429 = {
+  mapsput: () => '設定地圖金鑰太頻繁（每分鐘最多 3 次），等一下再試。',
+  mapsmin: () => '這趟行程查地圖太頻繁（每分鐘最多 20 次），等一分鐘再試。',
+  mapsdev: () => '這支手機今天查地圖的次數用完了（每天 50 次，台灣時間早上 8 點歸零）。',
+  mapsday: (cap) => `這趟行程今天的地圖額度用完了（每天 ${cap} 次，台灣時間早上 8 點歸零）。`,
+};
+const MAPS_429_REASON = { mapsput: 'put', mapsmin: 'minute', mapsdev: 'device', mapsday: 'day' };
+
+// 計數：**出錯就擋下、不放行**（現有 limited() 的 catch { return null } 是同步用的取捨，花錢的路不能沿用）。
+// by＝這次要加幾（每日兩層照上游請求數累加：一次 resolve 帶 20 個名稱＝20 次 Google 計費）。
+// 回 null＝放行；回 Response＝擋下（429 或 503）。
+async function mapsBump(env, kind, who, by, limit) {
+  const cfg = LIMITS[kind];
+  const win = Math.floor(Date.now() / (cfg.period * 1000));
+  let n;
+  try {
+    const row = await env.DB.prepare(
+      `INSERT INTO rl (k, n, win) VALUES (?1, ?3, ?2)
+       ON CONFLICT(k) DO UPDATE SET
+         n = CASE WHEN rl.win <> ?2 THEN ?3 ELSE rl.n + ?3 END,
+         win = ?2
+       RETURNING n`
+    ).bind(kind + ':' + who, win, by).first();
+    n = Number(row && row.n);
+    if (!Number.isFinite(n) || n < by) throw new Error('count');
+  } catch {
+    return mapsJson({ error: 'counter failed', reason: 'counter',
+      message: '用量計數暫時出錯，為了不超支先擋下，等一下再試。' }, 503);
+  }
+  if (n <= limit) return null;
+  return mapsJson({ error: 'rate limited', reason: MAPS_429_REASON[kind], message: MAPS_429[kind](limit) },
+    429, { 'retry-after': String(cfg.period === 60 ? 60 : 3600) });
+}
+
+async function usedToday(env, groupId, tripId) {
+  const win = Math.floor(Date.now() / (LIMITS.mapsday.period * 1000));
+  try {
+    const row = await env.DB.prepare('SELECT n, win FROM rl WHERE k = ?').bind('mapsday:' + groupId + '|' + tripId).first();
+    // 比對視窗編號：不然會讀到昨天的數字（規格 §4.2）
+    return row && Number(row.win) === win ? Number(row.n) || 0 : 0;
+  } catch { return null; }
+}
+
+// ---- 加密：AES-GCM，AAD = group_id|trip_id（密文被搬到別列就解不開），kek_v 記用哪一版 KEK ----
+// MAPS_KEK：base64 的 32 位元組（wrangler secret put MAPS_KEK）。換 KEK：新的放 MAPS_KEK、
+// MAPS_KEK_V 改成新版號、舊的改名成 MAPS_KEK_<舊版號>，舊列照樣解得開（下次 PUT 時以新版重新加密）。
+const b64e = (u8) => { let s = ''; for (const b of u8) s += String.fromCharCode(b); return btoa(s); };
+const b64d = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+function kekVersion(env) {
+  const v = Number(env.MAPS_KEK_V || 1);
+  return Number.isInteger(v) && v > 0 ? v : 1;
+}
+async function kekFor(env, v) {
+  const raw = v === kekVersion(env) ? env.MAPS_KEK : env['MAPS_KEK_' + v];
+  if (!raw) return null;
+  let bytes;
+  try { bytes = b64d(String(raw).trim()); } catch { return null; }
+  if (bytes.length !== 32) return null;
+  return crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+const aadOf = (g, t) => new TextEncoder().encode(g + '|' + t);
+async function sealKey(env, g, t, plain) {
+  const v = kekVersion(env);
+  const k = await kekFor(env, v);
+  if (!k) return null;
+  const iv = crypto.getRandomValues(new Uint8Array(12));        // 每次新的 IV
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aadOf(g, t) }, k,
+    new TextEncoder().encode(plain)));
+  const buf = new Uint8Array(12 + ct.length);
+  buf.set(iv); buf.set(ct, 12);
+  return { enc: b64e(buf), kek_v: v };
+}
+async function openKey(env, row) {
+  const k = await kekFor(env, Number(row.kek_v));
+  if (!k) return null;
+  try {
+    const buf = b64d(row.enc);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: buf.slice(0, 12), additionalData: aadOf(row.group_id, row.trip_id) },
+      k, buf.slice(12));
+    return new TextDecoder().decode(pt);
+  } catch { return null; }
+}
+async function sha256hex(s) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+const maskOf = (k) => k.slice(0, 4) + '…' + k.slice(-4);
+
+// 到期由 Worker 夾住：min(endDate＋3 天, 現在＋60 天)；沒有或不合法的日期＝現在＋30 天。
+// 不採信客戶端算好的時間戳。行程結束超過 3 天才要開 → 回 null（呼叫端 400）。
+function clampExpiry(endDate, now) {
+  const max = now + 60 * DAY_MS;
+  const m = typeof endDate === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(endDate) : null;
+  if (m) {
+    const t = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+    if (Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === endDate) {
+      const e = Math.min(t + 4 * DAY_MS, max);                   // endDate 那天結束後再 3 天
+      return e > now ? e : null;
+    }
+  }
+  return now + 30 * DAY_MS;
+}
+function clampCap(x) {
+  const n = Number(x);
+  if (x == null || x === '' || !Number.isFinite(n)) return MAPS.capDefault;
+  return Math.min(MAPS.capMax, Math.max(MAPS.capMin, Math.round(n)));
+}
+
+const okLat = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 90;
+const okLng = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 180;
+const PLACE_ID_RE = /^[A-Za-z0-9_-]{10,300}$/;
+// 要管理碼才放行的操作（Yolin 2026-12-09 14:41：旅伴只會用到查附近與導航）
+const OWNER_OPS = new Set(['resolve', 'status', 'search']);
+
+// 參數夾限。回 { args, units } 或 { error }。units＝這次會對上游發幾個計費請求（每日計數照它加）。
+function clampArgs(op, a) {
+  a = a && typeof a === 'object' ? a : {};
+  if (op === 'resolve') {
+    const names = (Array.isArray(a.names) ? a.names : []).slice(0, MAPS.maxNames).map((x) => {
+      const q = x && typeof x.q === 'string' ? x.q.trim().slice(0, 80) : '';
+      const o = { q };
+      if (x && okLat(x.lat) && okLng(x.lng)) { o.lat = x.lat; o.lng = x.lng; }
+      return o;
+    }).filter((o) => o.q);
+    if (!names.length) return { error: 'names' };
+    return { args: { names }, units: names.length };
+  }
+  if (op === 'status') {
+    const ids = [...new Set((Array.isArray(a.ids) ? a.ids : []).filter((s) => typeof s === 'string' && PLACE_ID_RE.test(s)))]
+      .slice(0, MAPS.maxIds);
+    if (!ids.length) return { error: 'ids' };
+    return { args: { ids }, units: ids.length };
+  }
+  if (op === 'search') {
+    const q = typeof a.q === 'string' ? a.q.trim().slice(0, 80) : '';
+    if (!q) return { error: 'query' };
+    const o = { q };
+    if (okLat(a.lat) && okLng(a.lng)) { o.lat = a.lat; o.lng = a.lng; }
+    return { args: o, units: 1 };
+  }
+  if (op === 'nearby') {
+    if (typeof a.cat !== 'string' || !Object.prototype.hasOwnProperty.call(NEARBY_TYPES, a.cat)) return { error: 'category' };
+    if (!okLat(a.lat) || !okLng(a.lng)) return { error: 'center' };
+    const r = Number(a.radius);
+    const radius = Number.isFinite(r) ? Math.min(MAPS.maxRadius, Math.max(MAPS.minRadius, Math.round(r))) : MAPS.defRadius;
+    const mx = Number(a.max);
+    const max = Number.isFinite(mx) ? Math.min(MAPS.maxNearby, Math.max(1, Math.round(mx))) : MAPS.maxNearby;
+    return { args: { cat: a.cat, lat: a.lat, lng: a.lng, radius, max }, units: 1 };
+  }
+  return { error: 'op' };
+}
+
+async function readMapsBody(request) {
+  const len = Number(request.headers.get('content-length') || 0);
+  if (len > MAPS.maxBody) return null;
+  const t = await request.text().catch(() => '');
+  if (t.length > MAPS.maxBody) return null;
+  try { const o = JSON.parse(t); return o && typeof o === 'object' ? o : null; } catch { return null; }
+}
+
+async function tripExists(env, groupId, tripId) {
+  const row = await env.DB.prepare("SELECT json FROM records WHERE group_id = ? AND id = ? AND type = 'trip'")
+    .bind(groupId, tripId).first();
+  if (!row) return false;
+  try { const r = JSON.parse(row.json); return !!r && !r.deleted; } catch { return false; }
+}
+
+const getMapsRow = (env, g, t) => env.DB.prepare(
+  'SELECT group_id, trip_id, enc, kek_v, mask, owner_hash, cap_day, expires_at, created_at FROM maps_keys WHERE group_id = ? AND trip_id = ?'
+).bind(g, t).first();
+
+async function handleMaps(request, env, url, path, groupId) {
+  // 只收 Bearer：祕鑰不走 ?s= 進網址記錄
+  const secret = bearer(request);
+  if (!secret) return mapsJson({ error: 'missing secret' }, 400);
+  const { error } = await authGroup(env, groupId, secret);          // 不建群組（createIfMissing 預設 false）
+  if (error) { error.headers.set('cache-control', 'no-store'); return error; }
+
+  const tripId = url.searchParams.get('t') || '';
+  if (!/^[A-Za-z0-9_-]{8,64}$/.test(tripId)) return mapsJson({ error: 'bad trip id' }, 400);
+  const m = request.method;
+
+  // DELETE：**只有持管理碼者**（Yolin 2026-12-09 14:41 定，覆蓋投票 2:1 的「任何成員可刪」——控制權只在開行程者）。
+  // 復原路徑因此只剩：到期自動刪、上游明確回 API_KEY_INVALID 自動刪、開行程者到 Google 後台停用金鑰。
+  // 刻意**不要求行程記錄還在**：行程刪掉之後留下的那一列，開行程者也要清得掉；刪除只限這個群組自己的列。
+  if (path === '/maps/key' && m === 'DELETE') {
+    const body = (await readMapsBody(request)) || {};
+    const cur = await getMapsRow(env, groupId, tripId);
+    if (!cur) return mapsJson({ ok: true, removed: false });
+    const owner = typeof body.owner === 'string' ? body.owner : '';
+    if (!timingSafeEqual(cur.owner_hash, await sha256hex('maps-owner:' + owner))) {
+      return mapsJson({ error: 'owner mismatch', reason: 'owner', message: '只有開啟的人（開行程者）能關閉。' }, 409);
+    }
+    const r = await env.DB.prepare('DELETE FROM maps_keys WHERE group_id = ? AND trip_id = ?').bind(groupId, tripId).run();
+    return mapsJson({ ok: true, removed: !!(r && r.meta && r.meta.changes > 0) });
+  }
+
+  // 其餘都要 tripId 是這個群組裡真的存在的行程
+  if (!(await tripExists(env, groupId, tripId))) return mapsJson({ error: 'unknown trip', reason: 'trip' }, 404);
+  const tk = groupId + '|' + tripId;
+  const now = Date.now();
+
+  if (path === '/maps/key' && m === 'PUT') {
+    const lim = await mapsBump(env, 'mapsput', groupId, 1, LIMITS.mapsput.limit);
+    if (lim) return lim;
+    const body = await readMapsBody(request);
+    if (!body) return mapsJson({ error: 'bad body' }, 400);
+    const key = typeof body.key === 'string' ? body.key.trim() : '';
+    if (!/^AIza[0-9A-Za-z_-]{30,60}$/.test(key)) return mapsJson({ error: 'bad key format', reason: 'format' }, 400);
+    const owner = typeof body.owner === 'string' ? body.owner : '';
+    if (!/^[A-Za-z0-9_-]{22,128}$/.test(owner)) return mapsJson({ error: 'bad owner code', reason: 'owner-format' }, 400);
+    const ownerHash = await sha256hex('maps-owner:' + owner);
+    const cur = await getMapsRow(env, groupId, tripId);
+    if (cur && !timingSafeEqual(cur.owner_hash, ownerHash)) {
+      return mapsJson({ error: 'owner mismatch', reason: 'owner', message: '這趟已經有人開了「讓旅伴也能用」，要先由他關掉。' }, 409);
+    }
+    if (!cur) {
+      const c = await env.DB.prepare('SELECT COUNT(*) AS n FROM maps_keys WHERE group_id = ?').bind(groupId).first();
+      if (Number(c && c.n) >= MAPS.maxRows) return mapsJson({ error: 'too many', reason: 'rows' }, 400);
+    }
+    const capDay = clampCap(body.capDay);
+    const expiresAt = clampExpiry(body.endDate, now);
+    if (expiresAt == null) return mapsJson({ error: 'trip ended', reason: 'ended', message: '這趟行程已經結束超過 3 天，不能再開。' }, 400);
+    if (!(await kekFor(env, kekVersion(env)))) {
+      return mapsJson({ error: 'server not configured', reason: 'kek', message: '同步伺服器還沒設定地圖金鑰的加密，暫時不能開。' }, 503);
+    }
+    // 測試這把金鑰（免費的取 ID 查詢）也算進這趟的每日次數
+    const lim2 = await mapsBump(env, 'mapsday', tk, 1, capDay);
+    if (lim2) return lim2;
+    const t = await UPSTREAM.testKey(key);
+    if (!t.ok) return mapsJson({ error: 'key rejected', reason: t.reason, detail: t.detail || '' }, 400);
+    const sealed = await sealKey(env, groupId, tripId, key);
+    if (!sealed) return mapsJson({ error: 'server not configured', reason: 'kek' }, 503);
+    await env.DB.prepare(
+      `INSERT INTO maps_keys (group_id, trip_id, enc, kek_v, mask, owner_hash, cap_day, expires_at, created_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+       ON CONFLICT(group_id, trip_id) DO UPDATE SET
+         enc = ?3, kek_v = ?4, mask = ?5, cap_day = ?7, expires_at = ?8`
+    ).bind(groupId, tripId, sealed.enc, sealed.kek_v, maskOf(key), ownerHash, capDay, expiresAt, now).run();
+    return mapsJson({ ok: true, on: true, mask: maskOf(key), capDay, expiresAt });
+  }
+
+  if (path === '/maps/key' && m === 'PATCH') {
+    const body = await readMapsBody(request);
+    if (!body) return mapsJson({ error: 'bad body' }, 400);
+    const cur = await getMapsRow(env, groupId, tripId);
+    if (!cur) return mapsJson({ error: 'not on', reason: 'off' }, 404);
+    const owner = typeof body.owner === 'string' ? body.owner : '';
+    if (!timingSafeEqual(cur.owner_hash, await sha256hex('maps-owner:' + owner))) {
+      return mapsJson({ error: 'owner mismatch', reason: 'owner' }, 409);
+    }
+    const capDay = body.capDay !== undefined ? clampCap(body.capDay) : Number(cur.cap_day);
+    let expiresAt = Number(cur.expires_at);
+    if (body.endDate !== undefined) {
+      expiresAt = clampExpiry(body.endDate, now);
+      if (expiresAt == null) return mapsJson({ error: 'trip ended', reason: 'ended' }, 400);
+    }
+    await env.DB.prepare('UPDATE maps_keys SET cap_day = ?, expires_at = ? WHERE group_id = ? AND trip_id = ?')
+      .bind(capDay, expiresAt, groupId, tripId).run();
+    return mapsJson({ ok: true, on: true, mask: cur.mask, capDay, expiresAt });
+  }
+
+  if (path === '/maps/status' && m === 'GET') {
+    const cur = await getMapsRow(env, groupId, tripId);
+    if (!cur) return mapsJson({ on: false });
+    const expired = Number(cur.expires_at) <= now;
+    return mapsJson({ on: !expired, expired, mask: cur.mask, usedToday: await usedToday(env, groupId, tripId),
+      capDay: Number(cur.cap_day), expiresAt: Number(cur.expires_at) });
+  }
+
+  if (path === '/maps/q' && m === 'POST') {
+    const body = await readMapsBody(request);
+    if (!body) return mapsJson({ error: 'bad body' }, 400);
+    const op = body.op;
+    if (op !== 'resolve' && op !== 'status' && op !== 'nearby' && op !== 'search') return mapsJson({ error: 'bad op', reason: 'op' }, 400);
+    const dev = typeof body.deviceId === 'string' ? body.deviceId : '';
+    if (!/^[A-Za-z0-9_-]{8,64}$/.test(dev)) return mapsJson({ error: 'bad device id', reason: 'device-format' }, 400);
+    const ca = clampArgs(op, body.args);
+    if (ca.error) return mapsJson({ error: 'bad args', reason: ca.error }, 400);
+    const cur = await getMapsRow(env, groupId, tripId);
+    if (!cur) return mapsJson({ error: 'not on', reason: 'off' }, 404);
+    if (Number(cur.expires_at) <= now) return mapsJson({ error: 'expired', reason: 'expired' }, 410);
+    // 依角色（Yolin 14:41）：沒有管理碼的旅伴只能 nearby；resolve／status／search 要帶對的管理碼。
+    // 在這裡（Worker）擋，不是只靠畫面藏按鈕；擋在計數之前，旅伴亂按不會吃掉額度。
+    if (OWNER_OPS.has(op)) {
+      const owner = typeof body.owner === 'string' ? body.owner : '';
+      if (!timingSafeEqual(cur.owner_hash, await sha256hex('maps-owner:' + owner))) {
+        return mapsJson({ error: 'owner only', reason: 'owner-only', message: '這個功能只有開行程者能用。' }, 403);
+      }
+    }
+    const key = await openKey(env, cur);
+    if (!key) return mapsJson({ error: 'server not configured', reason: 'kek' }, 503);
+    // 三層上限：這趟每分鐘（按次）→ 這支裝置每天 → 這趟每天（兩個每天都按上游請求數）
+    const l1 = await mapsBump(env, 'mapsmin', tk, 1, LIMITS.mapsmin.limit);
+    if (l1) return l1;
+    const l2 = await mapsBump(env, 'mapsdev', tk + '|' + dev, ca.units, LIMITS.mapsdev.limit);
+    if (l2) return l2;
+    const l3 = await mapsBump(env, 'mapsday', tk, ca.units, Number(cur.cap_day));
+    if (l3) return l3;
+    const r = await UPSTREAM[op](key, ca.args);
+    if (!r.ok) {
+      // 只有上游明確說「金鑰無效」才刪。API 沒啟用、帳單、參照網址被擋也是 403，那些不准刪
+      // （否則設定錯一次金鑰就不見）——原因洗過後回給客戶端。
+      if (r.reason === 'invalid') {
+        await env.DB.prepare('DELETE FROM maps_keys WHERE group_id = ? AND trip_id = ?').bind(groupId, tripId).run();
+        return mapsJson({ error: 'key invalid', reason: 'invalid' }, 410);
+      }
+      const st = r.reason === 'quota' ? 429 : r.reason === 'timeout' ? 504 : 502;
+      return mapsJson({ error: 'upstream', reason: r.reason === 'quota' ? 'google-quota' : r.reason, detail: r.detail || '' }, st);
+    }
+    return mapsJson({ ok: true, op, src: 'google', ...r.data });
+  }
+
+  return mapsJson({ error: 'not found' }, 404);
+}
+
+// 每日 cron：刪掉過期的地圖金鑰列（只刪過期的；沒到期的不碰）
+async function sweepMapsKeys(env) {
+  const r = await env.DB.prepare('DELETE FROM maps_keys WHERE expires_at <= ?').bind(Date.now()).run();
+  return (r && r.meta && r.meta.changes) || 0;
+}
+
 // ---------- helpers ----------
 function cors(res) {
   res.headers.set('Access-Control-Allow-Origin', '*');
-  res.headers.set('Access-Control-Allow-Methods', 'GET,POST,PUT,DELETE,HEAD,OPTIONS');
+  // PATCH：PATCH /maps/key 用（沒列進來的話瀏覽器預檢就擋掉，Worker 根本收不到）
+  res.headers.set('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,HEAD,OPTIONS');
   res.headers.set('Access-Control-Allow-Headers', 'authorization,content-type,x-content-type');
   res.headers.set('Access-Control-Max-Age', '86400');
   return res;
