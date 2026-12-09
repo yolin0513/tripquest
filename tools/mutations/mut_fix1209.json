@@ -166,5 +166,16 @@
     "find": "        if (!t.endDate || need > t.endDate) await store.patch(tripId, { endDate: need }).catch(() => {});",
     "replace": "        if (false) await store.patch(tripId, { endDate: need }).catch(() => {});",
     "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210 共用上限預設回到 30",
+    "why": "（事前寫：2026-12-10）預期紅 C03。",
+    "expect": [
+      "C03 預設每天上限"
+    ],
+    "file": "workers/worker.mjs",
+    "find": "capMax: 1000, capDefault: 100,",
+    "replace": "capMax: 1000, capDefault: 30,",
+    "cmd": "node scripts/mapsclienttest.mjs"
   }
 ]

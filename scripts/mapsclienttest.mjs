@@ -180,8 +180,8 @@ const owner = device('O', { trips: new Map([[TRIP, tripRec(TRIP)], [TRIP_B, trip
   yes(put.headers.authorization === 'Bearer ' + S && !put.url.includes(S) && !put.url.includes(KEY),
     'C03 契約：祕鑰只走 Bearer 標頭、網址不含祕鑰也不含金鑰');
   yes(pb.key === KEY && pb.owner === sec.mapsOwner && pb.endDate === '2031-05-20', 'C03 契約：PUT body 帶金鑰、管理碼、行程結束日', J(Object.keys(pb)));
-  // 統籌 2026-12-09 先定（待 Yolin 確認）：預設每天 30 次——Enterprise 計費每月只有前 1,000 次免費
-  yes(!('capDay' in pb) && r.capDay === 30 && keyRow().cap_day === 30, 'C03 預設每天上限：沒指定時 Worker 給 30', J({ capDay: r.capDay }));
+  // 統籌 2026-12-09 先定 30；2026-12-10 Yolin 選乙改成 100（Enterprise 計費每月只有前 1,000 次免費，用滿會超過）
+  yes(!('capDay' in pb) && r.capDay === 100 && keyRow().cap_day === 100, 'C03 預設每天上限：沒指定時 Worker 給 100', J({ capDay: r.capDay }));
 }
 
 // ===== C04 開啟失敗：旗標不動；管理碼留著，重試沿用同一個 =====

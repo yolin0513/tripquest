@@ -69,7 +69,7 @@ const LIMITS = {
   mapsput: { limit: 3, period: 60 },       // PUT /maps/key：每群組每分鐘 3 次（每次會打一次 Google 測金鑰）
   mapsmin: { limit: 20, period: 60 },      // 這趟每分鐘 20 次查詢
   mapsdev: { limit: 50, period: 86400 },   // 每支裝置每天 50 次上游請求（deviceId 可偽造，真的上限是下面那層）
-  mapsday: { limit: 200, period: 86400 },  // 這趟每天：上限是那一列的 cap_day（10～1000，預設 30），這裡的 200 只是 LIMITS 表的佔位（實際上限照那一列）
+  mapsday: { limit: 200, period: 86400 },  // 這趟每天：上限是那一列的 cap_day（10～1000，預設 100），這裡的 200 只是 LIMITS 表的佔位（實際上限照那一列）
 };
 
 async function limited(env, kind, who) {
@@ -660,7 +660,7 @@ async function handleAlbum(request, env, groupId, secret, albumId) {
 const MAPS = {
   // 預設 30（統籌 2026-12-09 先定、待 Yolin 確認）：resolve／search／status／nearby 都是 Places 的 Enterprise 計費，
   // 每月只有前 1,000 次免費；200 次／天 × 30 天會超過。要多由開行程者自己調高。
-  capMin: 10, capMax: 1000, capDefault: 30,
+  capMin: 10, capMax: 1000, capDefault: 100,   // 2026-12-10 Yolin 選乙：預設 30 → 100（已存在的列不改，開行程者可在設定頁自己調）
   maxRows: 20,                     // 每個群組最多 20 列（防亂灌）
   maxNames: 20, maxIds: 20, maxNearby: 5, minRadius: 100, maxRadius: 5000, defRadius: 1500,
   maxBody: 8192,

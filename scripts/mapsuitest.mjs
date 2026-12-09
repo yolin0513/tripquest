@@ -247,8 +247,8 @@ try {
   }));
   yes(countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key') === 1 && !!keyRow() && tA.mapsShared === true,
     'U02 貼上金鑰一個動作：PUT 一次、伺服器有那一列、行程旗標 mapsShared 開了', J({ put: countMaps('A', (r) => r.method === 'PUT'), row: keyRow(), shared: tA.mapsShared }));
-  yes(cardA.off && cardA.resolve && keyRow()?.cap_day === 30 && cardA.cap.includes('30'),
-    'U02 開了之後卡上有「關閉」、P1 鈕，共用每天上限顯示預設 30', J(cardA));
+  yes(cardA.off && cardA.resolve && keyRow()?.cap_day === 100 && cardA.cap.includes('100'),
+    'U02 開了之後卡上有「關閉」、P1 鈕，共用每天上限顯示預設 100', J(cardA));
 
   // U03 找附近：Google 優先、每筆標 Google、可切回地圖資料
   await go(A, 'home'); await go(A, 'nearby');
