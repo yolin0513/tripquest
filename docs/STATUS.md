@@ -581,6 +581,11 @@
 ### 📌 2026-12-10 凌晨 簡化排行程：方案＋3 代理投票（分支 `simplify-1210`、本機 commit、不推、不合併 main）
 - 方案 `docs/SPEC_簡化排行程.md`（§0 是投票後的修正，以它為準；§12 分版；§13 要 Yolin 決定的 9 件）；投票 `docs/VOTE_20261210_簡化排行程.md`：3 票都是整體 GO-有條件，實際模型讀子代理 transcript 驗過（全部回應都是 `claude-opus-5-5`）。
 - 今晚只做 v1.103 不受 §13 影響的部分（只動客戶端）；v1.104 以後要 Worker 部署或 Yolin 決定，不動。
+- **做完（實測）**：
+  - 第 1 步 `d7face5`：同一天 order 同號或有空號——調整行程 ▲▼ 整天重新編號、行程檢查「對調」改成在整天順序裡對調（同號時原本等於沒動）、找景點加入用最大值＋1、digestFrom 同號比建立時間。新 `scripts/ordertest.mjs` 11 項（鏈 108 支）；突變 `mut_order1210` 5 條全紅在預期。`invite.js` 沒改（Worker 會 import，留到 v1.104）；`itinexport.js` 不用改（它用 `store.spotsOf`，本來就同號比建立時間）。
+  - 第 2 步 `b6cb167`：搜尋結果的景點庫那一塊標「會自動出拍照任務」（順手修：那個標題在 v1.102 以前一畫清單就被清掉、從沒顯示過）；從景點庫候選加入時帶景點庫 id（不靠名字再比一次，matchInput＝null）。mapsuitest 加 U14 三條（26/26）；突變 `mut_curated1210` 2 條全紅在預期；`mut_v176` 一條 find 改指向新的那一行、重跑紅。
+  - 受影響的測試：第 1 步 7 支綠（76 秒）、第 2 步 6 支綠（57 秒），都是 `run-affected --only`，**這不是全綠，全套沒跑**（package.json 改了，挑選器會放大成全套 108 支，約 55 分鐘）。
+- **停在這裡、沒做的（要 Yolin 先決定 §13 第 3、4 件）**：建行程頁拿掉階層選擇器、找景點空白時列景點庫、刪 pickspot 與「📖 從景點清單挑」。理由：刪掉階層選擇器之後，景點庫（會出拍照任務的那條路）只剩找景點的空白清單——決定 4 要是不列，就等於把拍照任務的主要入口拿掉；決定 3 管匯入要不要留。另外走 `/new` 階層選擇器的測試有 12 支（emptytest、gallery、guesstruthtest、importshots、importtest、livecheck-import、motiontest、pickertest、plannertest、routetest、screenshots、v151shots），要改走新的真實入口，不能直接刪。
 
 ### 📌 2026-12-10 凌晨 v1.102.0 前端已上線；**Worker 還沒部署**（上限預設 100 要等它）
 - fix-1209-ux 快轉合併進 main，VERSION `tripquest-v1.102.0`。**全套 `run-affected --base origin/main --approved` 107/107 支綠**（3352 秒；預估 3284、實際 3365；`.logs/full-v1102-5ad218c.log`，在 v1.102.0 那個 commit 上跑；之後只 commit 了執行器寫回的 test-times）。
