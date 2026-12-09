@@ -178,6 +178,60 @@
     "cmd": "node scripts/mapsclienttest.mjs"
   },
   {
+    "name": "地圖客戶端：營業時間不處理跨午夜",
+    "why": "（事前寫：2026-12-09）預期只紅 C11 跨午夜跨週界那條。",
+    "expect": ["C11 營業時間：跨午夜跨週界"],
+    "file": "js/mapsproxy.js",
+    "find": "if (e <= s) e += W;",
+    "replace": "// 突變：不處理跨午夜",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：營業時間沒有 close 不當 24 小時",
+    "why": "（事前寫：2026-12-09）沒有 close 會讀到 null.day 丟例外——測試若崩潰算「沒有結果」不算紅；所以改成跳過那一段。預期只紅 C11 24 小時那條。",
+    "expect": ["C11 營業時間：只有 open 沒有 close"],
+    "file": "js/mapsproxy.js",
+    "find": "if (!p.close) return true;",
+    "replace": "if (!p.close) continue;",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：沒有營業時間資料當成沒開",
+    "why": "（事前寫：2026-12-09）不裝懂：沒資料要回 null。預期只紅 C11 沒有資料那條。",
+    "expect": ["C11 營業時間：沒有資料回 null"],
+    "file": "js/mapsproxy.js",
+    "find": "if (!Array.isArray(periods) || !periods.length) return null;",
+    "replace": "if (!Array.isArray(periods) || !periods.length) return false;",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：預選第一個候選",
+    "why": "（事前寫：2026-12-09）規格：同名分身取評論數最多的。預期只紅 C11 預選。",
+    "expect": ["C11 預選"],
+    "file": "js/mapsproxy.js",
+    "find": "return c.reduce((a, b) => ((b.reviews || 0) > (a.reviews || 0) ? b : a));",
+    "replace": "return c[0];",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：導航連結不帶 place ID",
+    "why": "（事前寫：2026-12-09）預期只紅 C12 有 place ID 那條。",
+    "expect": ["C12 連結：有 place ID 就帶"],
+    "file": "js/maps.js",
+    "find": "return spot && typeof spot.placeId === 'string' && PID_RE.test(spot.placeId)",
+    "replace": "return false && spot && typeof spot.placeId === 'string' && PID_RE.test(spot.placeId)",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：place ID 不驗格式",
+    "why": "（事前寫：2026-12-09）預期只紅 C12 格式不對那條（有 place ID、沒有 place ID 兩條照綠）。",
+    "expect": ["C12 連結：格式不對的 place ID 不帶"],
+    "file": "js/maps.js",
+    "find": "return spot && typeof spot.placeId === 'string' && PID_RE.test(spot.placeId)",
+    "replace": "return spot && typeof spot.placeId === 'string' && spot.placeId",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
     "name": "地圖客戶端：關閉成功不清旗標",
     "why": "（事前寫：2026-12-09）預期只紅 C08 連得上「旗標關」那條。",
     "expect": ["C08 連得上：本機金鑰、管理碼清掉、旗標關"],

@@ -187,7 +187,7 @@ export async function testMapsKey(key) {
   const at = rfc3339(date, 9 * 60, 8);
   const r = await transitLeg({ lat: 25.0478, lng: 121.5170 }, { lat: 25.0338, lng: 121.5645 }, at, key);
   if (r.ok) return { ok: true, message: '可以用了（測試查到一班車）' };
-  if (r.reason === 'key') return { ok: false, message: '金鑰被拒 —— 請確認已啟用 Routes API，且參照網址限制允許這個網站' };
+  if (r.reason === 'key') return { ok: false, message: '金鑰被拒 —— 請確認已啟用 Routes API、金鑰的「API 限制」有勾它，以及「應用程式限制」選「無」或允許這個網站' };
   if (r.reason === 'quota') return { ok: false, message: 'Google 說太頻繁了，等一下再試' };
   if (r.reason === 'network') return { ok: false, message: '連不上 Google（可能沒有網路）' };
   if (r.reason === 'timeout') return { ok: false, message: 'Google 太久沒回應（15 秒），等一下再試' };

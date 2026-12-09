@@ -169,7 +169,66 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
         return;
       }
       drawResults(list);
-    } finally { searchBtn.disabled = false; }
+    } finally {
+      searchBtn.disabled = false;
+      if (gOk && q) results.append(googleBtn(q));
+    }
+  }
+
+  // ---------- P4：用 Google 找（只有開行程者、這趟開了全行程共用；Yolin 2026-12-09 14:41 加）----------
+  // 候選依評論數排序、評論數只在這張清單上顯示（不存）。挑中後存名稱與 place ID；
+  // **座標不用 Google 的**（不准寫進記錄、不准畫上 OSM 地圖）：拿正式名稱與地址去問 Nominatim，問不到就是沒座標的景點。
+  let gOk = false;
+  let mp = null;
+  try {
+    mp = await (await import('../mapsproxy.js')).live();
+    gOk = mp.shared(tripId) && await mp.isOwner(tripId);
+  } catch { gOk = false; }
+  function googleBtn(q) {
+    return h('button', { class: 'btn btn-soft btn-block fs-google', style: 'margin-top:8px', onclick: (e) => googleSearch(q, e.currentTarget) },
+      `🔍 用 Google 找「${q}」`);
+  }
+  async function googleSearch(q, btn) {
+    btn.disabled = true; btn.textContent = 'Google 搜尋中…';
+    const r = await mp.search(tripId, q, centroid());
+    if (!r.ok) {
+      const { fallbackNotice } = await import('../mapsproxy.js');
+      btn.disabled = false; btn.textContent = `🔍 用 Google 找「${q}」`;
+      toast(fallbackNotice(r.reason) || 'Google 搜尋暫時不能用');
+      return;
+    }
+    if (!r.results.length) { btn.textContent = `Google 也找不到「${q}」`; return; }
+    const head = h('p', { class: 'form-hint fs-ghead' }, 'Google 的結果（依評論數排序；評論數只在這裡顯示、不會存下來）：');
+    const rows = r.results.map((g) => {
+      const row = h('div', { class: 'fs-row fs-grow' });
+      const addBtn = h('button', { class: 'btn btn-primary fs-add', onclick: () => toggle() }, '＋ 加入');
+      row.append(h('div', { class: 'fs-head' },
+        h('div', { class: 'fs-main' },
+          h('div', { class: 'fs-name' }, g.name),
+          h('div', { class: 'fs-meta' }, ['Google', g.addr, `${g.reviews} 則評論`].filter(Boolean).join('｜'))),
+        addBtn));
+      let panel = null;
+      function toggle() {
+        if (panel) { panel.remove(); panel = null; addBtn.textContent = '＋ 加入'; return; }
+        addBtn.textContent = '收合';
+        panel = settingsPanel(async (d, startMin, stayMin) => {
+          const pos = await nominatimFor(g);
+          await addSpot({ name: g.name, placeId: g.placeId, lat: pos ? pos.lat : null, lng: pos ? pos.lng : null,
+            manual: !pos }, d, startMin, stayMin, row);
+        }, () => `加入「${g.name}」`);
+        row.append(panel);
+      }
+      return row;
+    });
+    btn.replaceWith(head, ...rows);
+  }
+  async function nominatimFor(g) {
+    // 先用「名稱＋地址」，再只用地址；都問不到就沒有座標（導航改用 place ID）
+    for (const q of [`${g.name} ${g.addr}`.trim(), g.addr].filter(Boolean)) {
+      const hits = await geocodeSearch(q, { limit: 1, region: t.region || '', near: centroid() }).catch(() => null);
+      if (hits && hits[0] && hits[0].lat != null) return { lat: hits[0].lat, lng: hits[0].lng };
+    }
+    return null;
   }
 
   function drawResults(list) {
@@ -217,6 +276,8 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       if ((sp.lat == null || sp.lng == null) && cand.lat != null) {
         sp.lat = cand.lat; sp.lng = cand.lng; sp.geoSrc = cand.curated ? 'db' : (cand.wiki ? 'wiki' : 'osm');
       }
+      // P4：Google 挑的只存 place ID（條款准許長期存的只有它）；座標上面那行只會是 Nominatim 的
+      if (cand.placeId) sp.placeId = cand.placeId;
       await store.put(sp);
     }
     for (const q of gq) await store.put(q);

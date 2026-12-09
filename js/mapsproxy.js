@@ -223,6 +223,30 @@ export function createMapsClient(deps) {
   return api;
 }
 
+// P2：預計抵達的時刻有沒有營業。periods 是 Worker status 回的 hours.periods（Google 的格式：day 0＝星期日）。
+// 回 true／false；沒有營業時間資料回 null（不裝懂）。跨午夜的時段（close 在隔天）照算；只有 open、沒有 close＝24 小時。
+export function openAt(periods, weekday, minute) {
+  if (!Array.isArray(periods) || !periods.length) return null;
+  const W = 7 * 1440;
+  const t = weekday * 1440 + minute;
+  for (const p of periods) {
+    if (!p || !p.open) continue;
+    if (!p.close) return true;
+    const s = p.open.day * 1440 + p.open.hour * 60 + (p.open.minute || 0);
+    let e = p.close.day * 1440 + p.close.hour * 60 + (p.close.minute || 0);
+    if (e <= s) e += W;
+    if ((t >= s && t < e) || (t + W >= s && t + W < e)) return true;
+  }
+  return false;
+}
+
+// P1：候選裡預選評論數最多的（同名分身取最熱門那一個；規格 §5）。沒有候選回 null。
+export function pickDefault(candidates) {
+  const c = (Array.isArray(candidates) ? candidates : []).filter((x) => x && x.placeId);
+  if (!c.length) return null;
+  return c.reduce((a, b) => ((b.reviews || 0) > (a.reviews || 0) ? b : a));
+}
+
 function enableErr(r) {
   if (r.status === 0) return '連不上同步伺服器，沒有開成。';
   if (r.reason === 'invalid') return 'Google 說這把金鑰無效，沒有開成。';

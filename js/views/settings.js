@@ -190,10 +190,24 @@ export default async function settings({ drawPage, setTop }) {
     // ---- AI（進階、可選）----
     h('div', { class: 'section-label' }, 'AI 加值功能'),
     h('div', { class: 'card about' },
-      h('p', { class: 'sm muted' }, 'AI 是每個行程各自決定要不要開、由建立者輸入自己的 API 金鑰（設定在「行程 → 旅程設定」裡）。金鑰只存在那台手機，不會傳給旅伴。開了之後，行程表、海報、回憶影片、最終回顧的文案會自動改用 AI 生成；沒開就用內建句型庫。'),
+      h('p', { class: 'sm muted' }, 'AI 是每個行程各自決定要不要開、由建立者輸入自己的 API 金鑰（設定在「行程 → 旅程設定」裡）。金鑰只存在那台手機，不會傳給旅伴（例外：開啟「Google 地圖全行程共用」時，Google 金鑰會加密存一份在同步伺服器，關閉就刪掉）。開了之後，行程表、海報、回憶影片、最終回顧的文案會自動改用 AI 生成；沒開就用內建句型庫。'),
       aiSpendBox(),
       h('button', { class: 'btn btn-danger btn-block', onclick: async () => {
         if (await confirmDialog('清除這台手機上「所有行程」的 AI 金鑰？\n\n提醒：本機刪除不等於停用金鑰，若擔心外流，還要到供應商網站把該金鑰停用。', { danger: true, okLabel: '全部清除' })) {
+          // 開過「Google 地圖全行程共用」的行程：先關掉伺服器那一份（規格 §5 清除順序；管理碼一刪就關不掉了）
+          const { live } = await import('../mapsproxy.js');
+          const { getTripKey } = await import('../aikeys.js');
+          const mp = await live();
+          const left = [];
+          for (const t of store.trips()) {
+            const s = await getTripKey(t.id).catch(() => null);
+            if (!s || !s.mapsOwner) continue;
+            const d = await mp.disable(t.id);
+            if (!d.ok) left.push(t.title || '旅程');
+          }
+          if (left.length && !(await confirmDialog(
+            `這幾趟的 Google 地圖全行程共用，伺服器上那一份還沒刪到（連不上同步伺服器）：\n${left.join('、')}\n\n現在清掉的話，那幾份要等行程結束後幾天（最多 60 天）才會自動刪除，期間沒有人能關掉。要繼續嗎？`,
+            { danger: true, okLabel: '還是全部清除' }))) return;
           await wipeAllTripKeys(); toast('已清除所有 AI 金鑰');
         }
       } }, '🔑 清除所有 AI 金鑰'),

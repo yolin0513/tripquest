@@ -4,7 +4,7 @@
 import * as store from '../store.js';
 import { h, toast, mount, avatar } from '../ui.js';
 import { back } from '../router.js';
-import { currentPosition, reverseGeocode, navUrl, mapUrl, fmtDist, lastKnown } from '../geo.js';
+import { currentPosition, reverseGeocode, navUrl, mapUrl, fmtDist, lastKnown, haversine } from '../geo.js';
 import { activeMemberId } from '../claim.js';
 import { askShare } from './posconsent.js';
 import { nearbyFacilities, KIND } from '../nearby.js';
@@ -95,7 +95,7 @@ export default async function sos(tripId, { drawPage, setTop }) {
         drawLocLine(locLine, pos, g);
       }
     }).catch(() => {});
-    drawNearby(nearbyBox, pos);
+    drawNearby(nearbyBox, pos, tripId);
   }
   if (crewBox) {
     // 進 SOS 頁就更新一次自己的位置（有開分享才會動），家人那端才看得到新的；
@@ -196,15 +196,61 @@ function drawLocLine(el, pos, geo) {
   );
 }
 
-async function drawNearby(box, pos) {
-  const spot = box.lastChild;
-  const { results, stale, failed } = await nearbyFacilities(pos.lat, pos.lng);
+// 2026-12-09 地圖代理（T2）：開行程者為這趟開了「Google 地圖全行程共用」→ 警局／醫院／藥局先用 Google，
+// OSM 照查（離線退路；它的快取只在這裡更新），每一類各自選一個來源、不合併成一張清單；Google 那份不存、每筆標 Google。
+// 沒開（mp.shared 是 false）→ 一個 /maps 請求都不送，畫面跟以前一模一樣。
+// **這一頁不准因此空白**：Google 失敗、沒結果、逾時（6 秒）都回到 OSM 那條原本的路。
+const SOS_KINDS = ['police', 'hospital', 'pharmacy'];
+async function drawNearby(box, pos, tripId, spotArg) {
+  const spot = spotArg || box.lastChild;
+  const osmP = nearbyFacilities(pos.lat, pos.lng);
+  let mp = null, fallbackNotice = () => null;
+  try { const m = await import('../mapsproxy.js'); mp = await m.live(); fallbackNotice = m.fallbackNotice; } catch { mp = null; }
+  if (!(mp && tripId && mp.shared(tripId))) return drawNearbyOsm(box, pos, spot, osmP, null, tripId);
+  const rs = await Promise.all(SOS_KINDS.map((k) =>
+    mp.nearby(tripId, k, pos.lat, pos.lng, { radius: k === 'hospital' ? 5000 : 3000, max: 4, timeoutMs: 6000 })
+      .catch(() => ({ ok: false, reason: 'error' }))));
+  const g = {};
+  SOS_KINDS.forEach((k, i) => { if (rs[i].ok && rs[i].results.length) g[k] = rs[i].results; });
+  if (!Object.keys(g).length) {
+    const bad = rs.find((r) => !r.ok);
+    return drawNearbyOsm(box, pos, spot, osmP, bad ? fallbackNotice(bad.reason) : null, tripId);
+  }
+  // 有任何一類拿到 Google 的：那幾類用 Google，其餘類等 OSM
+  const missing = SOS_KINDS.filter((k) => !g[k]);
+  const osm = missing.length ? await osmP : null;
+  if (!missing.length) osmP.catch(() => {});
+  const wrap = h('div', { class: 'sos-proxy' });
+  for (const k of SOS_KINDS) {
+    const meta = KIND[k];
+    const items = g[k]
+      ? g[k].map((x) => ({ ...x, kind: k, src: 'google', dist: Math.round(haversine({ lat: pos.lat, lng: pos.lng }, { lat: x.lat, lng: x.lng })) }))
+        .sort((a, b) => a.dist - b.dist)
+      : (osm ? osm.results.filter((r) => r.kind === k).slice(0, 4) : []);
+    wrap.append(h('div', { class: 'sos-near-group' },
+      h('div', { class: 'sos-near-head' }, `${meta.emoji} ${meta.label}`),
+      items.length ? h('div', { class: 'stack' }, ...items.map((it) => nearItem(it)))
+        : h('p', { class: 'muted sm', style: 'padding:4px 2px' }, '附近沒有資料')));
+  }
+  wrap.append(h('p', { class: 'form-hint' },
+    '標「Google」的是 Google 的資料（依規定不存在手機裡，離線時看不到）；其餘是 OpenStreetMap。Google 的醫院清單沒有急診分級與電話，可能混進診所，請以現場為準。'));
+  wrap.append(h('button', {
+    class: 'btn btn-ghost btn-block sos-proxy-osm',
+    onclick: () => { const ph = h('p', { class: 'muted' }, '…'); wrap.replaceWith(ph); drawNearbyOsm(box, pos, ph, nearbyFacilities(pos.lat, pos.lng), null, tripId); },
+  }, '↩︎ 改看地圖資料（可離線）'));
+  spot.replaceWith(wrap);
+  box._nb = wrap;
+}
+
+async function drawNearbyOsm(box, pos, spot, osmP, notice, tripId) {
+  const { results, stale, failed } = await osmP;
   const groups = ['police', 'hospital', 'pharmacy'];
   const wrap = h('div', {});
   if (failed && !results.length) {
-    spot.replaceWith(h('p', { class: 'muted' }, '查不到附近設施（可能是離線或服務忙碌）。可先用上面的緊急電話。'));
+    spot.replaceWith(h('p', { class: 'muted' }, (notice ? notice + ' ' : '') + '查不到附近設施（可能是離線或服務忙碌）。可先用上面的緊急電話。'));
     return;
   }
+  if (notice) wrap.append(h('p', { class: 'form-hint sos-pnote' }, notice));
   for (const g of groups) {
     const items = results.filter((r) => r.kind === g).slice(0, 4);
     const meta = KIND[g];
@@ -227,6 +273,16 @@ async function drawNearby(box, pos) {
       drawNearby2(box._nb, pos);
     },
   }, '🔄 重新查詢'));
+  // 全行程共用開著、但現在看的是地圖資料（自己切回來的，或 Google 這次沒拿到）：給一顆再用 Google 查的鈕
+  try {
+    const mp = await (await import('../mapsproxy.js')).live();
+    if (tripId && mp.shared(tripId)) {
+      wrap.append(h('button', {
+        class: 'btn btn-soft btn-block sos-proxy-back', style: 'margin-top:6px',
+        onclick: () => { const ph = h('p', { class: 'muted' }, '…'); wrap.replaceWith(ph); drawNearby(box, pos, tripId, ph); },
+      }, '🔍 改用 Google 的結果'));
+    }
+  } catch { /* 沒有代理就沒有這顆鈕 */ }
   spot.replaceWith(wrap);
   box._nb = wrap;
 }
@@ -254,7 +310,10 @@ function nearItem(it) {
       h('div', { class: 'sos-near-name' }, it.name,
         // 三態：OSM 明說有 → 紅標；明說沒有 → 灰標；沒資料 → 什麼都不寫（不裝懂）
         it.er ? h('span', { class: 'tag tag-er' }, '🚨 有急診')
-          : it.erNo ? h('span', { class: 'tag tag-todo' }, '沒有急診') : null),
+          : it.erNo ? h('span', { class: 'tag tag-todo' }, '沒有急診') : null,
+        // 出處標示是 Places 條款的要求
+        it.src === 'google' ? h('span', { class: 'tag tag-todo sos-g' }, 'Google') : null,
+        it.src === 'google' && it.openNow === false ? h('span', { class: 'tag tag-todo' }, '現在沒營業') : null),
       h('div', { class: 'muted sm' }, [fmtDist(it.dist), it.addr].filter(Boolean).join(' · ')),
     ),
     h('div', { class: 'sos-near-acts' },

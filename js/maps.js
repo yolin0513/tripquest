@@ -40,7 +40,14 @@ export function mapsSearchUrl(spot) {
   const q = bestQuery(spot);
   const target = q || coord(spot);
   if (!target) return null;
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(target)}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(target)}${pid(spot, 'query_place_id')}`;
+}
+
+// 有 Google place ID（2026-12-09 地圖代理 P1／P4 寫進景點的）就一起帶上：Google 地圖會直接開那一個地點，
+// 不靠名稱猜（同名分店）。沒有就一個字都不加——既有連結完全不變。
+const PID_RE = /^[A-Za-z0-9_-]{10,300}$/;
+function pid(spot, param) {
+  return spot && typeof spot.placeId === 'string' && PID_RE.test(spot.placeId) ? `&${param}=${encodeURIComponent(spot.placeId)}` : '';
 }
 
 // 「導航到」這個景點
@@ -48,7 +55,7 @@ export function mapsDirUrl(spot) {
   const q = bestQuery(spot);
   const target = q || coord(spot);
   if (!target) return null;
-  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target)}`;
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(target)}${pid(spot, 'destination_place_id')}`;
 }
 
 // 這個景點的地圖連結是用名稱（true）還是退回座標（false）—— 供文案 / 除錯用

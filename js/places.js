@@ -69,7 +69,7 @@ export async function nearbyParkingGoogle(lat, lng, key, { radius = 1500, signal
 
 export function placesErr(reason) {
   return ({
-    key: '金鑰被拒 —— 請到旅程設定確認已啟用 Places API (New)、參照網址限制允許這個網站',
+    key: '金鑰被拒 —— 請到旅程設定確認已啟用 Places API (New)、金鑰的「API 限制」有勾它，以及「應用程式限制」選「無」或允許這個網站',
     quota: 'Google 說太頻繁了，等一下再試',
     network: '連不上 Google（可能沒有網路）',
     timeout: 'Google 太久沒回應（12 秒），等一下再試',

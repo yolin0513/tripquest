@@ -14,7 +14,7 @@ import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createMapsClient, fallbackNotice, FALLBACK_TEXT, PROXY_CATS } from '../js/mapsproxy.js';
+import { createMapsClient, fallbackNotice, FALLBACK_TEXT, PROXY_CATS, openAt, pickDefault } from '../js/mapsproxy.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 let pass = 0, fail = 0;
@@ -336,6 +336,34 @@ const mate = device('M', { trips: new Map([[TRIP, tripRec(TRIP, { mapsShared: tr
   upstream = null;
   yes(r.reason === 'closed' && !keyRow(TRIP), 'C10 金鑰失效：410 invalid → closed、Worker 列已刪', J(r));
   yes(owner.patches.some((p) => p.mapsShared === false) && owner.trips.get(TRIP).mapsShared === false, 'C10 開行程者那台把 mapsShared 清掉', J(owner.patches));
+}
+
+// ===== C11 P2 營業時間判斷、P1 預選（純函式；畫面在 ai-config.js）=====
+{
+  const P = (od, oh, cd, ch) => ({ open: { day: od, hour: oh, minute: 0 }, close: cd == null ? null : { day: cd, hour: ch, minute: 0 } });
+  const mon9to17 = [P(1, 9, 1, 17)];
+  yes(openAt(mon9to17, 1, 10 * 60) === true && openAt(mon9to17, 1, 8 * 60) === false && openAt(mon9to17, 1, 17 * 60) === false,
+    'C11 營業時間：星期一 9–17，10 點開、8 點與 17 點整沒開');
+  yes(openAt(mon9to17, 2, 10 * 60) === false, 'C11 營業時間：別天沒有時段＝沒開');
+  const sat18to2 = [P(6, 18, 0, 2)];                                     // 星期六 18:00 到星期日 02:00（跨週界）
+  yes(openAt(sat18to2, 0, 60) === true && openAt(sat18to2, 6, 23 * 60) === true && openAt(sat18to2, 0, 3 * 60) === false,
+    'C11 營業時間：跨午夜跨週界（六 18 到日 02）');
+  yes(openAt([P(0, 0, null)], 3, 4 * 60) === true, 'C11 營業時間：只有 open 沒有 close＝24 小時');
+  yes(openAt([], 1, 600) === null && openAt(undefined, 1, 600) === null, 'C11 營業時間：沒有資料回 null（不裝懂）');
+  const d = pickDefault([{ placeId: 'a', reviews: 5 }, { placeId: 'b', reviews: 900 }, { placeId: 'c', reviews: 30 }]);
+  yes(d && d.placeId === 'b' && pickDefault([]) === null, 'C11 預選：評論數最多的那一個；沒有候選回 null');
+}
+
+// ===== C12 有 place ID 的景點：導航連結帶上它；沒有的連結一個字都不變（js/maps.js）=====
+{
+  const { mapsDirUrl, mapsSearchUrl } = await import('../js/maps.js');
+  const base = { name: '合成景點甲', lat: 25, lng: 121.5 };
+  const withId = { ...base, placeId: 'ChIJsynthHigh001' };
+  yes(mapsDirUrl(withId).endsWith('&destination_place_id=ChIJsynthHigh001') && mapsSearchUrl(withId).endsWith('&query_place_id=ChIJsynthHigh001'),
+    'C12 連結：有 place ID 就帶 destination_place_id／query_place_id', mapsDirUrl(withId));
+  yes(mapsDirUrl(base) === mapsDirUrl({ ...base, placeId: '' }) && !mapsDirUrl(base).includes('place_id') && !mapsSearchUrl(base).includes('place_id'),
+    'C12 連結：沒有 place ID 的跟以前一樣');
+  yes(!mapsDirUrl({ ...base, placeId: 'bad id&x=1' }).includes('place_id'), 'C12 連結：格式不對的 place ID 不帶');
 }
 
 console.log(`${pass} 項通過、${fail} 項失敗（共 ${pass + fail} 項）`);

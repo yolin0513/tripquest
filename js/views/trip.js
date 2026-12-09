@@ -1684,6 +1684,8 @@ async function removeTrip(tripId, t) {
 
   const subs = store2.submissionsOfTrip(tripId);
   const originals = subs.filter((s) => s.originalHash).length;
+  let mapsOwn = false;
+  try { const s = await (await import('../aikeys.js')).getTripKey(tripId); mapsOwn = !!(s && s.mapsOwner && t.mapsShared); } catch { /* noop */ }
   const ok = await modal({
     title: shared ? '從我的手機移除這趟旅程' : '刪除這趟旅程',
     body: h('div', {},
@@ -1697,6 +1699,8 @@ async function removeTrip(tripId, t) {
             h('p', { class: 'form-hint' }, '建議先按上面的「匯出完整備份」再移除。')),
       originals ? h('p', { class: 'form-hint', style: 'margin-top:8px' },
         `※ 其中 ${originals} 張有保留原始檔，原始檔只存在這台手機，會一起清掉。`) : null,
+      mapsOwn ? h('p', { class: 'form-hint', style: 'margin-top:8px' },
+        '※ 這趟的「Google 地圖全行程共用」是這台開的，移除時會一起關閉，旅伴也會回到免費的地圖資料。') : null,
     ),
     actions: [{ label: '取消', value: false }, { label: shared ? '移除' : '永久刪除', value: true, danger: true }],
   });
@@ -1704,6 +1708,17 @@ async function removeTrip(tripId, t) {
 
   // 1) 先把位置分享關掉（自己的座標不要留在伺服器與旅伴手機上）
   try { const pos2 = await import('../pos.js'); await pos2.stopSharing(tripId); } catch { /* noop */ }
+  // 1b) 開過「Google 地圖全行程共用」的：先關掉伺服器那一份（下面會把本機的管理碼一起刪掉，刪了就沒人關得掉）。
+  //     關不掉（連不上）不擋移除，但要講明——那一份會等到期（最多 60 天）自己刪。
+  let mapsLeft = false;
+  try {
+    const { getTripKey } = await import('../aikeys.js');
+    const s = await getTripKey(tripId);
+    if (s && s.mapsOwner) {
+      const d = await (await (await import('../mapsproxy.js')).live()).disable(tripId);
+      mapsLeft = !d.ok;
+    }
+  } catch { mapsLeft = true; }
   // 2) 等在途的同步跑完，不然它會把剛清掉的記錄塞回來
   await outbox.idle();
   // 3) 留一份祕鑰在本機 meta（不是記錄、不同步、不進匯出）→ 之後可以一鍵加回來
@@ -1728,7 +1743,8 @@ async function removeTrip(tripId, t) {
   clearTripKeys(tripId);
   try { (await import('../photos.js')).revokeAll(); } catch { /* noop */ }
 
-  toast(shared ? '已從這台手機移除' : '已刪除');
+  toast((shared ? '已從這台手機移除' : '已刪除')
+    + (mapsLeft ? '。Google 地圖共用在伺服器上那一份沒關到（連不上），會在行程結束後自動刪除' : ''));
   navigate('/', { replace: true });
 }
 

@@ -69,9 +69,30 @@ export function isTripCreator(trip) {
 }
 
 // 整個設定區只出現一次的金鑰提示（trip.js 放在兩張卡的下面）
+// 2026-12-09 地圖代理：開啟「Google 地圖全行程共用」時，Google 金鑰會加密存一份在同步伺服器——
+// 原本那句「只存在這支手機」從那時起不是實話了（規格 §5），所以分開講。
 export function keyNotice() {
   return h('p', { class: 'form-hint' },
-    '🔑 金鑰只存在這支手機，不會同步、不會進備份、不會出現在邀請連結。換手機要重新貼。');
+    '🔑 金鑰存在這支手機，不會同步給旅伴、不會進備份、不會出現在邀請連結。換手機要重新貼。'
+    + '例外：開啟「Google 地圖全行程共用」時，Google 金鑰會加密存一份在同步伺服器，關閉就刪掉。');
+}
+
+async function mapsClient() { return (await import('../mapsproxy.js')).live(); }
+
+// 清掉這趟在本機的金鑰。開過 Google 地圖共用的：先刪伺服器那一份、成功才刪本機（規格 §5〔投票〕清除順序）。
+// what：'maps'＝只清 Google 金鑰；'all'＝整筆（Claude 卡的清除原本就是整筆刪）。回傳 true＝清掉了。
+export async function clearKeysSafely(tripId, what) {
+  const mp = await mapsClient();
+  const r = await mp.clearLocal(tripId, what, { removeLocal: (id) => clearTripKey(id) });
+  if (r.ok) return true;
+  // 連不上：講明伺服器那份還沒刪到。真的要只刪本機也可以，但管理碼會跟著不見——伺服器那一份只能等到期自己刪
+  const force = await confirmDialog(
+    `${r.message}\n\n可以等連上網路再按一次。\n\n也可以現在只刪這支手機的金鑰：伺服器上那一份會繼續讓旅伴用到這趟行程結束後幾天（最多 60 天）自動刪除，期間沒有人能關掉它；要馬上停，得到 Google Cloud 後台把金鑰停用。`,
+    { danger: true, okLabel: '只刪這支手機的' });
+  if (!force) return false;
+  if (what === 'all') await clearTripKey(tripId);
+  else await setTripKey(tripId, { mapsKey: '' }).then(() => import('../aikeys.js')).then((a) => a.setTripSecretFields(tripId, { mapsOwner: '' }));
+  return true;
 }
 
 // 回傳一個會自己更新的節點
@@ -118,9 +139,10 @@ export function aiConfigCard(tripId, refresh) {
           h('div', { class: 'key-acts' },
             h('button', { class: 'btn btn-ghost sm-btn', onclick: () => setCap(tripId, draw) }, '調整上限'),
             h('button', { class: 'btn btn-ghost sm-btn', onclick: async () => {
-              if (await confirmDialog('清除這台手機上的 Claude 金鑰？\n\n已產生的內容會留著。\n本機刪除不等於停用 —— 擔心外流請到 Anthropic 網站 Delete。',
+              if (await confirmDialog('清除這台手機上的 Claude 金鑰？\n\n已產生的內容會留著。\n這趟的 Google 金鑰存在同一筆，會一起清掉；開了「Google 地圖全行程共用」的話也會一起關閉。\n本機刪除不等於停用 —— 擔心外流請到 Anthropic 網站 Delete。',
                 { danger: true, okLabel: '清除' })) {
-                await clearTripKey(tripId); toast('已清除'); draw();
+                // 這一筆也裝著 Google 金鑰與共用的管理碼（v1.71 起同一筆）——走同一個清除順序
+                if (await clearKeysSafely(tripId, 'all')) { toast('已清除'); draw(); }
               }
             } }, '🔑 清除')),
         );
@@ -149,36 +171,83 @@ export function mapsConfigCard(tripId) {
 
   const draw = async () => {
     const kids = [];
+    const mp = await mapsClient();
+    const t = store.get(tripId) || {};
+    const canShare = mp.available(tripId);              // 只有雲端同步有代理（單機、自架 LAN 不出現）
+    const shared = t.mapsShared === true;
     kids.push(h('p', { class: 'sm muted' },
       creator
         ? '開了會多兩個功能：行程頁的「🚆 大眾運輸」查實際班次，找附近的停車場可以用 Google 再查一次。'
+          + (canShare ? '為這趟開啟後，全行程的人在「找附近」「緊急求助」都會先用 Google 的結果。' : '')
         : '這趟由建立者提供。'));
-    if (!creator) { card.replaceChildren(...kids); return; }
+    if (!creator) {
+      // 旅伴零設定（Yolin 2026-12-09 14:41）：不顯示金鑰、上限、開關，只講現在是什麼狀態
+      if (canShare && shared) kids.push(h('p', { class: 'sm muted mp-mate' }, '✅ 建立者已為這趟開啟 Google 地圖：找附近、緊急求助會先用 Google 的結果。'));
+      card.replaceChildren(...kids); return;
+    }
     // v1.73.2：以前完全沒有講這件事。「分享位置給家人」有一整頁同意畫面，
     // 送給 Google 反而不提 —— 對象一致性上說不過去。
+    // 2026-12-09：全行程共用之後旅伴查的也會送（規格 §5；旅伴那邊不另外顯示告知，Yolin 定）
     kids.push(h('p', { class: 'sub-label', style: 'margin:-4px 0 0' },
-      'ℹ️ 開了之後，你查的地點與景點座標會送到 Google（用你自己的金鑰）。'
+      'ℹ️ 開了之後，你查的地點與景點座標會送到 Google（用你自己的金鑰）'
+      + (canShare ? '；為這趟開啟全行程共用時，旅伴查的也會。' : '。')
       + '不開就完全不會送，現有功能都照舊。'));
 
     const k = await getTripKey(tripId);
     const u = await usageOf(tripId);
+    const iOwn = !!(k && k.mapsOwner);
     if (k && k.mapsKey) {
       kids.push(h('div', { class: 'setting-row' },
         h('div', {}, h('div', { style: 'font-weight:700' }, 'Google 金鑰'),
           h('div', { class: 'form-hint mono' }, maskKey(k.mapsKey))),
         h('button', { class: 'btn btn-soft sm-btn', onclick: () => pasteKey(tripId, 'maps', draw) }, '更換')));
+
+      // ---- 全行程共用（經同步伺服器代理）：一個動作開、一個動作關；上限收在次要位置 ----
+      if (canShare) {
+        if (shared && iOwn) {
+          kids.push(h('div', { class: 'setting-row mp-on' },
+            h('div', { style: 'font-weight:700' }, '✅ Google 地圖：全行程共用中'),
+            h('button', { class: 'btn btn-soft sm-btn mp-off', onclick: async (e) => {
+              const b = e.currentTarget; b.disabled = true;
+              const r = await mp.disable(tripId);
+              toast(r.ok ? '已關閉，伺服器上那一份已刪除' : r.message);
+              draw();
+            } }, '關閉')));
+          // P1、P2 只有開行程者這台能跑（Worker 要管理碼）
+          kids.push(h('div', { class: 'key-acts' },
+            h('button', { class: 'btn btn-soft sm-btn mp-resolve', onclick: () => resolvePlaces(tripId, mp) }, '📍 幫景點配 Google 地點'),
+            h('button', { class: 'btn btn-soft sm-btn mp-status', onclick: () => checkStatus(tripId, mp) }, '🕒 檢查歇業與營業時間')));
+        } else if (shared && !iOwn) {
+          kids.push(h('p', { class: 'sm muted' }, '這趟的 Google 地圖共用是在另一台手機開的，要從那台關閉。'));
+        } else {
+          kids.push(h('button', { class: 'btn btn-primary btn-block mp-enable', onclick: async (e) => {
+            const b = e.currentTarget; b.disabled = true; b.textContent = '開啟中…';
+            const r = await mp.enable(tripId);
+            toast(r.ok ? '已開啟：全行程共用 Google 地圖' : r.message);
+            if (r.ok && r.capDay) await (await import('../aikeys.js')).setTripSecretFields(tripId, { mapsCapDay: r.capDay });
+            draw();
+          } }, '開啟 Google 地圖（全行程共用）'));
+        }
+      }
+
       const used = u ? u.mapsUsed : 0, cap = u ? u.mapsCap : MAPS_CAP_DEFAULT;
       kids.push(
         h('div', { class: 'storage-bar', style: 'margin-top:6px' },
           h('i', { style: `width:${Math.min(100, cap ? (used / cap) * 100 : 0)}%` })),
         // 用次數不用美金：免費額度是「每月幾千次」，換算成美金永遠是 $0，講了等於沒講
-        h('p', { class: 'sm muted' }, `這個月 ${used} / ${cap} 次`
+        // 兩條路各管各的（規格 §5）：這一行是這支手機直連的；全行程共用的是伺服器的每天上限
+        h('p', { class: 'sm muted' }, `這支手機直連（大眾運輸、停車場再查一次）：這個月 ${used} / ${cap} 次`
           + (used >= cap ? '（已達上限，這個月先停）' : '')),
+        (canShare && shared && iOwn) ? h('p', { class: 'sm muted mp-cap' },
+          `全行程共用：每天最多 ${k.mapsCapDay || 200} 次（全部人合計）`) : null,
         h('div', { class: 'key-acts' },
-          h('button', { class: 'btn btn-ghost sm-btn', onclick: () => setMapsCap(tripId, draw) }, '調整上限'),
+          h('button', { class: 'btn btn-ghost sm-btn', onclick: () => setMapsCap(tripId, draw, canShare && shared && iOwn) }, '調整上限'),
           h('button', { class: 'btn btn-ghost sm-btn', onclick: async () => {
-            if (await confirmDialog('清除這台手機上的 Google 金鑰？\n\n大眾運輸會停用，開車估算照舊。', { danger: true, okLabel: '清除' })) {
-              await setTripKey(tripId, { mapsKey: '' }); toast('已清除'); draw();
+            const msg = (canShare && shared && iOwn)
+              ? '清除這台手機上的 Google 金鑰？\n\n全行程共用會一起關閉（先刪伺服器上那一份）。大眾運輸會停用，開車估算照舊。'
+              : '清除這台手機上的 Google 金鑰？\n\n大眾運輸會停用，開車估算照舊。';
+            if (await confirmDialog(msg, { danger: true, okLabel: '清除' })) {
+              if (await clearKeysSafely(tripId, 'maps')) { toast('已清除'); draw(); }
             }
           } }, '🔑 清除')),
       );
@@ -186,11 +255,79 @@ export function mapsConfigCard(tripId) {
       kids.push(h('button', { class: 'btn btn-primary btn-block', onclick: () => pasteKey(tripId, 'maps', draw) },
         '＋ 貼上 Google 金鑰'));
       kids.push(h('p', { class: 'form-hint' }, '沒有也照常用，只是沒有大眾運輸班次。'));
+      if (canShare && shared) kids.push(h('p', { class: 'sm muted' }, '這趟的 Google 地圖共用是在另一台手機開的，要從那台關閉。'));
     }
-    card.replaceChildren(...kids);
+    card.replaceChildren(...kids.filter(Boolean));
   };
   draw();
   return card;
+}
+
+// ---------- P1：景點配 Google place ID（只由開行程者這台跑一次，結果同步出去）----------
+// 規格 §5：配對要使用者確認、不自動寫入；預選評論數最多的；區域型景點與菜名不硬配（使用者選「不配」）。
+// 只寫 place ID 進景點記錄（spot.placeId，merge.js 的 gplace 組）；名稱、地址、評論數只在這個對話框裡。
+async function resolvePlaces(tripId, mp) {
+  const { pickDefault, fallbackNotice } = await import('../mapsproxy.js');
+  const todo = store.spotsOf(tripId).filter((s) => !s.placeId && s.name).slice(0, 20);   // Worker 一次最多 20 個
+  if (!todo.length) { toast('每個景點都已經配好了'); return; }
+  toast(`向 Google 查 ${todo.length} 個景點…`);
+  const r = await mp.resolve(tripId, todo.map((s) => (s.lat != null && s.lng != null ? { q: s.name, lat: s.lat, lng: s.lng } : { q: s.name })));
+  if (!r.ok) { toast(fallbackNotice(r.reason) || 'Google 查詢暫時不能用'); return; }
+  const sels = [];
+  const rows = todo.map((s, i) => {
+    const res = r.results[i] || { candidates: [] };
+    const def = pickDefault(res.candidates);
+    const sel = h('select', { class: 'field mp-pick' },
+      h('option', { value: '' }, '不配（區域、菜名或都不對）'),
+      ...res.candidates.map((c) => h('option', { value: c.placeId, selected: def && c.placeId === def.placeId },
+        `${c.name}｜${c.addr}｜${c.reviews} 則評論`)));
+    sels.push([s, sel]);
+    return h('label', { class: 'mp-row' }, h('span', { class: 'form-label' }, `第 ${s.day || 1} 天 · ${s.name}`), sel);
+  });
+  const ok = await modal({
+    title: '確認 Google 地點',
+    body: h('div', {}, h('p', { class: 'form-hint' }, '每個景點預選評論最多的那一個。不對就改，或選「不配」。只會存 Google 的地點代號，讓導航直接開對的那一間。'), ...rows),
+    actions: [{ label: '取消', value: false }, { label: '存起來', value: true, primary: true }],
+  });
+  if (!ok) return;
+  let n = 0;
+  for (const [s, sel] of sels) if (sel.value) { await store.patch(s.id, { placeId: sel.value }); n++; }
+  toast(`配好 ${n} 個景點`);
+}
+
+// ---------- P2：歇業與營業時間（只有開行程者；結果只顯示、不存）----------
+async function checkStatus(tripId, mp) {
+  const { openAt, fallbackNotice } = await import('../mapsproxy.js');
+  const t = store.get(tripId) || {};
+  const spots = store.spotsOf(tripId).filter((s) => s.placeId).slice(0, 20);
+  if (!spots.length) { toast('還沒有配好 Google 地點的景點，先按「幫景點配 Google 地點」'); return; }
+  toast(`檢查 ${spots.length} 個景點…`);
+  const r = await mp.status(tripId, spots.map((s) => s.placeId));
+  if (!r.ok) { toast(fallbackNotice(r.reason) || 'Google 查詢暫時不能用'); return; }
+  const by = new Map(r.results.map((x) => [x.placeId, x]));
+  const lines = [];
+  for (const s of spots) {
+    const x = by.get(s.placeId);
+    if (!x || x.error) continue;
+    if (x.closed === 'permanent') { lines.push(`⛔ ${s.name}：Google 標示已永久歇業`); continue; }
+    if (x.closed === 'temporary') { lines.push(`⚠️ ${s.name}：Google 標示暫停營業`); continue; }
+    // 預計幾點到 vs 營業時間：要有行程日期與「幾點到」才算得出來
+    if (t.startDate && s.startMin != null && x.regular) {
+      const d = new Date(t.startDate + 'T00:00:00');
+      if (!Number.isNaN(d.getTime())) {
+        d.setDate(d.getDate() + ((s.day || 1) - 1));
+        const open = openAt(x.regular.periods, d.getDay(), s.startMin);
+        if (open === false) lines.push(`🕒 ${s.name}：第 ${s.day || 1} 天 ${String(Math.floor(s.startMin / 60)).padStart(2, '0')}:${String(s.startMin % 60).padStart(2, '0')} 到的時候可能沒營業`);
+      }
+    }
+  }
+  await modal({
+    title: '歇業與營業時間',
+    body: h('div', {},
+      ...(lines.length ? lines.map((l) => h('p', {}, l)) : [h('p', {}, `查了 ${spots.length} 個景點，沒有看到歇業或打烊的。`)]),
+      h('p', { class: 'form-hint' }, '資料來源 Google，以現場為準；結果不會存下來，要再看就再按一次。')),
+    actions: [{ label: '知道了', value: true }],
+  });
 }
 
 // ---------- 貼上金鑰 ----------
@@ -210,7 +347,10 @@ async function pasteKey(tripId, provider, refresh) {
     body: h('div', {},
       h('div', { class: 'numpad-row' }, field, pasteBtn),
       h('p', { class: 'form-hint' }, isMaps
-        ? 'Google Cloud 要先啟用 Routes API 與 Places API (New)，並把金鑰的「HTTP 參照網址」限制到這個網站。'
+        // 2026-12-09 地圖代理（規格 §6）：經同步伺服器代查的請求不是瀏覽器發的，鎖了 HTTP 參照網址會被 Google 拒絕。
+        ? 'Google Cloud 要先啟用 Routes API 與 Places API (New)。金鑰的「API 限制」只勾這兩支，並把每支 API 的每日配額調低（不要低於 App 裡設的每天上限）。'
+          + '「應用程式限制」：要開「全行程共用」就選「無」（鎖 HTTP 參照網址會被拒）；只在這支手機用的話可以鎖參照網址。'
+          + 'Google 的預算警示只會通知、不會停止計費。'
         : 'sk-ant- 開頭那一長串。'),
     ),
     actions: [{ label: '取消', value: null }, { label: '測試並儲存', value: 'save', primary: true }],
@@ -226,6 +366,15 @@ async function pasteKey(tripId, provider, refresh) {
   if (!t.ok) { toast(t.message); return; }
   await setTripKey(tripId, isMaps ? { mapsKey: val } : { key: val });
   toast(t.message);
+  // 換了 Google 金鑰、而這趟正在全行程共用：伺服器上那一份也要換，不然旅伴還在用舊的（同一個管理碼重新 PUT＝覆蓋）
+  if (isMaps) {
+    const sec = await getTripKey(tripId);
+    const tr = store.get(tripId);
+    if (sec && sec.mapsOwner && tr && tr.mapsShared) {
+      const r = await (await mapsClient()).enable(tripId, { key: val });
+      toast(r.ok ? '全行程共用也換成新金鑰了' : `新金鑰存在這支手機了，但伺服器上那一份沒換成：${r.message}`);
+    }
+  }
   refresh();
 }
 
@@ -240,9 +389,34 @@ async function setCap(tripId, refresh) {
   refresh();
 }
 
-async function setMapsCap(tripId, refresh) {
+async function setMapsCap(tripId, refresh, sharedOn = false) {
   const { promptDialog } = await import('../ui.js');
   const u = await usageOf(tripId);
+  if (sharedOn) {
+    // 全行程共用中：兩個上限各管各的（規格 §5）。先問要調哪一個，免得一次跳兩個輸入框
+    const which = await modal({
+      title: '調整哪一個上限？',
+      body: h('p', { class: 'form-hint' }, '全行程共用的是同步伺服器上的每天上限（全部人合計）；直連的是這支手機查大眾運輸、停車場再查一次的每月上限。'),
+      actions: [{ label: '取消', value: null }, { label: '直連每月', value: 'month' }, { label: '共用每天', value: 'day', primary: true }],
+    });
+    if (which === null || which === undefined) return;
+    if (which === 'day') {
+      const sec = await getTripKey(tripId);
+      const v = await promptDialog('全行程共用：每天最多查幾次？', {
+        value: String((sec && sec.mapsCapDay) || 200),
+        hint: '全部人合計，10～1000。這是防止程式跑迴圈的保險絲；真正的花費上限要到 Google Cloud 把每支 API 的每日配額調低。',
+      });
+      if (v === null) return;
+      const n = Math.max(10, Math.min(1000, parseInt(v, 10) || 200));
+      const r = await (await mapsClient()).setCap(tripId, n);
+      if (r.ok) {
+        await (await import('../aikeys.js')).setTripSecretFields(tripId, { mapsCapDay: r.capDay });
+        toast(`每天上限設為 ${r.capDay} 次`);
+      } else toast(r.message || '沒有改成（連不上同步伺服器？）');
+      refresh();
+      return;
+    }
+  }
   const v = await promptDialog('每月最多查幾次？', {
     value: String(u ? u.mapsCap : MAPS_CAP_DEFAULT),
     hint: 'Google 每月有數千次免費額度。這個上限是防止程式跑迴圈的保險絲，不是預算。',
