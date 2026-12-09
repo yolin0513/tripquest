@@ -30,3 +30,5 @@ MAX_BLOB_BYTES = "15000000"
 
 # AI 不經這個 Worker。每個行程由建立者在 App 內輸入自己的 API 金鑰，
 # 瀏覽器直連 api.anthropic.com / texttospeech.googleapis.com。詳見 docs/AI_INTEGRATION.md。
+# 例外：Google 地圖全行程共用（/maps/*，docs/SPEC_Google地圖代理.md）——金鑰用 MAPS_KEK 加密存在 D1。
+# MAPS_KEK 是 secret（wrangler secret put MAPS_KEK，32 bytes base64），不寫在這裡；沒設時 /maps/key PUT 回 503。

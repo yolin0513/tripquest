@@ -39,6 +39,8 @@
 - **Anthropic**：帶 `anthropic-dangerous-direct-browser-access: true` header 就開放 CORS（`Access-Control-Allow-Origin: *`）。不帶這個 header 則完全沒有 ACAO —— 瀏覽器預設擋，是 fail-closed。「dangerous」是在警告「把**你自己的**金鑰包進公開 JS 發給所有訪客」；這裡金鑰屬於輸入它的人、只在他的裝置、花的是他自己的帳單，正是這個 header 設計來允許的情境。
 - **Google Cloud TTS**：`OPTIONS texttospeech.googleapis.com/v1/text:synthesize` 回 `Access-Control-Allow-Origin: <origin>`，且允許 `x-goog-api-key` 這個 request header —— 金鑰放 header、不進網址。回應帶 `Vary: Referer`，代表**支援 HTTP 參照網址限制**，建議建立者把 TTS 金鑰鎖到自己的網站網址。
 
+〔2026-12-09 補：**Google 地圖（Places）有一條例外會經 Worker**——「Google 地圖全行程共用」，開行程者親手開啟時才把金鑰加密存到 Worker、旅伴經固定操作查詢。設計、投票與上限見 `docs/SPEC_Google地圖代理.md`。Claude 與大眾運輸（Routes）照舊直連。〕
+
 因此 **AI 完全不經過 Cloudflare Worker**。`workers/ai.mjs` 已刪除，`worker.mjs` 只剩同步端點。金鑰經 TLS 直達 `api.anthropic.com` / `texttospeech.googleapis.com`，不經任何我們或第三方控制的機器，也就沒有「中間伺服器可能記 log」的信任問題。
 
 Anthropic 金鑰無法綁 origin（bearer-only），所以那一側的防線是**建立者自己設的花費上限**：建議去 console.anthropic.com 開一把**專用**金鑰、在 Billing 設每月硬上限（例如 US$5）。

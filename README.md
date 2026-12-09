@@ -89,6 +89,7 @@
 
 - 建立行程時「進階」有個「開啟 AI 加值」勾選框；開了之後到「旅程設定 → AI 加值」貼上自己的 Claude API 金鑰（可稍後再貼）。
 - **金鑰只存在建立者這台手機的 IndexedDB 專用 store（`tripSecrets`）**——絕不同步給旅伴、絕不進備份、絕不進身分卡、絕不出現在邀請連結、絕不進 repo。`scripts/secret-leak-test.mjs` 斷言這點（已納入 `npm test`）。
+- **例外：Google 地圖全行程共用**（2026-12-09，規格 `docs/SPEC_Google地圖代理.md`）。雲端同步時，建立者在「地圖加值」卡為這趟按「開啟」，Google 金鑰會以 AES-GCM 加密存一份在同步伺服器（Worker 的 `maps_keys` 表），旅伴經 `/maps/q` 的固定幾個操作查 Google（找附近、緊急求助），拿不到金鑰本身；按「關閉」或清除金鑰就刪掉，行程結束後幾天也會自動刪。單機與自架 LAN 沒有這個功能。
 - 呼叫**瀏覽器直連** `api.anthropic.com`（帶 `anthropic-dangerous-direct-browser-access`）與 `texttospeech.googleapis.com`，經 TLS，**沒有任何中間伺服器**（`workers/ai.mjs` 已移除）。金鑰只在 HTTP header、永不進 prompt；輸出與錯誤訊息都會洗掉金鑰樣式字串。
 - 每個行程獨立的用量與花費上限（預設 US$2），建立者看得到、可調整。真正的硬上限是**供應商後台的 Billing 上限**——建議申請專用金鑰並設每月上限。
 - **開了 AI，這些文案就自動改用 AI 生成**（沒開就用內建句型庫，一樣有差異感）：每個景點的介紹句、拍照任務的名稱與提示、行程海報的副標與每天一句話、回憶影片的片頭片尾與每天旁白與部分照片字幕、最終回顧的文案。策展好的景點資料與「必吃」項目不會被覆蓋。
@@ -149,6 +150,7 @@ js/
   daterange.js             月曆式起訖日選擇（點兩下選範圍、顯示天數）
   ai.js                    每行程 AI：瀏覽器直連 Claude / Google TTS + 洗金鑰字串
   aikeys.js                每行程金鑰的 IndexedDB 專用 store 存取 + 用量計量
+  mapsproxy.js             Google 地圖全行程共用：跟 Worker /maps/* 講話、沒開零請求、清除順序、退回原因
   theme.js                 景點分類 → 主題判定（海報 / 行程頁 / 文案語氣共用）
   quests/compose.js        依主題組出不重複的介紹句與任務文字
   geo.js                   定位 + 反向地理編碼（Nominatim）+ 距離計算，最後位置快取

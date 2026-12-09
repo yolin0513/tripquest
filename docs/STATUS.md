@@ -1,6 +1,6 @@
 # TripQuest 專案狀態（docs/STATUS.md）
 
-> 最後更新：2026-12-09 15:xx：**Google 地圖經 Worker 代理（規格 `docs/SPEC_Google地圖代理.md`，已照 Yolin 14:41 修改）——分支 `maps-proxy`、本機 commit、不推。Worker 端與它的測試做完（`mapsworkertest` 93 項綠、突變 64/64 紅）；客戶端還沒做。** 沒部署、沒碰正式 D1、沒跑 `test:affected`（放大成全套 104 支、71 支開瀏覽器＝重負載，要許可）。細節見交接「2026-12-09 地圖代理」。
+> 最後更新：2026-12-09 15:xx：**Google 地圖經 Worker 代理（規格 `docs/SPEC_Google地圖代理.md`，已照 Yolin 14:41 修改）——分支 `maps-proxy`、本機 commit、不推。Worker 端（`mapsworkertest` 93 項、突變 64/64 紅）與客戶端（`mapsclienttest` 57 項、突變 26/26 紅）都做完。** 沒部署、沒碰正式 D1、沒跑 `test:affected`（放大成全套 105 支、71 支開瀏覽器＝重負載，要許可）；畫面入口的瀏覽器測試沒寫沒跑。細節見交接「2026-12-09 地圖代理」。
 > 之前 2026-11-21 03:4x（`date`＝03:44）：**v1.100.0 上線（Dispatch 03:4x 放行）。現在待命、不開新工作；「P9 對照組不靠白邊濾鏡找插入點」那條待辦等明天（Dispatch 指示）。**
 >   - **上線紀錄（實測）**：`git switch main` → `git merge --ff-only v199`（本機 main `2684adc`→`f7a695d`，快轉）→ `bash scripts/safe-push.sh` 回 0（03:43，`.logs/v1100/safepush-0343.log`）：鎖定 `f7a695d`、範圍 `11cee6f..f7a695d` **104 個 commit**、自查 5 類都 0 命中且對照組都命中、新增行抽出 1697＝git 算 1697、訊息與作者欄 104 筆、作者欄與提交者欄各 208；推送後遠端 main＝本機 HEAD（`git ls-remote` 再核一次＝`f7a695d`）。
 >   - **線上確認**：03:43:46 第一次 curl 線上 `sw.js` 還是 `tripquest-v1.98.0`（Pages 部署中）；比對腳本等了 2 次 × 10 秒看到 `tripquest-v1.100.0`；03:44:24 再 curl：HTTP 200、10040 位元組、`tripquest-v1.100.0`。**逐位元組比對**（`.logs/tab-20261119/livecmp.mjs . f7a695d 11cee6f 7 0`，`.logs/v1100/livecmp-0343.log`，回 0）：這段改到、會上線的 7 支（`js/glyphs.js`、`js/peeks.js`、`js/tabicons.js`、`js/views/home.js`、`js/views/trip.js`、`package.json`、`sw.js`；新檔 0）**線上＝新版 7/7**，都 HTTP 200、非空；對照組 ①新比新判相同、②舊≠新、③線上≠舊、④改一位元組判不同，各 7/7。`workers/`、`js/merge.js` 這段沒動（對照：`js/peeks.js` 有被列出），不用先部署 Worker。
@@ -578,7 +578,7 @@
 
 ## 目前進行中／交接（給下一個接手的 Session）
 
-### 📌 2026-12-09 地圖代理（Google 經 Worker、全行程共用額度）：Worker 端做完，客戶端未做（分支 `maps-proxy`、本機 commit、不推）
+### 📌 2026-12-09 地圖代理（Google 經 Worker、全行程共用額度）：Worker 端與客戶端都做完，沒部署、沒推（分支 `maps-proxy`、本機 commit）
 - **規格**：`docs/SPEC_Google地圖代理.md`（第二版＋§1.1「2026-12-09 14:41 之後的修改」，Yolin 經統籌轉達）。14:41 的改動：上游定案＝一（Places API (New)）；**沒有另外的「讓旅伴也能用」開關**，開行程者開啟＝全行程共用；**DELETE 要管理碼**（覆蓋投票 2:1 的「任何成員可刪」；復原只剩到期、`API_KEY_INVALID` 自動刪、Google 後台停用）；旅伴零設定；**沒管理碼只能 nearby**，resolve／status／search 要管理碼（Worker 擋）；加 P4 `search`。
 - **Worker**（`workers/worker.mjs`、新檔 `workers/maps-upstream.mjs`、`workers/schema.sql` 加 `maps_keys`）：/maps/* 在「POST/PUT 先讀群組、不存在記 newgroup」那段之前分流；只收 Bearer；`authGroup` 不建群組；驗證通過、行程存在之後才計數；計數走新的 `mapsBump()`（出錯 503 擋下，不沿用 fail-open 的 `limited()`）；三層上限（這趟每分鐘 20 按次、每裝置每天 50 與這趟每天 `cap_day` **按上游請求數累加**——一次 resolve 20 個名稱＝20，跟規格寫的「一次查詢算一次」不同，理由：不然 cap 200 實際可達 4000 次 Google 計費）；AES-GCM＋AAD＋`kek_v`（換 KEK：新的放 `MAPS_KEK`、`MAPS_KEK_V` 改新版號、舊的改名 `MAPS_KEK_<舊版號>`）；回應洗 `AIza…`、最外層 500 也洗；CORS 加 PATCH；cron 加 `sweepMapsKeys`；新計數種類列進 `LIMITS` 讓 `sweepRateLimits` 清得到。DELETE 刻意不要求行程記錄還在（行程刪了也要清得掉）。
 - **上游轉接層** `workers/maps-upstream.mjs`：換成規格 §3 的選項二只改這一支。計費（2026-12-09 讀官方 text-search／place-details／nearby-search／pricing 四頁）：testKey＝Text Search IDs Only（免費無上限）；resolve、search 因 `userRatingCount` 是 **Enterprise**（每月前 1,000 次免費）；status 因營業時間是 Enterprise；nearby 因 `currentOpeningHours.openNow` 推論 Enterprise（文件只列父欄位）。**錯誤 JSON 的形狀（`error.details[].reason`＝`API_KEY_INVALID`）官方 Places 文件沒寫，是照 Google 通用錯誤格式寫的——推論，部署前要用一把故意打錯的測試金鑰實測一次。**
@@ -587,7 +587,17 @@
 - **實測**：`mapsworkertest` 93/93（`.logs/mapsworker-*.log`）；突變 `tools/mutations/mut_mapsproxy.json` 64 條（`mutate.mjs --only`）：第 3 場 63 紅＋1 條 find 不唯一沒套上，修 find 後單跑紅在預期——**64/64 紅、預期要紅卻沒紅 0**，其中 1 條 expect 事後改過（mut 裡標「事後改」）。過程中突變抓到測試自己一個洞：M03 只數 rl 列數、同一 key 再加一次看不出來，改成數 n 的加總。另跑（秒級、不開瀏覽器）：affectedtest 136 項（STATUS 鏈長 103→104 之後）、audittest、maplinktest、musictest、mergetest、likesynctest、mutexpecttest、workertest 29 項，都綠。
 - **沒跑**：`test:affected`（動到 `workers/`、`package.json` → 放大成全套 104 支、71 支開瀏覽器、預估 3265 秒＝重負載，要許可）。
 - **部署前還缺**：① `wrangler d1 execute tripquest --remote --file=./schema.sql`（加 `maps_keys`；`CREATE TABLE IF NOT EXISTS`，不動既有表）② `wrangler secret put MAPS_KEK`（base64 的 32 位元組）③ Worker 先部署 → 客戶端後推（CLAUDE.md 規則 5）④ 真金鑰實測錯誤形狀與耗時 ⑤ Yolin 開 Google Cloud 專案並綁卡（付費服務）。①～③ 都要 Yolin 放行。
-- **客戶端（下一步）**：見規格 §5、§1.1；還沒動。
+- **客戶端（2026-12-09 做完，commit `cbab76f`、`426ec7d`＋文件）**：
+  - `js/mapsproxy.js`（新）：所有外部依賴用參數注入，`live()` 才接 store／sync／aikeys。開啟＝管理碼（128 bit、base64url 22 字）**先寫進 tripSecrets、讀回確認才 PUT**，PUT 成功才設 `trip.mapsShared`；關閉＝帶管理碼 DELETE；送不送**只看 `mapsShared` 旗標＋這次畫面記住的「已知不能用」**，不先打 `/maps/status`（沒開＝零請求）；**只有 `mode === 'cloud'`**（單機、自架 LAN 不出現）；退回原因 closed／quota／expired／offline／error 各一句（`FALLBACK_TEXT`），沒開不顯示任何字；伺服器回「沒有列／到期／金鑰失效」時這次畫面不再送，**開行程者那台**把旗標清掉（旅伴那台不改行程記錄）；quota 這次畫面也不再送；error、offline 不記住。
+  - `merge.js`：`trip.mapsShared`、`spot.gplace(placeId)` 兩組全新欄位組 → **Worker 先部署**。`aikeys.setTripSecretFields` 存管理碼、共用每日上限的本機顯示值 `mapsCapDay`。
+  - 地圖加值卡（`views/ai-config.js`）：雲端同步時多「開啟 Google 地圖（全行程共用）」一顆鈕；開著時「關閉」、「📍 幫景點配 Google 地點」（P1）、「🕒 檢查歇業與營業時間」（P2）；上限收在「調整上限」裡分「直連每月／共用每天」；換金鑰時伺服器那份一起換；旅伴只看到一句「建立者已為這趟開啟」，沒有金鑰、上限、開關。
+  - **清除順序**：Google 卡清除、Claude 卡清除（同一筆 tripSecrets，原本就會一起清掉 Google 金鑰——確認框補講）、設定頁「清除所有 AI 金鑰」、移除行程，都先 DELETE 伺服器那份。連不上時：Google／Claude 卡的清除停下、講明，使用者自己選「只刪這支手機的」才只刪本機；清除全部也先問；**移除行程不擋**（講明那份會到期自刪）。**沒處理的路徑**：`db.wipeAll`（清除全部資料）不會先 DELETE——管理碼跟著不見，伺服器那份等到期（最多 60 天）。
+  - T1 `views/nearby.js`（停車場、便利商店、加油站；廁所不送）、T2 `views/sos.js`（警局、醫院 5 km、藥局）：共用開著時 Google 優先（逾時 8／6 秒），**OSM 照查**（離線退路、快取照更新），不合併、不快取、每筆標 Google，各有「回到地圖資料」與「改用 Google」的鈕；SOS 每一類各自選來源，Google 沒拿到的類別用 OSM。共用開著時，找附近停車場的直連「用 Google 再查一次」不顯示（Google 已是第一順位）；沒開時那顆鈕照舊。
+  - P4 `views/findspot.js`：開行程者＋共用開著時，搜尋結果下多「🔍 用 Google 找「…」」；候選依評論數排序、評論數只在清單上；挑中存名稱＋`placeId`，座標用「名稱＋地址」再「只用地址」問 Nominatim，問不到就是沒座標的景點。`js/maps.js`：有 placeId 的景點連結帶 `destination_place_id`／`query_place_id`（沒有的連結一字不變）。
+  - 文案：`keyNotice` 改講實話；三處教學（ai-config、transit、places）改成「API 限制只勾用得到的、每日配額調低；要共用就應用程式限制選『無』，只在這支手機用可以鎖參照網址；預算警示不會停止計費」。README、`docs/AI_INTEGRATION.md`、`wrangler.toml` 的「不經 Worker」補上例外。
+  - **測試**：`scripts/mapsclienttest.mjs` 57 項（客戶端 fetch 直接接真的 `worker.mjs`；C01～C12），鏈 105 支、`test-times` 0.4 秒；突變 `tools/mutations/mut_mapsclient.json` 26 條全紅、預期要紅卻沒紅 0（紅在預期 22 條；另 4 條除了預期的之外還多紅幾行連帶，原因：同一份 Worker 狀態沿用——例如 LAN 那條讓 PUT 多一次、撞到每分鐘 3 次的 PUT 限流；`C01 shared` 那條原本放在查詢之後、被「已知不能用」蓋過沒紅，改成查詢之前記下，單跑紅在預期）。秒級另跑：affectedtest 136、audittest、maplinktest 32、mergetest 55、mapsworkertest 93、workertest 29，都綠。`affectedtest` T12 抓到新測試用字面目錄讀 js 會被當成「涵蓋整個 js」，已改成 `path.join`。
+  - **沒測的**：畫面入口（按鈕、文字、SOS 不空白、找附近切換）都要開瀏覽器，**沒有寫也沒有跑**，等許可後補一支從畫面進去的測試；`test:affected` 對 main 放大成全套 105 支、71 支開瀏覽器、預估 3266 秒＝重負載，沒跑。T1／T2 兩條路的實際耗時：**沒量**（沒有真金鑰）。
+  - `sw.js` 離線清單加了 `js/mapsproxy.js`，**VERSION 沒 bump**（推送那一版再升）。
 
 ### 📌 2026-11-20 00:1x v1.99.0 鬍鬍探頭兩張（下雨、打招呼）接進 js/peeks.js（分支 v199、本機 commit、不推；寫之前 `date`＝00:17）
 - **一句話**：`PEEK.rain`／`CHEER.rain`、`PEEK.hello`／`CHEER.hello` 換成子代理描的新圖。秒級檢查過（`node --check`、cliptest、mutlint 都回 0）；**`test:affected` 沒跑、沒開瀏覽器**（Yolin 21:08／00:03 今晚不跑長時間測試）。鬍鬍還差 `PEEK.cam`（子代理還在跑），接好就交鬍鬍總表。
