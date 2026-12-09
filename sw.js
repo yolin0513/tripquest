@@ -50,6 +50,7 @@ const SHELL_ASSETS = [
   './js/theme.js',
   './js/placeicon.js',
   './js/places.js',
+  './js/mapsproxy.js',
   './js/plancheck.js',
   './js/transit.js',
   './js/quests/compose.js',

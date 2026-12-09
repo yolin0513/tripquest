@@ -1,0 +1,189 @@
+[
+  {
+    "name": "地圖客戶端：自架 LAN 也給代理",
+    "why": "（事前寫：2026-12-09）規格 §5：LAN server 沒有 /maps。預期只紅 C02 lan 兩條；local 的網址是空的，照樣被擋（那一支不受影響）。",
+    "expect": ["C02 lan：available 與 shared 都是 false", "C02 lan：查詢、開啟、關閉都不送請求"],
+    "file": "js/mapsproxy.js",
+    "find": "if (c.mode !== 'cloud' || !c.url) return null;",
+    "replace": "if (!c.url) return null;",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：shared 不看 mapsShared 旗標",
+    "why": "（事前寫：2026-12-09）沒開也送。預期紅 C01 四條（shared、五種回 off、零請求、不顯示文字）與 C07 只複製金鑰的那條。",
+    "expect": ["C01 沒開：開關會出現", "C01 沒開：五種查詢都回 off", "C01 沒開：零個", "C01 沒開：不顯示", "C07 只複製了金鑰"],
+    "file": "js/mapsproxy.js",
+    "find": "return !!(c && c.trip.mapsShared === true && !off.has(tripId));",
+    "replace": "return !!(c && !off.has(tripId));",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：query 不先擋（零請求那一道拿掉）",
+    "why": "（事前寫：2026-12-09）只要是雲端就送。預期紅：C01 五種回 off、C01 零請求、C07 只複製金鑰、C09 closed 之後照送、C09 quota 之後照送。",
+    "expect": ["C01 沒開：五種查詢都回 off", "C01 沒開：零個", "C07 只複製了金鑰", "C09 closed：伺服器沒有列", "C09 quota"],
+    "file": "js/mapsproxy.js",
+    "find": "if (!api.shared(tripId)) return { ok: false, reason: off.get(tripId) || 'off' };",
+    "replace": "if (!ctx(tripId)) return { ok: false, reason: 'off' };",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：管理碼在 PUT 成功之後才存",
+    "why": "（事前寫：2026-12-09）預期紅 C03 順序（先落地）與 C04 重試沿用同一個碼（失敗那次沒存，重試換了新碼）。",
+    "expect": ["C03 順序：管理碼先寫進本機", "C04 重試：沿用同一個管理碼"],
+    "file": "js/mapsproxy.js",
+    "edits": [
+      { "find": "await deps.secrets.set(tripId, { mapsOwner: owner });             // 3. 先落地", "replace": "// 突變：不先落地" },
+      { "find": "if (s.mapsOwner !== owner) return { ok: false, reason: 'local', message: '這台手機存不了資料，沒有開成。' };", "replace": "// 突變：不驗讀回" },
+      { "find": "off.delete(tripId);", "replace": "off.delete(tripId); await deps.secrets.set(tripId, { mapsOwner: owner });" }
+    ],
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：PUT 之前就設 mapsShared",
+    "why": "（事前寫：2026-12-09）預期紅 C03「PUT 成功之後才設」與 C04「開啟失敗 mapsShared 沒被設」。",
+    "expect": ["C03 順序：PUT 成功之後才設", "C04 開啟失敗：Worker 上沒有列、mapsShared 沒被設"],
+    "file": "js/mapsproxy.js",
+    "edits": [
+      { "find": "if (c.trip.mapsShared !== true) await deps.patchTrip(tripId, { mapsShared: true });", "replace": "// 突變：搬到 PUT 之前" },
+      { "find": "const r = await call(c, 'PUT', '/maps/key', tripId, body, 20000);", "replace": "await deps.patchTrip(tripId, { mapsShared: true }); const r = await call(c, 'PUT', '/maps/key', tripId, body, 20000);" }
+    ],
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：清除時先清本機再 DELETE",
+    "why": "（事前寫：2026-12-09）預期紅 C08 連不上時本機原封不動、C08 順序先 DELETE。",
+    "expect": ["C08 連不上：本機金鑰與管理碼原封不動", "C08 順序：先 DELETE"],
+    "file": "js/mapsproxy.js",
+    "find": "const d = await api.disable(tripId);",
+    "replace": "if (what !== 'all') await deps.secrets.set(tripId, { mapsKey: '' }); const d = await api.disable(tripId);",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：DELETE 失敗照樣刪本機",
+    "why": "（事前寫：2026-12-09）預期紅 C08 連不上的兩條（serverLeft、本機原封不動）。",
+    "expect": ["C08 連不上：回 serverLeft", "C08 連不上：本機金鑰與管理碼原封不動"],
+    "file": "js/mapsproxy.js",
+    "find": "if (!d.ok) return { ok: false, serverLeft: true, message: d.message };",
+    "replace": "if (!d.ok) { /* 突變：連不上照樣刪本機 */ }",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：429 不認成 quota",
+    "why": "（事前寫：2026-12-09）429 落到 error。預期只紅 C09 quota。",
+    "expect": ["C09 quota"],
+    "file": "js/mapsproxy.js",
+    "find": "if (r.status === 429) { off.set(tripId, 'quota'); return 'quota'; }",
+    "replace": "// 突變：429 不特別處理",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：410 expired 不認成 expired",
+    "why": "（事前寫：2026-12-09）落到 error。預期只紅 C09 expired。",
+    "expect": ["C09 expired"],
+    "file": "js/mapsproxy.js",
+    "find": "if (r.status === 410 && r.reason === 'expired') { await markGone(tripId, 'expired'); return 'expired'; }",
+    "replace": "// 突變：expired 不特別處理",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：連不上一律算 error（不分離線）",
+    "why": "（事前寫：2026-12-09）預期只紅 C09 offline。",
+    "expect": ["C09 offline"],
+    "file": "js/mapsproxy.js",
+    "find": "if (r.status === 0) return r.reason === 'offline' ? 'offline' : 'error';",
+    "replace": "if (r.status === 0) return 'error';",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：暫時性錯誤也記成這次不能用",
+    "why": "（事前寫：2026-12-09）classify 一開頭就 off.set。預期紅 C09 error 的第二條（下一次照送）與 C09 offline（被記住的 error 擋下、沒送）。",
+    "expect": ["C09 error：暫時性錯誤", "C09 offline"],
+    "file": "js/mapsproxy.js",
+    "find": "if (r.status === 0) return r.reason === 'offline' ? 'offline' : 'error';",
+    "replace": "off.set(tripId, 'error'); if (r.status === 0) return r.reason === 'offline' ? 'offline' : 'error';",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：旅伴那台也清 mapsShared",
+    "why": "（事前寫：2026-12-09）控制權只在開行程者。預期只紅 C09 closed 的「旅伴那台不改行程記錄」。",
+    "expect": ["C09 closed：旅伴那台不改行程記錄"],
+    "file": "js/mapsproxy.js",
+    "find": "if (s && s.mapsOwner && t && t.mapsShared) await deps.patchTrip",
+    "replace": "if (t && t.mapsShared /* 突變：不看是不是開行程者 */) await deps.patchTrip",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：伺服器沒了也不清旗標",
+    "why": "（事前寫：2026-12-09）預期只紅 C10 開行程者那台把 mapsShared 清掉。",
+    "expect": ["C10 開行程者那台把 mapsShared 清掉"],
+    "file": "js/mapsproxy.js",
+    "find": "if (s && s.mapsOwner && t && t.mapsShared) await deps.patchTrip",
+    "replace": "if (false) await deps.patchTrip",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：旅伴也送 owner 專用的查詢",
+    "why": "（事前寫：2026-12-09）Worker 仍會擋（403 owner-only），但客戶端多送了注定被擋的請求。預期只紅 C05 resolve／status／search 不送請求那條。",
+    "expect": ["C05 旅伴：resolve／status／search 回 owner-only、不送請求"],
+    "file": "js/mapsproxy.js",
+    "edits": [
+      { "find": "body.owner = s.mapsOwner;", "replace": "if (s) body.owner = s.mapsOwner;" },
+      { "find": "if (!s || !s.mapsOwner) return { ok: false, reason: 'owner-only' };", "replace": "/* 突變：不先擋 */" }
+    ],
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：owner 專用查詢不帶管理碼",
+    "why": "（事前寫：2026-12-09）開行程者的 resolve／search／status 被 Worker 擋 403。預期紅 C06 的四條（resolve 兩條、search、status）。",
+    "expect": ["C06 開行程者：resolve 帶管理碼", "C06 resolve：候選有", "C06 search：依評論數", "C06 status：暫停營業"],
+    "file": "js/mapsproxy.js",
+    "find": "body.owner = s.mapsOwner;",
+    "replace": "void s;",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：廁所也送代理",
+    "why": "（事前寫：2026-12-09）預期只紅 C05 廁所零請求。",
+    "expect": ["C05 廁所不在代理類別"],
+    "file": "js/mapsproxy.js",
+    "find": "if (!PROXY_CATS.includes(cat))",
+    "replace": "if (false)",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：adoptDeviceKey 順手開啟共用",
+    "why": "（事前寫：2026-12-09）規格〔投票〕：複製金鑰永遠不自動上傳。原始碼面的檢查。預期只紅 C07 adoptDeviceKey 不碰代理。",
+    "expect": ["C07 adoptDeviceKey 不碰代理"],
+    "file": "js/aikeys.js",
+    "find": "await setTripKey(tripId, { key: d.key, mapsKey: d.mapsKey || '',",
+    "replace": "try { (await import('./mapsproxy.js')).live().then((c) => c.enable(tripId)); } catch { /* */ } await setTripKey(tripId, { key: d.key, mapsKey: d.mapsKey || '',",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：查詢 body 夾帶金鑰",
+    "why": "（事前寫：2026-12-09）預期只紅 C06 契約（/maps/q 不含金鑰）。旅伴那台沒有金鑰，夾帶的是 undefined，不影響 C05。",
+    "expect": ["C06 契約：/maps/q 的網址與 body 都不含金鑰"],
+    "file": "js/mapsproxy.js",
+    "find": "const body = { op, args, deviceId: deps.deviceId() };",
+    "replace": "const body = { op, args, deviceId: deps.deviceId(), k: ((await deps.secrets.get(tripId)) || {}).mapsKey };",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：PUT 不帶行程結束日",
+    "why": "（事前寫：2026-12-09）Worker 會改用「現在＋30 天」，照樣開得成。預期只紅 C03 契約 body 那條。",
+    "expect": ["C03 契約：PUT body 帶金鑰、管理碼、行程結束日"],
+    "file": "js/mapsproxy.js",
+    "find": "if (c.trip.endDate) body.endDate = c.trip.endDate;",
+    "replace": "// 突變：不帶結束日",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "地圖客戶端：關閉成功不清旗標",
+    "why": "（事前寫：2026-12-09）預期只紅 C08 連得上「旗標關」那條。",
+    "expect": ["C08 連得上：本機金鑰、管理碼清掉、旗標關"],
+    "file": "js/mapsproxy.js",
+    "find": "const t = deps.trip(tripId);\n      if (t && t.mapsShared)",
+    "replace": "const t = deps.trip(tripId);\n      if (false)",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  }
+]

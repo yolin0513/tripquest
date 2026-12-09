@@ -80,6 +80,14 @@ export async function setTripKey(tripId, patch) {
   });
 }
 
+// 合併寫入任意欄位（地圖代理的管理碼 mapsOwner 用；js/mapsproxy.js）。
+// 跟 setTripKey 一樣存在 tripSecrets：不同步、不進備份、不進邀請連結（secret-leak-test 的結構性保證照樣涵蓋）。
+// 在同一個交易裡讀改寫；還沒有這一筆就建一筆。
+export async function setTripSecretFields(tripId, fields) {
+  const next = await db.tripSecretUpdate(tripId, (e) => { Object.assign(e, fields, { at: Date.now() }); });
+  if (!next) await setTripKey(tripId, {}).then(() => db.tripSecretUpdate(tripId, (e) => { Object.assign(e, fields); }));
+}
+
 const ym = () => new Date().toISOString().slice(0, 7);
 
 export async function getMapsKey(tripId) {

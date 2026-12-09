@@ -1,0 +1,254 @@
+// Google 地圖經 Worker 代理（規格 docs/SPEC_Google地圖代理.md §5；Worker 那一半在 workers/worker.mjs 的 /maps/*）。
+//
+// 一句話：開行程者在「地圖加值」卡按「開啟」＝把這台的 Google 金鑰加密存一份到同步伺服器，全行程共用；
+// 旅伴零設定，查詢經 Worker 轉給 Google，額度算在開行程者那把金鑰上。
+//
+// 這支只管「怎麼跟 /maps 講話、什麼情況不准講、講不通時退回什麼」。畫面在 views/*。
+// **純邏輯、所有外部依賴用參數注入**（fetch、設定、行程、群組祕鑰、本機金鑰、裝置 id）：
+//   scripts/mapsclienttest.mjs 在 node 裡把 fetch 直接接到真的 workers/worker.mjs，客戶端與 Worker 的契約一起驗，
+//   不開瀏覽器。正式 App 用 live()（下面），它才 import store／sync／aikeys。
+//
+// 改動時不要弄回去的幾條（每條在測試裡都有一條會紅的斷言）：
+// 1. **沒開就零請求**：判斷只靠行程上的同步旗標 `mapsShared`（＋這次畫面記住的「已經關了」），
+//    不先打 /maps/status 問——旅伴的 SOS 頁多一趟往返等不起，而且「沒開時行為完全不變」是 Yolin 定的。
+// 2. **只有雲端同步有代理**：單機模式、自架 LAN server 沒有 /maps（規格 §5），開關不出現、也不送。
+// 3. **管理碼先落地、再上傳**：先寫進本機 tripSecrets、讀回確認，才 PUT。反過來的話 PUT 成功而本機沒存到，
+//    伺服器上就留下一列誰都關不掉的孤兒（DELETE 要管理碼）。重試沿用同一個碼。
+// 4. **清除順序**：先 DELETE 伺服器那一份、成功才刪本機。連不上就停在原地並講明「伺服器那份還沒刪到」。
+// 5. **Google 的結果不存**：這裡不寫任何快取；只有 place ID 可以被呼叫端寫進記錄（條款）。
+
+export const PROXY_CATS = ['parking', 'convenience', 'fuel', 'hospital', 'pharmacy', 'police'];  // 對 workers/maps-upstream.mjs 的 NEARBY_TYPES
+export const OWNER_OPS = new Set(['resolve', 'status', 'search']);       // 對 worker.mjs 的 OWNER_OPS；nearby 任何成員可用
+
+// 退回免費資料時要講出是哪一種（規格 §5「沒開、額度用完、到期、離線」＋其他錯誤）。
+// 'off'（這趟根本沒開）刻意沒有文字：沒開時畫面完全照舊，不提 Google。
+export const FALLBACK_TEXT = {
+  closed: '這趟的 Google 地圖共用已經關掉了，先用免費的地圖資料。',
+  quota: '今天的 Google 查詢次數用完了，先用免費的地圖資料（明天會恢復）。',
+  expired: '這趟的 Google 地圖共用已經到期，先用免費的地圖資料。',
+  offline: '現在沒有網路，先用存在手機裡的地圖資料。',
+  error: 'Google 查詢暫時不能用，先用免費的地圖資料。',
+};
+export function fallbackNotice(reason) { return FALLBACK_TEXT[reason] || null; }
+
+function b64url(bytes) {
+  let s = '';
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+export function newOwnerCode() {
+  const a = new Uint8Array(16);                                           // 128 bits → 22 字（Worker 收 22～128）
+  crypto.getRandomValues(a);
+  return b64url(a);
+}
+
+// deps：
+//   fetch(url, init)                    —— 正式是 globalThis.fetch；測試接到 worker.fetch()
+//   config() → { mode, url }            —— sync.getConfig
+//   trip(tripId) → 行程記錄 | null       —— store.get
+//   groupSecret(groupId) → string | ''  —— store.group(id).syncSecret
+//   secrets.get(tripId) → 本機 tripSecrets 那一筆 | null
+//   secrets.set(tripId, fields)         —— 合併寫入（保留其他欄位）
+//   patchTrip(tripId, changes)          —— store.patch（同步旗標 mapsShared）
+//   deviceId() → string
+//   online() → bool                     —— navigator.onLine（拿不到就當 true）
+//   timeout(ms) → AbortSignal | undefined
+export function createMapsClient(deps) {
+  const off = new Map();                                                  // tripId → reason：這次畫面已知不能用，不再送
+  const base = () => String((deps.config() || {}).url || '').replace(/\/$/, '');
+
+  function ctx(tripId) {
+    const c = deps.config() || {};
+    if (c.mode !== 'cloud' || !c.url) return null;                        // 2. 只有雲端同步
+    const t = deps.trip(tripId);
+    if (!t || !t.groupId) return null;
+    const secret = deps.groupSecret(t.groupId);
+    if (!secret) return null;
+    return { trip: t, groupId: t.groupId, secret };
+  }
+  const url = (c, path, tripId) => `${base()}${path}?g=${encodeURIComponent(c.groupId)}&t=${encodeURIComponent(tripId)}`;
+
+  async function call(c, method, path, tripId, body, timeoutMs = 10000) {
+    const init = { method, headers: { authorization: 'Bearer ' + c.secret }, signal: deps.timeout ? deps.timeout(timeoutMs) : undefined };
+    if (body !== undefined) { init.headers['content-type'] = 'application/json'; init.body = JSON.stringify(body); }
+    let res;
+    try { res = await deps.fetch(url(c, path, tripId), init); }
+    catch (e) {
+      const offline = deps.online && deps.online() === false;
+      return { ok: false, status: 0, reason: offline ? 'offline' : (e && e.name === 'TimeoutError' ? 'timeout' : 'network'), j: {} };
+    }
+    let j = {};
+    try { j = await res.json(); } catch { j = {}; }
+    return { ok: res.ok, status: res.status, reason: j.reason || '', message: j.message || '', j };
+  }
+
+  // 已經知道伺服器那邊沒了（被關、到期、金鑰失效）：這次畫面不再送；是開行程者這台就把同步旗標清掉，
+  // 旅伴下次同步就知道。旅伴那台不改行程記錄（控制權只在開行程者）。
+  async function markGone(tripId, reason) {
+    off.set(tripId, reason);
+    try {
+      const s = await deps.secrets.get(tripId);
+      const t = deps.trip(tripId);
+      if (s && s.mapsOwner && t && t.mapsShared) await deps.patchTrip(tripId, { mapsShared: false });
+    } catch { /* 清不掉旗標只是下次多一個 404，不影響正確性 */ }
+  }
+
+  const api = {
+    // 開關會不會出現：雲端同步、有群組祕鑰
+    available(tripId) { return !!ctx(tripId); },
+    // 現在送不送（1. 只看旗標＋這次畫面的已知狀態，不問伺服器）
+    shared(tripId) {
+      const c = ctx(tripId);
+      return !!(c && c.trip.mapsShared === true && !off.has(tripId));
+    },
+    // 這次畫面已知的不能用原因（給呼叫端顯示）；沒開＝'off'
+    offReason(tripId) {
+      if (off.has(tripId)) return off.get(tripId);
+      return api.shared(tripId) ? null : 'off';
+    },
+    async isOwner(tripId) {
+      const s = await deps.secrets.get(tripId);
+      return !!(s && s.mapsOwner);
+    },
+
+    // 開啟（全行程共用）＝PUT。key 不給就用本機這趟的 mapsKey。
+    async enable(tripId, { key, capDay } = {}) {
+      const c = ctx(tripId);
+      if (!c) return { ok: false, reason: 'unavailable', message: '要先開雲端同步，才能讓全行程共用。' };
+      let s = (await deps.secrets.get(tripId)) || {};
+      const k = String(key || s.mapsKey || '').trim();
+      if (!k) return { ok: false, reason: 'nokey', message: '這台還沒有 Google 金鑰。' };
+      let owner = s.mapsOwner;
+      if (!owner) {
+        owner = newOwnerCode();
+        await deps.secrets.set(tripId, { mapsOwner: owner });             // 3. 先落地
+        s = (await deps.secrets.get(tripId)) || {};
+        if (s.mapsOwner !== owner) return { ok: false, reason: 'local', message: '這台手機存不了資料，沒有開成。' };
+      }
+      const body = { key: k, owner };
+      if (capDay != null) body.capDay = capDay;
+      if (c.trip.endDate) body.endDate = c.trip.endDate;
+      const r = await call(c, 'PUT', '/maps/key', tripId, body, 20000);
+      if (!r.ok) return { ok: false, reason: r.reason || ('http' + r.status), message: r.message || enableErr(r) };
+      off.delete(tripId);
+      if (key && key !== s.mapsKey) await deps.secrets.set(tripId, { mapsKey: k });
+      if (c.trip.mapsShared !== true) await deps.patchTrip(tripId, { mapsShared: true });
+      return { ok: true, mask: r.j.mask, capDay: r.j.capDay, expiresAt: r.j.expiresAt };
+    },
+
+    // 關閉＝帶管理碼的 DELETE。成功（含「本來就沒有」）才清旗標。
+    async disable(tripId) {
+      const c = ctx(tripId);
+      const s = (await deps.secrets.get(tripId)) || {};
+      if (!s.mapsOwner) return { ok: false, reason: 'not-owner', message: '只有開啟的那台手機能關閉。' };
+      if (!c) {
+        // 同步被關掉了：連不到伺服器，照實講，不假裝關了
+        return { ok: false, reason: 'unavailable', message: '現在沒有連著同步伺服器，伺服器上那一份還沒刪到。' };
+      }
+      const r = await call(c, 'DELETE', '/maps/key', tripId, { owner: s.mapsOwner });
+      if (!r.ok) {
+        return { ok: false, reason: r.reason || ('http' + r.status),
+          message: r.status === 0 ? '連不上同步伺服器，伺服器上那一份還沒刪到。' : (r.message || `關閉失敗（${r.status}）`) };
+      }
+      off.set(tripId, 'closed');
+      const t = deps.trip(tripId);
+      if (t && t.mapsShared) await deps.patchTrip(tripId, { mapsShared: false });
+      return { ok: true, removed: !!r.j.removed };
+    },
+
+    async setCap(tripId, capDay) {
+      const c = ctx(tripId);
+      const s = (await deps.secrets.get(tripId)) || {};
+      if (!c || !s.mapsOwner) return { ok: false, reason: 'not-owner' };
+      const r = await call(c, 'PATCH', '/maps/key', tripId, { owner: s.mapsOwner, capDay });
+      return r.ok ? { ok: true, capDay: r.j.capDay } : { ok: false, reason: r.reason || ('http' + r.status), message: r.message };
+    },
+
+    // 伺服器那一份的狀態（開行程者的卡上用）。這個會送請求，只給開行程者在設定卡上按出來時用。
+    async serverStatus(tripId) {
+      const c = ctx(tripId);
+      if (!c) return { ok: false, reason: 'unavailable' };
+      const r = await call(c, 'GET', '/maps/status', tripId);
+      return r.ok ? { ok: true, ...r.j } : { ok: false, reason: r.reason || (r.status ? 'error' : 'offline') };
+    },
+
+    // 查詢。回 { ok:true, results, src:'google' } 或 { ok:false, reason }，reason ∈ off | closed | expired | quota | offline | error | owner-only
+    async query(tripId, op, args, { timeoutMs = 10000 } = {}) {
+      if (!api.shared(tripId)) return { ok: false, reason: off.get(tripId) || 'off' };   // 1. 零請求
+      const c = ctx(tripId);
+      const body = { op, args, deviceId: deps.deviceId() };
+      if (OWNER_OPS.has(op)) {
+        const s = await deps.secrets.get(tripId);
+        if (!s || !s.mapsOwner) return { ok: false, reason: 'owner-only' };          // 旅伴那台不送注定被擋的請求
+        body.owner = s.mapsOwner;
+      }
+      const r = await call(c, 'POST', '/maps/q', tripId, body, timeoutMs);
+      if (r.ok) return { ok: true, src: 'google', results: Array.isArray(r.j.results) ? r.j.results : [] };
+      return { ok: false, reason: await classify(tripId, r), message: r.message };
+    },
+
+    nearby(tripId, cat, lat, lng, { radius, max, timeoutMs } = {}) {
+      if (!PROXY_CATS.includes(cat)) return Promise.resolve({ ok: false, reason: 'off' });   // 廁所之類：零請求
+      return api.query(tripId, 'nearby', { cat, lat, lng, radius, max }, { timeoutMs });
+    },
+    resolve(tripId, names) { return api.query(tripId, 'resolve', { names }); },
+    status(tripId, ids) { return api.query(tripId, 'status', { ids }); },
+    search(tripId, q, near) { return api.query(tripId, 'search', near ? { q, lat: near.lat, lng: near.lng } : { q }); },
+
+    // 4. 清除順序。what：'maps'（只清 Google 金鑰）或 'all'（整筆，例如 Claude 卡的清除、刪行程）。
+    // 回 { ok:true } 或 { ok:false, serverLeft:true, message }——後者本機什麼都沒動。
+    async clearLocal(tripId, what = 'maps', { removeLocal } = {}) {
+      const s = await deps.secrets.get(tripId);
+      if (s && s.mapsOwner) {
+        const d = await api.disable(tripId);
+        if (!d.ok) return { ok: false, serverLeft: true, message: d.message };
+      }
+      if (what === 'all') await removeLocal(tripId);
+      else await deps.secrets.set(tripId, { mapsKey: '', mapsOwner: '' });
+      return { ok: true };
+    },
+
+    _off: off,                                                            // 測試看得到這次畫面的狀態
+  };
+
+  async function classify(tripId, r) {
+    if (r.status === 0) return r.reason === 'offline' ? 'offline' : 'error';
+    if (r.status === 404 && r.reason === 'off') { await markGone(tripId, 'closed'); return 'closed'; }
+    if (r.status === 410 && r.reason === 'expired') { await markGone(tripId, 'expired'); return 'expired'; }
+    if (r.status === 410 && r.reason === 'invalid') { await markGone(tripId, 'closed'); return 'closed'; }
+    if (r.status === 429) { off.set(tripId, 'quota'); return 'quota'; }
+    if (r.status === 403 && r.reason === 'owner-only') return 'owner-only';
+    return 'error';                                                       // 502／503／504／其他：第五種，不冒充上面四種
+  }
+  return api;
+}
+
+function enableErr(r) {
+  if (r.status === 0) return '連不上同步伺服器，沒有開成。';
+  if (r.reason === 'invalid') return 'Google 說這把金鑰無效，沒有開成。';
+  if (r.reason === 'denied') return 'Google 拒絕了這把金鑰（常見原因：鎖了「HTTP 參照網址」、或沒啟用 Places API (New)），沒有開成。';
+  if (r.reason === 'quota') return 'Google 說這把金鑰的額度用完了，沒有開成。';
+  if (r.status === 429) return '操作太頻繁，等一分鐘再試。';
+  if (r.reason === 'trip') return '伺服器上還沒有這趟行程（先等同步完成），沒有開成。';
+  return `沒有開成（${r.status}）。`;
+}
+
+// ---------- 正式 App 用的那一份 ----------
+let _live = null;
+export async function live() {
+  if (_live) return _live;
+  const [store, sync, aikeys, ids] = await Promise.all([
+    import('./store.js'), import('./sync.js'), import('./aikeys.js'), import('./ids.js')]);
+  _live = createMapsClient({
+    fetch: (u, i) => fetch(u, i),
+    config: () => sync.getConfig(),
+    trip: (id) => store.get(id),
+    groupSecret: (gid) => { const g = store.group(gid); return (g && g.syncSecret) || ''; },
+    secrets: { get: (id) => aikeys.getTripKey(id), set: (id, f) => aikeys.setTripSecretFields(id, f) },
+    patchTrip: (id, ch) => store.patch(id, ch),
+    deviceId: () => ids.deviceId(),
+    online: () => (typeof navigator === 'undefined' ? true : navigator.onLine !== false),
+    timeout: (ms) => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined),
+  });
+  return _live;
+}

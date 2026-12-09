@@ -893,7 +893,7 @@ async function handleMaps(request, env, url, path, groupId) {
     const ownerHash = await sha256hex('maps-owner:' + owner);
     const cur = await getMapsRow(env, groupId, tripId);
     if (cur && !timingSafeEqual(cur.owner_hash, ownerHash)) {
-      return mapsJson({ error: 'owner mismatch', reason: 'owner', message: '這趟已經有人開了「讓旅伴也能用」，要先由他關掉。' }, 409);
+      return mapsJson({ error: 'owner mismatch', reason: 'owner', message: '這趟的 Google 地圖共用已經由別的手機開了，要先由那台關掉。' }, 409);
     }
     if (!cur) {
       const c = await env.DB.prepare('SELECT COUNT(*) AS n FROM maps_keys WHERE group_id = ?').bind(groupId).first();

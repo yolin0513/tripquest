@@ -211,6 +211,10 @@
     "sec": 0.3,
     "at": "2026-12-09"
   },
+  "mapsclienttest": {
+    "sec": 0.4,
+    "at": "2026-12-09"
+  },
   "worktreeguardtest": {
     "sec": 18.2,
     "at": "2026-11-19"

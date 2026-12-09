@@ -38,6 +38,9 @@ export const TRACKED = {
     leg: ['legFrom', 'legMode'],
     important: ['important'],
     booked: ['booked'],
+    // Google 的 place ID（2026-12-09 地圖代理，docs/SPEC_Google地圖代理.md）。**全新欄位**、自成一組。
+    // Places 條款只准長期存 place ID —— 名稱、評論數、座標都不准跟著寫進來。
+    gplace: ['placeId'],
   },
   trip: {
     title: ['title'],
@@ -61,6 +64,9 @@ export const TRACKED = {
     allowGeo: ['allowGeo'],
     allowWiki: ['allowWiki'],
     aiEnabled: ['aiEnabled'],
+    // 開行程者開了「Google 地圖全行程共用」（2026-12-09 地圖代理）。**全新欄位**、自成一組。
+    // 只是提示（旅伴據此決定要不要送 /maps/q），真正的開關在 Worker 的 maps_keys；⚠ Worker 先部署。
+    mapsShared: ['mapsShared'],
   },
   quest: {
     text: ['title', 'hint'],
