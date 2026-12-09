@@ -1,0 +1,322 @@
+// 地圖代理：從畫面進去（npm run mapsuitest；規格 docs/SPEC_Google地圖代理.md §5、§8）
+//
+// mapsclienttest 只驗 js/mapsproxy.js 這一層；這支開瀏覽器、從使用者真的會按的地方進去：
+//   旅程設定的「地圖加值」卡、主頁的「找附近」、緊急求助頁。
+// 做法：
+//   · 瀏覽器所有請求都經 puppeteer 攔截。同步伺服器（https://worker.test）的 /maps/* 交給**真的 workers/worker.mjs**
+//     （假 D1＝node:sqlite 載入真的 schema.sql；上游 Google 換成假的 fetch），其餘同步路徑回 503（這支不驗同步）。
+//   · Overpass、Routes（貼金鑰時的測試）在攔截裡回合成資料；其他對外請求一律擋下並記錄——**斷言瀏覽器一個 Google 請求都沒有發**。
+//   · **不打真的 Google、不用任何真金鑰**（測試金鑰執行時拼出來）。
+// 兩支「手機」＝兩個瀏覽器 context（各自的 localStorage、IndexedDB、device id）：開行程者 A、旅伴 B。
+// 會開瀏覽器＝重負載，開跑前要許可。
+//
+// 輸出：每項一行，行首 ✓／✗，訊息開頭是固定編號（U01…）給突變的 expect 當錨點；最後一行「N 項通過…」。
+
+import { spawn } from 'node:child_process';
+import { DatabaseSync } from 'node:sqlite';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as sleep } from 'node:timers/promises';
+import puppeteer from 'puppeteer';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const WEB = 5661;
+const ORIGIN = `http://localhost:${WEB}`;
+let pass = 0, fail = 0;
+const yes = (c, m, x = '') => {
+  if (c) { pass++; console.log('✓ ' + m); }
+  else { fail++; console.log('✗ ' + m + (x ? '\n   ' + x : '')); }
+};
+const J = (x) => JSON.stringify(x);
+
+// ---------- 假 D1（同 mapsworkertest）----------
+const db = new DatabaseSync(':memory:');
+db.exec(fs.readFileSync(ROOT + 'workers/schema.sql', 'utf8'));
+const d1 = {
+  prepare(sql) {
+    let args = [];
+    const norm = (a) => a.map((v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v));
+    const st = {
+      bind(...a) { args = norm(a); return st; },
+      async first() { const r = db.prepare(sql).get(...args); return r ? { ...r } : null; },
+      async all() { return { results: db.prepare(sql).all(...args).map((r) => ({ ...r })) }; },
+      async run() { const r = db.prepare(sql).run(...args); return { meta: { changes: Number(r.changes) } }; },
+    };
+    return st;
+  },
+  async batch(stmts) { const out = []; for (const s of stmts) out.push(await s.run()); return out; },
+};
+
+// ---------- 合成資料 ----------
+const rand = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-'[b % 64]).join('');
+const KEY = 'AI' + 'za' + rand(35);
+const G = 'grpUiSynth01', S = rand(22), TRIP = 'tripUiSynth01';
+const C = { lat: 24.677, lng: 121.7669 };
+db.prepare('INSERT INTO groups (id, secret, seq, created_at) VALUES (?, ?, 0, 0)').run(G, S);
+db.prepare('INSERT INTO records (group_id, id, seq, type, updated_at, device_id, json) VALUES (?, ?, 1, ?, 0, ?, ?)')
+  .run(G, TRIP, 'trip', 'd', JSON.stringify({ id: TRIP, type: 'trip' }));
+const env = { DB: d1, MAPS_KEK: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64') };
+const keyRow = () => db.prepare('SELECT cap_day FROM maps_keys WHERE group_id = ? AND trip_id = ?').get(G, TRIP);
+
+// ---------- 假的上游 Google（Worker 用 globalThis.fetch 打的）----------
+const upCalls = [];
+let upMode = 'ok';
+const realFetch = globalThis.fetch;
+const gOk = (o) => new Response(JSON.stringify(o), { status: 200, headers: { 'content-type': 'application/json' } });
+globalThis.fetch = async (url, init = {}) => {
+  const u = String(url);
+  if (!u.includes('googleapis.com')) return realFetch(url, init);
+  const body = init.body ? JSON.parse(String(init.body)) : {};
+  upCalls.push({ url: u, body });
+  if (u.endsWith('/places:searchText')) return gOk({ places: [{ id: 'ChIJuiTest00001', displayName: { text: body.textQuery || 'x' } }] });
+  if (u.endsWith('/places:searchNearby')) {
+    if (upMode === 'fail') return new Response('{"error":{"code":500,"status":"INTERNAL"}}', { status: 500, headers: { 'content-type': 'application/json' } });
+    const ty = (body.includedTypes || []).join(',');
+    const name = ty.includes('police') ? '合成警局G' : ty.includes('pharmacy') ? '合成藥局G' : ty.includes('hospital') ? '合成醫院G'
+      : ty.includes('parking') ? '合成停車場G' : '合成地點G';
+    return gOk({ places: [{ id: 'ChIJuiNear' + rand(6), displayName: { text: name }, shortFormattedAddress: '合成路 1 號',
+      location: { latitude: C.lat + 0.001, longitude: C.lng + 0.001 }, currentOpeningHours: { openNow: true } }] });
+  }
+  return new Response('no', { status: 404 });
+};
+const nearbyTypes = () => upCalls.filter((c) => c.url.endsWith('/places:searchNearby')).map((c) => (c.body.includedTypes || []).join(','));
+
+const worker = (await import(new URL('../workers/worker.mjs', import.meta.url))).default;
+
+// ---------- 合成 OSM（Overpass）----------
+const el = (id, dLat, dLng, tags) => ({ type: 'node', id, lat: C.lat + dLat, lon: C.lng + dLng, tags });
+const OSM = [
+  el(1, 0.001, 0.001, { amenity: 'parking', name: '合成停車場OSM', parking: 'surface' }),
+  el(2, 0.002, 0.001, { amenity: 'police', name: '合成警局OSM' }),
+  el(3, 0.003, 0.001, { amenity: 'hospital', name: '合成醫院OSM', emergency: 'yes' }),
+  el(4, 0.001, 0.002, { amenity: 'pharmacy', name: '合成藥局OSM' }),
+];
+function overpassFor(q) {
+  // 找附近（生活類）一次只查一類；緊急求助一次查三類——照查詢裡出現的選擇器挑
+  const want = ['parking', 'police', 'hospital', 'pharmacy'].filter((a) => q.includes(`amenity=${a}`));
+  return { elements: OSM.filter((e) => want.includes(e.tags.amenity)) };
+}
+
+// ---------- 攔截 ----------
+const blocked = [];          // 擋下的對外請求（不含本機與合成的端點）
+let routesHits = 0;          // 貼金鑰時的直連測試（合成的 routes.test）
+const mapsReqs = [];         // 瀏覽器送到同步伺服器 /maps/* 的請求 {ctx, method, path, op, body}
+async function wire(page, who) {
+  await page.setRequestInterception(true);
+  page.on('request', async (req) => {
+    const u = req.url();
+    try {
+      if (u.startsWith(ORIGIN)) return req.continue();
+      const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+      if (u.startsWith('https://worker.test/')) {
+        const p = new URL(u).pathname;
+        if (req.method() === 'OPTIONS') return req.respond({ status: 204, headers: cors });
+        if (!p.startsWith('/maps/')) return req.respond({ status: 503, headers: cors, body: '{}' });
+        const body = req.postData() || undefined;
+        let op = '';
+        try { op = body ? (JSON.parse(body).op || '') : ''; } catch { /* noop */ }
+        mapsReqs.push({ who, method: req.method(), path: p, op, body: body || '' });
+        const res = await worker.fetch(new Request(u, { method: req.method(), headers: req.headers(), body }), env, {});
+        const hdr = {}; res.headers.forEach((v, k) => { hdr[k] = v; });
+        return req.respond({ status: res.status, headers: { ...cors, ...hdr }, body: await res.text() });
+      }
+      if (/overpass/.test(u)) {
+        return req.respond({ status: 200, headers: { ...cors, 'content-type': 'application/json' },
+          body: JSON.stringify(overpassFor(decodeURIComponent(req.postData() || ''))) });
+      }
+      if (u.startsWith('https://routes.test/')) {
+        routesHits++;
+        return req.respond({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: '{}' });
+      }
+      blocked.push(u.slice(0, 80));
+      return req.abort();
+    } catch (e) { console.log('  [intercept]', e.message); try { req.abort(); } catch { /* noop */ } }
+  });
+}
+
+const web = spawn('python', ['-m', 'http.server', String(WEB)], { cwd: ROOT, stdio: 'ignore' });
+await sleep(1500);
+const browser = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox'] });
+
+async function phone(who, seed) {
+  const ctx = await browser.createBrowserContext();
+  await ctx.overridePermissions(ORIGIN, ['geolocation']);
+  const page = await ctx.newPage();
+  await page.setViewport({ width: 390, height: 844 });
+  await page.setGeolocation({ latitude: C.lat, longitude: C.lng });
+  await page.evaluateOnNewDocument(() => {
+    window.__TQ_OVERPASS_ENDPOINT = 'https://overpass.test/api/interpreter';
+    window.__TQ_ROUTES_ENDPOINT = 'https://routes.test/directions';
+    window.__TQ_TILE_URL = location.origin + '/__no_tiles__/{z}/{x}/{y}.png';
+  });
+  page.on('pageerror', (e) => console.log(`  [${who} pageerror]`, e.message));
+  await wire(page, who);
+  await page.goto(ORIGIN + '/', { waitUntil: 'networkidle0' });
+  await page.waitForSelector('.hero');
+  await page.evaluate(async (o) => {
+    const sync = await import('./js/sync.js');
+    sync.setConfig({ mode: 'cloud', url: 'https://worker.test' });
+    const s = await import('./js/store.js');
+    await s.put({ id: o.G, type: 'group', name: '合成群組', syncSecret: o.S });
+    await s.put({ id: o.TRIP, type: 'trip', groupId: o.G, title: '合成行程', region: '宜蘭', allowWiki: false, ...o.extra });
+    const { uuid } = await import('./js/ids.js');
+    await s.put({ id: uuid(), type: 'spot', tripId: o.TRIP, name: '合成景點', day: 1, order: 0, lat: o.C.lat, lng: o.C.lng });
+  }, { G, S, TRIP, C, extra: seed || {} });
+  return page;
+}
+const go = (page, sub) => page.evaluate((h) => { location.hash = h; }, `#/trip/${TRIP}/${sub}`);
+const tripOf = (page) => page.evaluate(async (t) => (await import('./js/store.js')).get(t), TRIP);
+// 點一下：元素不在就回 false、不丟例外——前一步該出現的鈕沒出現時，後面的斷言照樣跑完、各自紅（不讓整支在中途崩掉）
+const tap = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s); if (e) e.click(); return !!e; }, sel);
+const wait = (page, sel, ms) => page.waitForSelector(sel, { timeout: ms }).then(() => true, () => false);
+const countMaps = (who, pred = () => true) => mapsReqs.filter((r) => r.who === who && pred(r)).length;
+
+// 緊急求助：等附近設施畫完（OSM 那份或 Google 那份）。sos-near-name 出現＝不是空白
+async function sosLoaded(page, wantProxy) {
+  await page.waitForFunction((w) => {
+    const names = document.querySelectorAll('.sos-near-name');
+    if (!names.length) return false;
+    return w === undefined ? true : (!!document.querySelector('.sos-proxy') === w);
+  }, { timeout: 15000 }, wantProxy).catch(() => {});
+  await sleep(300);
+  return page.evaluate(() => ({
+    proxy: !!document.querySelector('.sos-proxy'),
+    groups: [...document.querySelectorAll('.sos-near-group')].map((g) => ({
+      head: g.querySelector('.sos-near-head')?.textContent || '',
+      names: [...g.querySelectorAll('.sos-near-name')].map((n) => n.textContent),
+      google: g.querySelectorAll('.sos-g').length,
+    })),
+    text: document.querySelector('.sos-section:last-of-type')?.textContent || document.body.textContent,
+    back: !!document.querySelector('.sos-proxy-back'),
+  }));
+}
+const group = (st, label) => st.groups.find((g) => g.head.includes(label)) || { names: [], google: 0 };
+
+try {
+  // ================= 開行程者 A：還沒開共用 =================
+  const A = await phone('A');
+
+  // U01 沒開時畫面不變：找附近、緊急求助一個 /maps 請求都不送
+  await go(A, 'nearby');
+  await A.waitForSelector('.nl-card', { timeout: 15000 });
+  await sleep(500);
+  const nb0 = await A.evaluate(() => ({
+    names: [...document.querySelectorAll('.nl-name')].map((x) => x.textContent),
+    proxy: !!document.querySelector('.nl-proxy, .nl-proxy-osm, .nl-proxy-back'),
+  }));
+  yes(nb0.names.some((n) => n.includes('合成停車場OSM')) && !nb0.proxy && countMaps('A') === 0,
+    'U01 沒開共用：找附近是地圖資料、沒有 Google 的字與鈕、/maps 請求 0 個', J({ nb0, maps: countMaps('A') }));
+  await go(A, 'sos');
+  const s0 = await sosLoaded(A);
+  yes(!s0.proxy && group(s0, '警察').names.some((n) => n.includes('合成警局OSM')) && !s0.back && countMaps('A') === 0,
+    'U01 沒開共用：緊急求助是地圖資料、沒有「改用 Google」、/maps 請求 0 個', J({ s0, maps: countMaps('A') }));
+
+  // U02 地圖加值卡：沒金鑰時只有「貼上」；貼上＝一個動作開啟全行程共用（14:41 的 2a）
+  await go(A, 'settings');
+  await A.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent.includes('貼上 Google 金鑰')), { timeout: 10000 });
+  yes(await A.evaluate(() => !document.querySelector('.mp-enable')), 'U02 還沒有金鑰：沒有「開啟」鈕（要先貼金鑰）');
+  await A.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('貼上 Google 金鑰')).click());
+  await A.waitForSelector('.modal-card input', { timeout: 5000 });
+  await A.type('.modal-card input', KEY);
+  const saveLabel = await A.evaluate(() => document.querySelector('.modal-card .btn-primary')?.textContent || '');
+  yes(saveLabel.includes('開啟共用'), 'U02 雲端同步且還沒共用：貼金鑰的按鈕寫明會一起開啟共用', saveLabel);
+  await tap(A, '.modal-card .btn-primary');
+  await A.waitForSelector('.mp-off', { timeout: 15000 }).catch(() => {});
+  const tA = await tripOf(A);
+  const cardA = await A.evaluate(() => ({
+    off: !!document.querySelector('.mp-off'), cap: document.querySelector('.mp-cap')?.textContent || '',
+    resolve: !!document.querySelector('.mp-resolve'),
+  }));
+  yes(countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key') === 1 && !!keyRow() && tA.mapsShared === true,
+    'U02 貼上金鑰一個動作：PUT 一次、伺服器有那一列、行程旗標 mapsShared 開了', J({ put: countMaps('A', (r) => r.method === 'PUT'), row: keyRow(), shared: tA.mapsShared }));
+  yes(cardA.off && cardA.resolve && keyRow()?.cap_day === 30 && cardA.cap.includes('30'),
+    'U02 開了之後卡上有「關閉」、P1 鈕，共用每天上限顯示預設 30', J(cardA));
+
+  // U03 找附近：Google 優先、每筆標 Google、可切回地圖資料
+  await go(A, 'home'); await go(A, 'nearby');
+  await A.waitForSelector('.nl-proxy', { timeout: 15000 }).catch(() => {});
+  const nb1 = await A.evaluate(() => ({
+    count: document.querySelector('.nl-proxy')?.textContent || '',
+    names: [...document.querySelectorAll('.nl-name')].map((x) => x.textContent),
+    gchips: [...document.querySelectorAll('.nl-chip')].filter((c) => c.textContent === 'Google').length,
+    osmBtn: !!document.querySelector('.nl-proxy-osm'),
+  }));
+  yes(nb1.count.includes('Google') && nb1.names.some((n) => n.includes('合成停車場G')) && !nb1.names.some((n) => n.includes('合成停車場OSM')) && nb1.gchips >= 1 && nb1.osmBtn,
+    'U03 共用開著：找附近先列 Google 的（不合併）、每筆標 Google、有切回地圖資料的鈕', J(nb1));
+  await tap(A, '.nl-proxy-osm');
+  await A.waitForSelector('.nl-proxy-back', { timeout: 5000 }).catch(() => {});
+  const nb2 = await A.evaluate(() => ({ names: [...document.querySelectorAll('.nl-name')].map((x) => x.textContent), back: !!document.querySelector('.nl-proxy-back') }));
+  yes(nb2.names.some((n) => n.includes('合成停車場OSM')) && nb2.back, 'U03 按「回到地圖資料」：列 OSM 的、有「改用 Google」', J(nb2));
+
+  // U04 緊急求助：警局、藥局 Google；醫院一律 OSM、不送 Google（統籌先定、待 Yolin 確認）
+  const before = nearbyTypes().length;
+  await go(A, 'sos');
+  const s1 = await sosLoaded(A, true);
+  const types = nearbyTypes().slice(before);
+  yes(s1.proxy && group(s1, '警察').google >= 1 && group(s1, '藥局').google >= 1,
+    'U04 共用開著：緊急求助的警局、藥局是 Google 的、標 Google', J(s1.groups));
+  yes(group(s1, '醫院').google === 0 && group(s1, '醫院').names.some((n) => n.includes('合成醫院OSM')) && !types.some((t) => t.includes('hospital')) && types.length === 2,
+    'U04 醫院不送 Google：醫院那一類是 OSM、上游 nearby 只有警局與藥局兩個', J({ hosp: group(s1, '醫院'), types }));
+
+  // ================= 旅伴 B：零設定 =================
+  const B = await phone('B', { mapsShared: true, createdByDevice: 'devOtherSynth' });
+  await go(B, 'settings');
+  await B.waitForSelector('.mp-mate', { timeout: 10000 }).catch(() => {});
+  const cardB = await B.evaluate(() => ({
+    mate: !!document.querySelector('.mp-mate'),
+    enable: !!document.querySelector('.mp-enable'), off: !!document.querySelector('.mp-off'),
+    paste: [...document.querySelectorAll('button')].some((b) => b.textContent.includes('貼上 Google 金鑰')),
+    cap: [...document.querySelectorAll('button')].some((b) => b.textContent.includes('調整上限')),
+  }));
+  yes(cardB.mate && !cardB.enable && !cardB.off && !cardB.paste && !cardB.cap,
+    'U05 旅伴零設定：卡上只有「建立者已開啟」一句，沒有金鑰、開關、上限', J(cardB));
+  await go(B, 'nearby');
+  await B.waitForSelector('.nl-proxy', { timeout: 15000 }).catch(() => {});
+  const nbB = await B.evaluate(() => [...document.querySelectorAll('.nl-name')].map((x) => x.textContent));
+  const bq = mapsReqs.filter((r) => r.who === 'B' && r.path === '/maps/q');
+  yes(nbB.some((n) => n.includes('合成停車場G')) && bq.length >= 1 && bq.every((r) => r.op === 'nearby' && !r.body.includes('"owner"')),
+    'U05 旅伴沒貼任何金鑰：找附近照樣拿到 Google 的；送出的只有 nearby、不帶管理碼', J({ nbB, bq: bq.map((r) => r.op) }));
+
+  // ================= A 關閉 =================
+  await go(A, 'home'); await go(A, 'settings');
+  await wait(A, '.mp-off', 10000);
+  await tap(A, '.mp-off');
+  await A.waitForSelector('.mp-enable', { timeout: 10000 }).catch(() => {});
+  const tA2 = await tripOf(A);
+  yes(countMaps('A', (r) => r.method === 'DELETE') === 1 && !keyRow() && tA2.mapsShared === false && await A.evaluate(() => !!document.querySelector('.mp-enable')),
+    'U06 按「關閉」：DELETE 一次、伺服器那一列刪了、旗標關了、卡上回到「開啟」', J({ del: countMaps('A', (r) => r.method === 'DELETE'), row: keyRow(), shared: tA2.mapsShared }));
+
+  // U07 旅伴那台還沒同步到旗標：緊急求助送了、被回「沒開」→ 退回地圖資料、講原因、不空白
+  await go(B, 'home'); await go(B, 'sos');
+  await sleep(1500);
+  const sB = await sosLoaded(B, false);
+  yes(!sB.proxy && group(sB, '警察').names.some((n) => n.includes('合成警局OSM')) && group(sB, '醫院').names.some((n) => n.includes('合成醫院OSM')),
+    'U07 共用已關、旅伴旗標還沒更新：緊急求助退回地圖資料，三類都有、不空白', J(sB.groups));
+
+  // U08 Google 那邊壞了（上游 500）：緊急求助照樣是地圖資料、不空白
+  await go(A, 'home'); await go(A, 'settings');
+  await wait(A, '.mp-enable', 10000);
+  await tap(A, '.mp-enable');
+  await A.waitForSelector('.mp-off', { timeout: 15000 }).catch(() => {});
+  yes(!!keyRow() && (await tripOf(A)).mapsShared === true, 'U08 前置：A 已有金鑰時按「開啟」一下就重新開了');
+  upMode = 'fail';
+  await go(A, 'home'); await go(A, 'sos');
+  await sleep(1500);
+  const sF = await sosLoaded(A, false);
+  yes(!sF.proxy && group(sF, '警察').names.some((n) => n.includes('合成警局OSM')) && group(sF, '藥局').names.some((n) => n.includes('合成藥局OSM')),
+    'U08 Google 回錯誤：緊急求助是地圖資料、不空白', J(sF.groups));
+
+  // U09 全程瀏覽器沒有直接打 Google 地圖的 API（字型 fonts.googleapis.com 不算）。
+  // 對照：貼金鑰時那一次直連測試確實發生了、走的是合成的 routes.test——不然「0 個」可能只是那條路根本沒跑
+  const MAPS_HOST = /^https:\/\/(places|routes|maps)\.googleapis\.com\//;
+  yes(routesHits >= 1 && !blocked.some((u) => MAPS_HOST.test(u)), 'U09 瀏覽器沒有直接打 Google 地圖的 API（貼金鑰的測試走合成端點）',
+    J({ routesHits, maps: blocked.filter((u) => MAPS_HOST.test(u)) }));
+  console.log(`說明：攔下的其他對外請求 ${blocked.length} 個（反查地址等，與本測試無關）；/maps 請求 A ${countMaps('A')}、B ${countMaps('B')}；上游 nearby ${nearbyTypes().length}`);
+} catch (e) {
+  fail++; console.log('✗ 例外：' + (e && e.stack || e));
+} finally {
+  await browser.close().catch(() => {});
+  web.kill();
+}
+console.log(`${pass} 項通過、${fail} 項失敗（共 ${pass + fail} 項）`);
+process.exitCode = fail ? 1 : 0;

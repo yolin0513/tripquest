@@ -316,7 +316,8 @@ try {
     const txt = document.body.textContent;
     const count = (re) => (txt.match(re) || []).length;
     return {
-      notice: count(/金鑰只存在這支手機/g),
+      // 2026-12-09 地圖代理：keyNotice 改講實話（Google 金鑰開共用時會存一份在伺服器），句子從「只存在」改成「存在這支手機…例外…」；判準不變：整頁只講一次
+      notice: count(/金鑰存在這支手機/g),
       tts: count(/語音|旁白配音|TTS/g),
       googleKeys: count(/貼上 Google 金鑰|Google 金鑰/g),
       hasAi: txt.includes('AI 加值'),
@@ -324,7 +325,7 @@ try {
       len: (document.querySelectorAll('.card.about')[0]?.textContent || '').length,
     };
   });
-  yes(cfg.notice === 1, `「金鑰只存在這支手機」整頁只講一次（實際 ${cfg.notice} 次）`);
+  yes(cfg.notice === 1, `「金鑰存在這支手機」整頁只講一次（實際 ${cfg.notice} 次）`);
   yes(cfg.tts === 0, `設定頁完全沒有語音／TTS 的字樣（實際 ${cfg.tts} 處）`);
   yes(cfg.hasAi && cfg.hasMaps, 'AI 加值與地圖加值兩張卡都在，收在同一個「自帶金鑰」區塊底下');
 

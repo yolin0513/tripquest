@@ -1,0 +1,47 @@
+[
+  {
+    "name": "地圖畫面：shared 不看旗標（畫面與 query 兩道一起失效）",
+    "why": "（事前寫：2026-12-09；改寫兩次，實跑紀錄）從畫面驗「沒開＝零請求」。第一版改 views/nearby.js 的 proxyOn、第二版改 mapsproxy.query 的零請求那一行，兩次都照樣全綠：畫面（nearby、sos 先問 mp.shared）與 query 各擋一道、互為備援，單改一道是等價突變（§5.12）。兩道共同依靠的是 shared() 本身，改這裡兩道一起失效。預期紅 U01 兩條；伺服器回沒開之後 off 被記住，後面可能連帶紅。",
+    "expect": ["U01 沒開共用：找附近是地圖資料", "U01 沒開共用：緊急求助是地圖資料"],
+    "file": "js/mapsproxy.js",
+    "find": "      return !!(c && c.trip.mapsShared === true && !off.has(tripId));",
+    "replace": "      return !!(c && !off.has(tripId));",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "地圖畫面：貼金鑰不再一個動作開啟共用",
+    "why": "（事前寫：2026-12-09）Yolin 14:41 的 2a。預期紅 U02 貼上金鑰一個動作、U02 開了之後；後面靠 .mp-off 的步驟連帶紅。",
+    "expect": ["U02 貼上金鑰一個動作", "U02 開了之後"],
+    "file": "js/views/ai-config.js",
+    "find": "} else if (tr && !tr.mapsShared && mp.available(tripId)) {",
+    "replace": "} else if (false && tr && !tr.mapsShared && mp.available(tripId)) {",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "地圖畫面：緊急求助的醫院也送 Google",
+    "why": "（事前寫：2026-12-09）統籌先定醫院維持 OSM。預期只紅 U04 醫院不送 Google。",
+    "expect": ["U04 醫院不送 Google"],
+    "file": "js/views/sos.js",
+    "find": "const SOS_GOOGLE = ['police', 'pharmacy'];",
+    "replace": "const SOS_GOOGLE = ['police', 'hospital', 'pharmacy'];",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "地圖畫面：旅伴也看到完整的地圖加值卡",
+    "why": "（事前寫：2026-12-09）旅伴零設定。預期只紅 U05 旅伴零設定（卡）；旅伴沒金鑰，找附近照樣是 nearby。",
+    "expect": ["U05 旅伴零設定"],
+    "file": "js/views/ai-config.js",
+    "find": "    if (!creator) {",
+    "replace": "    if (false && !creator) {",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "地圖畫面：關閉鈕不刪伺服器那一份",
+    "why": "（事前寫：2026-12-09）預期紅 U06 按「關閉」；後面 U07、U08 可能連帶紅。",
+    "expect": ["U06 按「關閉」"],
+    "file": "js/views/ai-config.js",
+    "find": "              const r = await mp.disable(tripId);",
+    "replace": "              const r = { ok: true };",
+    "cmd": "node scripts/mapsuitest.mjs"
+  }
+]

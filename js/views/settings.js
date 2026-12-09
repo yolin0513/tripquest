@@ -13,6 +13,25 @@ import { getHome, setHome } from '../weather.js';
 import { wipeAllTripKeys, usageOf } from '../aikeys.js';
 import { mascot, MASCOT_SPOT } from '../glyphs.js';
 
+// 這台開過「Google 地圖全行程共用」的每一趟：先關掉伺服器那一份（規格 §5 清除順序；本機的管理碼一刪就沒人關得掉）。
+// 回 true＝可以繼續清；連不上時列出哪幾趟沒關到，使用者自己選要不要照清。
+async function closeAllMapsShares() {
+  const { live } = await import('../mapsproxy.js');
+  const { getTripKey } = await import('../aikeys.js');
+  const mp = await live();
+  const left = [];
+  for (const t of store.trips()) {
+    const s = await getTripKey(t.id).catch(() => null);
+    if (!s || !s.mapsOwner) continue;
+    const d = await mp.disable(t.id);
+    if (!d.ok) left.push(t.title || '旅程');
+  }
+  if (!left.length) return true;
+  return confirmDialog(
+    `這幾趟的 Google 地圖全行程共用，伺服器上那一份還沒刪到（連不上同步伺服器）：\n${left.join('、')}\n\n現在清掉的話，那幾份要等行程結束後幾天（最多 60 天）才會自動刪除，期間沒有人能關掉。要繼續嗎？`,
+    { danger: true, okLabel: '還是清除' });
+}
+
 const HOME_CITIES = [
   { name: '台北', lat: 25.03, lng: 121.56 }, { name: '新北', lat: 25.01, lng: 121.46 },
   { name: '桃園', lat: 24.99, lng: 121.31 }, { name: '台中', lat: 24.15, lng: 120.67 },
@@ -194,20 +213,7 @@ export default async function settings({ drawPage, setTop }) {
       aiSpendBox(),
       h('button', { class: 'btn btn-danger btn-block', onclick: async () => {
         if (await confirmDialog('清除這台手機上「所有行程」的 AI 金鑰？\n\n提醒：本機刪除不等於停用金鑰，若擔心外流，還要到供應商網站把該金鑰停用。', { danger: true, okLabel: '全部清除' })) {
-          // 開過「Google 地圖全行程共用」的行程：先關掉伺服器那一份（規格 §5 清除順序；管理碼一刪就關不掉了）
-          const { live } = await import('../mapsproxy.js');
-          const { getTripKey } = await import('../aikeys.js');
-          const mp = await live();
-          const left = [];
-          for (const t of store.trips()) {
-            const s = await getTripKey(t.id).catch(() => null);
-            if (!s || !s.mapsOwner) continue;
-            const d = await mp.disable(t.id);
-            if (!d.ok) left.push(t.title || '旅程');
-          }
-          if (left.length && !(await confirmDialog(
-            `這幾趟的 Google 地圖全行程共用，伺服器上那一份還沒刪到（連不上同步伺服器）：\n${left.join('、')}\n\n現在清掉的話，那幾份要等行程結束後幾天（最多 60 天）才會自動刪除，期間沒有人能關掉。要繼續嗎？`,
-            { danger: true, okLabel: '還是全部清除' }))) return;
+          if (!(await closeAllMapsShares())) return;
           await wipeAllTripKeys(); toast('已清除所有 AI 金鑰');
         }
       } }, '🔑 清除所有 AI 金鑰'),
@@ -228,6 +234,8 @@ export default async function settings({ drawPage, setTop }) {
     h('div', { class: 'danger-zone' },
       h('button', { class: 'btn btn-danger btn-block', onclick: async () => {
         if (await confirmDialog('清除所有旅程與照片？無法復原，建議先匯出備份。', { danger: true, okLabel: '全部清除' })) {
+          // 管理碼也在要清的資料裡：先關伺服器上的 Google 地圖共用（統籌 2026-12-09 先定、待 Yolin 確認）
+          if (!(await closeAllMapsShares())) return;
           await wipeAll();
           location.reload();
         }

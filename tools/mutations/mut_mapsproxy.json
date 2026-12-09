@@ -332,8 +332,8 @@
     "why": "（事前寫：2026-12-09）預期只紅 M09「PATCH capDay 5 夾成 10」。",
     "expect": ["M09 PATCH capDay 5 夾成 10"],
     "file": "workers/worker.mjs",
-    "find": "  capMin: 10, capMax: 1000, capDefault: 200,",
-    "replace": "  capMin: 1, capMax: 1000, capDefault: 200,",
+    "find": "  capMin: 10, capMax: 1000, capDefault: 30,",
+    "replace": "  capMin: 1, capMax: 1000, capDefault: 30,",
     "cmd": "node scripts/mapsworkertest.mjs"
   },
   {
@@ -341,8 +341,8 @@
     "why": "（事前寫：2026-12-09）預期只紅 M09「PATCH capDay 99999 夾成 1000」。",
     "expect": ["M09 PATCH capDay 99999 夾成 1000"],
     "file": "workers/worker.mjs",
-    "find": "  capMin: 10, capMax: 1000, capDefault: 200,",
-    "replace": "  capMin: 10, capMax: 100000, capDefault: 200,",
+    "find": "  capMin: 10, capMax: 1000, capDefault: 30,",
+    "replace": "  capMin: 10, capMax: 100000, capDefault: 30,",
     "cmd": "node scripts/mapsworkertest.mjs"
   },
   {

@@ -196,11 +196,15 @@ function drawLocLine(el, pos, geo) {
   );
 }
 
-// 2026-12-09 地圖代理（T2）：開行程者為這趟開了「Google 地圖全行程共用」→ 警局／醫院／藥局先用 Google，
+// 2026-12-09 地圖代理（T2）：開行程者為這趟開了「Google 地圖全行程共用」→ 警局／藥局先用 Google（醫院見下），
 // OSM 照查（離線退路；它的快取只在這裡更新），每一類各自選一個來源、不合併成一張清單；Google 那份不存、每筆標 Google。
 // 沒開（mp.shared 是 false）→ 一個 /maps 請求都不送，畫面跟以前一模一樣。
 // **這一頁不准因此空白**：Google 失敗、沒結果、逾時（6 秒）都回到 OSM 那條原本的路。
+//
+// **醫院不送 Google、一律 OSM**（統籌 2026-12-09 先定、待 Yolin 確認）：Google 的醫院清單沒有急診分級與電話、
+// 可能混進診所，而 OSM 這邊是刻意只查醫院、照急診分級排序的——緊急時那兩樣最重要。警局、藥局才走 Google。
 const SOS_KINDS = ['police', 'hospital', 'pharmacy'];
+const SOS_GOOGLE = ['police', 'pharmacy'];
 async function drawNearby(box, pos, tripId, spotArg) {
   const spot = spotArg || box.lastChild;
   const osmP = nearbyFacilities(pos.lat, pos.lng);
@@ -210,8 +214,8 @@ async function drawNearby(box, pos, tripId, spotArg) {
   // 緊急畫面不等 Google：OSM 先到（常見：有快取）就先畫，Google 回來有結果再換上
   const osmSafe = osmP.catch(() => ({ results: [], stale: true, failed: true }));
   let early = null;                                     // OSM 先畫的那一次（Promise；畫完 box._nb 就是它的節點）
-  const gP = Promise.all(SOS_KINDS.map((k) =>
-    mp.nearby(tripId, k, pos.lat, pos.lng, { radius: k === 'hospital' ? 5000 : 3000, max: 4, timeoutMs: 6000 })
+  const gP = Promise.all(SOS_GOOGLE.map((k) =>
+    mp.nearby(tripId, k, pos.lat, pos.lng, { radius: 3000, max: 4, timeoutMs: 6000 })
       .catch(() => ({ ok: false, reason: 'error' }))));
   let gDone = false;
   osmSafe.then((o) => { if (!gDone && o.results.length) early = drawNearbyOsm(box, pos, spot, Promise.resolve(o), null, tripId); });
@@ -220,7 +224,7 @@ async function drawNearby(box, pos, tripId, spotArg) {
   if (early) await early;
   const cur = () => (early ? box._nb : spot);           // 現在畫面上那一塊
   const g = {};
-  SOS_KINDS.forEach((k, i) => { if (rs[i].ok && rs[i].results.length) g[k] = rs[i].results; });
+  SOS_GOOGLE.forEach((k, i) => { if (rs[i].ok && rs[i].results.length) g[k] = rs[i].results; });
   if (!Object.keys(g).length) {
     const bad = rs.find((r) => !r.ok);
     const notice = bad ? fallbackNotice(bad.reason) : null;
@@ -243,7 +247,7 @@ async function drawNearby(box, pos, tripId, spotArg) {
         : h('p', { class: 'muted sm', style: 'padding:4px 2px' }, '附近沒有資料')));
   }
   wrap.append(h('p', { class: 'form-hint' },
-    '標「Google」的是 Google 的資料（依規定不存在手機裡，離線時看不到）；其餘是 OpenStreetMap。Google 的醫院清單沒有急診分級與電話，可能混進診所，請以現場為準。'));
+    '標「Google」的是 Google 的資料（依規定不存在手機裡，離線時看不到）；其餘（含醫院）是 OpenStreetMap，可能不完整或有誤，請以現場為準。'));
   wrap.append(h('button', {
     class: 'btn btn-ghost btn-block sos-proxy-osm',
     onclick: () => { const ph = h('p', { class: 'muted' }, '…'); wrap.replaceWith(ph); drawNearbyOsm(box, pos, ph, nearbyFacilities(pos.lat, pos.lng), null, tripId); },

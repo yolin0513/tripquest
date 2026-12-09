@@ -243,7 +243,7 @@ export function mapsConfigCard(tripId) {
         h('p', { class: 'sm muted' }, `這支手機直連（大眾運輸、停車場再查一次）：這個月 ${used} / ${cap} 次`
           + (used >= cap ? '（已達上限，這個月先停）' : '')),
         (canShare && shared && iOwn) ? h('p', { class: 'sm muted mp-cap' },
-          `全行程共用：每天最多 ${k.mapsCapDay || 200} 次（全部人合計）`) : null,
+          `全行程共用：每天最多 ${k.mapsCapDay || 30} 次（全部人合計）`) : null,
         h('div', { class: 'key-acts' },
           h('button', { class: 'btn btn-ghost sm-btn', onclick: () => setMapsCap(tripId, draw, canShare && shared && iOwn) }, '調整上限'),
           h('button', { class: 'btn btn-ghost sm-btn', onclick: async () => {
@@ -415,11 +415,11 @@ async function setMapsCap(tripId, refresh, sharedOn = false) {
     if (which === 'day') {
       const sec = await getTripKey(tripId);
       const v = await promptDialog('全行程共用：每天最多查幾次？', {
-        value: String((sec && sec.mapsCapDay) || 200),
-        hint: '全部人合計，10～1000。這是防止程式跑迴圈的保險絲；真正的花費上限要到 Google Cloud 把每支 API 的每日配額調低。',
+        value: String((sec && sec.mapsCapDay) || 30),
+        hint: '全部人合計，10～1000。Google 這幾種查詢每月免費約 1,000 次，超過會計費。這是防止程式跑迴圈的保險絲；真正的花費上限要到 Google Cloud 把每支 API 的每日配額調低。',
       });
       if (v === null) return;
-      const n = Math.max(10, Math.min(1000, parseInt(v, 10) || 200));
+      const n = Math.max(10, Math.min(1000, parseInt(v, 10) || 30));
       const r = await (await mapsClient()).setCap(tripId, n);
       if (r.ok) {
         await (await import('../aikeys.js')).setTripSecretFields(tripId, { mapsCapDay: r.capDay });
