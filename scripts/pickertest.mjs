@@ -105,7 +105,9 @@ try {
   // P02 打字只搜景點庫：0 個 Nominatim 請求；出現「用免費地圖找」
   const g0 = geoHits.length;
   await page.type('.form input[type=search]', '定山溪', { delay: 40 });
-  await sleep(700);
+  // 等搜尋畫完（打字後 220ms 才搜）；機器忙時固定等 700ms 不夠——突變整批跑時一次只看到打字一半的結果
+  await page.waitForFunction(() => document.querySelector('.form input[type=search]')?.value === '定山溪' && (document.querySelector('.pk-osm-btn') || document.body.textContent.includes('景點庫裡沒有「定山溪」')), { timeout: 5000 }).catch(() => {});
+  await sleep(300);
   const s1 = await page.evaluate(() => ({
     btn: [...document.querySelectorAll('.pk-osm-btn')].map((b) => b.textContent),
     none: document.body.textContent.includes('景點庫裡沒有「定山溪」'),
@@ -193,6 +195,25 @@ try {
   }), target);
   yes(target && before.day.includes('2') && before.y > 100 && after.mounts === 0 && after.open && after.day === before.day && Math.abs(after.y - before.y) <= 2,
     'P05 補圖寫回 7 個景點與 3 個任務：整頁不重畫、還在第 2 天、剛展開的那一站還開著、捲動位置不變', J({ target, before, after }));
+  // 圖從別的路進來（旅伴同步過來、不是這支手機的 startEnrich 寫的）：簽章不變、不整頁重畫，但那一站的圖要當場換上
+  // （扣掉補圖欄位之後，若沒有這一道，同步進來的圖要離開再進來才看得到）
+  const synced = await page.evaluate(async (sid) => {
+    const db = await import('./js/db.js');
+    const s = await import('./js/store.js');
+    const c = document.createElement('canvas'); c.width = 4; c.height = 4;
+    c.getContext('2d').fillRect(0, 0, 4, 4);
+    const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
+    await db.putBlob({ hash: 'synthsynced01', blob, w: 4, h: 4, bytes: blob.size, kind: 'ref' });
+    const qids = s.questsOf(sid).map((q) => q.id);
+    const bgOf = () => qids.flatMap((id) => [...document.querySelectorAll(`.qref[data-q="${CSS.escape(id)}"]`)]).map((el) => el.style.backgroundImage);
+    const before = bgOf();
+    await s.patch(sid, { heroHash: 'synthsynced01', heroPool: [] });
+    await new Promise((r) => setTimeout(r, 1200));
+    const after = bgOf();
+    return { n: before.length, beforeBlob: before.filter((b) => b.includes('blob:')).length, afterBlob: after.filter((b) => b.includes('blob:')).length, mounts: window.__mounts };
+  }, target);
+  yes(synced.n > 0 && synced.afterBlob === synced.n && synced.beforeBlob < synced.n && synced.mounts === 0,
+    'P05 圖從同步進來（不是這支手機補的）：不整頁重畫、那一站的圖當場換上', J(synced));
   // 對照：真的內容改了（旅伴改了站名）照樣重畫——不然上面的 0 次可能只是訂閱整個壞了
   await page.evaluate(async (t) => { const s = await import('./js/store.js'); const sp = s.spotsOf(t)[0]; await s.patch(sp.id, { name: sp.name + '（改）' }); }, tid);
   await sleep(800);
@@ -246,6 +267,48 @@ try {
     'P07 選第 2 天按「加入」：回到調整行程、新景點在第 2 天最後面、座標寫好', J({ lbl, res }));
   yes(res.kept && res.questsKept && res.questsN === res.questsBefore,
     'P07 既有的景點（天、順序、名字）與任務一筆不動，沒有重建行程', J(res));
+
+  // P08 加到「最後一天的下一天」：行程日期順延一天，行程本身其他欄位一個都不動
+  const tBefore = await page.evaluate(async (t) => { const s = await import('./js/store.js'); const r = s.get(t); return { ...r }; }, tid);
+  await clickText('.plan-pickspot', '從景點清單挑');
+  await page.waitForSelector('.picker', { timeout: 10000 }).catch(() => {});
+  await sleep(400);
+  const lastOpt = await page.evaluate(() => { const o = [...document.querySelectorAll('.form-field select option')]; return o.length ? o[o.length - 1].value : ''; });
+  await page.select('.form-field select', lastOpt);
+  await page.type('.form input[type=search]', '定山溪');
+  await sleep(500);
+  if (await page.$('.pk-osm-btn')) await page.click('.pk-osm-btn');
+  await page.waitForSelector('.pk-osm-card', { timeout: 10000 }).catch(() => {});
+  // 先捲到畫面中間再點（底部分頁列會蓋住畫面下緣的卡片；使用者也是看得到才點），印出捲前正中間被誰蓋住
+  const cov8 = await page.evaluate(() => {
+    const el = document.querySelector('.pk-osm-card');
+    if (!el) return null;
+    const at = () => { const r = el.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return t === el || el.contains(t) ? '本身' : (t ? t.className || t.tagName : '畫面外'); };
+    const b = at(); el.scrollIntoView({ block: 'center', behavior: 'instant' }); return { before: b, after: at() };
+  });
+  console.log('  說明：P08 免費地圖卡片正中間 ' + J(cov8));
+  await page.click('.pk-osm-card');
+  await sleep(200);
+  const dbg8 = await page.evaluate(() => ({ hash: location.hash, btn: document.querySelector('.btn-big')?.textContent || '', cards: document.querySelectorAll('.pk-osm-card').length, sel: document.querySelector('.form-field select')?.value, picked: document.querySelector('.pb-count')?.textContent || '' }));
+  console.log('  說明：P08 按加入前 ' + J(dbg8));
+  await clickText('.btn-big', '加入第');
+  await page.waitForSelector('.plan-list', { timeout: 10000 }).catch(() => {});
+  await sleep(500);
+  const ext = await page.evaluate(async (t, d) => {
+    const s = await import('./js/store.js');
+    const r = s.get(t);
+    const onDay = s.spotsOf(t).filter((x) => x.day === Number(d)).length;
+    return { start: r.startDate, end: r.endDate, onDay, r: { ...r } };
+  }, tid, lastOpt);
+  const span = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000) + 1;
+  const IGN = new Set(['endDate', 'updatedAt', 'deviceId', '_f']);
+  const changed = [...new Set([...Object.keys(tBefore), ...Object.keys(ext.r)])].filter((k) => !IGN.has(k) && JSON.stringify(tBefore[k]) !== JSON.stringify(ext.r[k]));
+  // _f 是欄位級合併的時間戳（merge.js 的欄位組）：只准「日期那一組」變（列出變了的組，說明用）
+  const f0 = tBefore._f || {}, f1 = ext.r._f || {};
+  const fChanged = [...new Set([...Object.keys(f0), ...Object.keys(f1)])].filter((k) => JSON.stringify(f0[k]) !== JSON.stringify(f1[k]));
+  console.log('  說明：P08 行程的 _f 變了的欄位組 ' + J(fChanged));
+  yes(Number(lastOpt) === span(tBefore.startDate, tBefore.endDate) + 1 && ext.onDay === 1 && span(ext.start, ext.end) === Number(lastOpt) && changed.length === 0,
+    'P08 加到最後一天的下一天：行程結束日順延到那天、行程其他欄位一個都沒動', J({ lastOpt, before: [tBefore.startDate, tBefore.endDate], after: [ext.start, ext.end], onDay: ext.onDay, changed }));
 } catch (e) {
   fail++; console.log('✗ 例外：' + (e && e.stack || e));
 } finally {

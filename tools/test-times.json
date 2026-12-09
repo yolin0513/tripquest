@@ -1,6 +1,6 @@
 {
   "affectedtest": {
-    "sec": 9.9,
+    "sec": 20.8,
     "at": "2026-12-09"
   },
   "validate-places": {
@@ -12,7 +12,7 @@
     "at": "2026-12-09"
   },
   "secret-leak-test": {
-    "sec": 5.1,
+    "sec": 6.4,
     "at": "2026-12-09"
   },
   "aitest": {
@@ -32,11 +32,11 @@
     "at": "2026-12-09"
   },
   "scrolltest": {
-    "sec": 253.5,
+    "sec": 266.3,
     "at": "2026-12-09"
   },
   "imgtest": {
-    "sec": 81.6,
+    "sec": 86.4,
     "at": "2026-12-09"
   },
   "walltest": {
@@ -64,7 +64,7 @@
     "at": "2026-12-09"
   },
   "collapsetest": {
-    "sec": 22,
+    "sec": 29,
     "at": "2026-12-09"
   },
   "plantest": {
@@ -168,7 +168,7 @@
     "at": "2026-12-09"
   },
   "audittest": {
-    "sec": 12.3,
+    "sec": 18.7,
     "at": "2026-12-09"
   },
   "pushgatetest": {
@@ -176,7 +176,7 @@
     "at": "2026-12-09"
   },
   "gatelint": {
-    "sec": 0.3,
+    "sec": 0.5,
     "at": "2026-12-09"
   },
   "chunktest": {
@@ -236,7 +236,7 @@
     "at": "2026-12-09"
   },
   "mutlint": {
-    "sec": 3.5,
+    "sec": 6.9,
     "at": "2026-12-09"
   },
   "predicttest": {
@@ -264,7 +264,7 @@
     "at": "2026-12-09"
   },
   "tripdaytest": {
-    "sec": 0.1,
+    "sec": 0.2,
     "at": "2026-12-09"
   },
   "itinviewtest": {
@@ -288,7 +288,7 @@
     "at": "2026-12-09"
   },
   "guesstruthtest": {
-    "sec": 18.2,
+    "sec": 19.4,
     "at": "2026-12-09"
   },
   "guesscensustest": {
@@ -308,7 +308,7 @@
     "at": "2026-12-09"
   },
   "dayjumptest": {
-    "sec": 0.1,
+    "sec": 0.2,
     "at": "2026-12-09"
   },
   "legtest": {
@@ -316,7 +316,7 @@
     "at": "2026-12-09"
   },
   "legviewtest": {
-    "sec": 38.8,
+    "sec": 42.3,
     "at": "2026-12-09"
   },
   "tagdaytest": {
@@ -328,7 +328,7 @@
     "at": "2026-12-09"
   },
   "overviewtest": {
-    "sec": 22.7,
+    "sec": 23.3,
     "at": "2026-12-09"
   },
   "recordstest": {
@@ -384,7 +384,7 @@
     "at": "2026-12-09"
   },
   "nullinserttest": {
-    "sec": 5.5,
+    "sec": 9.4,
     "at": "2026-12-09"
   },
   "itinposterlayouttest": {
@@ -400,7 +400,7 @@
     "at": "2026-12-09"
   },
   "placeicontest": {
-    "sec": 1.5,
+    "sec": 2.6,
     "at": "2026-12-09"
   },
   "cliptest": {

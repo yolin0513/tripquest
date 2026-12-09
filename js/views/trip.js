@@ -1237,6 +1237,24 @@ function contentSig(r) {
   for (const k of Object.keys(r).sort()) if (!ENRICH_ONLY_FIELDS.has(k)) s += k + '=' + JSON.stringify(r[k]) + ';';
   return s;
 }
+// 只看補圖欄位的那一半：簽章不變、但某個景點／任務的圖欄位變了（旅伴同步進來、或不是這支手機的 startEnrich 寫的）
+// → 只換那幾張圖（repaintQuestPhoto），不整頁重畫。不然扣掉補圖欄位之後，同步進來的圖要離開再進來才看得到。
+const PHOTO_FIELDS = ['heroHash', 'heroUrl', 'heroPool', '_noHero', 'refHash', 'refUrl', 'refGeneric'];
+function photoSigs(tripId) {
+  const m = new Map();
+  for (const r of store.exportRecords()) {
+    if (r.tripId !== tripId || (r.type !== 'spot' && r.type !== 'quest')) continue;
+    m.set(r.id, r.type + ':' + PHOTO_FIELDS.map((k) => JSON.stringify(r[k] ?? null)).join(','));
+  }
+  return m;
+}
+function repaintChangedPhotos(prev, now) {
+  for (const [id, v] of now) {
+    if (prev.get(id) === v) continue;
+    if (v.startsWith('spot:')) for (const q of store.questsOf(id)) repaintQuestPhoto(q.id);
+    else repaintQuestPhoto(id);
+  }
+}
 function tripSignature(tripId) {
   const t = store.get(tripId);
   if (!t) return '';
@@ -1290,11 +1308,14 @@ let flushHere = null;      // 選項收起來時叫它：剛才擋下的重畫�
 function watchHere(tripId, sig = tripSignature) {
   if (hereWatch) { hereWatch(); hereWatch = null; }
   let last = sig(tripId);
+  let lastPhotos = photoSigs(tripId);
   hereDirty = false;                                 // 這一次畫的就是最新的
   const check = () => {
     if (!onTripPage(tripId)) return;
     const now = sig(tripId);
-    if (now === last && !hereDirty) return;
+    const photos = photoSigs(tripId);
+    if (now === last && !hereDirty) { repaintChangedPhotos(lastPhotos, photos); lastPhotos = photos; return; }
+    lastPhotos = photos;
     if (legPickOpen()) { hereDirty = true; return; }  // 先不重畫、last 不動；收起來時 flushHere 再看一次
     last = now;
     hereDirty = false;
