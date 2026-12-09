@@ -320,7 +320,9 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       items: [{ name: cand.name, day: d, startMin, stayMin }],
     });
     if (!gs.length) { toast('建立失敗，換個名字再試一次'); return; }
-    const order = store.spotsOf(tripId).filter((x) => (x.day || 1) === d).length;
+    // 那天最大的 order ＋1（2026-12-10）：原本用「那天有幾筆」，刪過景點留下空號時會跟最後一站同號
+    const order = store.spotsOf(tripId).filter((x) => (x.day || 1) === d)
+      .reduce((m, x) => Math.max(m, Number.isFinite(x.order) ? x.order : -1), -1) + 1;
     for (const sp of gs) {
       sp.day = d; sp.order = order;
       sp.startMin = startMin; sp.stayMin = stayMin;

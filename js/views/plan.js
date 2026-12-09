@@ -284,9 +284,22 @@ export default async function plan(tripId, { drawPage, setTop }) {
     const i = inDay.findIndex((x) => x.id === s.id);
     const j = i + dir;
     if (j < 0 || j >= inDay.length) return;
-    await store.patch(inDay[i].id, { order: j });
-    await store.patch(inDay[j].id, { order: i });
+    // 2026-12-10：整天照新順序重新編號。原本只改這兩筆的 order 成 i、j，
+    // 同一天的 order 不是 0..n-1（兩台手機各加一筆而同號、刪過景點留下空號）時，
+    // 其他站的舊號會比 i、j 大或相同，移完排起來不是使用者按的那個順序。
+    const seq = inDay.slice();
+    [seq[i], seq[j]] = [seq[j], seq[i]];
+    await renumberSeq(seq);
     draw();
+  }
+
+  // 依給定的順序把整天編成 0..n-1，只改號碼不同的；回傳改了哪些（id → 改前的 order），給復原用
+  async function renumberSeq(seq) {
+    const before = new Map();
+    for (let k = 0; k < seq.length; k++) {
+      if (seq[k].order !== k) { before.set(seq[k].id, { order: seq[k].order }); await store.patch(seq[k].id, { order: k }); }
+    }
+    return before;
   }
 
 
@@ -606,10 +619,12 @@ export default async function plan(tripId, { drawPage, setTop }) {
       }
       const mine = new Map();                     // 這一次改了哪些欄位（只給這一列的「復原」用）
       if (it.fix.type === 'swap') {
-        const a = store.get(it.fix.a), b = store.get(it.fix.b);
-        mine.set(a.id, { order: a.order }); mine.set(b.id, { order: b.order });
-        await store.patch(a.id, { order: b.order });
-        await store.patch(b.id, { order: a.order });
+        // 2026-12-10：兩站 order 相同（兩台手機各加一筆）時「互換 order」等於沒動 —— 改成在整天的順序裡
+        // 對調這兩站再重新編號；復原照舊只還原這一次改到的號碼
+        const seq = store.spotsOf(tripId).filter((x) => (x.day || 1) === d);
+        const ia = seq.findIndex((x) => x.id === it.fix.a), ib = seq.findIndex((x) => x.id === it.fix.b);
+        if (ia >= 0 && ib >= 0) [seq[ia], seq[ib]] = [seq[ib], seq[ia]];
+        for (const [id, prev] of await renumberSeq(seq)) mine.set(id, prev);
       } else if (it.fix.type === 'stay') {
         const sp = store.get(it.fix.id);
         mine.set(sp.id, { stayMin: sp.stayMin ?? null, endTime: sp.endTime || '' });

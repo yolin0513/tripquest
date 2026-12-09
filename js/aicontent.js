@@ -126,7 +126,7 @@ function tripDigest(tripId) {
 // 2026-10-27 之前這裡每天都附 themeForSpot(第一站) 照名字猜的類別名；同一天改成景點帶著的 theme，
 // 又查到帶著的也是猜的，再改成重算。lookup 沒給（景點庫沒載好）→ 一律不給主題。
 export function digestFrom(trip, spotList, lookup = null) {
-  const spots = spotList.slice().sort((a, b) => (a.day || 1) - (b.day || 1) || (a.order || 0) - (b.order || 0));
+  const spots = spotList.slice().sort((a, b) => (a.day || 1) - (b.day || 1) || (a.order || 0) - (b.order || 0) || (a.createdAt || 0) - (b.createdAt || 0));   // 同號比建立時間
   const byDay = new Map();
   for (const s of spots) {
     const d = s.day || 1;

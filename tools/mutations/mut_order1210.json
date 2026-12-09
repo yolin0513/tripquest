@@ -1,0 +1,58 @@
+[
+  {
+    "name": "1210 order：▲▼ 回到只改兩站的號碼",
+    "why": "（事前寫：2026-12-10）回到修之前：只把這兩站改成 i、j，其他同號的站不重新編號。三站同號時丙往前移會變成丙、乙、甲。預期紅 O1 兩條。",
+    "expect": [
+      "O1 丙站往前移一格",
+      "O1 那天重新編成"
+    ],
+    "file": "js/views/plan.js",
+    "find": "    const seq = inDay.slice();\n    [seq[i], seq[j]] = [seq[j], seq[i]];\n    await renumberSeq(seq);\n    draw();",
+    "replace": "    await store.patch(inDay[i].id, { order: j });\n    await store.patch(inDay[j].id, { order: i });\n    draw();",
+    "cmd": "node scripts/ordertest.mjs"
+  },
+  {
+    "name": "1210 order：檢查的對調回到互換兩站的 order",
+    "why": "（事前寫：2026-12-10）回到修之前：互換 a、b 的 order，兩站同號時等於沒動。預期紅 O2 按「這樣改」那一條（復原那條因為沒改也會停在原樣，照樣成立，不列）。",
+    "expect": [
+      "O2 按「這樣改」"
+    ],
+    "file": "js/views/plan.js",
+    "find": "        for (const [id, prev] of await renumberSeq(seq)) mine.set(id, prev);",
+    "replace": "        const a = store.get(it.fix.a), b = store.get(it.fix.b);\n        mine.set(a.id, { order: a.order }); mine.set(b.id, { order: b.order });\n        await store.patch(a.id, { order: b.order });\n        await store.patch(b.id, { order: a.order });",
+    "cmd": "node scripts/ordertest.mjs"
+  },
+  {
+    "name": "1210 order：檢查的對調不記復原",
+    "why": "（事前寫：2026-12-10）對調照做，但改到的號碼不放進復原快照：復原按了什麼都不還原。預期紅 O2 按「復原」那一條。",
+    "expect": [
+      "O2 按「復原」"
+    ],
+    "file": "js/views/plan.js",
+    "find": "        for (const [id, prev] of await renumberSeq(seq)) mine.set(id, prev);",
+    "replace": "        await renumberSeq(seq);",
+    "cmd": "node scripts/ordertest.mjs"
+  },
+  {
+    "name": "1210 order：找景點回到用「那天有幾筆」當 order",
+    "why": "（事前寫：2026-12-10）回到修之前：第 3 天有 0、2 兩站，新的一站拿到 2，跟最後一站同號。預期紅 O3 order 那一條。",
+    "expect": [
+      "O3 新的一站 order"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "      .reduce((m, x) => Math.max(m, Number.isFinite(x.order) ? x.order : -1), -1) + 1;\n    for (const sp of gs) {",
+    "replace": "      .length;\n    for (const sp of gs) {",
+    "cmd": "node scripts/ordertest.mjs"
+  },
+  {
+    "name": "1210 order：digestFrom 同號不比建立時間",
+    "why": "（事前寫：2026-12-10）回到修之前：同號照傳進來的順序（後建、先建）。預期紅 O4。",
+    "expect": [
+      "O4 傳進來的順序"
+    ],
+    "file": "js/aicontent.js",
+    "find": " || (a.createdAt || 0) - (b.createdAt || 0));   // 同號比建立時間",
+    "replace": ");",
+    "cmd": "node scripts/ordertest.mjs"
+  }
+]
