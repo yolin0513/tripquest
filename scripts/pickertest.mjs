@@ -74,7 +74,13 @@ const hash = () => page.evaluate(() => location.hash);
 const skipToFind = async () => {
   for (const where of ['/flights', '/stays']) {
     await page.waitForFunction((w) => location.hash.includes(w) && !!document.querySelector('.setup-skip'), { timeout: 15000 }, where).catch(() => {});
-    await clickText('.setup-skip', '略過');
+    // 2026-12-11 全套（負載重）時實測：在住宿那一步點了「略過」沒換頁（單跑不會）。原因是推論：頁面剛畫好又重畫一次，點到被換掉的舊鈕。
+    // 照真人的做法：沒換頁就再點一次（最多 3 次）；三次都沒換頁照樣讓後面的斷言紅
+    for (let k = 0; k < 3; k++) {
+      await clickText('.setup-skip', '略過');
+      const moved = await page.waitForFunction((w) => !location.hash.includes(w), { timeout: 4000 }, where).then(() => true, () => false);
+      if (moved) break;
+    }
   }
   await page.waitForFunction(() => location.hash.includes('/findspot'), { timeout: 15000 }).catch(() => {});
 };
