@@ -204,6 +204,10 @@ try {
     const a = await clickText(page, 'button', '建立新旅程');
     await page.waitForFunction(() => location.hash === '#/new');
     await sleep(200);
+    // 2026-12-11：v1.103.8 起建立頁變短一點，按鈕剛好落在畫面底緣；puppeteer 只捲到「剛好露出」，按鈕中心被固定的導覽列蓋住、點到的是「設定」分頁。
+    // 照真人做法先捲到底（實測捲到底時按鈕中心最上層就是按鈕本身），再點
+    await page.evaluate(() => { document.scrollingElement.scrollTop = 1e6; });
+    await sleep(100);
     const b = await clickText(page, 'button', '建立旅程');
     await sleep(200);
     const calls = await page.evaluate(() => window.__siv);
