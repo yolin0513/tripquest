@@ -196,13 +196,20 @@ try {
   yes(foodOk(it2[0]) && noImg(it2[1]) && noImg(it2[2]),
     `H4-4 在行程分頁重新整理（景點庫由行程分頁自己載）：梧棲漁港站卡照樣有 food 圖示、另兩站沒有`, show4(it2));
 
-  // 建立行程選景點：搜「梧棲」→ 景點庫那一筆的卡片
-  await page.evaluate(() => { location.hash = '#/new'; });
-  await page.waitForSelector('input[type="search"]', { timeout: 8000 });
-  await page.type('input[type="search"]', '梧棲');
-  await page.waitForFunction(() => [...document.querySelectorAll('.place-card .pc-name')].some((x) => x.textContent.startsWith('梧棲漁港')), { timeout: 8000 });
-  const pk = await iconCells('.place-card', '.pc-name', '.pc-emoji', ['梧棲漁港']);
-  yes(foodOk(pk[0]), `H4-5 建立行程搜「梧棲」：梧棲漁港那張卡是景點庫 food 的圖示、真的載入了`, show4(pk));
+  // 找景點搜「梧棲」（v1.103 起建行程頁的階層選景點拿掉了，加景點只剩找景點這一頁；原本的 H4-5／H5-1 驗的是
+  // 建行程頁的景點卡與「已選」小標籤的圖示，那兩個畫面已經不在）：景點庫那一列講明是景點資料庫、沒有任何符號或圖示
+  // ——這一頁不畫景點符號，所以照名字猜的符號也不會出現在這裡
+  await page.evaluate((tid) => { location.hash = '#/trip/' + tid + '/findspot?day=1'; }, carried.tid);
+  await page.waitForSelector('.fs-bar input', { timeout: 8000 });
+  await page.type('.fs-bar input', '梧棲');
+  await page.evaluate(() => document.querySelector('.fs-bar button').click());
+  await page.waitForFunction(() => [...document.querySelectorAll('.fs-results .fs-name')].some((x) => x.textContent.startsWith('梧棲漁港')), { timeout: 8000 });
+  const fsRow = await page.evaluate(() => {
+    const r = [...document.querySelectorAll('.fs-results .fs-row')].find((x) => (x.querySelector('.fs-name')?.textContent || '').startsWith('梧棲漁港'));
+    return { text: r ? r.textContent : '', imgs: r ? r.querySelectorAll('img').length : -1 };
+  });
+  yes(fsRow.text.includes('景點資料庫') && fsRow.imgs === 0 && !/[\u{1F300}-\u{1FAFF}]/u.test(fsRow.text.replace('📖', '')),
+    `H4-5 找景點搜「梧棲」：梧棲漁港那一列標「景點資料庫」、沒有圖示、除了 📖 標籤沒有任何符號（不會露出照名字猜的）`, JSON.stringify(fsRow));
 
   // ---------- H5（v1.94.0）：舊行程存著照名字配的符號——畫面上一律從景點庫重算（js/placeicon.js 的 spotMark／placeEmojiForSpot） ----------
   // Dispatch 2026-11-16「顯示時重算（甲）、不改寫存著的資料」＋「打卡改成中性、不顯示主題小標」＋「景點類型圖示接到其餘畫面」。
@@ -212,12 +219,7 @@ try {
   const CHECKIN_IMG = './media/art/a/checkin.png';
   const objText = [];      // 每一頁有沒有印出「[object」（spotMark 回傳的是節點，誤放進樣板字串就會這樣）
   const noObj = async (label) => { if (await page.evaluate(() => document.body.textContent.includes('[object'))) objText.push(label); };
-  // H5-1 已選小標籤：在上面搜到的梧棲漁港那張卡點一下
-  await page.evaluate(() => { [...document.querySelectorAll('.place-card')].find((c) => (c.querySelector('.pc-name')?.textContent || '').startsWith('梧棲漁港'))?.click(); });
-  await page.waitForSelector('.pb-chips .chip', { timeout: 8000 });
-  const chip = await iconCells('.pb-chips .chip', null, null, ['梧棲漁港']);
-  await noObj('建立行程');
-  yes(foodOk(chip[0]), `H5-1 建立行程「已選」小標籤：梧棲漁港有景點庫 food 的圖示、真的載入了`, show4(chip));
+  await noObj('找景點');
 
   // 一趟進行中的行程（今天是第 1 天），三站都在今天；乙寺、打卡那站各拍一張（沒拍完），梧棲漁港沒拍 → 下一站是梧棲漁港
   const today = await page.evaluate(() => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; });

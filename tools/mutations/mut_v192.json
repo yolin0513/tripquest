@@ -126,12 +126,12 @@
     "cmd": "node scripts/guesstruthtest.mjs"
   },
   {
-    "name": "類型圖示畫面：選景點卡片不畫圖",
-    "why": "（事前寫 2026-11-16 14:40，跑之前；開瀏覽器）建立行程的景點卡片退回原本的表情符號。預期只紅 H4-5。（2026-12-09：選景點的畫面從 create.js 抽到 js/placepicker.js，file 跟著改；行為不變。）",
-    "expect": ["H4-5 建立行程搜"],
-    "file": "js/placepicker.js",
-    "find": "      h('span', { class: 'pc-emoji' }, placeIconForEntry(p) ? placeIconImg(placeIconForEntry(p), p.emoji || '📍') : (p.emoji || '📍')),",
-    "replace": "      h('span', { class: 'pc-emoji' }, p.emoji || '📍'),",
+    "name": "類型圖示畫面：找景點的景點庫那一列露出符號",
+    "why": "（2026-12-10 改寫，事前寫、跑之前）原本守建立行程的景點卡片畫景點庫圖示（H4-5）；v1.103 建行程頁的階層選景點拿掉，那張卡片不在了，H4-5 改驗找景點的景點庫那一列「講明是景點資料庫、沒有圖示也沒有任何符號」。突變：那一列的標籤前面放景點庫的符號（沒有就 📍）。預期只紅 H4-5。",
+    "expect": ["H4-5 找景點搜"],
+    "file": "js/views/findspot.js",
+    "find": "          lat: p.lat, lng: p.lng, tag: '📖 景點資料庫・有拍照任務', curated: p }));",
+    "replace": "          lat: p.lat, lng: p.lng, tag: (p.emoji || '📍') + ' 景點資料庫・有拍照任務', curated: p }));",
     "cmd": "node scripts/guesstruthtest.mjs"
   },
   {

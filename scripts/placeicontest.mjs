@@ -475,8 +475,6 @@ export const REGISTRY = [
   { file: 'js/views/trip.js', needle: "h('span', { class: 'here-pick-emoji' }, spotMark(s, lookup)),", kind: 'here', why: '「換一站」選現在在哪一站（v1.94.0；pickHereSpot 先載好景點庫）' },
   { file: 'js/views/plan.js', needle: "h('div', { class: 'plan-name' }, spotMark(s, placeLookupSync()), ' ', s.name),", kind: 'plan', why: '調整行程每一列（v1.94.0；plan() 先載好景點庫）' },
   { file: 'js/views/plan.js', needle: "sp.pinned ? '📌 ' : '', spotMark(sp, placeLookupSync()), ' ', sp.name))),", kind: 'plan', why: '調整行程「建議順序」對話框（v1.94.0）' },
-  { file: 'js/placepicker.js', needle: "h('span', { class: 'pc-emoji' }, placeIconForEntry(p) ? placeIconImg(placeIconForEntry(p)", kind: 'pick', why: '建立行程／調整行程選景點的清單（景點庫本身的一筆；2026-12-09 從 create.js 抽到 placepicker.js）' },
-  { file: 'js/placepicker.js', needle: "h('span', { class: 'chip chip-sm' }, !v.osm && placeIconForEntry(v) ? [placeIconImg(placeIconForEntry(v)", kind: 'pick', why: '「已選」小標籤（v1.94.0；v 是點選時存的景點庫那一筆；免費地圖挑的 v.osm 不查圖示、顯示 📍）' },
   { file: 'js/itinposter/layout.js', needle: "export const HEADER_ART = { src: './media/art/d/poster-header.jpg'", kind: 'poster-art', why: '行程海報「全部一張」的頁首插圖（v1.93.0；登記在 manifest 的組 D、只准海報）' },
 ];
 
@@ -585,12 +583,8 @@ export const EMO_REGISTRY = [
   { file: 'js/views/badges.js', needle: "got ? b.emoji : '🔒'", kind: 'other', why: '徽章' },
   { file: 'js/views/expenses.js', needle: "h('span', { class: 'exp-item-cat' }, cat.emoji)", kind: 'other', why: '花費類別' },
   { file: 'js/views/expenses.js', needle: 'drawCat(); } }, `${c.emoji} ${c.label}`', kind: 'other', why: '花費類別' },
-  { file: 'js/placepicker.js', needle: 'cget(n.country).emoji', kind: 'other', why: '國家' },
-  { file: 'js/placepicker.js', needle: 'bigBtn(`${c.emoji} ${c.name}`', kind: 'other', why: '國家' },
-  { file: 'js/placepicker.js', needle: 'bigBtn(`${ci.emoji} ${ci.name}`', kind: 'other', why: '城市' },
-  { file: 'js/placepicker.js', needle: 'blurb: p.blurb, emoji: p.emoji, primary: p.primary', kind: 'place-db', why: '選景點：p 是景點庫那一筆' },
-  { file: 'js/placepicker.js', needle: "h('span', { class: 'pc-emoji' }, placeIconForEntry(p) ? placeIconImg(placeIconForEntry(p), p.emoji || '📍')", kind: 'place-db', why: '選景點清單：p 是景點庫那一筆' },
-  { file: 'js/placepicker.js', needle: "h('span', { class: 'chip chip-sm' }, !v.osm && placeIconForEntry(v) ? [placeIconImg(placeIconForEntry(v), v.emoji || '📍')", kind: 'place-db', why: '已選小標籤：v 是點選時存的景點庫那一筆（免費地圖挑的沒有 emoji、顯示 📍，不猜）' },
+  { file: 'js/views/create.js', needle: "h('option', { value: c.id }, `${c.emoji || ''} ${c.name}`.trim())", kind: 'other', why: '國家（v1.103 建行程的國家選填；景點庫 index 的國旗）' },
+  { file: 'js/views/findspot.js', needle: "}, `${ci.emoji || ''} ${ci.name}`.trim())));", kind: 'other', why: '城市（v1.103 找景點空白時的景點庫城市切換鈕；景點庫 index 的城市符號）' },
   { file: 'js/views/album.js', needle: "h('p', { style: 'margin:10px 0 2px;font-weight:800' }, `${c.emoji} ${c.label}`)", kind: 'other', why: '相簿分類' },
   { file: 'js/views/album.js', needle: "cat ? h('span', { class: 'mp-cat' }, `${cat.emoji} ${cat.label}`)", kind: 'other', why: '相簿分類' },
   { file: 'js/views/album.js', needle: "allWrap.append(h('p', { class: 'mp-head' }, `${c.emoji} ${c.label}`))", kind: 'other', why: '相簿分類' },

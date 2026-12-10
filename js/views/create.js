@@ -1,9 +1,20 @@
+// 建立新旅程（v1.103「一個畫面」，簡化排行程 2026-12-10）
+//
+// 這一頁只收基本資料：名稱、日期、旅伴、國家（選填）。按「建立，開始找景點」就建好行程與群組，
+// 直接進「找景點」（js/views/findspot.js）——加景點只剩那一個畫面（Yolin 2026-12-10：「設定行程景點的介面只有一種」）。
+//
+// 改動時不要弄回去：
+// 1. **不問城市／地區**（Yolin 2026-12-10 07:42：行程會跨縣市甚至跨國家）。以前把第一個景點的城市存成 trip.region，
+//    免費地圖搜尋每次都在字尾加上它——北海道行程搜「星野」變成「星野 札幌」、只查到學校。新行程 region 一律空字串；
+//    搜尋的位置偏向改用行程已有景點的位置（findspot.js）。
+// 2. **國家選填**：只用在幣別預設、時區、緊急電話；跨國或還沒決定就不選（各處都有退路，見 SPEC_簡化排行程 §13-9）。
+// 3. **階層選景點、貼行程文字、兩顆送出鈕都拿掉了**：景點庫的清單搬到找景點頁還沒打字時（有拍照任務）。
+// 4. 「匯入行程表」留成一行小連結（§13-3）：匯入了就照匯入的建景點、進行程頁；沒匯入就進找景點。
 import * as store from '../store.js';
 import { h, toast, mountPose } from '../ui.js';
 import { navigate } from '../router.js';
 import { uuid } from '../ids.js';
 import { generateForTrip, placeHierarchy } from '../quests/generate.js';
-import { createPlacePicker, pickedItems, applyPickedCoords } from '../placepicker.js';
 import { enrichTrip } from '../enrich.js';
 import { dateRangeField } from '../daterange.js';
 import { myDeviceId } from '../identity.js';
@@ -13,8 +24,8 @@ export default async function create({ drawPage, setTop }) {
 
   const state = {
     members: ['我'],
-    picked: null,               // placepicker 的 Map（景點庫 id 或 osm:座標 → 摘要）
     dates: { start: '', end: '' },
+    imported: [],
   };
 
   // ---- 基本欄位 ----
@@ -41,23 +52,19 @@ export default async function create({ drawPage, setTop }) {
   const addMember = (v) => { v = v.trim(); if (v && !state.members.includes(v)) { state.members.push(v); drawMembers(); } };
   drawMembers();
 
-  // ---- 階層選景點（js/placepicker.js；調整行程頁的「從景點清單挑」用同一份）----
-  const pp = await createPlacePicker();
-  const idx = await placeHierarchy();
-  state.picked = pp.picked;
+  // ---- 國家（選填）：清單取自景點庫有收的國家；不選＝跨國或還沒決定 ----
+  const idx = await placeHierarchy().catch(() => null);
+  const countrySel = h('select', { class: 'field', 'aria-label': '去哪個國家（選填）' },
+    h('option', { value: '', selected: true }, '不選（跨國或還沒決定）'),
+    ...((idx && idx.countries) || []).map((c) => h('option', { value: c.id }, `${c.emoji || ''} ${c.name}`.trim())));
 
-  // ---- 進階：貼行程文字 ----
-  const itinField = h('textarea', {
-    class: 'field mono', rows: 5,
-    placeholder: '一行一個景點，或用「、」分隔：\n第1天 清水寺、金閣寺\n第2天 大阪城、道頓堀\n（不在景點庫的也可以加，只是不會自動出題）',
-  });
   const aiChk = h('input', { type: 'checkbox' });
 
-  // ---- 進階：匯入行程表（照片 / PDF / 文字）----
-  state.imported = [];
+  // ---- 匯入行程表（照片 / PDF / 文字）：一行小連結 ----
   const importBar = h('div', { class: 'imp-bar', hidden: true });
   const drawImported = () => {
     importBar.hidden = !state.imported.length;
+    submitLabel.textContent = state.imported.length ? '建立旅程' : '建立，開始找景點';
     if (!state.imported.length) return;
     const days = new Set(state.imported.map((i) => i.day)).size;
     importBar.replaceChildren(
@@ -65,10 +72,9 @@ export default async function create({ drawPage, setTop }) {
       h('button', { class: 'btn btn-sm', type: 'button', onclick: () => { state.imported = []; drawImported(); } }, '清除'),
     );
   };
-  const importBtn = h('button', { class: 'btn btn-block', type: 'button', onclick: async () => {
+  const importLink = h('button', { class: 'btn btn-ghost btn-block cr-import', type: 'button', onclick: async () => {
     const { default: openImport } = await import('./import.js');
-    const picks = [...state.picked.values()];
-    const res = await openImport({ cityHint: picks.length ? (picks[0].cityName || '') : '' });
+    const res = await openImport({ cityHint: '' });
     if (!res) return;
     state.imported = res.items;
     if (res.usedAi) aiChk.checked = true;      // 已經有金鑰了，順手把 AI 加值打開
@@ -80,42 +86,19 @@ export default async function create({ drawPage, setTop }) {
     }
     drawImported();
     toast(`讀到 ${res.items.length} 個景點` + filled);
-  } }, '📋 匯入行程表（照片／PDF／文字）');
-
-  const advDetails = h('details', {},
-    h('summary', { style: 'cursor:pointer;font-weight:700;padding:10px 0' }, '進階（可略過）'),
-    h('div', { style: 'margin-top:8px' },
-      h('div', { class: 'form-field' },
-        h('span', { class: 'form-label' }, '有現成的行程表？'),
-        importBtn,
-        h('div', { class: 'form-hint' }, '旅行社給的 PDF、家人傳的照片、或是 LINE 上複製的文字都可以。讀完會先給你確認再建立。'),
-        importBar),
-      field('直接貼上完整行程文字', itinField),
-      h('label', { class: 'switch-row' },
-        h('div', {}, h('div', { style: 'font-weight:700' }, '建立後開啟 AI 加值'),
-          h('div', { class: 'form-hint' }, '預設關閉。開了之後到「旅程設定」貼你自己的 API 金鑰即可（只存這台手機）。不開一切照舊。')),
-        aiChk),
-    ));
+  } }, '有現成的行程表？匯入（照片／PDF／文字）›');
 
   // 字放在自己的 span：新姿勢的阿灰掛在這顆按鈕裡（點牠＝點按鈕），換字時只換 span，不能用 textContent 把整顆按鈕清掉
-  const submitLabel = h('span', {}, '產生拍照任務');
+  const submitLabel = h('span', {}, '建立，開始找景點');
   const submitBtn = h('button', { class: 'btn btn-primary btn-block btn-big', onclick: submit }, submitLabel);
   // 新姿勢（Yolin 2026-11-18 晚上；規劃 C1～C3）：阿灰拿望遠鏡從這顆按鈕上緣探頭。這一頁只在導覽進來時畫一次（沒有自己重畫），
-  // 所以畫好就跳上來；按下去「產生中…」時拿望遠鏡左右看（等待時一直重複，跟載入中同一個意思）；
-  // 名稱沒填被擋下 → 搖頭一次；產生失敗 → 停下、回到靜止圖。成功就換頁，不另外做反應。圖載不到：按鈕照舊。
+  // 所以畫好就跳上來；按下去「建立中…」時拿望遠鏡左右看（等待時一直重複，跟載入中同一個意思）；
+  // 名稱沒填被擋下 → 搖頭一次；建立失敗 → 停下、回到靜止圖。成功就換頁，不另外做反應。圖載不到：按鈕照舊。
   const pk = await import('../peeks.js').catch(() => null);
   const scout = pk ? pk.pose('scout', 'l') : null;
   if (scout) { mountPose(submitBtn, scout); pk.cheer(scout); }
-  // 建立行程的另一條路（規劃第 2 批）：不先選景點，建好就進「搜尋景點」邊查邊排
-  const plannerBtn = h('button', {
-    class: 'btn btn-soft btn-block', style: 'margin-top:8px',
-    onclick: () => submit({ planner: true }),
-  }, '🔍 幫我規劃行程（用搜尋一個一個加）');
 
-  async function submit(opts = {}) {
-    // planner 只屬於這一次按鈕：不能存在 state —— 存了的話，名稱沒填被擋下之後，
-    // 使用者改按「產生拍照任務」也會被帶去規劃流程（實機回報的怪流程之一）
-    const planner = !!opts.planner;
+  async function submit() {
     const title = titleField.value.trim();
     if (!title) {
       toast('先幫這趟旅程取個名字');
@@ -129,37 +112,22 @@ export default async function create({ drawPage, setTop }) {
     if (memberField.value.trim()) addMember(memberField.value);
     if (!state.members.length) state.members.push('我');
 
-    const itineraryText = itinField.value.trim();
-    if (!state.picked.size && !itineraryText && !state.imported.length && !planner) {
-      toast('選幾個景點，或按「幫我規劃行程」用搜尋來排');
-      if (scout) pk.nudge(scout, 'pk-shake');   // 一樣是按了被擋下，跟沒填名稱同一個反應
-      return;
-    }
-
     submitBtn.disabled = true;
-    submitLabel.textContent = '產生中…';
+    const idleLabel = submitLabel.textContent;
+    submitLabel.textContent = '建立中…';
     if (scout) pk.busy(scout, true);
     try {
       const groupId = uuid();
       const tripId = uuid();
-      const picks = [...state.picked.keys()];
-      const firstNamed = [...state.picked.values()].find((v) => v.cityName);
-      const region = firstNamed ? firstNamed.cityName : '';
-      const firstCurated = [...state.picked.values()].find((v) => v.cityId);
-      const country = pp.nav().country || countryOfCity(idx, firstCurated && firstCurated.cityId) || '';
-
-      // 依旅程天數把選到的景點平均分配（免費地圖挑的也一樣分；座標在下面 applyPickedCoords 寫進去）
-      const days = tripDays(state.dates.start, state.dates.end);
-      const items = pickedItems(state.picked, (i) => (days > 1 ? Math.min(days, Math.floor(i / Math.ceil(picks.length / days)) + 1) : 1));
-      // 匯入的自己帶了第幾天與時間，不要被上面那套平均分配蓋掉
-      for (const im of state.imported) items.push({ name: im.name, day: im.day, startMin: im.startMin, stayMin: im.stayMin, region });
+      const country = countrySel.value || '';
+      const imported = state.imported.map((im) => ({ name: im.name, day: im.day, startMin: im.startMin, stayMin: im.stayMin }));
 
       await store.put({ id: groupId, type: 'group', name: title + ' 旅伴', joinCode: '' });
       for (const name of state.members) await store.put({ id: uuid(), type: 'member', groupId, displayName: name });
       await store.put({
         id: tripId, type: 'trip', groupId, title,
         startDate: state.dates.start || '', endDate: state.dates.end || '',
-        region: region, country, allowGeo: false, allowWiki: true,
+        region: '', country, allowGeo: false, allowWiki: true,
         createdByDevice: myDeviceId(),
         aiEnabled: !!aiChk.checked,
       });
@@ -170,15 +138,12 @@ export default async function create({ drawPage, setTop }) {
         try { const { adoptDeviceKey } = await import('../aikeys.js'); await adoptDeviceKey(tripId); } catch { /* 沒有就算了 */ }
       }
 
-      const { spots, quests } = await generateForTrip({ tripId, items, itineraryText, region });
-      if (!spots.length && !planner) {
-        toast('沒抓到景點，再試一次'); submitBtn.disabled = false; submitLabel.textContent = '產生拍照任務';
-        if (scout) pk.busy(scout, false);
-        return;
+      let made = { spots: [], quests: [] };
+      if (imported.length) {
+        made = await generateForTrip({ tripId, items: imported, region: '' });
+        for (const s of made.spots) await store.put(s);
+        for (const q of made.quests) await store.put(q);
       }
-      applyPickedCoords(spots, state.picked);
-      for (const s of spots) await store.put(s);
-      for (const q of quests) await store.put(q);
 
       // 建立者也要有身分：不然旅伴會看到「他還沒加入」、他的位置也傳不出去（v1.63）
       try { await (await import('../claim.js')).claimAsCreator(tripId); } catch { /* 之後行程頁還會問 */ }
@@ -186,19 +151,19 @@ export default async function create({ drawPage, setTop }) {
       const { syncEnabled } = await import('../sync.js');
       if (syncEnabled()) { const { ensureGroupSync } = await import('../share.js'); await ensureGroupSync(groupId); }
 
-      if (planner) {
-        toast('旅程建好了，開始搜尋景點');
-        navigate(`/trip/${tripId}/findspot?day=1`, { replace: true });
-      } else {
-        toast(`建立了 ${spots.length} 個景點、${quests.length} 個任務`);
+      if (imported.length) {
+        toast(`建立了 ${made.spots.length} 個景點、${made.quests.length} 個任務`);
         navigate(`/trip/${tripId}`, { replace: true });
+        enrichTrip(tripId).catch(() => {});
+      } else {
+        toast('旅程建好了，開始找景點');
+        navigate(`/trip/${tripId}/findspot?day=1`, { replace: true });
       }
-      enrichTrip(tripId).catch(() => {});
     } catch (err) {
       console.error(err);
-      toast('產生失敗：' + err.message);
+      toast('建立失敗：' + err.message);
       submitBtn.disabled = false;
-      submitLabel.textContent = '產生拍照任務';
+      submitLabel.textContent = idleLabel;
       if (scout) pk.busy(scout, false);
     }
   }
@@ -207,33 +172,18 @@ export default async function create({ drawPage, setTop }) {
     field('旅程名稱', titleField),
     field('哪幾天去？', dateField),
     fieldGroup('有誰要一起', h('div', {}, memberList, memberField)),
-
-    h('div', { class: 'section-label' }, '選景點'),
-    pp.crumb,
-    pp.picker,
-    pp.searchBox,
-    pp.pickedBar,
-
-    h('div', { style: 'margin-top:14px' }, advDetails),
+    h('label', { class: 'form-field' },
+      h('span', { class: 'form-label' }, '去哪個國家？（選填）'),
+      countrySel,
+      h('span', { class: 'form-hint' }, '只用來決定記帳的預設幣別、時區和緊急電話。跨國或還沒決定就不用選；找景點會照你加的景點位置找。')),
+    h('label', { class: 'switch-row' },
+      h('div', {}, h('div', { style: 'font-weight:700' }, '建立後開啟 AI 加值'),
+        h('div', { class: 'form-hint' }, '預設關閉。開了之後到「旅程設定」貼你自己的 API 金鑰即可（只存這台手機）。不開一切照舊。')),
+      aiChk),
     submitBtn,
-    plannerBtn,
+    importLink,
+    importBar,
   ));
-}
-
-function countryOfCity(idx, cityId) {
-  if (!idx || !cityId) return '';
-  for (const c of idx.countries || []) {
-    for (const r of c.regions || []) {
-      if ((r.cities || []).some((ci) => ci.id === cityId)) return c.id;
-    }
-  }
-  return '';
-}
-
-function tripDays(start, end) {
-  if (!start || !end) return 1;
-  const d = Math.round((new Date(end) - new Date(start)) / 86400000) + 1;
-  return d > 0 && d < 30 ? d : 1;
 }
 
 // 包「單一輸入框」用：點標題字會聚焦那個框，這是對的。
@@ -246,5 +196,3 @@ function field(label, control) {
 function fieldGroup(label, control) {
   return h('div', { class: 'form-field', role: 'group', 'aria-label': label }, h('span', { class: 'form-label' }, label), control);
 }
-function grid(children) { return h('div', { class: 'quick-pick' }, ...children); }
-function bigBtn(label, onclick) { return h('button', { class: 'pick-big', onclick }, label); }

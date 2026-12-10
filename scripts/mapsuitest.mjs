@@ -57,6 +57,11 @@ db.prepare('INSERT INTO records (group_id, id, seq, type, updated_at, device_id,
   .run(G, TRIP, 'trip', 'd', JSON.stringify({ id: TRIP, type: 'trip' }));
 const env = { DB: d1, MAPS_KEK: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64') };
 const keyRow = () => db.prepare('SELECT cap_day FROM maps_keys WHERE group_id = ? AND trip_id = ?').get(G, TRIP);
+// U15 用的第二趟（伺服器 D1 裡已經有這趟、還沒開共用）
+const TRIP2 = 'tripUiSynth02';
+db.prepare('INSERT INTO records (group_id, id, seq, type, updated_at, device_id, json) VALUES (?, ?, 2, ?, 0, ?, ?)')
+  .run(G, TRIP2, 'trip', 'd', JSON.stringify({ id: TRIP2, type: 'trip' }));
+const keyRow2 = () => db.prepare('SELECT cap_day FROM maps_keys WHERE group_id = ? AND trip_id = ?').get(G, TRIP2);
 
 // ---------- 假的上游 Google（Worker 用 globalThis.fetch 打的）----------
 const upCalls = [];
@@ -428,6 +433,61 @@ try {
     'U14 從景點資料庫那一塊加入小樽運河：存成景點庫那一筆（placeId sap-otaru）、有拍照任務', J({ addC, madeC }));
   // 帶景點庫 id 進去＝跟階層選擇同一條路，沒有拿名字再比一次 → matchInput 是 null（名字比對才會留下送去比對的那串字）
   yes(madeC && madeC.mi === null, 'U14 這一筆不是靠名字比對來的（matchInput＝null，跟階層選擇一樣）', J(madeC));
+
+  // U15（v1.103，SPEC_簡化排行程 §13-1）：開這趟的手機有 Google 金鑰（裝置金鑰）、這趟還沒開共用 →
+  // 找景點有一顆「用這支手機的 Google 金鑰為這趟開啟」；**不按就不上傳**，按了才 PUT /maps/key、共用開起來、之後搜尋先問 Google。
+  // 對照：這趟不是這支手機開的 → 沒有那顆鈕（旅伴不能拿自己的金鑰替別人的行程開）。
+  const D = await phone('D');
+  const seed2 = (by) => D.evaluate(async (o) => {
+    const s = await import('./js/store.js');
+    const ak = await import('./js/aikeys.js');
+    const { myDeviceId } = await import('./js/identity.js');
+    await ak.setDeviceKey({ mapsKey: o.KEY });
+    const ex = s.get(o.TRIP2);
+    await s.put({ ...(ex || {}), id: o.TRIP2, type: 'trip', groupId: o.G, title: '合成行程二', region: '', allowWiki: false,
+      mapsShared: false, createdByDevice: o.by === 'me' ? myDeviceId() : o.by });
+    return { dev: myDeviceId(), tripKey: await ak.getMapsKey(o.TRIP2) };
+  }, { KEY, TRIP2, G, by });
+  const goFind2 = async () => {
+    await D.evaluate(() => { location.hash = '#/'; });
+    await sleep(300);
+    await D.evaluate((t) => { location.hash = `#/trip/${t}/findspot?day=1`; }, TRIP2);
+    await D.waitForSelector('.fs-bar input', { timeout: 10000 });
+    await sleep(1200);
+    return D.evaluate(() => ({
+      btn: document.querySelector('.fs-genable')?.textContent || '',
+      hint: document.querySelector('.fs-hint, .page .form-hint')?.textContent || '',
+      why: document.querySelector('.fs-gwhy')?.textContent || '',
+    }));
+  };
+  await seed2('devOtherSynth');
+  const d0 = await goFind2();
+  const put0 = countMaps('D', (r) => r.method === 'PUT' && r.path === '/maps/key');
+  yes(!d0.btn && put0 === 0 && !keyRow2(),
+    'U15 對照：這趟不是這支手機開的（就算這支有金鑰）→ 沒有「為這趟開啟」、沒有上傳', J({ d0, put0, row: !!keyRow2() }));
+  const sd = await seed2('me');
+  const d1 = await goFind2();
+  const put1 = countMaps('D', (r) => r.method === 'PUT' && r.path === '/maps/key');
+  yes(d1.btn.includes('為這趟開啟') && put1 === 0 && !keyRow2() && !sd.tripKey,
+    'U15 這趟是這支手機開的、有裝置金鑰、還沒共用：有「用這支手機的 Google 金鑰為這趟開啟」；還沒按就沒有上傳、這趟也還沒存金鑰', J({ d1, put1, row: !!keyRow2(), tripKey: !!sd.tripKey }));
+  await tap(D, '.fs-genable');
+  await D.waitForFunction(() => !document.querySelector('.fs-genable'), { timeout: 15000 }).catch(() => {});
+  await sleep(500);
+  const d2 = await D.evaluate(async (o) => {
+    const s = await import('./js/store.js');
+    const ak = await import('./js/aikeys.js');
+    return { btn: !!document.querySelector('.fs-genable'), shared: s.get(o.TRIP2).mapsShared,
+      keySame: (await ak.getMapsKey(o.TRIP2)) === o.KEY, why: document.querySelector('.fs-gwhy')?.textContent || '' };
+  }, { TRIP2, KEY });
+  const put2 = countMaps('D', (r) => r.method === 'PUT' && r.path === '/maps/key');
+  yes(!d2.btn && put2 === 1 && keyRow2() && keyRow2().cap_day === 100 && d2.shared === true && d2.keySame && !d2.why,
+    'U15 按了：PUT 一次、伺服器有這趟那一列（上限 100）、行程 mapsShared 開了、這趟存的金鑰就是這支手機的、「為什麼用免費地圖」那句拿掉', J({ d2, put2, row: keyRow2() }));
+  searchMode = 'ok';
+  const sq2 = countMaps('D', (r) => r.op === 'search');
+  await D.evaluate(() => { const i = document.querySelector('.fs-bar input'); i.value = '小樽運河'; document.querySelector('.fs-bar button').click(); });
+  await D.waitForFunction(() => document.querySelector('.fs-results .fs-grow'), { timeout: 15000 }).catch(() => {});
+  yes(countMaps('D', (r) => r.op === 'search') === sq2 + 1 && await D.evaluate(() => !!document.querySelector('.fs-results .fs-grow')),
+    'U15 開了之後按搜尋就先問 Google（一次 search、結果有 Google 那幾列），不用離開找景點', J({ search: countMaps('D', (r) => r.op === 'search') - sq2 }));
 
   // U09 全程瀏覽器沒有直接打 Google 地圖的 API（字型 fonts.googleapis.com 不算）。
   // 對照：貼金鑰時那一次直連測試確實發生了、走的是合成的 routes.test——不然「0 個」可能只是那條路根本沒跑

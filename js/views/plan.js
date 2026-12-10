@@ -108,9 +108,7 @@ export default async function plan(tripId, { drawPage, setTop }) {
 
   drawPage(h('div', { class: 'page' },
     h('p', { class: 'plan-tip' }, '按住 ☰ 拖曳可以換順序，同一天內換前後也可以用 ▲ ▼。'),
-    // 2026-12-09（Yolin 實機 #3）：回到建行程時那種「國家 → 地區 → 城市 → 地點」的選法，加進現有行程（views/pickspot.js）
-    h('button', { class: 'btn btn-soft btn-block plan-pickspot', style: 'margin-bottom:10px',
-      onclick: () => navigate(`/trip/${tripId}/pickspot?day=1`) }, '📖 從景點清單挑（跟建行程時一樣）'),
+    // v1.102 的「📖 從景點清單挑」（views/pickspot.js）在 v1.103 拿掉：景點庫的清單併進找景點頁還沒打字時（SPEC_簡化排行程 §3.3）
     geoBtn,
     list,
   ));

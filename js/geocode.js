@@ -292,7 +292,7 @@ export async function fillTripCoords(tripId, { onProgress = () => {} } = {}) {
   for (const m of missing) {
     onProgress({ done, total: missing.length, name: m.name, found });
     const centroid = centroidOf(store.spotsOf(tripId));               // 每找到一個，中心點就更準
-    const r = await locateSpot(m, { region: trip.region || '', centroid });
+    const r = await locateSpot(m, { centroid });   // 不帶城市字尾，靠行程中心點（2026-12-10 Yolin：行程會跨縣市甚至跨國，搜尋不再加行程的城市字尾）
     if (r) {
       await store.patch(m.id, { lat: r.lat, lng: r.lng, geoSrc: r.src });
       found++;

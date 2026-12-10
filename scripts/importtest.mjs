@@ -41,14 +41,13 @@ try {
   await page.waitForSelector('.page.form');
 
   // ---------- 1. 進階裡找得到匯入按鈕 ----------
-  await page.evaluate(() => { document.querySelector('details').open = true; });
-  await sleep(150);
+  // v1.103：「進階」折疊區拿掉，匯入行程表是建行程頁上一行小連結（不用先展開）
   const hasBtn = await page.evaluate(() =>
-    [...document.querySelectorAll('button')].some((b) => b.textContent.includes('匯入行程表')));
-  yes(hasBtn, '進階區有「匯入行程表」按鈕');
+    [...document.querySelectorAll('button.cr-import')].some((b) => b.textContent.includes('有現成的行程表？匯入')));
+  yes(hasBtn, '建行程頁有「有現成的行程表？匯入」小連結（不用展開什麼）');
 
   // ---------- 2. 來源選單三條路都在 ----------
-  yes(await clickText('button', '匯入行程表'), '按下匯入');
+  yes(await clickText('button.cr-import', '有現成的行程表？匯入'), '按下匯入');
   await page.waitForSelector('.imp-src', { timeout: 4000 });
   const srcs = await page.$$eval('.imp-src', (els) => els.map((e) => e.textContent));
   eq(srcs.length, 3, '來源選單有 3 個選項');
@@ -154,7 +153,7 @@ try {
     document.querySelector('input.field[type=text]').value = '台北匯入測試';
     document.querySelector('input.field[type=text]').dispatchEvent(new Event('input', { bubbles: true }));
   });
-  yes(await clickText('button.btn-primary', '產生拍照任務'), '按「產生拍照任務」');
+  yes(await clickText('button.btn-primary', '建立旅程'), '按「建立旅程」（匯入了之後送出鈕從「建立，開始找景點」改成這個）');
   await page.waitForFunction(() => location.hash.startsWith('#/trip/'), { timeout: 10000 });
   ok('建立成功並跳到行程頁');
 
@@ -194,8 +193,6 @@ try {
   // ---------- 9. 沒有金鑰時，照片這條路要好好講原因 ----------
   await page.goto(`http://localhost:${WEB}/#/new`, { waitUntil: 'networkidle0' });
   await page.waitForSelector('.page.form');
-  await page.evaluate(() => { document.querySelector('details').open = true; });
-  await sleep(150);
   const help = await page.evaluate(async () => {
     const { default: openImport } = await import('./js/views/import.js');
     openImport();
@@ -285,9 +282,7 @@ try {
 
     await page.goto(`http://localhost:${WEB}/#/new`, { waitUntil: 'networkidle0' });
     await page.waitForSelector('.page.form');
-    await page.evaluate(() => { document.querySelector('details').open = true; });
-    await sleep(150);
-    await mustClickText(page,'button', '匯入行程表');
+    await mustClickText(page,'button.cr-import', '有現成的行程表？匯入');
     await page.waitForSelector('.imp-src', { timeout: 5000 });
     await mustClickText(page,'.imp-src', '直接打字');
     await page.waitForSelector('textarea.mono', { timeout: 5000 });
@@ -328,7 +323,7 @@ try {
     eq(titleBefore, '', '真實資料：建立前旅程名稱是空的');
     eq(titleAfter, '宜蘭遊', '真實資料：旅程名稱自動填成「宜蘭遊」');
 
-    await mustClickText(page,'button.btn-primary', '產生拍照任務');
+    await mustClickText(page,'button.btn-primary', '建立旅程');
     await page.waitForFunction(() => location.hash.startsWith('#/trip/'), { timeout: 20000 });
     await page.waitForSelector('.qcollapse', { timeout: 20000 });
 

@@ -198,24 +198,6 @@
     "cmd": "node scripts/guesstruthtest.mjs"
   },
   {
-    "name": "v194 畫面：已選小標籤不畫圖",
-    "why": "（事前寫 2026-11-17 15:4x，跑之前；開瀏覽器）已選小標籤改回 v1.94.0 以前的「符號 名字」。預期只紅 H5-1。（2026-12-09：選景點的畫面從 create.js 抽到 js/placepicker.js，file 跟著改；行為不變。）",
-    "expect": ["H5-1 建立行程「已選」小標籤"],
-    "file": "js/placepicker.js",
-    "find": "      h('span', { class: 'chip chip-sm' }, !v.osm && placeIconForEntry(v) ? [placeIconImg(placeIconForEntry(v), v.emoji || '📍'), ' ', v.name] : `${v.emoji || '📍'} ${v.name}`,",
-    "replace": "      h('span', { class: 'chip chip-sm' }, `${v.emoji || '📍'} ${v.name}`,",
-    "cmd": "node scripts/guesstruthtest.mjs"
-  },
-  {
-    "name": "v194 畫面：點選時沒存類型",
-    "why": "（事前寫 2026-11-17 15:4x，跑之前；開瀏覽器）點選景點時不存 primary——已選小標籤挑不到圖示、退回符號。預期只紅 H5-1。（2026-12-09：選景點的畫面從 create.js 抽到 js/placepicker.js，file 跟著改；行為不變。）",
-    "expect": ["H5-1 建立行程「已選」小標籤"],
-    "file": "js/placepicker.js",
-    "find": "blurb: p.blurb, emoji: p.emoji, primary: p.primary });",
-    "replace": "blurb: p.blurb, emoji: p.emoji });",
-    "cmd": "node scripts/guesstruthtest.mjs"
-  },
-  {
     "name": "v194 畫面：節點放進樣板字串",
     "why": "（事前寫 2026-11-17 15:4x，跑之前；開瀏覽器）「今天接下來」把 spotMark 放進樣板字串——打卡那站印出「[object HTMLImageElement]」。預期紅 H5-3（打卡那站找不到圖示）、H5-9（主頁有「[object」）。",
     "expect": ["H5-3 主頁「今天接下來」", "H5-9 上面每一頁都沒有印出"],

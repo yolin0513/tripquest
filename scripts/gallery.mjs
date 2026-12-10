@@ -112,25 +112,15 @@ await go('/#/');
 await page.waitForSelector('.trip-card');
 await shot('01-home');
 
-// ---------- 2-3. 建立行程：階層選景點 ----------
+// ---------- 2-3. 建立行程（v1.103：名稱、日期、旅伴、國家選填）→ 找景點還沒打字時的景點資料庫清單 ----------
 await go('/#/new');
-await page.waitForSelector('.pick-big');
+await page.waitForSelector('.cr-import');
 await page.evaluate(() => { const f = document.querySelector('input[type=text]'); if (f) f.value = '京都家族旅行'; });
-await shot('02-create-hierarchy');
-// 台灣 → 北部 → 台北
-const clickText = (t) => page.evaluate((t) => {
-  [...document.querySelectorAll('.pick-big,.crumb-btn,.chip-sm')].find(b => b.textContent.trim().includes(t))?.click();
-}, t);
-await clickText('日本'); await sleep(150);
-await clickText('關西'); await sleep(150);
-await clickText('京都'); await sleep(700);
-// 點幾個景點
-await page.evaluate(() => {
-  [...document.querySelectorAll('.place-card')].slice(0, 3).forEach(c => c.click());
-});
-await page.evaluate(() => document.querySelector('.place-card')?.scrollIntoView({ block: 'start' }));
-await sleep(300);
-await shot('03-create-places');
+await shot('02-create');
+await go(`/#/trip/${tripId}/findspot?day=1`);
+await page.waitForSelector('.fs-cur-empty', { timeout: 15000 }).catch(() => {});
+await sleep(700);
+await shot('03-findspot-curated');
 
 // ---------- 27. 日期選擇（月曆連點起訖） ----------
 await page.evaluate(() => { window.scrollTo(0, 0); document.querySelector('.date-range-btn')?.click(); });

@@ -1,0 +1,138 @@
+[
+  {
+    "name": "1210 建行程：城市照國家存（region 不再是空的）",
+    "why": "（事前寫：2026-12-10，跑之前）SPEC_簡化排行程 §13-9：新行程不存城市。把選的國家寫進 region，C02 沒選國家時照樣是空字串、不紅；預期只紅 C03（選日本 → region 變 JP）。",
+    "expect": [
+      "C03 國家選日本"
+    ],
+    "file": "js/views/create.js",
+    "find": "        region: '', country, allowGeo: false, allowWiki: true,",
+    "replace": "        region: country, country, allowGeo: false, allowWiki: true,",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210 建行程：選了國家也不存",
+    "why": "（事前寫：2026-12-10，跑之前）country 一律存空字串。預期紅 C03（country 不是 JP）與 E1（找景點空白時沒有國家可用、改成只講一句、沒有城市鈕）。",
+    "expect": [
+      "C03 國家選日本",
+      "E1 選了日本"
+    ],
+    "file": "js/views/create.js",
+    "find": "      const country = countrySel.value || '';",
+    "replace": "      const country = '';",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210 建行程：沒匯入也進行程頁（不直接進找景點）",
+    "why": "（事前寫：2026-12-10，跑之前）回到舊的「建好進行程頁」。預期紅 C02（hash 不是 findspot）；E0、E1 量的是找景點頁的空白狀態，人不在那一頁，也會紅。",
+    "expect": [
+      "C02 只填名稱按建立",
+      "E0 沒選國家",
+      "E1 選了日本"
+    ],
+    "file": "js/views/create.js",
+    "find": "        navigate(`/trip/${tripId}/findspot?day=1`, { replace: true });",
+    "replace": "        navigate(`/trip/${tripId}`, { replace: true });",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210 找景點：免費地圖搜尋又加城市字尾",
+    "why": "（事前寫：2026-12-10，跑之前）v1.102 以前的寫法：帶 trip.region（「星野 札幌」）。預期只紅 S01。",
+    "expect": [
+      "S01 舊行程存著地區"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "有行程座標就偏好附近\n      const osm = await geocodeSearch(q, { near: centroid() });",
+    "replace": "有行程座標就偏好附近\n      const osm = await geocodeSearch(q, { region: t.region, near: centroid() });",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210 找景點空白：不看這趟已經加的景點在哪個城市",
+    "why": "（事前寫：2026-12-10，跑之前）城市一律用國家的。E2 那趟國家是 JP，會列出日本每一個城市、不是只有札幌。預期只紅 E2。",
+    "expect": [
+      "E2 這趟已經有景點庫的小樽運河"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "      const ids = [...new Set(mine)];",
+    "replace": "      const ids = [];",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210 找景點空白：沒加景點時不用選的國家",
+    "why": "（事前寫：2026-12-10，跑之前）拿掉國家那一層退路：選了日本、還沒加景點時只講一句。預期只紅 E1。",
+    "expect": [
+      "E1 選了日本"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "        : (t.country ? all.filter((ci) => ci.country === t.country) : []);",
+    "replace": "        : [];",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210 找景點空白：已在行程的景點照樣列",
+    "why": "（事前寫：2026-12-10，跑之前）不排除已加的。E2 會多一列小樽運河。預期紅 E2；E3 挑的是清單第一列（大通公園），應不受影響。（事後：2026-12-10 實跑另紅 E3 從清單加——清單第一列變成已在行程的小樽運河，E3 加的就是它，量到的是原本那一筆。事前說 E3 不受影響是錯的；expect 不改，照實記。）",
+    "expect": [
+      "E2 這趟已經有景點庫的小樽運河"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "      const places = (await placesOfCity(cityId)).filter((p) => !have.has(p.id) && p.lat != null && p.lng != null);",
+    "replace": "      const places = (await placesOfCity(cityId)).filter((p) => p.lat != null && p.lng != null);",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210 找景點空白：從清單加的不帶景點庫那一筆",
+    "why": "（事前寫：2026-12-10，跑之前）清單那幾列不帶 curated：加進去走名字比對、不是 placeId 那條路。預期紅 E3 從清單加（source 或 placeId 不對）。名字比對可能比得回同一筆、照樣出題——那樣 source 仍是 curated 而 placeId 也在，這條會不紅，跑了才知道。（事後：2026-12-10 第一次跑沒紅——名字比得回同一筆，source、placeId 都對，跟 why 寫的可能一樣。不是等價：名字比對會留下 matchInput，同名的別處景點會被比錯；pickertest 加「E3 這一筆不是靠名字比對來的」，expect 改成它，重跑。）",
+    "expect": [
+      "E3 這一筆不是靠名字比對來的"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "        lat: p.lat, lng: p.lng, tag: '📖 景點資料庫・有拍照任務', curated: p })), list);",
+    "replace": "        lat: p.lat, lng: p.lng, tag: '📖 景點資料庫・有拍照任務' })), list);",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210 Google 一鍵開啟：不看這趟是不是這支手機開的",
+    "why": "（事前寫：2026-12-10，跑之前）旅伴的手機也會出現「為這趟開啟」。預期只紅 U15 對照。",
+    "expect": [
+      "U15 對照"
+    ],
+    "file": "js/views/findspot.js",
+    "find": " && t.createdByDevice && t.createdByDevice === myDeviceId()) {",
+    "replace": ") {",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1210 Google 一鍵開啟：按了不上傳",
+    "why": "（事前寫：2026-12-10，跑之前）不呼叫 enable、當作成功。預期紅 U15 按了（沒有 PUT、伺服器沒那一列）與 U15 開了之後（gOk 還是 false、搜尋不問 Google）。",
+    "expect": [
+      "U15 按了",
+      "U15 開了之後"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "          const r = await mp.enable(tripId);",
+    "replace": "          const r = { ok: true };",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1210 Google 一鍵開啟：不等使用者按就自動上傳",
+    "why": "（事前寫：2026-12-10，跑之前）§13-1 要的是「按了才上傳」。畫出那顆鈕就自己按下去。預期紅 U15 這趟是這支手機開的（還沒按就有 PUT、鈕已經不見）。",
+    "expect": [
+      "U15 這趟是這支手機開的"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "        (whyEl || hint).after(openBtn);",
+    "replace": "        (whyEl || hint).after(openBtn); openBtn.click();",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1210 補齊位置：查詢又加城市字尾",
+    "why": "（事前寫：2026-12-10，跑之前）fillTripCoords 照舊帶 trip.region。合成 Nominatim 的鍵沒有「宜蘭」，帶了就查不到。預期紅 G01、「林場肉羹」用地名查到、補上了 N 個位置、括號註記清掉後照樣查得到民宿。（事後：2026-12-10 實跑只紅 G01——locateSpot 帶字尾查不到會再不帶字尾查一次，所以照樣補得到，另外三條事前預測錯。expect 改成只剩 G01；紅在 G01 是實跑看到的。）",
+    "expect": [
+      "G01 補齊位置的查詢"
+    ],
+    "file": "js/geocode.js",
+    "find": "    const r = await locateSpot(m, { centroid });",
+    "replace": "    const r = await locateSpot(m, { region: (trip && trip.region) || '', centroid });",
+    "cmd": "node scripts/geotest.mjs"
+  }
+]

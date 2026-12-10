@@ -57,7 +57,7 @@ export default async function spot(tripId, spotId, { drawPage, setTop }) {
       try {
         const { locateSpot } = await import('../geocode.js');
         const cur = store.getRaw(spotId);
-        const r = await locateSpot(cur, { region: t.region || '' });
+        const r = await locateSpot(cur, {});   // 不帶城市字尾（2026-12-10 Yolin：行程會跨縣市甚至跨國，搜尋不再加行程的城市字尾）
         if (!r) { toast('查不到這個名字的位置，可以改用「貼座標」'); return; }
         await store.patch(spotId, { lat: r.lat, lng: r.lng, geoSrc: r.src });
         drawPos(); toast('找到了，已存位置');
@@ -280,7 +280,7 @@ async function pickFromQuery(query, trip) {
   // 多試幾個候選並把結果**合起來**排序 —— 只取「第一個有結果的候選」會挑到別家分店
   for (const q of geo.placeCandidates(query).slice(0, 4)) {
     let hits = [];
-    try { hits = await geo.geocodeSearch(q, { limit: 4, region: trip?.region || '' }); }
+    try { hits = await geo.geocodeSearch(q, { limit: 4 }); }   // 不帶城市字尾（2026-12-10 Yolin：行程會跨縣市甚至跨國，搜尋不再加行程的城市字尾）
     catch { hits = []; }
     for (const h of hits || []) {
       if (found.some((f) => f.hit.name === h.name && Math.abs(f.hit.lat - h.lat) < 0.002)) continue;
@@ -325,7 +325,7 @@ async function chooseHit(found, trip) {
   const q2 = await promptDialog('要找的地方叫什麼？', { value: found[0]?.from || '', okLabel: '搜尋' });
   if (!q2) return null;
   let hits2 = [];
-  try { hits2 = await geo.geocodeSearch(q2, { limit: 4, region: trip?.region || '' }); }
+  try { hits2 = await geo.geocodeSearch(q2, { limit: 4 }); }
   catch { hits2 = []; }
   if (!hits2 || !hits2.length) { toast('這個名字查不到，可以改貼座標'); return null; }
   return chooseHit(hits2.map((x) => ({ hit: x, from: q2, score: 0 })), trip);

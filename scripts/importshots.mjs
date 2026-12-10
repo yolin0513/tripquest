@@ -72,12 +72,11 @@ try {
   await page.goto(`http://localhost:${WEB}/#/new`, { waitUntil: 'networkidle0' });
   await page.waitForSelector('.page.form');
   await page.evaluate(() => {
-    document.querySelector('details').open = true;
-    document.querySelector('details').scrollIntoView({ block: 'center' });
+    document.querySelector('.cr-import').scrollIntoView({ block: 'center' });   // v1.103：匯入是建行程頁上一行小連結
   });
   await shot('advanced');
 
-  await mustClickText(page,'button', '匯入行程表');
+  await mustClickText(page,'button.cr-import', '有現成的行程表？匯入');
   await page.waitForSelector('.imp-src');
   await shot('source');
 
@@ -118,7 +117,7 @@ try {
   });
   await shot('title-filled');             // 旅程名稱被自動填成「宜蘭遊」
 
-  await mustClickText(page,'button.btn-primary', '產生拍照任務');
+  await mustClickText(page,'button.btn-primary', '建立旅程');
   await page.waitForFunction(() => location.hash.startsWith('#/trip/'), { timeout: 30000 });
   await page.waitForSelector('.qcollapse', { timeout: 30000 });
   await sleep(1500);

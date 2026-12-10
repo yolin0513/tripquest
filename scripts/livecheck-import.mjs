@@ -38,8 +38,7 @@ try {
   const local = (fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8').match(/const VERSION = '(tripquest-v[\d.]+)'/) || [])[1];
   yes(!!local && ver === local, `線上版本 ${ver || '（讀不到）'} ＝ 本機 sw.js 的 ${local || '（讀不到）'}`);
 
-  await page.evaluate(() => { document.querySelector('details').open = true; });
-  yes(await clickText('button', '匯入行程表'), '線上：進階區有匯入按鈕，按得下去');
+  yes(await clickText('button.cr-import', '有現成的行程表？匯入'), '線上：建行程頁有匯入小連結，按得下去');
   await page.waitForSelector('.imp-src', { timeout: 15000 });
   ok('線上：來源選單開得起來（新模組真的部署上去了）');
   // 來源的登記＋孤兒檢查（2026-09-24：原本只驗「直接打字」，線上其實有 3 種）：線上出現的每一種來源都要在
@@ -87,7 +86,7 @@ try {
     f.value = '線上匯入驗證';
     f.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  await mustClickText(page, 'button.btn-primary', '產生拍照任務');
+  await mustClickText(page, 'button.btn-primary', '建立旅程');
   await page.waitForFunction(() => location.hash.startsWith('#/trip/'), { timeout: 40000 });
   // 網址會比畫面早一步 —— 路由處理是非同步的（載主題、讀 store）。
   // 不等實際內容就斷言，量到的還是建立頁。
@@ -126,8 +125,7 @@ try {
     fs.writeFileSync(file, bytes);
     await page.goto(BASE + '#/new', { waitUntil: 'networkidle0', timeout: 60000 });
     await page.waitForSelector('.page.form', { timeout: 30000 });
-    await page.evaluate(() => { document.querySelector('details').open = true; });
-    await mustClickText(page, 'button', '匯入行程表');
+    await mustClickText(page, 'button.cr-import', '有現成的行程表？匯入');
     await page.waitForSelector('.imp-src', { timeout: 15000 });
     const before = outbound.length;
     const [chooser] = await Promise.all([

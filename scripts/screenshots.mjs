@@ -56,7 +56,7 @@ try {
   ok('產生行程與任務');
 
   await go('/#/new');
-  await page.waitForSelector('.quick-pick');
+  await page.waitForSelector('.cr-import');   // v1.103 建行程頁：名稱、日期、旅伴、國家、匯入小連結
   await shot('02-create');
 
   await go(`/#/trip/${tripId}`);

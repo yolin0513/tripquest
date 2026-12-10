@@ -17,7 +17,7 @@ import * as store from '../store.js';
 import { h, toast, modal } from '../ui.js';
 import { navigate } from '../router.js';
 import { geocodeSearch, geoTypeLabel } from '../geocode.js';
-import { searchPlaces, generateForTrip } from '../quests/generate.js';
+import { searchPlaces, generateForTrip, placeHierarchy, placesOfCity, loadPlaceLookup } from '../quests/generate.js';
 import { haversine, fmtDist } from '../geo.js';
 import { stayOptions } from '../spottime.js';
 import { enrichTrip } from '../enrich.js';
@@ -167,7 +167,8 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
           gOk = mp.shared(tripId);                                         // 關了、到期、額度用完：這次畫面不再先問 Google
         }
       }
-      const osm = await geocodeSearch(q, { region: t.region || '', near: centroid() });   // 有行程座標就偏好附近
+      // 不加城市字尾（2026-12-10 Yolin：行程會跨縣市甚至跨國；以前帶 trip.region 造成「星野 札幌」）；有行程座標就偏好附近
+      const osm = await geocodeSearch(q, { near: centroid() });
       if (osm === null && !curated.length) {
         results.replaceChildren(h('div', { class: 'empty' },
           h('p', {}, '沒有網路，搜尋需要連線'),
@@ -200,6 +201,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
   // ---------- P4：用 Google 找（只有開行程者、這趟開了全行程共用；Yolin 2026-12-09 14:41 加）----------
   // 候選依評論數排序、評論數只在這張清單上顯示（不存）。挑中後存名稱與 place ID；
   // **座標不用 Google 的**（不准寫進記錄、不准畫上 OSM 地圖）：拿正式名稱與地址去問 Nominatim，問不到就是沒座標的景點。
+  const G_HINT = '輸入名稱後按「搜尋」。這趟開了 Google 地圖共用，會先用 Google 找（依評論數排序，方便分辨同名的地方）；每搜一次算一次全行程共用的次數。';
   let gOk = false;
   let mp = null;
   let gWhy = '';                       // 為什麼這次不用 Google（只有連著雲端同步時才講；單機、LAN 沒有代理，不提 Google）
@@ -212,8 +214,86 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
         : '這趟沒有開 Google 地圖共用，用的是免費地圖（開啟：旅程設定 → 地圖加值）。';
     }
   } catch { gOk = false; }
-  if (gWhy) hint.after(h('p', { class: 'form-hint fs-gwhy' }, gWhy));
-  if (gOk) hint.textContent = '輸入名稱後按「搜尋」。這趟開了 Google 地圖共用，會先用 Google 找（依評論數排序，方便分辨同名的地方）；每搜一次算一次全行程共用的次數。';
+  const whyEl = gWhy ? h('p', { class: 'form-hint fs-gwhy' }, gWhy) : null;
+  if (whyEl) hint.after(whyEl);
+  // v1.103（SPEC_簡化排行程 §13-1，Yolin 2026-12-10 同意推翻 12-09 規格「複製金鑰不自動上傳」）：
+  // 開行程的這支手機有 Google 金鑰、這趟還沒開共用 → 放一顆看得見的「開啟」，**按了才上傳**（不預設、不自動）。
+  // 剛建好的行程可能還沒推上伺服器（PUT /maps/key 要 D1 裡已經有這趟）：失敗就照伺服器的原因講，不重試、不假裝開了。
+  try {
+    const { myDeviceId } = await import('../identity.js');
+    if (!gOk && mp && mp.available(tripId) && !mp.shared(tripId) && t.createdByDevice && t.createdByDevice === myDeviceId()) {
+      const ak = await import('../aikeys.js');
+      const tripKey = await ak.getMapsKey(tripId);
+      const dev = await ak.getDeviceKey();
+      const devKey = (dev && dev.mapsKey) || '';
+      if (tripKey || devKey) {
+        const openBtn = h('button', { class: 'btn btn-soft btn-block fs-genable', type: 'button', onclick: async () => {
+          openBtn.disabled = true; openBtn.textContent = '開啟中…';
+          if (!tripKey) await ak.setTripSecretFields(tripId, { mapsKey: devKey });
+          const r = await mp.enable(tripId);
+          if (!r.ok) {
+            openBtn.disabled = false; openBtn.textContent = '🗺️ 用這支手機的 Google 金鑰為這趟開啟（全行程共用）';
+            toast(r.message || 'Google 地圖共用沒開成');
+            return;
+          }
+          if (r.capDay) await ak.setTripSecretFields(tripId, { mapsCapDay: r.capDay });
+          gOk = mp.shared(tripId) && await mp.isOwner(tripId);
+          openBtn.remove(); whyEl?.remove();
+          if (gOk) hint.textContent = G_HINT;
+          toast(`已開啟：全行程共用 Google 地圖（每天最多 ${r.capDay || '—'} 次，全部人合計）`);
+        } }, '🗺️ 用這支手機的 Google 金鑰為這趟開啟（全行程共用）');
+        (whyEl || hint).after(openBtn);
+      }
+    }
+  } catch { /* 開不了就照舊用免費地圖 */ }
+  if (gOk) hint.textContent = G_HINT;
+
+  // ---------- 還沒打字時：景點資料庫的清單（v1.103；SPEC_簡化排行程 §13-4）----------
+  // 建行程頁的階層選景點拿掉之後，「會自動出拍照任務」的景點只從這裡和搜尋結果的景點庫那一塊加。
+  // 哪些城市：這趟已經加過的景點庫景點所在的城市；一個都沒有就用建行程時選的國家（選填）的城市；
+  // 兩個都沒有就只講一句、不列（不猜使用者要去哪）。點了照搜尋結果同一條路加入（帶景點庫 id、會出題）。
+  async function drawCuratedEmpty() {
+    let cities = [];
+    try {
+      const idx = await placeHierarchy();
+      const all = [];
+      for (const c of idx.countries || []) for (const r of c.regions || []) for (const ci of r.cities || []) all.push({ ...ci, country: c.id });
+      const lookup = await loadPlaceLookup();
+      const mine = store.spotsOf(tripId).filter((x) => x.source === 'curated' && x.placeId)
+        .map((x) => lookup && lookup.placeById(x.placeId)).filter(Boolean).map((p) => p.cityId);
+      const ids = [...new Set(mine)];
+      cities = ids.length ? all.filter((ci) => ids.includes(ci.id))
+        : (t.country ? all.filter((ci) => ci.country === t.country) : []);
+    } catch { cities = []; }
+    if (input.value.trim() || results.childElementCount) return;          // 使用者已經開始搜尋了，不蓋掉
+    const box = h('div', { class: 'fs-cur-empty' });
+    if (!cities.length) {
+      box.append(h('p', { class: 'form-hint fs-cur-none' },
+        '搜尋結果裡標「有拍照任務」的是景點資料庫收的景點，加進來會自動出拍照任務。'));
+      results.replaceChildren(box);
+      return;
+    }
+    const list = h('div', { class: 'fs-cur-list' });
+    let cur = cities[0].id;
+    const chips = h('div', { class: 'fs-cur-cities' });
+    const already = () => new Set(store.spotsOf(tripId).map((x) => x.placeId).filter(Boolean));
+    async function show(cityId) {
+      cur = cityId;
+      chips.replaceChildren(...cities.map((ci) => h('button', {
+        class: 'chip chip-sm' + (ci.id === cur ? ' on' : ''), type: 'button', 'aria-pressed': String(ci.id === cur),
+        onclick: () => show(ci.id),
+      }, `${ci.emoji || ''} ${ci.name}`.trim())));
+      const have = already();
+      const places = (await placesOfCity(cityId)).filter((p) => !have.has(p.id) && p.lat != null && p.lng != null);
+      if (!places.length) { list.replaceChildren(h('p', { class: 'form-hint' }, '這個城市景點資料庫收的都已經在行程裡了。')); return; }
+      drawResults(places.map((p) => ({ name: p.name, fullName: [p.cityName, p.district].filter(Boolean).join(' '),
+        lat: p.lat, lng: p.lng, tag: '📖 景點資料庫・有拍照任務', curated: p })), list);
+    }
+    box.append(h('p', { class: 'form-hint fs-ghead fs-curhead' }, '還沒想法？景點資料庫收的（加進來會自動出拍照任務）：'), chips, list);
+    results.replaceChildren(box);
+    await show(cur);
+  }
+  drawCuratedEmpty().catch(() => {});
   function googleBtn(q) {
     return h('button', { class: 'btn btn-soft btn-block fs-google', style: 'margin-top:8px', onclick: (e) => googleSearch(q, e.currentTarget) },
       `🔍 用 Google 找「${q}」`);
@@ -235,7 +315,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     const osmBtn = h('button', { class: 'btn btn-soft btn-block fs-osm', style: 'margin-top:8px',
       onclick: async () => {
         osmBtn.disabled = true; osmBtn.textContent = '免費地圖搜尋中…';
-        const osm = await geocodeSearch(q, { region: t.region || '', near: centroid() });
+        const osm = await geocodeSearch(q, { near: centroid() });
         const box = h('div', {});
         osmBtn.replaceWith(box);
         if (!osm || !osm.length) { box.append(h('p', { class: 'form-hint' }, osm === null ? '沒有網路，免費地圖搜尋需要連線' : `免費地圖也找不到「${q}」`)); return; }
@@ -279,7 +359,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
   async function nominatimFor(g) {
     // 先用「名稱＋地址」，再只用地址；都問不到就沒有座標（導航改用 place ID）
     for (const q of [`${g.name} ${g.addr}`.trim(), g.addr].filter(Boolean)) {
-      const hits = await geocodeSearch(q, { limit: 1, region: t.region || '', near: centroid() }).catch(() => null);
+      const hits = await geocodeSearch(q, { limit: 1, near: centroid() }).catch(() => null);
       if (hits && hits[0] && hits[0].lat != null) return { lat: hits[0].lat, lng: hits[0].lng };
     }
     return null;

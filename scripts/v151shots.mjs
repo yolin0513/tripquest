@@ -71,9 +71,9 @@ try {
   await page.goto('about:blank');
   await page.goto(`http://localhost:${WEB}/#/new`, { waitUntil: 'networkidle0' });
   await page.waitForSelector('.page');
-  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('幫我規劃行程'))?.scrollIntoView({ block: 'center' }));
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('建立，開始找景點'))?.scrollIntoView({ block: 'center' }));
   await sleep(300);
-  await shot('05-建立行程-幫我規劃入口');
+  await shot('05-建立行程-開始找景點');
   console.log('\n截圖完成');
 } catch (e) {
   console.error('例外：', e && e.stack || e);

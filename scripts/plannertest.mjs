@@ -21,18 +21,15 @@ const WEB = 5503, GEO = 5504;
 const web = spawn('python', ['-m', 'http.server', String(WEB)], { cwd: ROOT, stdio: 'ignore' });
 
 const hits = [];
+// v1.103 起找景點送去免費地圖的字不加城市字尾（舊版是「林場肉羹 宜蘭」），鍵就是使用者打的字
 const FIX = {
-  '林場肉羹 宜蘭': [
+  '林場肉羹': [
     { lat: '24.6786', lon: '121.7712', display_name: '林場肉羹, 中正路, 羅東鎮, 宜蘭縣, 臺灣',
       class: 'amenity', type: 'restaurant', address: { country: '臺灣', county: '宜蘭縣', town: '羅東鎮' } },
     { lat: '24.9986', lon: '121.5112', display_name: '林場肉羹 分店, 某路, 新北市, 臺灣',
       class: 'amenity', type: 'restaurant', address: { country: '臺灣', city: '新北市' } },
   ],
   '粉鳥林': [
-    { lat: '24.4736', lon: '121.8355', display_name: '粉鳥林漁港, 東澳, 南澳鄉, 宜蘭縣, 臺灣',
-      class: 'natural', type: 'beach', address: { country: '臺灣', county: '宜蘭縣', town: '南澳鄉' } },
-  ],
-  '粉鳥林 宜蘭': [
     { lat: '24.4736', lon: '121.8355', display_name: '粉鳥林漁港, 東澳, 南澳鄉, 宜蘭縣, 臺灣',
       class: 'natural', type: 'beach', address: { country: '臺灣', county: '宜蘭縣', town: '南澳鄉' } },
   ],
@@ -327,12 +324,12 @@ try {
   console.log('  匯出樣本：\n' + rt.text.split('\n').slice(0, 6).map((l) => '    ' + l).join('\n'));
 
   // ---------- 完整真實流程（實機回報的死路，逐步釘住） ----------
-  console.log('\n— 完整流程：新建 → 幫我規劃 → 加第一個景點 → 每頁都有下一步 —');
+  console.log('\n— 完整流程：新建 →「建立，開始找景點」→ 加第一個景點 → 每頁都有下一步 —');
   await page.goto('about:blank');
   await page.goto(`http://localhost:${WEB}/#/new`, { waitUntil: 'networkidle0' });
   await page.waitForSelector('.page');
   // ① 沒填名稱：要聚焦到欄位＋明確提示，不是只捲動
-  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('幫我規劃行程')).click());
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('建立，開始找景點')).click());
   await sleep(400);
   const guard = await page.evaluate(() => ({
     toast: document.getElementById('toast')?.textContent || '',
@@ -344,7 +341,7 @@ try {
   yes(guard.attn, '欄位有視覺強調（不是只捲動）');
   // ② 填名稱（不填日期 —— 實機就是這樣觸發 NaN 天的）→ 建立 → 應落在搜尋頁
   await page.type('input[placeholder*="京都"]', '流程驗證');
-  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('幫我規劃行程')).click());
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('建立，開始找景點')).click());
   await page.waitForSelector('.fs-bar input', { timeout: 20000 });
   ok('建立成功，直接落在搜尋頁');
   const tid2 = await page.evaluate(() => location.hash.match(/trip\/([^/]+)\//)[1]);

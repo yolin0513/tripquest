@@ -1,14 +1,16 @@
-// 2026-12-09 Yolin 實機回報的 #3 #4 #5 #6：從使用者真的會按的地方進去（npm run pickertest）
+// 建行程與找景點（v1.103「一個畫面」，簡化排行程 2026-12-10）：從使用者真的會按的地方進去（npm run pickertest）
 //
-//   #4 建行程頁：北海道只有札幌（景點庫只收了札幌——照實講，不編景點）；下方輸入框打「定山溪」搜不到
-//      → 打字只搜景點庫、0 個對外請求；按「用免費地圖找」才問 Nominatim（合成的），挑到的加進行程時座標就寫好、不出題。
-//   #5 已選的框：選多了收成一行；展開時沒有一列標籤被切掉半截（框內的線不見就是這樣來的）。
-//   #6 剛建好行程：補圖寫回景點不整頁重畫——選的天、展開的那一站、捲動位置都不變；改了真的內容（名稱）照樣重畫（對照）。
-//   #3 調整行程 →「📖 從景點清單挑」：同一套階層選法，加進現有行程的某一天，既有的景點與任務一筆不動。
+//   C 建行程頁只剩名稱、日期、旅伴、國家（選填）、匯入小連結；按「建立，開始找景點」直接進找景點；
+//     不問城市——新行程 region 是空的（Yolin 2026-12-10：行程會跨縣市甚至跨國）。
+//   S 找景點的免費地圖搜尋不加城市字尾（v1.102 以前帶 trip.region，北海道行程搜「星野」變成「星野 札幌」）。
+//   E 找景點還沒打字時列景點資料庫（會出拍照任務）：城市取自這趟已加的景點庫景點，沒有就用選的國家，都沒有就只講一句；
+//     從清單加入＝景點庫那一筆、有任務、排在那天最後；加到最後一天的下一天時行程日期順延、其他欄位不動。
+//   P05（2026-12-09 #6，沿用）：剛建好的行程補圖寫回不整頁重畫；同步進來的圖當場換上；改站名照樣重畫（對照）。
 //
-// 對外請求：Nominatim 換成本機合成伺服器（__TQ_GEO_ENDPOINT）；Wikimedia、圖磚、其他一律擋（補圖改成直接呼叫
-// store.patch 寫 enrich.js 會寫的那幾個欄位——要驗的是「寫回之後畫面怎麼反應」，不是補圖本身）。
-// 會開瀏覽器＝重負載。輸出：每項一行，行首 ✓／✗，訊息開頭是固定編號（P01…）給突變的 expect 當錨點。
+// 2026-12-09 版本驗的建行程階層選景點（P01～P04）、已選的框、調整行程「📖 從景點清單挑」（P06～P08）在 v1.103 拿掉了，
+// 那幾個畫面已經不在；P08（順延日期）改從找景點的清單加入驗。
+// 對外請求：Nominatim 換成本機合成伺服器（__TQ_GEO_ENDPOINT）；Wikimedia、圖磚、其他一律擋。
+// 會開瀏覽器＝重負載。輸出：每項一行，行首 ✓／✗，訊息開頭是固定編號給突變的 expect 當錨點。
 
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -31,9 +33,9 @@ const geoHits = [];
 const geoSrv = createServer((req, res) => {
   const q = new URL(req.url, 'http://x').searchParams.get('q') || '';
   geoHits.push(q);
-  const body = q.includes('定山溪')
-    ? [{ lat: '42.9681', lon: '141.1677', display_name: '定山渓, 南区, 札幌市, 北海道, 日本', category: 'boundary', type: 'administrative',
-      address: { country: '日本', state: '北海道', city: '札幌市' } }]
+  const body = q.includes('星野')
+    ? [{ lat: '43.0', lon: '142.6', display_name: '合成星野, 北海道, 日本', category: 'tourism', type: 'hotel',
+      address: { country: '日本', state: '北海道' } }]
     : [];
   res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
   res.end(JSON.stringify(body));
@@ -58,107 +60,196 @@ page.on('request', (req) => {
 
 const clickText = (sel, txt) => page.evaluate((s, t) => {
   const b = [...document.querySelectorAll(s)].find((x) => x.textContent.includes(t));
-  if (b) b.click();
+  if (b) { b.scrollIntoView({ block: 'center', behavior: 'instant' }); b.click(); }
   return !!b;
 }, sel, txt);
-// 已選的框：量標籤有沒有被切到（每個標籤要嘛整個在可見範圍裡、要嘛整個在外面——只露一截就是「線不見」）
-const barState = () => page.evaluate(() => {
-  const bar = document.querySelector('.picked-bar');
-  if (!bar || bar.hidden) return { shown: false };
-  const br = bar.getBoundingClientRect();
-  const chips = bar.querySelector('.pb-chips');
-  const out = { shown: true, h: Math.round(br.height), vh: innerHeight, open: !!chips, count: bar.querySelector('.pb-count')?.textContent || '' };
-  if (chips) {
-    const cr = chips.getBoundingClientRect();
-    const kids = [...chips.children].map((k) => k.getBoundingClientRect());
-    out.n = kids.length;
-    out.partial = kids.filter((k) => k.bottom > cr.top + 1 && k.top < cr.bottom - 1 && (k.top < cr.top - 0.5 || k.bottom > cr.bottom + 0.5)).length;
-    out.visible = kids.filter((k) => k.top >= cr.top - 0.5 && k.bottom <= cr.bottom + 0.5).length;
-  }
-  return out;
-});
+const hash = () => page.evaluate(() => location.hash);
+const tripOf = (tid) => page.evaluate(async (t) => { const s = await import('./js/store.js'); const r = s.get(t); return r ? { ...r } : null; }, tid);
+// 找景點頁還沒打字時的狀態
+const emptyState = () => page.evaluate(() => ({
+  head: document.querySelector('.fs-cur-empty .fs-curhead')?.textContent || '',
+  none: document.querySelector('.fs-cur-empty .fs-cur-none')?.textContent || '',
+  chips: [...document.querySelectorAll('.fs-cur-cities .chip')].map((b) => b.textContent.trim()),
+  on: document.querySelector('.fs-cur-cities .chip.on')?.textContent.trim() || '',
+  rows: [...document.querySelectorAll('.fs-cur-list .fs-row .fs-name')].map((x) => x.textContent),
+}));
+const waitEmpty = () => page.waitForFunction(() => document.querySelector('.fs-cur-empty') &&
+  (document.querySelector('.fs-cur-none') || document.querySelector('.fs-cur-list .fs-row') || document.querySelector('.fs-cur-list .form-hint')), { timeout: 15000 }).catch(() => {});
+// 從還沒打字時的清單，挑某一列、選第幾天、按加入
+async function addFromEmpty(name, day) {
+  return page.evaluate((n, d) => {
+    const row = [...document.querySelectorAll('.fs-cur-list .fs-row')].find((r) => r.querySelector('.fs-name')?.textContent === n);
+    if (!row) return 'no-row';
+    row.scrollIntoView({ block: 'center', behavior: 'instant' });
+    row.querySelector('.fs-add').click();
+    const sel = row.querySelector('.fs-panel select');
+    if (!sel) return 'no-panel';
+    if (![...sel.options].some((o) => o.value === String(d))) return 'no-day:' + [...sel.options].map((o) => o.value).join(',');
+    sel.value = String(d);
+    [...row.querySelectorAll('.fs-panel .btn')].find((b) => b.textContent.includes('加入')).click();
+    return 'ok';
+  }, name, day);
+}
 
 try {
-  // ================= #4 #5 建行程頁 =================
   await page.goto(ORIGIN + '/', { waitUntil: 'networkidle0' });
   await page.waitForSelector('.hero');
+
+  // ================= C 建行程頁 =================
   await page.goto(ORIGIN + '/#/new', { waitUntil: 'networkidle0' });
-  await page.waitForSelector('.pick-big');
-  await page.type('.form-field input', '合成北海道行程');
-  await page.click('.date-range-btn');
-  await page.waitForSelector('.cal-cell:not(.cal-blank)');
-  await page.evaluate(() => { const c = [...document.querySelectorAll('.cal-cell:not(.cal-blank)')]; c[c.length - 6].click(); });
-  await page.evaluate(() => { const c = [...document.querySelectorAll('.cal-cell:not(.cal-blank)')]; c[c.length - 4].click(); });
-  await clickText('.cal-card button', '完成');
-  await sleep(200);
-  await clickText('.pick-big', '日本'); await sleep(150);
-  await clickText('.pick-big', '北海道'); await sleep(150);
-  const hk = await page.evaluate(() => ({
-    cities: [...document.querySelectorAll('.picker .pick-big')].map((b) => b.textContent.trim()),
-    few: document.querySelector('.picker .pk-few')?.textContent || '',
+  await page.waitForSelector('.form-field input');
+  const form = await page.evaluate(() => ({
+    picker: document.querySelectorAll('.pick-big, .picker, .place-card, .picked-bar, textarea').length,
+    country: [...document.querySelectorAll('select[aria-label^="去哪個國家"] option')].map((o) => [o.value, o.textContent.trim()]),
+    importLink: [...document.querySelectorAll('button')].some((b) => b.textContent.includes('匯入')),
+    submit: [...document.querySelectorAll('.btn-big')].map((b) => b.textContent.trim()),
+    planner: [...document.querySelectorAll('button')].some((b) => b.textContent.includes('幫我規劃行程')),
   }));
-  yes(hk.cities.length === 1 && hk.cities[0].includes('札幌') && hk.few.includes('只收了札幌') && hk.few.includes('免費地圖'),
-    'P01 北海道底下只有札幌（景點庫只收了它）：畫面照實講、指向免費地圖搜尋，不編景點', J(hk));
-  await clickText('.pick-big', '札幌');
-  await page.waitForSelector('.picker .place-card');
+  yes(form.picker === 0 && form.country.length >= 2 && form.country[0][0] === '' && form.country[0][1].includes('不選')
+      && form.importLink && form.submit.length === 1 && form.submit[0].includes('建立，開始找景點') && !form.planner,
+    'C01 建行程頁只有名稱、日期、旅伴、國家（預設「不選」）、匯入小連結與一顆「建立，開始找景點」；沒有階層選景點、貼文字、第二顆送出鈕', J(form));
 
-  // P02 打字只搜景點庫：0 個 Nominatim 請求；出現「用免費地圖找」
+  await page.type('.form-field input', '合成跨國行程');
+  await clickText('.btn-big', '建立，開始找景點');
+  await page.waitForFunction(() => location.hash.includes('/findspot'), { timeout: 15000 }).catch(() => {});
+  const h1 = await hash();
+  const tid1 = h1.split('/')[2];
+  const t1 = await tripOf(tid1);
+  yes(h1.endsWith('/findspot?day=1') && t1 && t1.region === '' && t1.country === '' && t1.title === '合成跨國行程',
+    'C02 只填名稱按建立：直接進找景點第 1 天；這趟沒有城市（region 空字串）、國家沒選（空字串）', J({ h1, region: t1 && t1.region, country: t1 && t1.country }));
+
+  await waitEmpty();
+  const e0 = await emptyState();
+  yes(e0.none.includes('有拍照任務') && e0.rows.length === 0 && e0.chips.length === 0,
+    'E0 沒選國家、還沒加景點：還沒打字時只講一句「標有拍照任務的會自動出題」，不猜要去哪、一列都不列', J(e0));
+
+  // C03 選國家（日本）→ 存成 JP；找景點空白時列日本的城市
+  await page.goto(ORIGIN + '/#/new', { waitUntil: 'networkidle0' });
+  await page.waitForSelector('.form-field input');
+  await page.type('.form-field input', '合成日本行程');
+  await page.select('select[aria-label^="去哪個國家"]', 'JP');
+  await clickText('.btn-big', '建立，開始找景點');
+  await page.waitForFunction(() => location.hash.includes('/findspot'), { timeout: 15000 }).catch(() => {});
+  const tid2 = (await hash()).split('/')[2];
+  const t2 = await tripOf(tid2);
+  await waitEmpty();
+  const e1 = await emptyState();
+  const jp = await page.evaluate(async () => {
+    const idx = await (await import('./js/quests/generate.js')).placeHierarchy();
+    const c = idx.countries.find((x) => x.id === 'JP');
+    return c.regions.flatMap((r) => r.cities.map((ci) => ci.name));
+  });
+  yes(t2 && t2.country === 'JP' && t2.region === '',
+    'C03 國家選日本：存成 JP，城市照樣不存（region 空字串）', J({ country: t2 && t2.country, region: t2 && t2.region }));
+  yes(jp.length > 1 && e1.chips.length === jp.length && jp.every((n) => e1.chips.some((c) => c.includes(n))) && e1.rows.length > 0 && e1.head.includes('拍照任務'),
+    'E1 選了日本、還沒加景點：還沒打字時列日本每一個城市的切換鈕、第一個城市的景點，標題講明會出拍照任務', J({ jp, e1: { ...e1, rows: e1.rows.length } }));
+
+  // ================= S 搜尋不加城市字尾 =================
+  // 舊行程（v1.102 以前建的）存著 region＝札幌：搜「星野」送去免費地圖的字必須就是「星野」
+  const old = await page.evaluate(async () => {
+    const s = await import('./js/store.js');
+    const { uuid } = await import('./js/ids.js');
+    const { generateForTrip } = await import('./js/quests/generate.js');
+    const gid = uuid(), tid = uuid();
+    await s.put({ id: gid, type: 'group', name: 'g' });
+    await s.put({ id: uuid(), type: 'member', groupId: gid, displayName: '我' });
+    await s.put({ id: tid, type: 'trip', groupId: gid, title: '合成北海道', region: '札幌', country: 'JP',
+      startDate: '2026-12-26', endDate: '2026-12-27', allowWiki: false });
+    const items = [{ name: '小樽運河', placeId: 'sap-otaru', day: 1 }];
+    const { spots, quests } = await generateForTrip({ tripId: tid, items, region: '札幌' });
+    for (const x of spots) await s.put(x);
+    for (const x of quests) await s.put(x);
+    return { tid };
+  });
+  await page.evaluate((t) => { location.hash = `#/trip/${t}/findspot?day=1`; }, old.tid);
+  await page.waitForSelector('.fs-bar input');
+  await waitEmpty();
+  const e2 = await emptyState();
+  const sap = await page.evaluate(async () => (await (await import('./js/quests/generate.js')).placesOfCity('jp-sapporo'))
+    .filter((p) => p.lat != null && p.lng != null).map((p) => p.name));
+  yes(e2.chips.length === 1 && e2.chips[0].includes('札幌') && e2.rows.length === sap.length - 1 && !e2.rows.includes('小樽運河') && sap.includes('小樽運河'),
+    'E2 這趟已經有景點庫的小樽運河：還沒打字時只列札幌（取自已加的景點，不是國家）、已在行程的小樽運河不再列', J({ e2, sap: sap.length }));
+
   const g0 = geoHits.length;
-  await page.type('.form input[type=search]', '定山溪', { delay: 40 });
-  // 等搜尋畫完（打字後 220ms 才搜）；機器忙時固定等 700ms 不夠——突變整批跑時一次只看到打字一半的結果
-  await page.waitForFunction(() => document.querySelector('.form input[type=search]')?.value === '定山溪' && (document.querySelector('.pk-osm-btn') || document.body.textContent.includes('景點庫裡沒有「定山溪」')), { timeout: 5000 }).catch(() => {});
-  await sleep(300);
-  const s1 = await page.evaluate(() => ({
-    btn: [...document.querySelectorAll('.pk-osm-btn')].map((b) => b.textContent),
-    none: document.body.textContent.includes('景點庫裡沒有「定山溪」'),
-  }));
-  yes(geoHits.length === g0 && s1.none && s1.btn.length === 1 && s1.btn[0].includes('定山溪'),
-    'P02 打「定山溪」：景點庫沒有、打字過程 0 個免費地圖請求、出現「用免費地圖找「定山溪」」', J({ s1, geo: geoHits.length - g0 }));
-  // 鈕不在時不丟例外：讓斷言去紅（突變「打字就查」時鈕本來就不見，例外會讓後面整段沒跑）
-  if (await page.$('.pk-osm-btn')) await page.click('.pk-osm-btn');
-  await page.waitForSelector('.pk-osm-card', { timeout: 10000 }).catch(() => {});
-  const s2 = await page.evaluate(() => [...document.querySelectorAll('.pk-osm-card .pc-name')].map((x) => x.textContent));
-  yes(geoHits.length === g0 + 1 && geoHits[geoHits.length - 1].includes('北海道') && s2.includes('定山渓'),
-    'P02 按了才問一次免費地圖、查詢帶地區（北海道）、列出候選', J({ q: geoHits.slice(g0), s2 }));
-  await page.click('.pk-osm-card');
-  await sleep(200);
-  const b1 = await barState();
-  yes(b1.shown && b1.open && b1.count.includes('1'), 'P03 選 1 個：已選的框展開著（選得少不收）', J(b1));
+  await page.type('.fs-bar input', '星野');
+  await page.evaluate(() => document.querySelector('.fs-bar button').click());
+  await page.waitForFunction(() => [...document.querySelectorAll('.fs-results .fs-name')].some((x) => x.textContent.includes('星野')) || document.querySelector('.fs-results .empty'), { timeout: 15000 }).catch(() => {});
+  const sent = geoHits.slice(g0);
+  yes(sent.length >= 1 && sent.every((q) => !q.includes('札幌')) && sent[0] === '星野',
+    'S01 舊行程存著地區「札幌」：搜「星野」送去免費地圖的就是「星野」，不加城市字尾', J(sent));
 
-  // P03 選全部 6 個景點庫景點（共 7 個）：預設收成一行、不擋畫面
-  await page.evaluate(() => { document.querySelector('.form input[type=search]').value = ''; document.querySelector('.form input[type=search]').dispatchEvent(new Event('input')); });
-  await sleep(400);
-  await page.evaluate(() => { for (const c of document.querySelectorAll('.picker .place-card')) c.click(); });
-  await sleep(300);
-  const b7 = await barState();
-  yes(b7.shown && !b7.open && b7.h <= 64 && b7.count.includes('7'),
-    'P03 選 7 個：已選的框收成一行（高度 ≤ 64px）', J(b7));
-  await page.click('.pb-toggle');
-  await sleep(300);
-  const b7o = await barState();
-  yes(b7o.open && b7o.n === 7 && b7o.partial === 0 && b7o.visible >= 2 && b7o.h <= b7o.vh * 0.3 + 4,
-    'P03 展開：沒有一個標籤被切掉半截、框高不超過畫面三成', J(b7o));
-  await page.setViewport({ width: 360, height: 640 });
-  await page.click('.pb-toggle'); await sleep(150); await page.click('.pb-toggle');
-  await sleep(300);
-  const b7s = await barState();
-  yes(b7s.open && b7s.partial === 0 && b7s.h <= b7s.vh * 0.3 + 4, 'P03 小螢幕 360×640 展開：一樣不切半截、不超過三成', J(b7s));
-  await page.setViewport({ width: 390, height: 844 });
+  // ================= E 從還沒打字時的清單加入 =================
+  await page.evaluate((t) => { location.hash = `#/trip/${t}/plan`; }, old.tid);
+  await page.waitForSelector('.plan-list', { timeout: 10000 });
+  await page.evaluate((t) => { location.hash = `#/trip/${t}/findspot?day=1`; }, old.tid);
+  await page.waitForSelector('.fs-bar input');
+  await waitEmpty();
+  const snap = await page.evaluate(async (t) => {
+    const s = await import('./js/store.js');
+    return { spots: s.spotsOf(t).map((x) => [x.id, x.day, x.order, x.name].join('|')), quests: s.questsOfTrip(t).map((q) => q.id) };
+  }, old.tid);
+  const pickName = e2.rows[0];
+  const r1 = await addFromEmpty(pickName, 1);
+  let made = null;
+  for (const t0 = Date.now(); Date.now() - t0 < 10000;) {
+    made = await page.evaluate(async (t, n, before) => {
+      const s = await import('./js/store.js');
+      const sp = s.spotsOf(t).find((x) => x.name === n);
+      if (!sp) return null;
+      const others = s.spotsOf(t).filter((x) => x.day === 1 && x.id !== sp.id).map((x) => x.order);
+      const kept = before.spots.every((k) => s.spotsOf(t).some((x) => [x.id, x.day, x.order, x.name].join('|') === k));
+      return { src: sp.source, pid: sp.placeId, mi: sp.matchInput === undefined ? '(沒有)' : sp.matchInput, day: sp.day, order: sp.order, maxOther: Math.max(...others), q: s.questsOf(sp.id).length, kept,
+        questsKept: before.quests.every((q) => s.questsOfTrip(t).some((x) => x.id === q)) };
+    }, old.tid, pickName, snap);
+    if (made && made.q > 0) break;
+    await sleep(200);
+  }
+  yes(r1 === 'ok' && made && made.src === 'curated' && made.pid && made.q > 0 && made.day === 1 && made.order > made.maxOther,
+    `E3 從清單加「${pickName}」到第 1 天：存成景點庫那一筆（有 placeId）、有拍照任務、排在那天最後`, J({ r1, made }));
+  // 帶景點庫 id 進去，不拿名字再比一次（名字比對會留下 matchInput；同名的別處景點會被比錯）——跟 U14 同一條
+  yes(made && made.mi === null, 'E3 這一筆不是靠名字比對來的（matchInput＝null）', J(made));
+  yes(made && made.kept && made.questsKept, 'E3 既有的景點（天、順序、名字）與任務一筆不動', J(made));
 
-  // ================= #6 建好之後 =================
-  await clickText('button', '產生拍照任務');
+  // P08（沿用）：加到最後一天的下一天 → 行程結束日順延到那天、行程其他欄位一個都沒動
+  await page.evaluate((t) => { location.hash = `#/trip/${t}/plan`; }, old.tid);
+  await page.waitForSelector('.plan-list', { timeout: 10000 });
+  await page.evaluate((t) => { location.hash = `#/trip/${t}/findspot?day=1`; }, old.tid);
+  await page.waitForSelector('.fs-bar input');
+  await waitEmpty();
+  const tBefore = await tripOf(old.tid);
+  const e3 = await emptyState();
+  const span = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000) + 1;
+  const lastDay = span(tBefore.startDate, tBefore.endDate) + 1;
+  const r2 = await addFromEmpty(e3.rows[0], lastDay);
+  await sleep(1200);
+  const tAfter = await tripOf(old.tid);
+  const onDay = await page.evaluate(async (t, d) => (await import('./js/store.js')).spotsOf(t).filter((x) => x.day === d).length, old.tid, lastDay);
+  const IGN = new Set(['endDate', 'updatedAt', 'deviceId', '_f']);
+  const changed = [...new Set([...Object.keys(tBefore), ...Object.keys(tAfter)])].filter((k) => !IGN.has(k) && JSON.stringify(tBefore[k]) !== JSON.stringify(tAfter[k]));
+  yes(r2 === 'ok' && onDay === 1 && span(tAfter.startDate, tAfter.endDate) === lastDay && changed.length === 0,
+    'P08 加到最後一天的下一天：行程結束日順延到那天、行程其他欄位一個都沒動', J({ r2, lastDay, before: [tBefore.startDate, tBefore.endDate], after: [tAfter.startDate, tAfter.endDate], onDay, changed }));
+
+  // ================= P05（2026-12-09 #6）剛建好的行程：補圖寫回不整頁重畫 =================
+  const tid = await page.evaluate(async () => {
+    const s = await import('./js/store.js');
+    const { uuid } = await import('./js/ids.js');
+    const g = await import('./js/quests/generate.js');
+    const places = (await g.placesOfCity('jp-sapporo')).slice(0, 6);
+    const gid = uuid(), t = uuid();
+    await s.put({ id: gid, type: 'group', name: 'g6' });
+    await s.put({ id: uuid(), type: 'member', groupId: gid, displayName: '我' });
+    await s.put({ id: t, type: 'trip', groupId: gid, title: '合成剛建好', region: '', country: 'JP',
+      startDate: '2026-12-26', endDate: '2026-12-28', allowWiki: false });
+    const items = places.map((p, i) => ({ name: p.name, placeId: p.id, day: (i % 3) + 1 }));
+    items.push({ name: '合成小店', day: 2 });
+    const { spots, quests } = await g.generateForTrip({ tripId: t, items, region: '' });
+    for (const x of spots) await s.put(x);
+    for (const x of quests) await s.put(x);
+    return t;
+  });
+  await page.evaluate((t) => { location.hash = `#/trip/${t}`; }, tid);
   await page.waitForSelector('.qcollapse', { timeout: 15000 });
   await sleep(800);
-  const tid = await page.evaluate(() => location.hash.split('/')[2]);
-  const made = await page.evaluate(async (t) => {
-    const s = await import('./js/store.js');
-    const sp = s.spotsOf(t);
-    const osm = sp.find((x) => x.name === '定山渓');
-    return { n: sp.length, days: [...new Set(sp.map((x) => x.day))].sort(), osm: osm ? { lat: osm.lat, lng: osm.lng, src: osm.source, q: s.questsOf(osm.id).length } : null };
-  }, tid);
-  yes(made.n === 7 && made.osm && made.osm.lat === 42.9681 && made.osm.src === 'auto' && made.osm.q === 0,
-    'P04 免費地圖挑的「定山渓」建進行程：座標當下就寫好、不出題（不在景點庫）', J(made));
-
   // 使用者：選第 2 天、展開第 2 天一個沒展開的站、捲一點
   // 用手機的矮畫面（360×640），頁面才捲得動——不然「捲動位置不變」量到的是 0 對 0，什麼都沒證明
   await page.setViewport({ width: 360, height: 640 });
@@ -196,7 +287,6 @@ try {
   yes(target && before.day.includes('2') && before.y > 100 && after.mounts === 0 && after.open && after.day === before.day && Math.abs(after.y - before.y) <= 2,
     'P05 補圖寫回 7 個景點與 3 個任務：整頁不重畫、還在第 2 天、剛展開的那一站還開著、捲動位置不變', J({ target, before, after }));
   // 圖從別的路進來（旅伴同步過來、不是這支手機的 startEnrich 寫的）：簽章不變、不整頁重畫，但那一站的圖要當場換上
-  // （扣掉補圖欄位之後，若沒有這一道，同步進來的圖要離開再進來才看得到）
   const synced = await page.evaluate(async (sid) => {
     const db = await import('./js/db.js');
     const s = await import('./js/store.js');
@@ -221,94 +311,14 @@ try {
   yes(ctl.mounts >= 1 && ctl.renamed, 'P05 對照：改了站名（真的內容）照樣重畫、畫面看得到新名字', J(ctl));
   await page.setViewport({ width: 390, height: 844 });
 
-  // ================= #3 調整行程 →「從景點清單挑」 =================
-  const snap = await page.evaluate(async (t) => {
-    const s = await import('./js/store.js');
-    return { spots: s.spotsOf(t).map((x) => [x.id, x.day, x.order, x.name].join('|')).sort(), quests: s.questsOfTrip(t).map((q) => q.id).sort() };
-  }, tid);
+  // 調整行程頁沒有「📖 從景點清單挑」了（v1.103 併進找景點）；每天一顆「搜尋景點加入第 N 天」照舊
   await page.evaluate((t) => { location.hash = `#/trip/${t}/plan`; }, tid);
   await page.waitForSelector('.plan-list', { timeout: 10000 });
-  const hasBtn = await clickText('.plan-pickspot', '從景點清單挑');
-  await page.waitForSelector('.picker', { timeout: 10000 }).catch(() => {});
-  await sleep(500);
-  const pk = await page.evaluate(() => ({
-    hash: location.hash,
-    crumb: [...document.querySelectorAll('.crumb-btn')].map((b) => b.textContent.trim()),
-    inTrip: document.querySelectorAll('.picker .place-card.in-trip').length,
-    cards: document.querySelectorAll('.picker .place-card').length,
+  const pl = await page.evaluate(() => ({
+    pick: [...document.querySelectorAll('button')].filter((b) => b.textContent.includes('從景點清單挑')).length,
+    add: [...document.querySelectorAll('.plan-addspot')].length,
   }));
-  yes(hasBtn && pk.hash.includes('/pickspot') && pk.crumb.some((c) => c.includes('札幌')) && pk.cards === 6 && pk.inTrip === 6,
-    'P06 調整行程有「📖 從景點清單挑」：直接打開這趟的城市（札幌），已經在行程裡的 6 個標「已在行程」', J({ hasBtn, pk }));
-  // 再用免費地圖加一個（定山溪已在；合成伺服器對別的字回空——這裡挑「定山溪」再加一次也行，驗的是加進第 2 天）
-  await page.type('.form input[type=search]', '定山溪');
-  await sleep(500);
-  // 鈕不在時不丟例外：讓斷言去紅（突變「打字就查」時鈕本來就不見，例外會讓後面整段沒跑）
-  if (await page.$('.pk-osm-btn')) await page.click('.pk-osm-btn');
-  await page.waitForSelector('.pk-osm-card', { timeout: 10000 }).catch(() => {});
-  await page.click('.pk-osm-card');
-  await page.select('.form-field select', '2');
-  await sleep(200);
-  const lbl = await page.evaluate(() => document.querySelector('.btn-big')?.textContent || '');
-  await clickText('.btn-big', '加入第');
-  await page.waitForSelector('.plan-list', { timeout: 10000 }).catch(() => {});
-  await sleep(500);
-  const res = await page.evaluate(async (t, before) => {
-    const s = await import('./js/store.js');
-    const now = s.spotsOf(t);
-    const kept = before.spots.every((k) => now.some((x) => [x.id, x.day, x.order, x.name].join('|') === k));
-    const added = now.filter((x) => !before.spots.some((k) => k.startsWith(x.id + '|')));
-    const day2 = now.filter((x) => x.day === 2);
-    const quests = s.questsOfTrip(t).map((q) => q.id);
-    return { hash: location.hash, kept, added: added.map((x) => ({ name: x.name, day: x.day, order: x.order, lat: x.lat })),
-      maxOrderBefore: Math.max(...day2.filter((x) => !added.includes(x)).map((x) => x.order)),
-      questsKept: before.quests.every((q) => quests.includes(q)), questsN: quests.length, questsBefore: before.quests.length };
-  }, tid, snap);
-  yes(lbl.includes('第 2 天') && res.hash.endsWith('/plan') && res.added.length === 1 && res.added[0].day === 2 && res.added[0].order > res.maxOrderBefore && res.added[0].lat === 42.9681,
-    'P07 選第 2 天按「加入」：回到調整行程、新景點在第 2 天最後面、座標寫好', J({ lbl, res }));
-  yes(res.kept && res.questsKept && res.questsN === res.questsBefore,
-    'P07 既有的景點（天、順序、名字）與任務一筆不動，沒有重建行程', J(res));
-
-  // P08 加到「最後一天的下一天」：行程日期順延一天，行程本身其他欄位一個都不動
-  const tBefore = await page.evaluate(async (t) => { const s = await import('./js/store.js'); const r = s.get(t); return { ...r }; }, tid);
-  await clickText('.plan-pickspot', '從景點清單挑');
-  await page.waitForSelector('.picker', { timeout: 10000 }).catch(() => {});
-  await sleep(400);
-  const lastOpt = await page.evaluate(() => { const o = [...document.querySelectorAll('.form-field select option')]; return o.length ? o[o.length - 1].value : ''; });
-  await page.select('.form-field select', lastOpt);
-  await page.type('.form input[type=search]', '定山溪');
-  await sleep(500);
-  if (await page.$('.pk-osm-btn')) await page.click('.pk-osm-btn');
-  await page.waitForSelector('.pk-osm-card', { timeout: 10000 }).catch(() => {});
-  // 先捲到畫面中間再點（底部分頁列會蓋住畫面下緣的卡片；使用者也是看得到才點），印出捲前正中間被誰蓋住
-  const cov8 = await page.evaluate(() => {
-    const el = document.querySelector('.pk-osm-card');
-    if (!el) return null;
-    const at = () => { const r = el.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return t === el || el.contains(t) ? '本身' : (t ? t.className || t.tagName : '畫面外'); };
-    const b = at(); el.scrollIntoView({ block: 'center', behavior: 'instant' }); return { before: b, after: at() };
-  });
-  console.log('  說明：P08 免費地圖卡片正中間 ' + J(cov8));
-  await page.click('.pk-osm-card');
-  await sleep(200);
-  const dbg8 = await page.evaluate(() => ({ hash: location.hash, btn: document.querySelector('.btn-big')?.textContent || '', cards: document.querySelectorAll('.pk-osm-card').length, sel: document.querySelector('.form-field select')?.value, picked: document.querySelector('.pb-count')?.textContent || '' }));
-  console.log('  說明：P08 按加入前 ' + J(dbg8));
-  await clickText('.btn-big', '加入第');
-  await page.waitForSelector('.plan-list', { timeout: 10000 }).catch(() => {});
-  await sleep(500);
-  const ext = await page.evaluate(async (t, d) => {
-    const s = await import('./js/store.js');
-    const r = s.get(t);
-    const onDay = s.spotsOf(t).filter((x) => x.day === Number(d)).length;
-    return { start: r.startDate, end: r.endDate, onDay, r: { ...r } };
-  }, tid, lastOpt);
-  const span = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000) + 1;
-  const IGN = new Set(['endDate', 'updatedAt', 'deviceId', '_f']);
-  const changed = [...new Set([...Object.keys(tBefore), ...Object.keys(ext.r)])].filter((k) => !IGN.has(k) && JSON.stringify(tBefore[k]) !== JSON.stringify(ext.r[k]));
-  // _f 是欄位級合併的時間戳（merge.js 的欄位組）：只准「日期那一組」變（列出變了的組，說明用）
-  const f0 = tBefore._f || {}, f1 = ext.r._f || {};
-  const fChanged = [...new Set([...Object.keys(f0), ...Object.keys(f1)])].filter((k) => JSON.stringify(f0[k]) !== JSON.stringify(f1[k]));
-  console.log('  說明：P08 行程的 _f 變了的欄位組 ' + J(fChanged));
-  yes(Number(lastOpt) === span(tBefore.startDate, tBefore.endDate) + 1 && ext.onDay === 1 && span(ext.start, ext.end) === Number(lastOpt) && changed.length === 0,
-    'P08 加到最後一天的下一天：行程結束日順延到那天、行程其他欄位一個都沒動', J({ lastOpt, before: [tBefore.startDate, tBefore.endDate], after: [ext.start, ext.end], onDay: ext.onDay, changed }));
+  yes(pl.pick === 0 && pl.add >= 3, 'C04 調整行程沒有「📖 從景點清單挑」、每天一顆找景點的入口', J(pl));
 } catch (e) {
   fail++; console.log('✗ 例外：' + (e && e.stack || e));
 } finally {

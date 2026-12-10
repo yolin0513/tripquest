@@ -7,7 +7,7 @@
 //      完成任務的彈出、撒彩帶、對話框往上滑、折疊展開全部照跑；撒彩帶還會照樣產生 60 片。
 //   2. prefs.reduceMotion 存在，設定頁卻沒有開關——使用者改不到，讀程式的人卻會以為功能有了。
 // 樣式表的結構由 motioncsstest 驗（秒級）；這支驗瀏覽器**實際算出來**的結果，入口一律走使用者的路：
-// 底部分頁「⚙️ 設定」→ 勾開關；首頁「＋ 建立新旅程」→ 沒填名字按「產生拍照任務」；完成任務的慶祝畫面
+// 底部分頁「⚙️ 設定」→ 勾開關；首頁「＋ 建立新旅程」→ 沒填名字按「建立，開始找景點」；完成任務的慶祝畫面
 // 走 ui.js 對外的 celebrate()（拍照流程本身要相機，不在這支的範圍）。
 //
 //   R1 對照組：沒有任何減少動態的設定 → 彈出動畫 ≥ 0.4 秒、撒彩帶 60 片、折疊有轉場（證明下面的「變成 0」有東西可以變）
@@ -204,12 +204,12 @@ try {
     const a = await clickText(page, 'button', '建立新旅程');
     await page.waitForFunction(() => location.hash === '#/new');
     await sleep(200);
-    const b = await clickText(page, 'button', '產生拍照任務');
+    const b = await clickText(page, 'button', '建立，開始找景點');
     await sleep(200);
     const calls = await page.evaluate(() => window.__siv);
     const want = reduce ? 'auto' : 'smooth';
     yes(a && b && calls.length === 1 && calls[0] === want,
-      `R6 ${reduce ? '減少動態' : '平常'}：沒填名字按「產生拍照任務」→ 捲到名稱欄用 ${want}（實際 ${JSON.stringify(calls)}）`);
+      `R6 ${reduce ? '減少動態' : '平常'}：沒填名字按「建立，開始找景點」→ 捲到名稱欄用 ${want}（實際 ${JSON.stringify(calls)}）`);
     await ctx.close();
   }
 } finally {
