@@ -501,6 +501,41 @@ try {
   yes(countMaps('D', (r) => r.op === 'search') === sq2 + 1 && await D.evaluate(() => !!document.querySelector('.fs-results .fs-grow')),
     'U15 開了之後按搜尋就先問 Google（一次 search、結果有 Google 那幾列），不用離開找景點', J({ search: countMaps('D', (r) => r.op === 'search') - sq2 }));
 
+  // U20（2026-12-10 Yolin 實機）：A 在 U13 貼過 KEY2 → 這支手機記成預設；從建行程頁建一趟新的，那一趟自動有同一把（只在本機，不上傳）。
+  // 之後在設定頁清掉 TRIP 的 Google 金鑰 → 預設也跟著拿掉，不會清了下一趟又自己冒出來
+  const put20 = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
+  await A.evaluate(() => { location.hash = '#/'; });
+  await sleep(300);
+  await A.evaluate(() => { location.hash = '#/new'; });
+  await A.waitForSelector('.form-field input', { timeout: 10000 });
+  await A.type('.form-field input', '合成新行程');
+  await A.evaluate(() => [...document.querySelectorAll('.btn-big')].find((b) => b.textContent.includes('建立'))?.click());
+  await A.waitForFunction(() => location.hash.includes('/findspot'), { timeout: 15000 }).catch(() => {});
+  const nt = await A.evaluate(async () => {
+    const ak = await import('./js/aikeys.js');
+    const tid = location.hash.split('/')[2];
+    return { tid, dev: ((await ak.getDeviceKey()) || {}).mapsKey || '', trip: await ak.getMapsKey(tid) };
+  });
+  yes(nt.tid && nt.tid !== TRIP && nt.dev === KEY2 && nt.trip === KEY2 && countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key') === put20,
+    'U20 貼過 Google 金鑰的手機建新行程：新的那一趟自動有同一把金鑰（只在本機，沒有上傳）', J({ tid: !!nt.tid, dev: nt.dev === KEY2, trip: nt.trip === KEY2 }));
+  await A.evaluate(() => { location.hash = '#/'; });
+  await sleep(300);
+  await go(A, 'settings');
+  await wait(A, '.key-acts', 10000);
+  await A.evaluate(() => [...document.querySelectorAll('.key-acts button')].find((b) => b.textContent.includes('清除'))?.click());
+  await A.waitForSelector('.modal-card', { timeout: 5000 }).catch(() => {});
+  await A.evaluate(() => [...document.querySelectorAll('.modal-actions .btn')].find((b) => b.textContent.trim() === '清除')?.click());
+  let cl = null;
+  for (const t0 = Date.now(); Date.now() - t0 < 10000;) {
+    cl = await A.evaluate(async (o) => {
+      const ak = await import('./js/aikeys.js');
+      return { dev: ((await ak.getDeviceKey()) || {}).mapsKey || '', trip: await ak.getMapsKey(o.TRIP), other: await ak.getMapsKey(o.nt) };
+    }, { TRIP, nt: nt.tid });
+    if (!cl.trip) break; await sleep(200);
+  }
+  yes(cl && cl.trip === '' && cl.dev === '' && cl.other === KEY2,
+    'U20 清掉這趟的 Google 金鑰：這支手機的預設也拿掉；已經複製到別趟的那一份不動', J({ trip: cl && !!cl.trip, dev: cl && !!cl.dev, other: cl && cl.other === KEY2 }));
+
   // U09 全程瀏覽器沒有直接打 Google 地圖的 API（字型 fonts.googleapis.com 不算）。
   // 對照：貼金鑰時那一次直連測試確實發生了、走的是合成的 routes.test——不然「0 個」可能只是那條路根本沒跑
   const MAPS_HOST = /^https:\/\/(places|routes|maps)\.googleapis\.com\//;

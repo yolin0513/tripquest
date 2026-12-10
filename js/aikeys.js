@@ -45,6 +45,25 @@ export async function adoptDeviceKey(tripId) {
   return true;
 }
 
+// 2026-12-10 Yolin 實機（v1.103）：Google 金鑰原本只存在貼的那一趟，新行程永遠沒有，
+// 找景點的「用這支手機的金鑰開啟」那顆鈕因此永遠出不來。現在貼 Google 金鑰時也記成這支手機的預設
+// （同樣在 tripSecrets：不同步、不進備份、不進邀請連結），建新行程時複製一份進去（不是共用：上限每趟各算）。
+// 只複製到這支手機；上傳到伺服器（全行程共用）照舊要按了才做。
+export async function rememberDeviceMapsKey(val) { await setDeviceKey({ mapsKey: val }); }
+export async function adoptDeviceMapsKey(tripId) {
+  const d = await getDeviceKey();
+  if (!d || !d.mapsKey) return false;
+  const cur = await db.tripSecretGet(tripId);
+  if (cur && cur.mapsKey) return false;             // 已經有自己的就不覆蓋
+  await setTripKey(tripId, { mapsKey: d.mapsKey });
+  return true;
+}
+// 清掉某一趟的 Google 金鑰時，同一把也從這支手機的預設拿掉——不然清了之後下一趟又自己冒出來
+export async function forgetDeviceMapsKey(val) {
+  const d = await getDeviceKey();
+  if (d && d.mapsKey && (!val || d.mapsKey === val)) await setDeviceKey({ mapsKey: '' });
+}
+
 export async function getTripKey(tripId) {
   const e = await db.tripSecretGet(tripId);
   if (!e) return null;

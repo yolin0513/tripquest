@@ -137,6 +137,8 @@ export default async function create({ drawPage, setTop }) {
       if (aiChk.checked) {
         try { const { adoptDeviceKey } = await import('../aikeys.js'); await adoptDeviceKey(tripId); } catch { /* 沒有就算了 */ }
       }
+      // Google 金鑰不看 AI 勾不勾：這支手機貼過就複製一份給這趟（只在本機；要全行程共用得在找景點或設定按「開啟」）
+      try { const { adoptDeviceMapsKey } = await import('../aikeys.js'); await adoptDeviceMapsKey(tripId); } catch { /* 沒有就算了 */ }
 
       let made = { spots: [], quests: [] };
       if (imported.length) {

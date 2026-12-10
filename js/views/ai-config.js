@@ -82,6 +82,12 @@ async function mapsClient() { return (await import('../mapsproxy.js')).live(); }
 // 清掉這趟在本機的金鑰。開過 Google 地圖共用的：先刪伺服器那一份、成功才刪本機（規格 §5〔投票〕清除順序）。
 // what：'maps'＝只清 Google 金鑰；'all'＝整筆（Claude 卡的清除原本就是整筆刪）。回傳 true＝清掉了。
 export async function clearKeysSafely(tripId, what) {
+  const old = await getTripKey(tripId);
+  const ok = await clearKeysInner(tripId, what);
+  if (ok && old && old.mapsKey) { try { await (await import('../aikeys.js')).forgetDeviceMapsKey(old.mapsKey); } catch { /* noop */ } }
+  return ok;
+}
+async function clearKeysInner(tripId, what) {
   const mp = await mapsClient();
   const r = await mp.clearLocal(tripId, what, { removeLocal: (id) => clearTripKey(id) });
   if (r.ok) return true;
@@ -413,6 +419,7 @@ async function saveKey(tripId, isMaps, val, refresh) {
   const t = isMaps ? await (await import('../transit.js')).testMapsKey(val) : await aiTestKey(val);
   if (!t.ok) { toast(t.message); return; }
   await setTripKey(tripId, isMaps ? { mapsKey: val } : { key: val });
+  if (isMaps) { try { await (await import('../aikeys.js')).rememberDeviceMapsKey(val); } catch { /* 記不住只是下一趟要再貼 */ } }
   toast(t.message);
   // 換了 Google 金鑰、而這趟正在全行程共用：伺服器上那一份也要換，不然旅伴還在用舊的（同一個管理碼重新 PUT＝覆蓋）
   // 還沒共用、而這趟有雲端同步：貼上＝為這趟開啟全行程共用，一個動作（Yolin 2026-12-09 14:41 的 2a）
