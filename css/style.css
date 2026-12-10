@@ -2938,8 +2938,9 @@ html[data-theme="washi"] .btn.btn-ghost { box-shadow: none; }
 html[data-theme="washi"] .btn.btn-ghost::after { content: none; }
 html[data-theme="washi"] .btn.btn-ghost:active { transform: none; background: var(--bg-elev-2); }
 
-/* D4 區塊標題上方 40px → 28px：行程分頁「旅途資訊」「每天的行程」之間空太多，整頁被拉長。 */
-html[data-theme="washi"] .section-label { margin-top: 28px; }
+/* D4 區塊標題上方 40px → 28px：行程分頁「旅途資訊」「每天的行程」之間空太多，整頁被拉長。
+   第二輪（Codex r2-a 第 1 條）：只限行程分頁，其他頁維持 11-13 貼紙風定的 40px，不連帶把設定、找景點變密。 */
+html[data-theme="washi"] .itin-pane > .section-label:not(:first-child) { margin-top: 28px; }
 
 /* D5 找景點的結果卡：米色底＋細框 → 白卡＋墨框，跟 App 其他卡同一套；珊瑚「＋ 加入」在白底上才是唯一的重點。 */
 html[data-theme="washi"] .fs-row { background: var(--bg-elev); border: 2px solid var(--line); }
@@ -2956,7 +2957,7 @@ html[data-theme="washi"] .setting-row > .btn:active { transform: translate(2px, 
 html[data-theme="washi"] .itin-poster > p.muted.center:first-child { font-size: 0.92rem; text-align: left; line-height: 1.5; }
 html[data-theme="washi"] .poster-frame { border: 2px solid var(--line); box-shadow: 2px 2px 0 var(--line); }
 html[data-theme="washi"] .poster-frame.paged { box-shadow: 2px 2px 0 var(--line); }
-html[data-theme="washi"] .poster-frame.paged .poster-canvas { box-shadow: 0 1px 6px rgba(47, 42, 39, 0.18); }
+html[data-theme="washi"] .poster-frame.paged .poster-canvas { box-shadow: none; }   /* 第二輪（Codex r2-a 第 2 條）：外框硬影、裡面不再混一層模糊影 */
 
 /* D9 空狀態（主頁「這個旅程還沒有景點」等）上下 44px → 28px：吉祥物探頭＋按鈕跟上面的倒數卡靠近一點，不像畫面中間掉了一塊。 */
 html[data-theme="washi"] .empty.th-empty { padding-top: 28px; padding-bottom: 28px; }
