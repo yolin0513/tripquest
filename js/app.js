@@ -140,6 +140,8 @@ function tabsFor(sig, on) {
 
 function renderTabs() {
   if (!tabbar) return;
+  // 設定精靈（js/wizard.js，網址帶 setup=1）：流程中把底部導覽列藏起來，不會一路亮不同分頁
+  document.body.classList.toggle('in-wizard', /[?&]setup=1(&|$)/.test(location.hash));
   const p = currentPath();
   const tid = tripIdOfPath(p);
 

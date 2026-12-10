@@ -86,7 +86,10 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
 
   // 2026-12-10 Yolin 實機：免費地圖時這段說明拿掉（只留節點：開了 Google 共用時 G_HINT 寫進來）
   const hint = h('p', { class: 'form-hint fs-hint' });
+  const setup = !!(query && query.setup);
+  const wiz = setup ? await import('../wizard.js') : null;
   drawPage(h('div', { class: 'page compact' },
+    wiz ? wiz.wizardBar(3) : null,
     h('div', { class: 'fs-bar' }, input, searchBtn),
     hint,
     results,
@@ -94,8 +97,9 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     manualToggle,
     h('button', {
       class: 'btn btn-soft btn-block', style: 'margin-top:12px',
-      onclick: () => navigate(`/trip/${tripId}/plan`),
-    }, '✔ 完成'),
+      // 精靈的最後一步：完成＝結束精靈、進「行程」分頁
+      onclick: () => navigate(setup ? `/trip/${tripId}/itinerary` : `/trip/${tripId}/plan`, setup ? { replace: true } : undefined),
+    }, setup ? '✔ 完成，去看行程' : '✔ 完成'),
   ));
   input.focus();
 
@@ -108,15 +112,10 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
         h('option', { value: d, selected: d === day }, `第 ${d} 天`)));
     const staySel = h('select', { class: 'field' },
       ...stayOptions(60).map((o) => h('option', { value: o.v, selected: o.v === '60' }, o.label)));
-    // 時/分 雙下拉：預設「未設定」→ 沒動就存 null（不會把當下時間當成使用者的選擇）
-    const hourSel = h('select', { class: 'field' },
-      h('option', { value: '', selected: true }, '未設定'),
-      ...Array.from({ length: 24 }, (_, hh) => h('option', { value: hh }, `${hh} 時`)));
-    const minSel = h('select', { class: 'field', disabled: true },
-      ...[0, 5, 10, 15, 20, 30, 40, 45, 50].map((mm) =>
-        h('option', { value: mm, selected: mm === 0 }, `${String(mm).padStart(2, '0')} 分`)));
-    hourSel.addEventListener('change', () => { minSel.disabled = hourSel.value === ''; });
-    const pickedMin = () => (hourSel.value === '' ? null : (+hourSel.value) * 60 + (+minSel.value || 0));
+    // 幾點到：iOS 原生時間滾輪（2026-12-10 12:16 定案 2，取代以前的「時／分雙下拉」）。空著＝沒設定 → 存 null（不會把當下時間當成使用者的選擇）
+    const timeIn = h('input', { class: 'field fs-time', type: 'time', step: 300, 'aria-label': '幾點到' });
+    const clearT = h('button', { class: 'btn btn-ghost btn-sm fs-tclear', type: 'button', onclick: () => { timeIn.value = ''; } }, '清除');
+    const pickedMin = () => { const m = /^(\d{1,2}):(\d{2})/.exec(timeIn.value || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; };
     const addBtn = h('button', {
       class: 'btn btn-primary btn-block',
       onclick: () => {
@@ -129,9 +128,9 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       h('div', { class: 'fs-grid2' },
         h('label', {}, h('span', { class: 'form-label' }, '哪一天'), daySel),
         h('label', {}, h('span', { class: 'form-label' }, '停留多久'), staySel)),
-      h('label', { class: 'fs-timerow' },
-        h('span', { class: 'form-label' }, '幾點到'),
-        h('span', { class: 'fs-hm' }, hourSel, minSel)),
+      h('div', { class: 'fs-timerow', role: 'group', 'aria-label': '幾點到（可不填）' },
+        h('span', { class: 'form-label' }, '幾點到（可不填）'),
+        h('span', { class: 'fs-hm' }, timeIn, clearT)),
       addBtn,
     );
   }

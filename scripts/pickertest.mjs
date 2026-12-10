@@ -70,6 +70,14 @@ const clickText = (sel, txt) => page.evaluate((s, t) => {
   return !!b;
 }, sel, txt);
 const hash = () => page.evaluate(() => location.hash);
+// v1.103.6 起建好行程直接進設定精靈（航班 → 住宿 → 景點）；要直接去找景點就按兩次「略過，之後再設定」
+const skipToFind = async () => {
+  for (const where of ['/flights', '/stays']) {
+    await page.waitForFunction((w) => location.hash.includes(w) && !!document.querySelector('.setup-skip'), { timeout: 15000 }, where).catch(() => {});
+    await clickText('.setup-skip', '略過');
+  }
+  await page.waitForFunction(() => location.hash.includes('/findspot'), { timeout: 15000 }).catch(() => {});
+};
 const tripOf = (tid) => page.evaluate(async (t) => { const s = await import('./js/store.js'); const r = s.get(t); return r ? { ...r } : null; }, tid);
 // 找景點頁還沒打字時的狀態
 const emptyState = () => page.evaluate(() => ({
@@ -117,14 +125,12 @@ try {
 
   await page.type('.form-field input', '合成跨國行程');
   await clickText('.btn-big', '建立旅程');
-  await page.waitForSelector('.cr-next-find', { timeout: 15000 }).catch(() => {});
-  await clickText('.cr-next-find', '直接找景點');
-  await page.waitForFunction(() => location.hash.includes('/findspot'), { timeout: 15000 }).catch(() => {});
+  await skipToFind();
   const h1 = await hash();
   const tid1 = h1.split('/')[2];
   const t1 = await tripOf(tid1);
-  yes(h1.endsWith('/findspot?day=1') && t1 && t1.region === '' && t1.country === '' && t1.title === '合成跨國行程',
-    'C02 只填名稱按建立：直接進找景點第 1 天；這趟沒有城市（region 空字串）、國家沒選（空字串）', J({ h1, region: t1 && t1.region, country: t1 && t1.country }));
+  yes(h1.endsWith('/findspot?day=1&setup=1') && t1 && t1.region === '' && t1.country === '' && t1.title === '合成跨國行程',
+    'C02 只填名稱按建立：進設定精靈、兩步都略過 → 找景點第 1 天；這趟沒有城市（region 空字串）、國家沒選（空字串）', J({ h1, region: t1 && t1.region, country: t1 && t1.country }));
 
   await waitEmpty();
   const e0 = await emptyState();
@@ -137,9 +143,7 @@ try {
   await page.type('.form-field input', '合成日本行程');
   await page.select('select[aria-label^="去哪個國家"]', 'JP');
   await clickText('.btn-big', '建立旅程');
-  await page.waitForSelector('.cr-next-find', { timeout: 15000 }).catch(() => {});
-  await clickText('.cr-next-find', '直接找景點');
-  await page.waitForFunction(() => location.hash.includes('/findspot'), { timeout: 15000 }).catch(() => {});
+  await skipToFind();
   const tid2 = (await hash()).split('/')[2];
   const t2 = await tripOf(tid2);
   await waitEmpty();
@@ -351,48 +355,84 @@ try {
   }));
   yes(pl.pick === 0 && pl.add >= 3, 'C04 調整行程沒有「📖 從景點清單挑」、每天一顆找景點的入口', J(pl));
 
-  // C05（2026-12-10 Yolin 實機選甲）：建好行程先問「先設定航班與住宿／直接找景點」；選前者 → 航班 → 住宿 → 找景點，每頁一顆下一步。
-  // 住宿設一次（連住 2 晚）→ 行程分頁的那兩天最後都有「🏨 今晚住」，退房那天沒有；航班出現在起飛那天最前面。都不是景點（景點數不變）
+  // C05／W01～W04（2026-12-10 12:16 定案優先 1、2）：建好直接進設定精靈 ① 航班 → ② 住宿 → ③ 景點；同一條進度條、每步可略過、流程中底部導覽列藏起來。
+  // 日期一律用自訂月曆（航班單日、住宿區間，旅程日期標底線）；時間保留原生滾輪。航班起飛日預設帶旅程第一天、抵達日自動帶起飛日
   await page.goto(ORIGIN + '/#/new', { waitUntil: 'networkidle0' });
   await page.waitForSelector('.form-field input');
   await page.type('.form-field input', '合成住宿行程');
   await clickText('.btn-big', '建立旅程');
-  await page.waitForSelector('.cr-next-setup', { timeout: 15000 }).catch(() => {});
-  const ch = await page.evaluate(() => ({ setup: document.querySelector('.cr-next-setup')?.textContent || '', find: document.querySelector('.cr-next-find')?.textContent || '', hash: location.hash }));
-  yes(ch.setup.includes('先設定航班與住宿') && ch.find.includes('直接找景點') && !ch.hash.includes('/findspot'),
-    'C05 建好行程先問：「先設定航班與住宿」「直接找景點」兩顆，還沒進找景點', J(ch));
-  await clickText('.cr-next-setup', '先設定航班與住宿');
-  await page.waitForFunction(() => location.hash.includes('/flights'), { timeout: 10000 }).catch(() => {});
-  const fh = await hash();
-  const fNext = await page.evaluate(() => document.querySelector('.setup-next')?.textContent || '');
-  // L01（2026-12-10 Yolin 實機）：航班表單的日期／時間框不超出卡片、送出鈕寫「儲存」。
-  // headless Chromium 重現不出 iOS 原生 date 框的最小寬度，所以另驗那一條 CSS 有套上（-webkit-appearance:none）——那才是修 iOS 的那一行
+  await page.waitForFunction(() => location.hash.includes('/flights?setup=1') && !!document.querySelector('.wiz-bar'), { timeout: 15000 }).catch(() => {});
+  const wz = (n) => page.evaluate(() => ({
+    hash: location.hash,
+    on: document.querySelector('.wiz-step.is-on')?.textContent || '',
+    steps: [...document.querySelectorAll('.wiz-step')].map((x) => x.textContent),
+    tabsHidden: getComputedStyle(document.getElementById('tabbar')).display === 'none',
+    next: document.querySelector('.setup-next')?.textContent || '', skip: document.querySelector('.setup-skip')?.textContent || '',
+  }));
+  const w1 = await wz();
+  yes(w1.hash.includes('/flights?setup=1') && w1.steps.length === 3 && w1.on.includes('航班') && w1.tabsHidden && w1.next.includes('住宿') && w1.skip.includes('略過'),
+    'W01 建好直接進精靈第 1 步「航班」：三步進度條、底部導覽列藏起來、有「下一步：住宿」和「略過，之後再設定」', J(w1));
+  const fh = w1.hash, fNext = w1.next;
+  // 行程設 3/1～3/5，再開航班表單：起飛日預設 3/1；月曆選 3/2 → 抵達日自動變 3/2
+  const tidW = fh.split('/')[2];
+  await page.evaluate(async (tid) => { const s = await import('./js/store.js'); await s.patch(tid, { startDate: '2031-03-01', endDate: '2031-03-05' }); }, tidW);
   await clickText('.fl-addbtn', '加一段航班');
-  await page.waitForSelector('.fl-form input[type=date]', { timeout: 5000 }).catch(() => {});
+  await page.waitForSelector('.fl-form .date-pick', { timeout: 5000 }).catch(() => {});
   const fl = await page.evaluate(() => {
     const form = document.querySelector('.fl-form');
     if (!form) return null;
     const fr = form.getBoundingClientRect();
-    const ins = [...form.querySelectorAll('input[type=date], input[type=time]')];
+    const ins = [...form.querySelectorAll('input[type=time], .date-pick')];
     return {
-      n: ins.length,
+      native: form.querySelectorAll('input[type=date]').length, time: form.querySelectorAll('input[type=time]').length, picks: form.querySelectorAll('.date-pick').length,
       inside: ins.every((i) => i.getBoundingClientRect().right <= fr.right + 0.5),
-      appearance: ins.map((i) => getComputedStyle(i).webkitAppearance || getComputedStyle(i).appearance),
+      appearance: [...form.querySelectorAll('input[type=time]')].map((i) => getComputedStyle(i).webkitAppearance || getComputedStyle(i).appearance),
+      dep: form.querySelector('.date-pick[data-k=depDate]')?.textContent || '',
       save: form.querySelector('button[type=submit]')?.textContent.trim() || '',
     };
   });
-  yes(fl && fl.n === 4 && fl.inside && fl.appearance.every((x) => x === 'none') && fl.save === '儲存',
-    'L01 航班表單：4 個日期／時間框都在卡片裡、拿掉 iOS 原生外觀（不然 iPhone 上會凸出去）；送出鈕寫「儲存」', J(fl));
+  yes(fl && fl.native === 0 && fl.time === 2 && fl.picks === 2 && fl.inside && fl.appearance.every((x) => x === 'none') && fl.save === '儲存' && fl.dep.includes('3/1'),
+    'L01 航班表單：日期改成自訂月曆（沒有原生日期框）、時間是原生框（拿掉 iOS 外觀），都在卡片裡；起飛日預設行程第一天 3/1；送出鈕「儲存」', J(fl));
+  const pickDay = async (sel, labels) => {
+    await page.evaluate((s) => document.querySelector(s)?.click(), sel);
+    await page.waitForSelector('.cal-card', { timeout: 5000 }).catch(() => {});
+    const info = await page.evaluate(() => ({ trip: document.querySelectorAll('.cal-card .cal-trip').length, title: document.querySelector('.cal-card .modal-title')?.textContent || '' }));
+    for (const l of labels) await page.evaluate((x) => document.querySelector(`.cal-card [aria-label="${x}"]`)?.click(), l);
+    await page.evaluate(() => [...document.querySelectorAll('.cal-card .btn-primary')].find((b) => !b.disabled)?.click());
+    await sleep(200);
+    return info;
+  };
+  const c1 = await pickDay('.fl-form .date-pick[data-k=depDate]', ['3 月 2 日']);
+  const fl2 = await page.evaluate(() => ({ dep: document.querySelector('.fl-form .date-pick[data-k=depDate]')?.textContent || '', arr: document.querySelector('.fl-form .date-pick[data-k=arrDate]')?.textContent || '' }));
+  yes(c1.trip === 5 && fl2.dep.includes('3/2') && fl2.arr.includes('3/2'),
+    'W02 航班日期用月曆：行程那 5 天標出來；起飛選 3/2 → 抵達日自動帶 3/2', J({ c1, fl2 }));
   await clickText('.fl-actions .btn', '取消');
   await clickText('.setup-next', '下一步');
   await page.waitForFunction(() => location.hash.includes('/stays'), { timeout: 10000 }).catch(() => {});
-  const sh = await hash();
-  const sNext = await page.evaluate(() => document.querySelector('.setup-next')?.textContent || '');
+  const w2 = await wz();
+  const sh = w2.hash, sNext = w2.next;
+  // 住宿：入住→退房同一個區間月曆
+  await clickText('.stay-addbtn', '加一間住宿');
+  await page.waitForSelector('.stay-form .date-pick', { timeout: 5000 }).catch(() => {});
+  const c2 = await pickDay('.stay-form .date-pick', ['3 月 1 日', '3 月 3 日']);
+  const st2 = await page.evaluate(() => ({ btn: document.querySelector('.stay-form .date-pick')?.textContent || '', native: document.querySelectorAll('.stay-form input[type=date]').length,
+    ci: document.querySelector('.stay-form input[data-k=checkIn]')?.value, co: document.querySelector('.stay-form input[data-k=checkOut]')?.value }));
+  yes(w2.on.includes('住宿') && w2.tabsHidden && c2.trip === 5 && st2.native === 0 && st2.btn.includes('3/1 → 3/3') && st2.btn.includes('2') && st2.ci === '2031-03-01' && st2.co === '2031-03-03',
+    'W03 精靈第 2 步「住宿」：入住→退房一個區間月曆（行程日期標出來），選 3/1、3/3 → 「3/1 → 3/3・2 晚」', J({ w2, c2, st2 }));
+  await clickText('.stay-actions .btn', '取消');
   await clickText('.setup-next', '下一步');
   await page.waitForFunction(() => location.hash.includes('/findspot'), { timeout: 10000 }).catch(() => {});
-  const zh = await hash();
-  yes(fh.includes('/flights') && fNext.includes('住宿') && sh.includes('/stays') && sNext.includes('找景點') && zh.endsWith('/findspot?day=1'),
-    'C05 先設定：航班頁 →「下一步：住宿」→ 住宿頁 →「下一步：找景點」→ 找景點第 1 天', J({ fh, fNext, sh, sNext, zh }));
+  const w3 = await wz();
+  const zh = w3.hash;
+  const done = await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('完成'))?.textContent || '');
+  yes(w3.on.includes('景點') && w3.tabsHidden && done.includes('去看行程'),
+    'W04 精靈第 3 步「景點」（找景點）：同一條進度條、導覽列還是藏著、底下「✔ 完成，去看行程」', J({ w3, done }));
+  yes(fh.includes('/flights') && fNext.includes('住宿') && sh.includes('/stays') && sNext.includes('景點') && zh.endsWith('/findspot?day=1&setup=1'),
+    'C05 精靈：航班頁 →「下一步：住宿」→ 住宿頁 →「下一步：景點」→ 找景點第 1 天', J({ fh, fNext, sh, sNext, zh }));
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('去看行程'))?.click());
+  await page.waitForFunction(() => location.hash.endsWith('/itinerary'), { timeout: 10000 }).catch(() => {});
+  const w5 = await page.evaluate(() => ({ hash: location.hash, tabsHidden: getComputedStyle(document.getElementById('tabbar')).display === 'none' }));
+  yes(w5.hash.endsWith('/itinerary') && !w5.tabsHidden, 'W05 按「完成，去看行程」→ 結束精靈、進行程分頁、底部導覽列回來', J(w5));
   const t5 = zh.split('/')[2];
   const shown = await page.evaluate(async (tid) => {
     const s = await import('./js/store.js');

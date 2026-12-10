@@ -1,0 +1,104 @@
+[
+  {
+    "name": "1210g 建行程：建好不進精靈（直接找景點）",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 W01、C05 等精靈各條（後面一路錯位）。",
+    "expect": [
+      "W01 建好直接進精靈"
+    ],
+    "file": "js/views/create.js",
+    "find": "        navigate(`/trip/${tripId}/flights?setup=1`, { replace: true });",
+    "replace": "        navigate(`/trip/${tripId}/findspot?day=1`, { replace: true });",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210g 精靈：導覽列沒藏",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 W01、W03、W04。",
+    "expect": [
+      "W01 建好直接進精靈",
+      "W03 精靈第 2 步",
+      "W04 精靈第 3 步"
+    ],
+    "file": "css/style.css",
+    "find": "body.in-wizard #tabbar { display: none; }\n",
+    "replace": "\n",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210g 航班：起飛日不預填行程第一天",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 L01。",
+    "expect": [
+      "L01 航班表單"
+    ],
+    "file": "js/views/flights.js",
+    "find": "depDate: tt.startDate || '', depTime",
+    "replace": "depDate: '', depTime",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210g 航班：選起飛日不帶抵達日",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 W02。",
+    "expect": [
+      "W02 航班日期用月曆"
+    ],
+    "file": "js/views/flights.js",
+    "find": "if (!x.arrDate || x.arrDate < x.depDate) { x.arrDate = x.depDate; arrField && arrField.repaint(); }",
+    "replace": "",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210g 月曆：旅程日期不標",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 W02、W03。",
+    "expect": [
+      "W02 航班日期用月曆",
+      "W03 精靈第 2 步"
+    ],
+    "file": "js/daterange.js",
+    "find": "        if (mark && mark.start && iso >= mark.start && iso <= (mark.end || mark.start)) cls.push('cal-trip');\n",
+    "replace": "\n",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210g 住宿：選完退房日不寫回",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 W03。",
+    "expect": [
+      "W03 精靈第 2 步"
+    ],
+    "file": "js/daterange.js",
+    "find": "    v[k] = res.start; if (kEnd) v[kEnd] = res.end || '';",
+    "replace": "    v[k] = res.start; if (kEnd) void 0;",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210g 航班：只有預填日期也存",
+    "why": "（事前寫：2026-12-10，跑之前）拿掉「只有預填日期＝空的」那道擋。預期紅 recordstest「剛打開就點存」。",
+    "expect": [
+      "剛打開就點「存」（_flightshots 的點法）"
+    ],
+    "file": "js/views/flights.js",
+    "find": "      const msg = untouched ? '至少填班號或起飛日期' : checkFlight(v);",
+    "replace": "      const msg = checkFlight(v);",
+    "cmd": "node scripts/recordstest.mjs"
+  },
+  {
+    "name": "1210g 找景點：時間框不換算",
+    "why": "（事前寫：2026-12-10，跑之前）時間框的值不換成分鐘。預期紅 plannertest「第 2 天、12:30」。",
+    "expect": [
+      "第 2 天、12:30"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "return m ? (+m[1]) * 60 + (+m[2]) : null; };",
+    "replace": "return null; };",
+    "cmd": "node scripts/plannertest.mjs"
+  },
+  {
+    "name": "1210g 住宿：Google 選的不存座標",
+    "why": "（事前寫：2026-12-10，跑之前）預期只紅 U22。",
+    "expect": [
+      "U22 住宿「用 Google 找」"
+    ],
+    "file": "js/stays.js",
+    "find": "  if (Number.isFinite(v.lat) && Number.isFinite(v.lng)) { rec.lat = v.lat; rec.lng = v.lng; }\n",
+    "replace": "\n",
+    "cmd": "node scripts/mapsuitest.mjs"
+  }
+]

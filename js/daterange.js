@@ -39,11 +39,14 @@ export function rangeLabel(start, end) {
 const WD = ['日', '一', '二', '三', '四', '五', '六'];
 
 // 開月曆選日期。回傳 Promise<{start,end}|null>
-export function pickDateRange({ start = '', end = '' } = {}) {
+// 2026-12-10 12:16 定案 2「日期一律用自訂月曆」：航班（單日）、住宿（區間）也用這一個。
+//   single：只選一天（回 {start, end: start}）；mark：{start,end} 這段日子底下標一條（旅程日期），選住宿、航班時看得到行程在哪幾天；
+//   title／startWord／endWord：標題與提示字（住宿是「入住／退房」，行程是「出發／回程」）
+export function pickDateRange({ start = '', end = '', single = false, mark = null, title = '選擇日期', startWord = '出發日', endWord = '回程日' } = {}) {
   return new Promise((resolve) => {
     const root = document.getElementById('modalRoot');
-    let sel = { start: start || null, end: (start && end) ? end : null };
-    const base = parseISO(sel.start) || new Date();
+    let sel = { start: start || null, end: (start && end && !single) ? end : null };
+    const base = parseISO(sel.start) || parseISO(mark && mark.start) || new Date();
     let view = new Date(base.getFullYear(), base.getMonth(), 1);
     const todayISO = toISO(new Date());
 
@@ -57,10 +60,11 @@ export function pickDateRange({ start = '', end = '' } = {}) {
 
     function finish() {
       if (!sel.start) { close(null); return; }
-      close({ start: sel.start, end: sel.end || sel.start });
+      close({ start: sel.start, end: sel.end || (endWord === '回程日' || single ? sel.start : '') });
     }
 
     function tap(iso) {
+      if (single) { sel = { start: iso, end: null }; draw(); return; }
       if (!sel.start || (sel.start && sel.end)) sel = { start: iso, end: null };
       else if (iso < sel.start) sel = { start: iso, end: null };
       else sel = { start: sel.start, end: iso };
@@ -87,6 +91,7 @@ export function pickDateRange({ start = '', end = '' } = {}) {
         if (isStart && !sel.end) cls.push('cal-single');
         if (inRange) cls.push('cal-mid');
         if (iso === todayISO) cls.push('cal-today');
+        if (mark && mark.start && iso >= mark.start && iso <= (mark.end || mark.start)) cls.push('cal-trip');
         grid.append(h('button', {
           class: cls.join(' '), type: 'button',
           'aria-label': `${m + 1} 月 ${d} 日`,
@@ -95,17 +100,23 @@ export function pickDateRange({ start = '', end = '' } = {}) {
       }
 
       const nd = nightsDays(sel.start, sel.end);
-      if (!sel.start) summary.textContent = '請點一下「出發日」';
-      else if (!sel.end) summary.textContent = `出發 ${mdLabel(sel.start)}　再點「回程日」（同一天就是單日行程）`;
-      else summary.textContent = `${mdLabel(sel.start)} – ${mdLabel(sel.end)}　共 ${nd.days} 天 ${nd.nights} 夜`;
+      const tripNote = mark && mark.start ? '（底線＝行程日期）' : '';
+      if (single) {
+        summary.textContent = sel.start ? `${mdLabel(sel.start)}${tripNote}` : `請點一天${tripNote}`;
+        doneBtn.disabled = !sel.start; doneBtn.textContent = '完成';
+        return;
+      }
+      if (!sel.start) summary.textContent = `請點一下「${startWord}」${tripNote}`;
+      else if (!sel.end) summary.textContent = `${startWord.replace('日', '')} ${mdLabel(sel.start)}　再點「${endWord}」` + (endWord === '回程日' ? '（同一天就是單日行程）' : '');
+      else summary.textContent = endWord === '回程日' ? `${mdLabel(sel.start)} – ${mdLabel(sel.end)}　共 ${nd.days} 天 ${nd.nights} 夜` : `${mdLabel(sel.start)} – ${mdLabel(sel.end)}　${nd.nights} 晚`;
       doneBtn.disabled = !sel.start;
-      doneBtn.textContent = sel.start && !sel.end ? '選這一天（單日）' : '完成';
+      doneBtn.textContent = sel.start && !sel.end ? (endWord === '回程日' ? '選這一天（單日）' : `只填${startWord.replace('日', '')}`) : '完成';
     }
 
     const hop = (n) => { view = new Date(view.getFullYear(), view.getMonth() + n, 1); draw(); };
 
     const card = h('div', { class: 'modal-card cal-card', role: 'dialog', 'aria-modal': 'true' },
-      h('h2', { class: 'modal-title' }, '選擇日期'),
+      h('h2', { class: 'modal-title' }, title),
       h('div', { class: 'cal-nav' },
         h('button', { class: 'cal-arrow', type: 'button', 'aria-label': '上個月', onclick: () => hop(-1) }, '‹'),
         monthTitle,
@@ -148,6 +159,39 @@ export function dateRangeField(state, onChange) {
   });
   paint();
   return btn;
+}
+
+// 表單裡的日期欄（航班的單日、住宿的入住→退房）：一顆按鈕開上面的月曆；值寫回 v[k]。
+// 每個 key 另放一個 <input type=hidden data-k>：表單送出照舊讀 v，測試可以直接設值（設了發 change 就同步回 v、重畫按鈕）。
+// kEnd 有給＝區間（住宿），沒給＝單日（航班）。onPick(v) 在選完後呼叫（航班用來帶抵達日）。
+export function datePickField(v, k, { kEnd = null, mark = null, title, startWord, endWord, placeholder = '點這裡選日期', onPick } = {}) {
+  const hid = (key) => {
+    const i = h('input', { type: 'hidden', 'data-k': key, value: v[key] || '' });
+    i.addEventListener('change', () => { v[key] = i.value; paint(); });
+    return i;
+  };
+  const hs = hid(k), he = kEnd ? hid(kEnd) : null;
+  const btn = h('button', { type: 'button', class: 'date-range-btn date-pick', dataset: { k } });
+  const paint = () => {
+    const a = v[k], b = kEnd ? v[kEnd] : '';
+    const txt = !a && !b ? '' : kEnd
+      ? `${a ? mdLabel(a) : '？'} → ${b ? mdLabel(b) : '？'}` + (a && b && nightsDays(a, b) ? `・${nightsDays(a, b).nights}\u00a0晚` : '')
+      : mdLabel(a);
+    btn.classList.toggle('has-val', !!txt);
+    btn.replaceChildren(h('span', { class: 'drb-icon' }, '📅'),
+      txt ? h('span', { class: 'drb-val' }, txt) : h('span', { class: 'drb-placeholder' }, placeholder));
+    hs.value = v[k] || ''; if (he) he.value = v[kEnd] || '';
+  };
+  btn.addEventListener('click', async () => {
+    const res = await pickDateRange({ start: v[k] || '', end: kEnd ? (v[kEnd] || '') : '', single: !kEnd, mark, title, startWord, endWord });
+    if (!res) return;
+    v[k] = res.start; if (kEnd) v[kEnd] = res.end || '';
+    paint(); onPick && onPick(v);
+  });
+  paint();
+  const wrap = h('span', { class: 'date-pick-wrap' }, btn, hs, he);
+  wrap.repaint = paint;
+  return wrap;
 }
 
 export { addDays };

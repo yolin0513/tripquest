@@ -379,16 +379,18 @@ try {
   const g22 = await A.evaluate(() => [...document.querySelectorAll('.stay-grow .fs-name')].map((x) => x.textContent));
   await A.evaluate(() => [...document.querySelectorAll('.stay-grow')].find((b) => b.textContent.includes('合成星野度假村'))?.click());
   await A.evaluate(() => {
-    const set = (k, v) => { const i = document.querySelector(`.stay-form input[data-k="${k}"]`); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); };
+    // 入住、退房是月曆按鈕＋隱藏欄（js/daterange.js datePickField）：設隱藏欄的值、發 change 就同步回表單
+    const set = (k, v) => { const i = document.querySelector(`.stay-form input[data-k="${k}"]`); i.value = v; i.dispatchEvent(new Event('change', { bubbles: true })); };
     set('checkIn', '2031-01-01'); set('checkOut', '2031-01-03');
   });
+  await sleep(1200);                                                     // 選了之後查座標（免費地圖）要一點時間
   const f22 = await A.evaluate(() => ({ name: document.querySelector('.stay-form input[data-k="name"]')?.value, addr: document.querySelector('.stay-form input[data-k="address"]')?.value }));
   await A.evaluate(() => document.querySelector('.stay-form button[type=submit]')?.click());
   await sleep(800);
-  const r22 = await A.evaluate(async (tid) => { const s = await import('./js/store.js'); return s.exportRecords().filter((r) => r.type === 'stay' && r.tripId === tid).map((r) => ({ name: r.name, address: r.address, placeId: r.placeId })); }, TRIP);
+  const r22 = await A.evaluate(async (tid) => { const s = await import('./js/store.js'); return s.exportRecords().filter((r) => r.type === 'stay' && r.tripId === tid).map((r) => ({ name: r.name, address: r.address, placeId: r.placeId, lat: r.lat, lng: r.lng })); }, TRIP);
   yes(countMaps('A', (r) => r.op === 'search') === sq22 + 1 && g22.includes('合成星野度假村') && f22.name === '合成星野度假村' && f22.addr === '合成市 2 號'
-      && r22.some((x) => x.name === '合成星野度假村' && x.placeId === 'ChIJuiStar00002'),
-    'U22 住宿「用 Google 找」：一次 search、點一列填正式名稱與地址、存下的住宿帶 placeId', J({ search: countMaps('A', (r) => r.op === 'search') - sq22, g22, f22, r22 }));
+      && r22.some((x) => x.name === '合成星野度假村' && x.placeId === 'ChIJuiStar00002' && x.lat === C.lat && x.lng === C.lng),
+    'U22 住宿「用 Google 找」：一次 search、點一列填正式名稱與地址、存下的住宿帶 placeId 與座標（免費地圖查名稱＋地址）', J({ search: countMaps('A', (r) => r.op === 'search') - sq22, g22, f22, r22 }));
 
   // U11 Google 失敗（上游 500）：退回免費地圖、講出原因、留一顆「用 Google 找」可以重試
   searchMode = 'fail';
@@ -542,9 +544,8 @@ try {
   // v1.103.5 起有 Google 金鑰就建好自動開全行程共用（U21 驗）；這時同步請求還是 503、這趟推不上 D1，共用會沒開成——U20 只驗本機複製與清除
   await A.type('.form-field input', '合成新行程');
   await A.evaluate(() => [...document.querySelectorAll('.btn-big')].find((b) => b.textContent.includes('建立'))?.click());
-  await A.waitForSelector('.cr-next-find', { timeout: 15000 }).catch(() => {});
-  await A.evaluate(() => document.querySelector('.cr-next-find')?.click());
-  await A.waitForFunction(() => location.hash.includes('/findspot'), { timeout: 15000 }).catch(() => {});
+  // v1.103.6 起建好直接進設定精靈（航班 → 住宿 → 景點）：等進到第 1 步就好（網址裡已有這趟的 id）
+  await A.waitForFunction(() => location.hash.includes('/flights?setup=1'), { timeout: 15000 }).catch(() => {});
   const nt = await A.evaluate(async () => {
     const ak = await import('./js/aikeys.js');
     const tid = location.hash.split('/')[2];
@@ -584,8 +585,8 @@ try {
     }));
     await A.type('.form-field input', title);
     await A.evaluate(() => [...document.querySelectorAll('.btn-big')].find((b) => b.textContent.includes('建立'))?.click());
-    await A.waitForSelector('.cr-next-find', { timeout: 30000 }).catch(() => {});
-    const tid = await A.evaluate(async (t) => { const s = await import('./js/store.js'); return [...document.querySelectorAll('.cr-next-find')].length ? (s.exportRecords().filter((r) => r.type === 'trip' && r.title === t)[0] || {}).id : null; }, title);
+    await A.waitForFunction(() => location.hash.includes('/flights?setup=1'), { timeout: 30000 }).catch(() => {});
+    const tid = await A.evaluate(async (t) => { const s = await import('./js/store.js'); return location.hash.includes('/flights?setup=1') ? (s.exportRecords().filter((r) => r.type === 'trip' && r.title === t)[0] || {}).id : null; }, title);
     const st = await A.evaluate(async (o) => {
       const s = await import('./js/store.js'); const ak = await import('./js/aikeys.js');
       const tr = s.get(o.tid) || {}; const k = (await ak.getTripKey(o.tid)) || {};

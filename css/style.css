@@ -2775,7 +2775,7 @@ textarea.field { resize: vertical; line-height: 1.6; }
 }
 .modal-x:active { background: var(--bg-elev-2); }
 /* 幾點到＝雙下拉（時/分），不再用原生 time input —— iOS 上空值會被畫成當下時間 */
-.fs-hm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fs-hm { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
 /* 景點卡壓扁：名稱列右側放 📌 */
 .plan-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .plan-name-row .plan-name { flex: 1; min-width: 0; }
@@ -2869,3 +2869,16 @@ input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-dat
 .stay-gbox { margin: -4px 0 8px; }
 .stay-glist { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
 .stay-grow { text-align: left; padding: 8px 10px; border: 1px solid var(--line, #ddd); border-radius: 10px; background: var(--card, #fff); color: inherit; font: inherit; }
+.cal-trip { text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: 4px; text-decoration-color: var(--accent, #e8a33d); }
+.date-pick-wrap { display: block; }
+.date-pick { width: 100%; }
+/* 設定精靈（js/wizard.js） */
+.wiz-bar { display: flex; gap: 6px; list-style: none; margin: 0 0 14px; padding: 0; counter-reset: none; }
+.wiz-step { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 4px; border-radius: 999px;
+  background: var(--line); color: var(--muted, #777); font-weight: 700; font-size: .95em; min-width: 0; }
+.wiz-step.is-on { background: var(--primary); color: var(--primary-ink); }
+.wiz-step.is-done { background: color-mix(in srgb, var(--primary) 25%, transparent); color: inherit; }
+.wiz-n { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: 50%; background: rgba(255,255,255,.35); flex: none; }
+.wiz-name { white-space: nowrap; }
+.wiz-nav { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+body.in-wizard #tabbar { display: none; }

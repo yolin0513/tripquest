@@ -5,6 +5,8 @@
 import * as store from '../store.js';
 import { h, mount, toast, confirmDialog } from '../ui.js';
 import { flightsOf, flightCountdown, checkFlight, saveFlight, removeFlight } from '../flights.js';
+import { datePickField } from '../daterange.js';
+import { wizardBar, wizardNav } from '../wizard.js';
 
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
 const md = (iso) => { const d = new Date(iso + 'T00:00:00'); return `${d.getMonth() + 1}/${d.getDate()}（${WEEK[d.getDay()]}）`; };
@@ -25,9 +27,8 @@ export default async function flightsView(tripId, { drawPage, setTop, query = {}
   const addBtn = h('button', { class: 'btn btn-primary btn-block fl-addbtn', type: 'button', onclick: () => openForm(null) }, '＋ 加一段航班');
   page.append(listBox, addBtn, formBox,
     h('p', { class: 'sm muted fl-foot' }, '時間照機票上寫的當地時間填。倒數只算天數、依這支手機的日期。航班跟旅伴同步。'));
-  // 建好行程選了「先設定航班與住宿」（create.js）：航班 → 住宿 → 找景點，每頁底下一顆下一步（沒有航班也能直接下一步）
-  if (query && query.setup) page.append(h('button', { class: 'btn btn-soft btn-block setup-next', type: 'button', style: 'margin-top:14px',
-    onclick: async () => (await import('../router.js')).navigate(`/trip/${tripId}/stays?setup=1`, { replace: true }) }, '下一步：住宿 ›'));
+  // 建好行程的設定精靈（js/wizard.js）：① 航班 → ② 住宿 → ③ 景點，頁首進度條、底下「下一步」與「略過，之後再設定」
+  if (query && query.setup) { page.prepend(wizardBar(1)); page.append(wizardNav(tripId, 1)); }
   drawPage(page);
   draw();
   const off = store.subscribe(() => { if (!page.isConnected) { off(); return; } if (!formBox.firstChild) draw(); });
@@ -52,14 +53,26 @@ export default async function flightsView(tripId, { drawPage, setTop, query = {}
   }
 
   function openForm(existing) {
-    const v = existing ? { ...existing } : { flightNo: '', depDate: '', depTime: '', depPlace: '', arrDate: '', arrTime: '', arrPlace: '', note: '' };
+    // 新的一段：起飛日預設帶旅程第一天（2026-12-10 12:16 定案優先 1）
+    const tt = store.get(tripId) || t;
+    const v = existing ? { ...existing } : { flightNo: '', depDate: tt.startDate || '', depTime: '', depPlace: '', arrDate: '', arrTime: '', arrPlace: '', note: '' };
+    const mark = tt.startDate ? { start: tt.startDate, end: tt.endDate || tt.startDate } : null;
+    const defDep = existing ? null : (tt.startDate || '');
+    // 日期用自訂月曆（定案 2）；時間保留 iOS 原生滾輪。選了起飛日、抵達日還沒填或早於起飛日 → 抵達日自動帶起飛日
+    let arrField = null;
+    const depField = datePickField(v, 'depDate', { mark, title: '起飛日期', onPick: (x) => { if (!x.arrDate || x.arrDate < x.depDate) { x.arrDate = x.depDate; arrField && arrField.repaint(); } } });
+    arrField = datePickField(v, 'arrDate', { mark, title: '抵達日期' });
+    const dateBox = (label, el) => h('div', { class: 'fl-field', role: 'group', 'aria-label': label }, h('span', { class: 'fl-label' }, label), el);
     const inp = (k, label, props = {}) => h('label', { class: 'fl-field' }, h('span', { class: 'fl-label' }, label),
       h('input', { class: 'field', value: v[k] || '', oninput: (e) => { v[k] = e.target.value; }, 'data-k': k, ...props }));
     const err = h('p', { class: 'fl-err', role: 'alert' });
     addBtn.hidden = true;
     mount(formBox, h('form', { class: 'fl-form', onsubmit: async (e) => {
       e.preventDefault();
-      const msg = checkFlight(v);
+      // 起飛日是幫他預填的（行程第一天）：除了它什麼都沒填就按儲存＝還是空的，照樣擋下（不存一筆只有日期的空航班）
+      const untouched = !existing && v.depDate === defDep && !String(v.flightNo || '').trim()
+        && !v.depTime && !v.depPlace && !v.arrTime && !v.arrPlace && !v.note && (!v.arrDate || v.arrDate === defDep);
+      const msg = untouched ? '至少填班號或起飛日期' : checkFlight(v);
       err.textContent = msg;
       if (msg) return;
       await saveFlight(tripId, v, existing);
@@ -69,10 +82,10 @@ export default async function flightsView(tripId, { drawPage, setTop, query = {}
     h('h3', { class: 'fl-form-t' }, existing ? '修改航班' : '加一段航班'),
     inp('flightNo', '班號', { placeholder: '例如 BR 198', maxlength: 20, autocapitalize: 'characters' }),
     h('p', { class: 'fl-sec' }, '起飛（當地時間）'),
-    h('div', { class: 'fl-row' }, inp('depDate', '日期', { type: 'date' }), inp('depTime', '時間', { type: 'time' })),
+    h('div', { class: 'fl-row' }, dateBox('日期', depField), inp('depTime', '時間', { type: 'time' })),
     inp('depPlace', '從哪裡（可不填）', { placeholder: '例如 桃園 T2', maxlength: 60 }),
     h('p', { class: 'fl-sec' }, '抵達（當地時間）'),
-    h('div', { class: 'fl-row' }, inp('arrDate', '日期', { type: 'date' }), inp('arrTime', '時間', { type: 'time' })),
+    h('div', { class: 'fl-row' }, dateBox('日期', arrField), inp('arrTime', '時間', { type: 'time' })),
     inp('arrPlace', '到哪裡（可不填）', { placeholder: '例如 成田 T1', maxlength: 60 }),
     inp('note', '備註（可不填）', { placeholder: '例如 訂位代號、行李幾公斤', maxlength: 200 }),
     err,

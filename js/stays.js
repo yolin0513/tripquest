@@ -60,6 +60,8 @@ export async function saveStay(tripId, v, existing = null) {
   };
   // Google 找到的才有 placeId（Places 的 ID 可以存）；手動打的不寫這個欄位，舊資料不動
   if (v.placeId) rec.placeId = String(v.placeId);
+  // 座標只有 Google 選的那一筆查得到才寫（兩個都要是數字）；手動打的不寫，舊資料不動
+  if (Number.isFinite(v.lat) && Number.isFinite(v.lng)) { rec.lat = v.lat; rec.lng = v.lng; }
   if (existing) return store.patch(existing.id, rec);
   return store.put({ type: 'stay', tripId, ...rec });
 }

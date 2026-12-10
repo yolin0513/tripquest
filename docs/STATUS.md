@@ -578,6 +578,22 @@
 
 ## 目前進行中／交接（給下一個接手的 Session）
 
+### 📌 2026-12-10 下午 小版二 v1.103.6（照 Yolin 12:16 定案優先 1～3；分支 `fix-1210d`、本機 commit、**沒推**）
+- **設定精靈**（優先 1）：建好行程（沒匯入時）直接進 ① 航班 → ② 住宿 → ③ 景點，取代 v1.103.2 的兩顆按鈕那一頁。新檔 `js/wizard.js`：
+  三頁頁首同一條進度條（`.wiz-bar`）、每步底下「下一步：X ›」與「略過，之後再設定」、流程中底部導覽列藏起來（app.js 看網址 `setup=1` 加 `body.in-wizard`）、
+  ③ 找景點的「✔ 完成，去看行程」結束精靈進行程分頁。不是新路由：還是原本三頁，帶 `?setup=1` 才多這兩塊。W01～W05、C05。
+- **日期工具統一**（定案 2）：航班日期改單日自訂月曆、住宿入住→退房改一個區間月曆，月曆上旅程日期標底線（`daterange.pickDateRange` 加 `single`／`mark`；新 `datePickField`，每個 key 帶一個隱藏欄給表單與測試用）。
+  時間保留原生框（iOS 滾輪）。找景點加入面板的「幾點到」從時／分雙下拉改成原生時間框＋「清除」（空著＝null）。**調整行程頁（spot.js）的時／分下拉沒動**——定案只講找景點那邊。
+  航班新的一段：起飛日預設行程第一天；選了起飛日、抵達日還沒填或更早 → 自動帶起飛日。只動了預填日期就按儲存照樣擋下「至少填班號或起飛日期」（不存空航班）。L01、W02、W03。
+- **住宿 Google 帶座標**：選了 Google 那一列先填名稱、地址、placeId，再用免費地圖查「名稱＋地址」→「地址」拿座標（Google search 結果沒有座標），存成住宿的 `lat`／`lng`（只有查到才寫；舊資料不動）。
+  `placeId`、`lat`、`lng` 不在 merge.js 的追蹤組裡、跟整筆 LWW 走（沒改 merge.js、Worker 不用部署）。U22。
+- 推論（headless 測不到）：iOS 原生時間框空著時點開、按「完成」可能會填入當下時間——有「清除」鈕可以清掉；要 Yolin 實機看。
+- 測試（上班模式）：pickertest 32、mapsuitest 37、plannertest 63、recordstest 64（住宿表單沒有原生日期框了：iOS 最小寬度的對照組改成只在航班表單跑；黏底對照組改在 560 高的畫面量）、
+  layouttest 11、emptytest 12、importtest 83、motiontest 30、routetest 68、itinviewtest 64、hometest 55、posetest 37、formgrouptest 12、transittest 48、audittest 20、secret-leak-test 全綠。
+  突變 mut_fix1210g 9 條：紅 8、「只有預填日期也存」沒跑完（recordstest 在那一步之後就接不下去，不算紅）；改寫錨點的 mut_fix1210d「住宿頁沒有下一步」重跑紅；
+  被精靈取代的兩條舊突變拿掉（mut_fix1210d「建好直接進找景點」、mut_simplify1210「沒匯入也進行程頁」，由 mut_fix1210g 第一條接手）。**沒跑**：全套（傍晚）。
+- 還沒做（之後）：順序 6（找景點加入改底部面板、景點庫「有任務」貼紙、「第 1 天・12/20」）、7（美術一致性；手繪圖示要素材，待議）、8 的其餘小修。
+
 ### 📌 2026-12-10 下午 小版一 v1.103.5（照 Yolin 12:16 介面審視定案）——**已上線（2026-12-10 13:5x，9b2314c）**
 - **上線紀錄（實測）**：Yolin 13:31「請你再嘗試推送 v1.103.5」→ 開發 Session 自己推：遠端 main 原本 30b6c77 → `git merge --ff-only refs/heads/fix-1210c`（main ＝ 9b2314c，7 個 commit）→
   `npm run f8verify` 全部擋下、已登記（268 秒）→ 第一次 `safe-push` 結束碼 5（沒有 `.logs/pushgate.verified`）→ `npm run pushgatetest` 208 項通過 → `safe-push` 通過、遠端 main ＝ 9b2314c →

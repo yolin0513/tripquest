@@ -1,24 +1,13 @@
 [
   {
-    "name": "1210d 建行程：建好直接進找景點（不問）",
-    "why": "（事前寫：2026-12-10，跑之前）建好後照舊直接導到找景點。預期紅 C05「建好行程先問」；推論 C05 後面兩條因為沒有那一頁也會紅。",
-    "expect": [
-      "C05 建好行程先問"
-    ],
-    "file": "js/views/create.js",
-    "find": "        drawPage(h('div', { class: 'page form cr-next' },",
-    "replace": "        navigate(`/trip/${tripId}/findspot?day=1`, { replace: true }); if (0) drawPage(h('div', { class: 'page form cr-next' },",
-    "cmd": "node scripts/pickertest.mjs"
-  },
-  {
     "name": "1210d 住宿頁：先設定流程沒有下一步",
-    "why": "（事前寫：2026-12-10，跑之前）預期紅 C05「先設定：航班頁 →」；推論後面的「今晚住」那兩條也會紅（停在住宿頁，t5 取不到）。",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 C05「先設定：航班頁 →」；推論後面的「今晚住」那兩條也會紅（停在住宿頁，t5 取不到）。（2026-12-10 v1.103.6 改成設定精靈後 find 改寫；「建好直接進找景點」那條由 mut_fix1210g 第一條取代、拿掉）",
     "expect": [
-      "C05 先設定"
+      "C05 精靈"
     ],
     "file": "js/views/stays.js",
-    "find": "  if (query && query.setup) page.append(",
-    "replace": "  if (false) page.append(",
+    "find": "  if (query && query.setup) { page.prepend(wizardBar(2)); page.append(wizardNav(tripId, 2)); }",
+    "replace": "  if (query && query.setup) { page.prepend(wizardBar(2)); }",
     "cmd": "node scripts/pickertest.mjs"
   },
   {

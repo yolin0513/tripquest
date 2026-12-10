@@ -51,7 +51,8 @@ const seedTrip = (page, a, b, member) => page.evaluate(async (a, b, member) => {
 // 拿掉黏底之後改回原生點法：「存」又落到分頁列後面時，這些點擊會點錯、後面的斷言跟著紅。
 const fillForm = (page, form) => async (v) => {
   for (const [k, val] of Object.entries(v)) {
-    await page.$eval(`${form} input[data-k="${k}"]`, (el, x) => { el.value = x; el.dispatchEvent(new Event('input', { bubbles: true })); }, val);
+    // v1.103.6 起日期是月曆按鈕＋隱藏欄（js/daterange.js datePickField，收 change）；文字框收 input——兩個都發
+    await page.$eval(`${form} input[data-k="${k}"]`, (el, x) => { el.value = x; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }, val);
   }
 };
 // 按鈕中心那一點最上層的元素是不是它自己（不替使用者捲）
@@ -83,7 +84,8 @@ const formFit = (page, form) => page.$eval(form, (f) => {
   const cs = getComputedStyle(f), r = f.getBoundingClientRect();
   const L = r.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
   const R = r.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight);
-  const ins = [...f.querySelectorAll('input')].filter((i) => i.offsetParent !== null);
+  // v1.103.6：日期改成月曆按鈕（.date-pick），跟輸入框一起量；隱藏欄不算
+  const ins = [...f.querySelectorAll('input:not([type=hidden]), .date-pick')].filter((i) => i.offsetParent !== null);
   const name = (i) => i.dataset.k || i.type;
   const bad = [];
   for (const i of ins) {
@@ -94,13 +96,16 @@ const formFit = (page, form) => page.$eval(form, (f) => {
     const x = ins[a].getBoundingClientRect(), y = ins[c].getBoundingClientRect();
     if (x.left < y.right - 0.5 && y.left < x.right - 0.5 && x.top < y.bottom - 0.5 && y.top < x.bottom - 0.5) bad.push(`${name(ins[a])} 和 ${name(ins[c])} 疊在一起`);
   }
-  const d = f.querySelector('input[type=date]');
+  const d = f.querySelector('input[type=date], input[type=time]');   // 模擬 iOS 最小寬度套在哪一個上（v1.103.6 起表單裡只剩時間框）
   return { n: ins.length, bad, minW: d ? parseFloat(getComputedStyle(d).minWidth) || 0 : -1, fpx: d ? parseFloat(getComputedStyle(d).fontSize) : -1 };
 });
 const FIT_WIDTHS = [320, 360, 390, 430, 440];   // 440＝Yolin 那支（截圖 1320px ÷3）
 const FIT_FONTS = ['m', 'l'];   // 2026-11-12 拿掉 'xl'（「特大」從 App 拿掉，樣式表也沒有 xl 那條）
-async function fitChecks(page, form, label, nWant) {
+// controls：表單裡還有原生日期／時間框才跑兩個對照組。住宿表單 v1.103.6 起沒有原生日期／時間框了（入住→退房是月曆按鈕），
+// 模擬 iOS 最小寬度套不到任何東西、對照組沒有意義，只量「全部欄位都在表單裡」
+async function fitChecks(page, form, label, nWant, { controls = true } = {}) {
   await page.setViewport(MOBILE(390));
+  if (controls) {
   await setStyle(page, 'sim-ios', SIM_IOS); await setStyle(page, 'old-2col', OLD_TWO_COL); await sleep(80);
   let x = await formFit(page, form);
   yes(x.fpx > 0 && Math.abs(x.minW - IOS_MIN_EM * x.fpx) < 1, `${label}前置：模擬 iOS 最小寬度有套上（${Math.round(x.minW)}px，字 ${x.fpx}px）`);
@@ -109,6 +114,10 @@ async function fitChecks(page, form, label, nWant) {
   x = await formFit(page, form);
   yes(x.n === nWant && x.bad.length === 0, `${label}對照組：舊的兩欄排法、不模擬 → Chromium 量不出問題（${x.n} 個輸入框、${x.bad.length} 處）——11-06～11-11 沒抓到的原因`, x.bad[0]);
   await setStyle(page, 'old-2col', '');
+  } else {
+    const x = await formFit(page, form);
+    yes(x.d === undefined && x.minW === -1, `${label}前置：表單裡沒有原生日期／時間框（日期是月曆按鈕），模擬 iOS 最小寬度不適用`, JSON.stringify(x));
+  }
   await setStyle(page, 'sim-ios', SIM_IOS);
   const bad = []; let combos = 0;
   for (const w of FIT_WIDTHS) for (const fs of FIT_FONTS) {
@@ -128,7 +137,7 @@ async function fitChecks(page, form, label, nWant) {
 // 動作列：從表單上方一路捲到表單底部，每一格量一次「動作列有沒有蓋住任何輸入框」
 const barOver = (page, form) => page.$eval(form, (f) => {
   const bar = f.querySelector('.fl-actions, .stay-actions').getBoundingClientRect();
-  return [...f.querySelectorAll('input')].filter((i) => {
+  return [...f.querySelectorAll('input:not([type=hidden]), .date-pick')].filter((i) => {   // v1.103.6：日期是月曆按鈕
     const b = i.getBoundingClientRect();
     return b.top < bar.bottom - 0.5 && bar.top < b.bottom - 0.5 && b.left < bar.right - 0.5 && bar.left < b.right - 0.5;
   }).map((i) => i.dataset.k || i.type);
@@ -142,7 +151,10 @@ async function sweep(page, form) {
   }
   return { n, hit: [...hit] };
 }
-async function barChecks(page, form, label) {
+// vh：量的時候的畫面高度。住宿表單 v1.103.6 起變短（入住→退房合成一顆月曆按鈕），844 高整張放得下、黏底的動作列蓋不到任何欄位，
+// 對照組就抓不到——改用矮一點的畫面（小手機、或鍵盤跳出來時就是這樣）量
+async function barChecks(page, form, label, { vh = 844 } = {}) {
+  if (vh !== 844) { await page.setViewport({ ...MOBILE(390), height: vh }); await sleep(80); }
   await setStyle(page, 'old-sticky', OLD_STICKY);
   const c = await sweep(page, form);
   yes(c.n > 3 && c.hit.length > 0, `${label}對照組：動作列改回黏底 → 量得到它蓋住欄位（捲 ${c.n} 格，蓋到 ${c.hit.join('、') || '無'}）`);
@@ -301,8 +313,9 @@ async function stays() {
   const sw = await page.evaluate(() => document.documentElement.scrollWidth);
   yes(sw === 390, `住宿表單沒有把頁面撐寬（scrollWidth ${sw}，畫面 390）`);
   // （原本這裡斷言「表單一打開『存』就看得到」——那是黏底的設計，2026-11-11 拿掉黏底，改成下面「捲到底露得出來」）
-  await fitChecks(page, '.stay-form', '住宿表單：', 5);
-  await barChecks(page, '.stay-form', '住宿表單：');
+  await fitChecks(page, '.stay-form', '住宿表單：', 4, { controls: false });   // 名稱、入住→退房（月曆按鈕）、地址、備註
+  await barChecks(page, '.stay-form', '住宿表單：', { vh: 560 });
+  await page.setViewport(MOBILE(390)); await sleep(80);
   // 當初出事的點法：重新打開表單，什麼都不捲，用 puppeteer 原生 click 點「存」→ 要點得到（空的會被擋下並寫明）
   await page.click('.stay-actions .btn:not(.btn-primary):not(.btn-danger)'); await sleep(200);
   await page.evaluate(() => window.scrollTo(0, 0));

@@ -5,6 +5,8 @@
 import * as store from '../store.js';
 import { h, mount, toast, confirmDialog } from '../ui.js';
 import { staysOf, nightsOf, tripNights, checkStay, saveStay, removeStay } from '../stays.js';
+import { datePickField } from '../daterange.js';
+import { wizardBar, wizardNav } from '../wizard.js';
 
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
 const md = (iso) => { const d = new Date(iso + 'T00:00:00'); return `${d.getMonth() + 1}/${d.getDate()}（${WEEK[d.getDay()]}）`; };
@@ -18,8 +20,7 @@ export default async function staysView(tripId, { drawPage, setTop, query = {} }
   const formBox = h('div', { class: 'stay-formbox' });
   const addBtn = h('button', { class: 'btn btn-primary btn-block stay-addbtn', type: 'button', onclick: () => openForm(null) }, '＋ 加一間住宿');
   page.append(listBox, addBtn, formBox, h('p', { class: 'sm muted stay-foot' }, '住宿跟旅伴同步，大家看到的是同一份。'));
-  if (query && query.setup) page.append(h('button', { class: 'btn btn-soft btn-block setup-next', type: 'button', style: 'margin-top:14px',
-    onclick: async () => (await import('../router.js')).navigate(`/trip/${tripId}/findspot?day=1`, { replace: true }) }, '下一步：找景點 ›'));
+  if (query && query.setup) { page.prepend(wizardBar(2)); page.append(wizardNav(tripId, 2)); }
   drawPage(page);
   draw();
   const off = store.subscribe(() => { if (!page.isConnected) { off(); return; } if (!formBox.firstChild) draw(); });
@@ -50,7 +51,7 @@ export default async function staysView(tripId, { drawPage, setTop, query = {} }
   function openForm(existing) {
     const v = existing ? { ...existing } : { name: '', checkIn: '', checkOut: '', address: '', note: '' };
     const inp = (k, label, props = {}) => h('label', { class: 'stay-field' }, h('span', { class: 'stay-label' }, label),
-      h('input', { class: 'field', value: v[k] || '', oninput: (e) => { v[k] = e.target.value; if (k === 'name') v.placeId = ''; }, ...props }));
+      h('input', { class: 'field', value: v[k] || '', oninput: (e) => { v[k] = e.target.value; if (k === 'name') { v.placeId = ''; v.lat = null; v.lng = null; } }, ...props }));
     const err = h('p', { class: 'stay-err', role: 'alert' });
     // 「用 Google 找」（2026-12-10 Yolin 11:34 第 5 點）：這趟開著全行程共用、這支是開的那支（search 只准開行程者，同找景點）才有。
     // 走現有的 /maps search（算 Google 額度），點一列填正式名稱、地址、placeId；查不到或沒共用就照舊手動打
@@ -70,11 +71,21 @@ export default async function staysView(tripId, { drawPage, setTop, query = {} }
           gBox.append(list);
           if (!r.ok) { list.append(h('p', { class: 'form-hint' }, 'Google 搜尋暫時不能用，請直接手動輸入。')); return; }
           if (!r.results.length) { list.append(h('p', { class: 'form-hint' }, `Google 找不到「${q}」，請直接手動輸入。`)); return; }
-          list.append(...r.results.slice(0, 5).map((g) => h('button', { class: 'stay-grow', type: 'button', onclick: () => {
-            v.name = g.name; v.address = g.addr || v.address || ''; v.placeId = g.placeId || '';
+          list.append(...r.results.slice(0, 5).map((g) => h('button', { class: 'stay-grow', type: 'button', onclick: async () => {
+            v.name = g.name; v.address = g.addr || v.address || ''; v.placeId = g.placeId || ''; v.lat = null; v.lng = null;
             const set = (k, val) => { const i = formBox.querySelector(`input[data-k="${k}"]`); if (i) i.value = val; };
             set('name', v.name); set('address', v.address);
             list.replaceChildren(h('p', { class: 'form-hint stay-gpicked' }, `已填入 Google 上的「${g.name}」`));
+            // 座標（定案 1「帶入名稱和座標」）：Google 的 search 結果不含座標，跟找景點一樣用免費地圖查「名稱＋地址」、再只查地址；查不到就沒座標（地圖連結照用地址）
+            // 先填好欄位再查（查座標要等網路，不讓畫面卡住）；查的期間又改了名稱就不寫回
+            const picked = v.placeId;
+            try {
+              const { geocodeSearch } = await import('../geocode.js');
+              for (const q of [`${g.name} ${g.addr || ''}`.trim(), g.addr].filter(Boolean)) {
+                const hits = await geocodeSearch(q, { limit: 1 }).catch(() => null);
+                if (hits && hits[0] && hits[0].lat != null) { if (v.placeId === picked) { v.lat = hits[0].lat; v.lng = hits[0].lng; } break; }
+              }
+            } catch { /* 沒座標就算了 */ }
           } }, h('div', { class: 'fs-name' }, g.name), g.addr ? h('div', { class: 'fs-meta' }, g.addr) : null)));
         } }, '🔎 用 Google 找');
         gBox.append(btn);
@@ -93,9 +104,10 @@ export default async function staysView(tripId, { drawPage, setTop, query = {} }
     h('h3', { class: 'stay-form-t' }, existing ? '修改住宿' : '加一間住宿'),
     inp('name', '住哪裡', { placeholder: '飯店或民宿的名字', maxlength: 80, 'data-k': 'name' }),
     gBox,
-    h('div', { class: 'stay-daterow' },
-      inp('checkIn', '入住', { type: 'date', 'data-k': 'checkIn' }),
-      inp('checkOut', '退房', { type: 'date', 'data-k': 'checkOut' })),
+    // 入住→退房用同一個區間月曆、旅程日期標底線（2026-12-10 12:16 定案 2）
+    h('div', { class: 'stay-field', role: 'group', 'aria-label': '入住 → 退房' }, h('span', { class: 'stay-label' }, '入住 → 退房'),
+      datePickField(v, 'checkIn', { kEnd: 'checkOut', title: '選入住、退房日', startWord: '入住日', endWord: '退房日', placeholder: '點這裡選入住、退房日',
+        mark: (store.get(tripId) || t).startDate ? { start: (store.get(tripId) || t).startDate, end: (store.get(tripId) || t).endDate || (store.get(tripId) || t).startDate } : null })),
     inp('address', '地址（可不填）', { maxlength: 160, 'data-k': 'address' }),
     inp('note', '備註（可不填）', { placeholder: '例如：訂房代號、幾點前入住', maxlength: 200, 'data-k': 'note' }),
     err,

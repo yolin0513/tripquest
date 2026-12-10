@@ -123,17 +123,18 @@ try {
     const panel = document.querySelector('.fs-results .fs-panel').getBoundingClientRect();
     const r = (el) => { const b = el.getBoundingClientRect(); return { l: Math.round(b.left), r: Math.round(b.right), t: Math.round(b.top), b2: Math.round(b.bottom), w: Math.round(b.width) }; };
     const [daySel, staySel] = [...document.querySelectorAll('.fs-results .fs-grid2 .field')].map(r);
-    const [hourSel, minSel] = [...document.querySelectorAll('.fs-results .fs-hm .field')].map(r);
-    const hourEl = document.querySelectorAll('.fs-results .fs-hm select')[0];
+    // v1.103.6：「幾點到」是原生時間框＋「清除」鈕（2026-12-10 12:16 定案 2）；沿用 hourSel／minSel 兩個名字＝時間框、清除鈕
+    const [hourSel, minSel] = [...document.querySelectorAll('.fs-results .fs-hm > *')].map(r);
+    const hourEl = document.querySelector('.fs-results .fs-hm input[type=time]');
     return {
       daySel, staySel, hourSel, minSel,
       panel: { l: Math.round(panel.left), r: Math.round(panel.right) },
       overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
-      hourDefault: hourEl.value === '' ? hourEl.selectedOptions[0].textContent : hourEl.value };
+      hourDefault: hourEl ? (hourEl.value === '' ? '空白' : hourEl.value) : '沒有時間框' };
   });
   const checkGeom = (g, label) => {
     yes(g.daySel.r <= g.staySel.l - 2, `${label}：哪一天(${g.daySel.l}–${g.daySel.r}) 與 停留多久(${g.staySel.l}–${g.staySel.r}) 不重疊`);
-    yes(g.hourSel.r <= g.minSel.l - 2, `${label}：時(${g.hourSel.l}–${g.hourSel.r}) 與 分(${g.minSel.l}–${g.minSel.r}) 不重疊`);
+    yes(g.hourSel.r <= g.minSel.l - 2, `${label}：時間框(${g.hourSel.l}–${g.hourSel.r}) 與 清除(${g.minSel.l}–${g.minSel.r}) 不重疊`);
     yes(g.hourSel.t >= g.daySel.b2 - 1, `${label}：幾點到那一列在兩欄下方`);
     yes(g.daySel.l >= g.panel.l - 1 && g.staySel.r <= g.panel.r + 1 && g.minSel.r <= g.panel.r + 1,
       `${label}：所有欄位都在容器內（容器 ${g.panel.l}–${g.panel.r}）`);
@@ -143,7 +144,7 @@ try {
   };
   let g = await gridCheck();
   checkGeom(g, '390px');
-  yes(g.hourDefault === '未設定', `幾點到是下拉、預設顯示「${g.hourDefault}」（不用原生 time input，iOS 不會畫成當下時間）`);
+  yes(g.hourDefault === '空白', `幾點到預設是空白（${g.hourDefault}）——沒動就存 null，不會把當下時間存進去（下面「完全沒動」那條驗資料面）`);
   // 2026-11-12 特大拿掉，使用者選得到的最大字級是「大」
   for (const [w, fs, label] of [[360, 'l', '360px＋大字級'], [320, 'l', '320px＋大字級']]) {
     await page.setViewport({ width: w, height: 780 });
@@ -155,13 +156,14 @@ try {
   await page.evaluate(async () => (await import('./js/prefs.js')).setPref('fs', 'm'));
   await page.setViewport({ width: 390, height: 844 });
   await sleep(400);
-  await page.evaluate(() => {
-    const sels = document.querySelectorAll('.fs-results .fs-panel select');
-    sels[2].value = '12'; sels[2].dispatchEvent(new Event('change'));
-    sels[3].value = '30';
+  // v1.103.6（2026-12-10 12:16 定案 2）：「幾點到」從時／分雙下拉改成原生時間框（iOS 滾輪）
+  const tIn = await page.evaluate(() => {
+    const t = document.querySelector('.fs-results .fs-panel input[type=time]');
+    if (!t) return null;
+    t.value = '12:30'; t.dispatchEvent(new Event('input', { bubbles: true }));
+    return { selects: document.querySelectorAll('.fs-results .fs-panel select').length };
   });
-  const minEnabled = await page.evaluate(() => !document.querySelectorAll('.fs-results .fs-panel select')[3].disabled);
-  yes(minEnabled, '選了小時之後，分鐘下拉解鎖');
+  yes(tIn && tIn.selects === 2, '「幾點到」是原生時間框（面板裡只剩「哪一天」「停留多久」兩個下拉）', JSON.stringify(tIn));
   await page.evaluate(() => document.querySelector('.fs-results .fs-panel .btn-block').click());
   await sleep(600);
   const added = await page.evaluate(async (tid) => {
@@ -240,7 +242,7 @@ try {
     hasCancel: [...document.querySelectorAll('.modal-actions .btn')].some((b) => b.textContent.includes('取消')),
     name: document.querySelector('.modal-card input[type=text]').value,
     dayOpts: document.querySelectorAll('.modal-card select')[0].options.length,
-    hourDefault: document.querySelectorAll('.modal-card .fs-hm select')[0].value,
+    hourDefault: document.querySelector('.modal-card .fs-hm input[type=time]').value,   // v1.103.6 原生時間框
   }));
   yes(manualState.title.includes('手動輸入') && manualState.hasX && manualState.hasCancel,
     '手動輸入是彈窗：有標題、右上 ✕、底部取消');
@@ -343,8 +345,11 @@ try {
   await page.type('input[placeholder*="京都"]', '流程驗證');
   await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('建立旅程')).click());
   // 2026-12-10 建好之後先問「先設定航班與住宿／直接找景點」（pickertest C05 驗那一頁）；這裡走直接找景點
-  await page.waitForSelector('.cr-next-find', { timeout: 20000 });
-  await page.evaluate(() => document.querySelector('.cr-next-find').click());
+  // v1.103.6 起建好直接進設定精靈：航班、住宿都按「略過，之後再設定」→ 找景點
+  for (const w of ['/flights', '/stays']) {
+    await page.waitForFunction((x) => location.hash.includes(x) && !!document.querySelector('.setup-skip'), { timeout: 20000 }, w);
+    await page.evaluate(() => document.querySelector('.setup-skip').click());
+  }
   await page.waitForSelector('.fs-bar input', { timeout: 20000 });
   ok('建立成功，直接落在搜尋頁');
   const tid2 = await page.evaluate(() => location.hash.match(/trip\/([^/]+)\//)[1]);

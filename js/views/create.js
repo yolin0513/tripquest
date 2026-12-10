@@ -187,15 +187,9 @@ export default async function create({ drawPage, setTop }) {
         navigate(`/trip/${tripId}`, { replace: true });
         enrichTrip(tripId).catch(() => {});
       } else {
-        // 2026-12-10 Yolin 實機（第 4 點選甲）：建好之後先問要不要先設定航班與住宿——住宿設一次就出現在住的每一晚，
-        // 不用把飯店當景點每天加、每天設停留時間。在同一頁畫，不另開路由（重新整理回到建行程頁，不會重建）。
-        drawPage(h('div', { class: 'page form cr-next' },
-          h('h2', { class: 'cr-next-title' }, '旅程建好了'),
-          h('p', { class: 'form-hint' }, '住宿設定一次，住的每一晚都會出現在當天行程的最後；航班出現在起飛、抵達那天。之後也能在「行程」分頁的旅途資訊改。'),
-          h('button', { class: 'btn btn-primary btn-block btn-big cr-next-setup', type: 'button',
-            onclick: () => navigate(`/trip/${tripId}/flights?setup=1`, { replace: true }) }, '✈️🏨 先設定航班與住宿'),
-          h('button', { class: 'btn btn-soft btn-block cr-next-find', type: 'button', style: 'margin-top:10px',
-            onclick: () => navigate(`/trip/${tripId}/findspot?day=1`, { replace: true }) }, '📍 直接找景點')));
+        // 2026-12-10 12:16 定案優先 1：建好直接進設定精靈 ① 航班 → ② 住宿 → ③ 景點（js/wizard.js），每步都能略過。
+        // 取代 v1.103.2 的「先設定航班與住宿／直接找景點」兩顆按鈕那一頁。
+        navigate(`/trip/${tripId}/flights?setup=1`, { replace: true });
       }
     } catch (err) {
       console.error(err);
