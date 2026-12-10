@@ -241,19 +241,24 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
         const openBtn = h('button', { class: 'btn btn-soft btn-block fs-genable', type: 'button', onclick: async () => {
           openBtn.disabled = true; openBtn.textContent = '開啟中…';
           if (!tripKey) await ak.setTripSecretFields(tripId, { mapsKey: devKey });
-          const r = await mp.enable(tripId);
+          const r = await mp.enableSynced(tripId);
           if (!r.ok) {
             openBtn.disabled = false; openBtn.textContent = '🗺️ 用這支手機的 Google 金鑰為這趟開啟（全行程共用）';
             toast(r.message || 'Google 地圖共用沒開成');
             return;
           }
-          if (r.capDay) await ak.setTripSecretFields(tripId, { mapsCapDay: r.capDay });
+          await ak.setTripSecretFields(tripId, { mapsAutoPending: false, ...(r.capDay ? { mapsCapDay: r.capDay } : {}) });
           gOk = mp.shared(tripId);
           openBtn.remove(); whyEl?.remove();
           if (gOk) hint.textContent = G_HINT;
           toast(`已開啟：全行程共用 Google 地圖（每天最多 ${r.capDay || '—'} 次，全部人合計）`);
         } }, '🗺️ 用這支手機的 Google 金鑰為這趟開啟（全行程共用）');
         (whyEl || hint).after(openBtn);
+        // 2026-12-11：建好行程時自動開共用沒開成（create.js 記了 mapsAutoPending）→ 進找景點時自動再試（這次開 App 每趟一次），
+        // 使用者不用知道有這顆鈕；還是沒開成鈕就留著、講原因。沒有這個記號的行程（以前建的）照舊要按（SPEC §13-1）
+        const sec = (await ak.getTripKey(tripId)) || {};
+        const triedKey = 'tq-genable-' + tripId;
+        if (sec.mapsAutoPending && !sessionStorage.getItem(triedKey)) { sessionStorage.setItem(triedKey, '1'); openBtn.click(); }
       }
     }
   } catch { /* 開不了就照舊用免費地圖 */ }

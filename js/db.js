@@ -151,6 +151,10 @@ export async function tripSecretUpdate(tripId, fn) {
   await wrap(st.put(next));
   return next;
 }
+// 全部讀出來（只給 aikeys.recallDeviceKeys 找「以前行程貼過的金鑰」用；本機專屬，不外流）
+export async function tripSecretAll() {
+  return wrap((await tx('tripSecrets')).getAll());
+}
 export async function tripSecretDelete(tripId) {
   return wrap((await tx('tripSecrets', 'readwrite')).delete(tripId));
 }

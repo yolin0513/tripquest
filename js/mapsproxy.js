@@ -145,6 +145,20 @@ export function createMapsClient(deps) {
       return { ok: true, mask: r.j.mask, capDay: r.j.capDay, expiresAt: r.j.expiresAt };
     },
 
+    // 2026-12-11 Yolin 實機：建好行程自動開共用時出現「沒有開成（404）」——伺服器上還沒有這個群組／這趟行程
+    // （剛建的行程還在推上同步伺服器的路上）。這裡先把同步推一次再開；伺服器還不認得就等一下重推重開，最多 3 次。
+    // 只對「伺服器還沒有」（404：沒有 reason、或 reason＝trip）重試；金鑰被拒、額度、連不上都照實回，不重試。
+    async enableSynced(tripId, opts = {}) {
+      let r = null;
+      for (let i = 0; i < 3; i++) {
+        if (deps.flush) { try { await deps.flush(); } catch { /* 推不上去就讓 enable 自己講原因 */ } }
+        r = await api.enable(tripId, opts);
+        if (r.ok || !(r.reason === 'trip' || r.reason === 'http404')) return r;
+        if (deps.sleep) await deps.sleep(1200 * (i + 1));
+      }
+      return r;
+    },
+
     // 關閉＝帶管理碼的 DELETE。成功（含「本來就沒有」）才清旗標。
     async disable(tripId) {
       const c = ctx(tripId);
@@ -270,7 +284,8 @@ function enableErr(r) {
   if (r.reason === 'denied') return 'Google 拒絕了這把金鑰（常見原因：鎖了「HTTP 參照網址」、或沒啟用 Places API (New)），沒有開成。';
   if (r.reason === 'quota') return 'Google 說這把金鑰的額度用完了，沒有開成。';
   if (r.status === 429) return '操作太頻繁，等一分鐘再試。';
-  if (r.reason === 'trip') return '伺服器上還沒有這趟行程（先等同步完成），沒有開成。';
+  // 404 沒帶 reason＝伺服器還不認得這個群組（剛建好、還沒推上去）：講人話，不丟數字
+  if (r.reason === 'trip' || r.status === 404) return '這趟還沒同步到伺服器，Google 共用還沒開成（連上網路後到找景點會再試）。';
   return `沒有開成（${r.status}）。`;
 }
 
@@ -290,6 +305,8 @@ export async function live() {
     deviceId: () => ids.deviceId(),
     online: () => (typeof navigator === 'undefined' ? true : navigator.onLine !== false),
     timeout: (ms) => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined),
+    flush: async () => (await import('./outbox.js')).drain({ force: true }),
+    sleep: (ms) => new Promise((res) => setTimeout(res, ms)),
   });
   return _live;
 }

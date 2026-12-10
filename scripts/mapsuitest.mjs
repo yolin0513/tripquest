@@ -117,6 +117,7 @@ function overpassFor(q) {
 const blocked = [];          // 擋下的對外請求（不含本機與合成的端點）
 const geoHits = [];          // 免費地圖（合成的 geo.test＝Nominatim）收到的查詢 {who, q}
 let syncLive = false;
+let fail404Once = false;     // U26：下一個 PUT /maps/key 先回 404（伺服器還不認得這個群組），驗自動重推重開
 let claudeHits = 0;          // U23：瀏覽器測 Claude 金鑰的次數        // U21 才打開：同步請求真的送到 Worker
 let routesHits = 0;          // 貼金鑰時的直連測試（合成的 routes.test）
 const mapsReqs = [];         // 瀏覽器送到同步伺服器 /maps/* 的請求 {ctx, method, path, op, body}
@@ -136,6 +137,10 @@ async function wire(page, who) {
         let op = '';
         try { op = body ? (JSON.parse(body).op || '') : ''; } catch { /* noop */ }
         mapsReqs.push({ who, method: req.method(), path: p, op, body: body || '' });
+        if (fail404Once && p === '/maps/key' && req.method() === 'PUT') {
+          fail404Once = false;
+          return req.respond({ status: 404, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify({ error: 'unknown group' }) });
+        }
         const res = await worker.fetch(new Request(u, { method: req.method(), headers: req.headers(), body }), env, {});
         const hdr = {}; res.headers.forEach((v, k) => { hdr[k] = v; });
         return req.respond({ status: res.status, headers: { ...cors, ...hdr }, body: await res.text() });
@@ -700,11 +705,51 @@ try {
   yes(u21.tid && putU2 === putU + 1 && u21.st.shared && u21.st.owner && u21.st.ai && u21.st.claude && u21.st.maps,
     'U21 按「建立旅程」：建好就自動開了全行程共用（PUT 一次、mapsShared、這支是管理者）、AI 加值開了、兩把金鑰都帶進這趟', J({ tid: !!u21.tid, put: putU2 - putU, ...u21.st }));
   // 對照：這支手機沒記任何金鑰 → 一行「AI、Google 可之後在旅程設定開啟」、不上傳、AI 加值不開
-  await A.evaluate(async () => { const ak = await import('./js/aikeys.js'); await ak.setDeviceKey({ key: '', mapsKey: '' }); });
+  // （2026-12-11 起預設空的會從這支手機上其他行程補，所以對照組要連其他行程的金鑰都清掉，才是真的「沒有」）
+  await A.evaluate(async () => { const ak = await import('./js/aikeys.js'); await ak.wipeAllTripKeys(); });
   const u21b = await makeTrip('合成建行程沒金鑰');
   const putU3 = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
   yes(u21b.tid && putU3 === putU2 && !u21b.st.shared && !u21b.st.ai && u21b.form.fields === 0 && u21b.form.hint.includes('旅程設定'),
     'U21 對照：手機沒記金鑰 → 建行程頁只說「之後在旅程設定開啟」、建好不上傳（沒有 PUT）、AI 加值不開', J({ tid: !!u21b.tid, put: putU3 - putU2, hint: u21b.form.hint, ...u21b.st }));
+
+  // U25（2026-12-11 Yolin 實機「自動匯入過去行程的金鑰」）：這支手機的預設是空的（v1.103.5 以前貼的金鑰只存在那一趟），
+  // 但以前某一趟存著 Claude 與 Google 金鑰 → 建新行程照樣兩把都帶入、AI 加值開、Google 共用開
+  // Worker 每個 IP 每分鐘最多建 3 個新群組（LIMITS.newgroup）：這支測試一分鐘內建好幾趟，U25、U26 各自先清掉這個計數，只驗自己那一件事
+  const clearNewGroup = () => env.DB.prepare("DELETE FROM rl WHERE k LIKE 'newgroup:%'").run();
+  await clearNewGroup();
+  await A.evaluate(async (o) => { const ak = await import('./js/aikeys.js'); await ak.wipeAllTripKeys(); await ak.setTripKey(o.tid, { key: o.CK, mapsKey: o.KEY }); }, { tid: u21.tid, CK, KEY });
+  const putP = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
+  const u25 = await makeTrip('合成建行程帶過去金鑰');
+  const putP2 = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
+  yes(u25.tid && u25.form.hint.includes('Claude') && u25.form.hint.includes('Google') && u25.st.claude && u25.st.maps && u25.st.ai && u25.st.shared && putP2 === putP + 1,
+    'U25 手機預設是空的、以前某一趟有金鑰：建行程頁照樣說會帶入 Claude、Google，建好兩把都帶入、AI 加值開、Google 共用開', J({ tid: !!u25.tid, hint: u25.form.hint, put: putP2 - putP, ...u25.st }));
+  // U26（2026-12-11 Yolin 實機「出現 404」）：開共用的第一次 PUT 被回 404（伺服器還不認得這個群組）→ 自動再推一次同步、再開一次就成功；
+  // 畫面上不出現「404」
+  await clearNewGroup();
+  fail404Once = true;
+  const putQ = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
+  const u26 = await makeTrip('合成建行程第一次404');
+  const putQ2 = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
+  yes(u26.tid && u26.st.shared && u26.st.owner && putQ2 === putQ + 2 && !fail404Once && !u26.st.toast.includes('404'),
+    'U26 第一次開共用被回 404（伺服器還沒有這個群組）：自動重推重開、第二次就開成，畫面沒有「404」', J({ tid: !!u26.tid, put: putQ2 - putQ, ...u26.st }));
+
+  // U27（2026-12-11 根因，實測）：同一個 IP 一分鐘內建第 4 趟 → 推上同步伺服器被擋（429，LIMITS.newgroup）、這趟不在伺服器上 →
+  // 開共用 404。建好時照實講（人話、沒有「404」）、不假裝開了；等計數過了再進找景點，自動再開一次就開成（不用使用者按）
+  // 把這一分鐘的新群組計數灌滿（同一個 IP 的那一列；這支測試的請求都是同一個 IP）
+  await env.DB.prepare("UPDATE rl SET n = 99, win = ? WHERE k LIKE 'newgroup:%'").bind(Math.floor(Date.now() / 60000)).run();
+  const rlRows = await env.DB.prepare("SELECT k FROM rl WHERE k LIKE 'newgroup:%' AND n >= 3").all();
+  const u27 = await makeTrip('合成建行程被擋新群組');
+  await clearNewGroup();
+  await A.evaluate(async () => { (await import('./js/outbox.js')).drain({ force: true }); });
+  await sleep(1500);
+  await A.evaluate((tid) => { location.hash = `#/trip/${tid}/findspot?day=1`; }, u27.tid);
+  let u27b = null;
+  for (const t0 = Date.now(); Date.now() - t0 < 15000;) {
+    u27b = await A.evaluate(async (tid) => ({ shared: (await import('./js/store.js')).get(tid)?.mapsShared === true, btn: !!document.querySelector('.fs-genable') }), u27.tid);
+    if (u27b.shared) break; await sleep(300);
+  }
+  yes(u27.tid && (rlRows.results || rlRows).length >= 1 && !u27.st.shared && !u27.st.toast.includes('404') && u27.st.toast.includes('還沒同步到伺服器') && u27b && u27b.shared && !u27b.btn,
+    'U27 一分鐘內建太多趟、推上伺服器被擋：建好時講「還沒同步到伺服器」不出現 404；之後進找景點自動再開一次就開成、鈕也收掉', J({ st: u27.st, after: u27b }));
 
   // U23（2026-12-10 Yolin 11:34 第 4 點）：Claude 金鑰在「旅程設定」貼上也記成這支手機的預設（以前只有匯入行程表時記），下一趟建行程就自動帶入
   // （headless 測不到 iPhone 的使用者手勢限制，那是推論）

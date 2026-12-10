@@ -39,7 +39,7 @@
       "U21 按「建立旅程」"
     ],
     "file": "js/views/create.js",
-    "find": "          const r = await mp.enable(tripId);\n",
+    "find": "          const r = await mp.enableSynced(tripId);        // 先推同步、伺服器還不認得就等一下再試（2026-12-11 404 實機）\n",
     "replace": "          const r = { ok: false, message: '突變' };\n",
     "cmd": "node scripts/mapsuitest.mjs"
   },

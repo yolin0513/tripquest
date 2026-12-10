@@ -28,7 +28,28 @@ export function containsSecret(s) {
 export const DEVICE_KEY_ID = '__device__';
 
 export async function getDeviceKey() {
+  await recallDeviceKeys().catch(() => {});
   return (await db.tripSecretGet(DEVICE_KEY_ID)) || null;
+}
+
+// 2026-12-11 Yolin 實機（守夜）：「自動匯入過去行程的金鑰」——v1.103.5 以前貼的金鑰只存在那一趟，
+// 這支手機的預設（__device__）是空的，新行程就什麼都帶不進來。預設缺哪一把，就從這支手機上其他行程裡
+// 找最近存的那一把補進預設（Claude、Google 各自找；只認長得像金鑰的）。只在本機 tripSecrets 之間搬，不同步、不上傳。
+// 使用者清過的不會再冒出來：清金鑰時那一把記成「清過」（mapsForgot／keyForgot，只存在這支手機），這裡跳過它——
+// 不然別趟還留著同一把，下一趟又自己冒出來（U20）。之後再貼新的金鑰會把預設換掉，清過的記號不影響新的。
+export async function recallDeviceKeys() {
+  const all = await db.tripSecretAll();
+  const dev = all.find((x) => x && x.tripId === DEVICE_KEY_ID) || null;
+  const needKey = !(dev && dev.key), needMaps = !(dev && dev.mapsKey);
+  if (!needKey && !needMaps) return false;
+  const past = all.filter((x) => x && x.tripId !== DEVICE_KEY_ID).sort((a, b) => (b.at || 0) - (a.at || 0));
+  const patch = {};
+  const fk = (dev && dev.keyForgot) || '', fm = (dev && dev.mapsForgot) || '';
+  if (needKey) { const k = past.find((x) => looksLikeAnthropicKey(x.key) && x.key.trim() !== fk); if (k) patch.key = k.key.trim(); }
+  if (needMaps) { const m = past.find((x) => looksLikeGoogleKey(x.mapsKey) && x.mapsKey.trim() !== fm); if (m) patch.mapsKey = m.mapsKey.trim(); }
+  if (!Object.keys(patch).length) return false;
+  await setDeviceKey(patch);
+  return true;
 }
 export async function setDeviceKey(patch) { await setTripKey(DEVICE_KEY_ID, patch); }
 export async function clearDeviceKey() { await db.tripSecretDelete(DEVICE_KEY_ID); }
@@ -62,11 +83,13 @@ export async function adoptDeviceMapsKey(tripId) {
 export async function forgetDeviceMapsKey(val) {
   const d = await getDeviceKey();
   if (d && d.mapsKey && (!val || d.mapsKey === val)) await setDeviceKey({ mapsKey: '' });
+  if (val || (d && d.mapsKey)) await setTripSecretFields(DEVICE_KEY_ID, { mapsForgot: String(val || d.mapsKey).trim() });
 }
 
 export async function forgetDeviceClaudeKey(val) {
   const d = await getDeviceKey();
   if (d && d.key && (!val || d.key === val)) await setDeviceKey({ key: '' });
+  if (val || (d && d.key)) await setTripSecretFields(DEVICE_KEY_ID, { keyForgot: String(val || d.key).trim() });
 }
 
 export async function getTripKey(tripId) {

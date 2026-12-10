@@ -96,8 +96,8 @@
       "U15 開了之後"
     ],
     "file": "js/views/findspot.js",
-    "find": "          const r = await mp.enable(tripId);",
-    "replace": "          const r = { ok: true };",
+    "find": "          const r = await mp.enableSynced(tripId);\n          if (!r.ok) {",
+    "replace": "          const r = { ok: true };\n          if (!r.ok) {",
     "cmd": "node scripts/mapsuitest.mjs"
   },
   {

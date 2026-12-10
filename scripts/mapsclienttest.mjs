@@ -408,6 +408,33 @@ const mate = device('M', { trips: new Map([[TRIP, tripRec(TRIP, { mapsShared: tr
   yes(a3.ok === true, 'C14 隔天（UTC）重新送 search（Worker 的計數也歸零了）', J(a3).slice(0, 120));
 }
 
+// ===== C16 enableSynced（2026-12-11 Yolin 實機 404）：伺服器還不認得（404）→ 先推同步再開、最多 3 次；別的錯不重試 =====
+{
+  const mk = (seq) => {
+    const st = { n: 0, flush: 0, sleeps: [], secrets: {} };
+    st.client = createMapsClient({
+      fetch: async () => { const r = seq[Math.min(st.n, seq.length - 1)]; st.n++; return new Response(JSON.stringify(r.body), { status: r.status }); },
+      config: () => ({ mode: 'cloud', url: 'https://worker.test' }), trip: () => tripRec('tripSynthC16', { mapsShared: false }),
+      groupSecret: () => S, secrets: { get: async () => ({ mapsKey: 'AI' + 'za' + 'x'.repeat(35), ...st.secrets }), set: async (_, f) => { Object.assign(st.secrets, f); } },
+      patchTrip: async () => {}, deviceId: () => 'devSynthC16', online: () => true, timeout: () => undefined,
+      flush: async () => { st.flush++; }, sleep: async (ms) => { st.sleeps.push(ms); },
+    });
+    return st;
+  };
+  const ok = { status: 200, body: { ok: true, mask: 'AIza…x', capDay: 100 } };
+  const g404 = { status: 404, body: { error: 'unknown group' } };
+  const t404 = { status: 404, body: { error: 'unknown trip', reason: 'trip' } };
+  const a = mk([g404, t404, ok]);
+  const ra = await a.client.enableSynced('tripSynthC16');
+  yes(ra.ok === true && a.n === 3 && a.flush === 3 && a.sleeps.length === 2, 'C16 伺服器還不認得（404 群組、404 行程）→ 每次先推同步、等一下再開，第 3 次開成', J({ ra, n: a.n, flush: a.flush, sleeps: a.sleeps }));
+  const b = mk([g404]);
+  const rb = await b.client.enableSynced('tripSynthC16');
+  yes(rb.ok === false && b.n === 3 && !/404/.test(rb.message) && /還沒同步到伺服器/.test(rb.message), 'C16 一直 404：最多 3 次就停，訊息講人話（不出現 404）', J({ rb, n: b.n }));
+  const c = mk([{ status: 400, body: { error: 'denied', reason: 'denied' } }]);
+  const rc = await c.client.enableSynced('tripSynthC16');
+  yes(rc.ok === false && c.n === 1 && rc.reason === 'denied', 'C16 Google 拒絕金鑰：不重試（一次就照實回）', J({ rc, n: c.n }));
+}
+
 // ===== C12 有 place ID 的景點：導航連結帶上它；沒有的連結一個字都不變（js/maps.js）=====
 {
   const { mapsDirUrl, mapsSearchUrl, googlePlaceIdOf } = await import('../js/maps.js');

@@ -1,0 +1,92 @@
+[
+  {
+    "name": "1211a 開共用：404 不重試",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 C16（第 3 次開成）、U26。",
+    "expect": [
+      "C16 伺服器還不認得",
+      "U26 第一次開共用被回 404"
+    ],
+    "file": "js/mapsproxy.js",
+    "find": "        if (r.ok || !(r.reason === 'trip' || r.reason === 'http404')) return r;",
+    "replace": "        if (r.ok || true) return r;",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "1211a 開共用：重試前不先推同步",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 C16（flush 次數）。",
+    "expect": [
+      "C16 伺服器還不認得"
+    ],
+    "file": "js/mapsproxy.js",
+    "find": "        if (deps.flush) { try { await deps.flush(); } catch { /* 推不上去就讓 enable 自己講原因 */ } }\n",
+    "replace": "",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "1211a 開共用：404 訊息露數字",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 C16（人話）、U27。",
+    "expect": [
+      "C16 一直 404",
+      "U27 一分鐘內建太多趟"
+    ],
+    "file": "js/mapsproxy.js",
+    "find": "  if (r.reason === 'trip' || r.status === 404) return",
+    "replace": "  if (r.reason === 'trip') return",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "1211a 金鑰：預設空的不從以前行程補",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 U25。",
+    "expect": [
+      "U25 手機預設是空的"
+    ],
+    "file": "js/aikeys.js",
+    "find": "  await recallDeviceKeys().catch(() => {});\n  return (await db.tripSecretGet(DEVICE_KEY_ID)) || null;",
+    "replace": "  return (await db.tripSecretGet(DEVICE_KEY_ID)) || null;",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1211a 金鑰：清過的又從別趟補回來",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 U20（清掉後預設也拿掉）。",
+    "expect": [
+      "U20 清掉這趟的 Google 金鑰"
+    ],
+    "file": "js/aikeys.js",
+    "find": "looksLikeGoogleKey(x.mapsKey) && x.mapsKey.trim() !== fm)",
+    "replace": "looksLikeGoogleKey(x.mapsKey))",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1211a 建行程：沒開成不記待開",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 U27（進找景點自動再開）。",
+    "expect": [
+      "U27 一分鐘內建太多趟"
+    ],
+    "file": "js/views/create.js",
+    "find": "          if (!r.ok) await ak.setTripSecretFields(tripId, { mapsAutoPending: true });\n",
+    "replace": "",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1211a 找景點：待開的不自動再試",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 U27。",
+    "expect": [
+      "U27 一分鐘內建太多趟"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "if (sec.mapsAutoPending && !sessionStorage.getItem(triedKey))",
+    "replace": "if (sec.mapsAutoPending && false)",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1211a 找景點：沒記待開也自動上傳",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 U15（還沒按就沒有上傳）。",
+    "expect": [
+      "U15 這趟是這支手機開的"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "if (sec.mapsAutoPending && !sessionStorage.getItem(triedKey))",
+    "replace": "if (!sessionStorage.getItem(triedKey))",
+    "cmd": "node scripts/mapsuitest.mjs"
+  }
+]
