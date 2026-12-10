@@ -49,6 +49,11 @@ async function newPage() {
       if (/JSON 字串陣列/.test(body.system) && /地點清單/.test(prompt)) {
         const n = (prompt.match(/^\d+\. /gm) || []).length;
         payload = JSON.stringify(Array.from({ length: n }, (_, i) => `這是第${i + 1}個地方的AI介紹，字數大概夠長可以顯示出來`));
+      } else if (/替地點出「拍照任務」/.test(body.system)) {
+        // 2026-12-11 決定 3 乙：不在景點庫的景點由 AI 出題（每個地點 2 題）
+        const obj = {};
+        (prompt.match(/^\d+\. /gm) || []).forEach((_, i) => { obj[i + 1] = [{ title: `AI新題${i + 1}A`, hint: `新提示${i + 1}A` }, { title: `AI新題${i + 1}B`, hint: `新提示${i + 1}B` }]; });
+        payload = JSON.stringify(obj);
       } else if (/拍照任務/.test(body.system)) {
         const obj = {};
         (prompt.match(/^\d+\. /gm) || []).forEach((_, i) => { obj[i + 1] = [{ title: `AI任務${i + 1}A`, hint: `提示${i + 1}A` }, { title: `AI任務${i + 1}B`, hint: `提示${i + 1}B` }]; });
@@ -239,6 +244,94 @@ try {
     ok('失敗：aicontent 不接觸 UI，使用者不會看到技術錯誤');
     await p.close();
   }
+  // ---------- 2026-12-11 決定 3 乙：不在景點庫的景點由 AI 出題 ----------
+  // 情境：一趟有 1 個景點庫景點（清水寺）＋3 個不在庫裡的合成店名：
+  //   甲（沒有任何任務）→ 該出題；乙（使用者加過題又刪掉，只剩墓碑）→ 不再冒出來；丙（已經有使用者自己的題）→ 不動
+  // 母體前置：三家合成店名真的沒對上景點庫（source:'auto'），不然整節量不到東西
+  console.log('\n— 不在景點庫的景點：AI 出題 —');
+  {
+    const mk = async (p, aiEnabled) => p.evaluate(async (aiEnabled) => {
+      const s = await import('./js/store.js');
+      const { generateForTrip } = await import('./js/quests/generate.js');
+      const { uuid } = await import('./js/ids.js');
+      const { myDeviceId } = await import('./js/identity.js');
+      const gid = uuid(), tid = uuid();
+      await s.put({ id: gid, type: 'group', name: 'g' });
+      await s.put({ id: tid, type: 'trip', groupId: gid, title: '合成的京都', region: '京都', country: 'JP', allowWiki: false, aiEnabled, createdByDevice: myDeviceId(), startDate: '2026-04-01', endDate: '2026-04-01' });
+      const { spots, quests } = await generateForTrip({ tripId: tid, itineraryText: '第1天 清水寺、合成甲甲麵包坊、合成乙乙咖哩屋、合成丙丙茶寮', region: '京都' });
+      for (const sp of spots) await s.put(sp);
+      for (const q of quests) await s.put(q);
+      const by = (n) => spots.find((x) => x.name.includes(n));
+      const qb = { id: uuid(), type: 'quest', tripId: tid, spotId: by('乙乙').id, title: '使用者自己的題（等一下刪掉）', hint: '', kind: 'thing', source: 'user', order: 0 };
+      await s.put(qb);
+      await s.remove(qb.id);
+      await s.put({ id: uuid(), type: 'quest', tripId: tid, spotId: by('丙丙').id, title: '使用者自己的題', hint: '', kind: 'thing', source: 'user', order: 0 });
+      return { tid, ids: { a: by('甲甲').id, b: by('乙乙').id, c: by('丙丙').id, k: by('清水寺').id }, src: spots.map((x) => x.source) };
+    }, aiEnabled);
+    const look = (p, tid, ids) => p.evaluate(async (tid, ids) => {
+      const s = await import('./js/store.js');
+      const q = (id) => s.questsOf(id).map((x) => ({ t: x.title, src: x.source, ai: !!x.aiQuest }));
+      return { a: q(ids.a), b: q(ids.b), c: q(ids.c), k: q(ids.k) };
+    }, tid, ids);
+    const warm = (p, tid) => p.evaluate(async (tid) => {
+      const ai = await import('./js/aicontent.js');
+      let threw = false;
+      try { await ai.warmTripContent(tid); } catch { threw = true; }
+      return threw;
+    }, tid);
+    const setKey = (p, tid) => p.evaluate(async (tid, key) => { (await import('./js/aikeys.js')).setTripKey(tid, { key }); }, tid, KEY);
+
+    // ① AI 失敗：不 throw、甲維持留白
+    const p = await newPage();
+    const T = await mk(p, true);
+    await setKey(p, T.tid);
+    const pre = T.src.filter((x) => x === 'auto').length === 3 && T.src.filter((x) => x === 'curated').length === 1;
+    const pmsg = `AI出題前置：合成的 3 家店都沒對上景點庫、清水寺有對上（${T.src.join('、')}）`;
+    if (pre) ok(pmsg); else bad(pmsg);
+    mode = 'fail';
+    const threwF = await warm(p, T.tid);
+    const f = await look(p, T.tid, T.ids);
+    const fmsg = `AI出題失敗：不 throw、甲維持沒有題（甲 ${f.a.length} 題）`;
+    if (!threwF && f.a.length === 0) ok(fmsg); else bad(fmsg + ' ' + JSON.stringify(f));
+
+    // ② AI 正常：甲出 2 題（aiNew）；乙（刪過）、丙（自己的題）、清水寺（景點庫題）都不動
+    mode = 'good';
+    calls = 0;
+    const kBefore = (await look(p, T.tid, T.ids)).k;
+    const threwG = await warm(p, T.tid);
+    const g = await look(p, T.tid, T.ids);
+    const amsg = `AI出題：沒有題的「甲」出了 ${g.a.length} 題，source 全是 aiNew、標 aiQuest（${g.a.map((x) => x.t).join('、')}）`;
+    if (!threwG && g.a.length === 2 && g.a.every((x) => x.src === 'aiNew' && x.ai && /^AI新題/.test(x.t))) ok(amsg); else bad(amsg + ' ' + JSON.stringify(g.a));
+    const bmsg = `AI出題：使用者刪過題的「乙」不再冒出題（${g.b.length} 題）`;
+    if (g.b.length === 0) ok(bmsg); else bad(bmsg + ' ' + JSON.stringify(g.b));
+    const cmsg = `AI出題：已有自己題的「丙」不動（${g.c.map((x) => x.t).join('、')}）`;
+    if (g.c.length === 1 && g.c[0].src === 'user') ok(cmsg); else bad(cmsg);
+    const kmsg = `AI出題：景點庫的景點不會多出 aiNew 題（前 ${kBefore.length}、後 ${g.k.length}，aiNew ${g.k.filter((x) => x.src === 'aiNew').length}）`;
+    if (kBefore.length > 0 && g.k.length === kBefore.length && !g.k.some((x) => x.src === 'aiNew')) ok(kmsg); else bad(kmsg);
+
+    // ③ 再進一次頁：不再呼叫出題、不重複出題（新題也不被「改寫任務」那一支再改一次）
+    const c1 = calls;
+    const before2 = sentPrompts.filter((x) => /替地點出「拍照任務」/.test(x.system)).length;
+    await warm(p, T.tid);
+    const g2 = await look(p, T.tid, T.ids);
+    const after2 = sentPrompts.filter((x) => /替地點出「拍照任務」/.test(x.system)).length;
+    const rmsg = `AI出題：再進一次頁不再出題（出題請求 ${before2}→${after2}、全部請求 ${c1}→${calls}、甲 ${g2.a.length} 題、題目沒被改寫：${g2.a.every((x) => /^AI新題/.test(x.t))}）`;
+    if (before2 >= 1 && after2 === before2 && calls === c1 && g2.a.length === 2 && g2.a.every((x) => /^AI新題/.test(x.t))) ok(rmsg); else bad(rmsg);
+    await p.close();
+
+    // ④ 這趟沒開 AI：不出題、不呼叫
+    const p2 = await newPage();
+    const T2 = await mk(p2, false);
+    await setKey(p2, T2.tid);
+    calls = 0;
+    await warm(p2, T2.tid);
+    const o = await look(p2, T2.tid, T2.ids);
+    const omsg = `AI出題：這趟沒開 AI 就不出題（呼叫 ${calls} 次、甲 ${o.a.length} 題）`;
+    if (calls === 0 && o.a.length === 0) ok(omsg); else bad(omsg);
+    await p2.close();
+    mode = 'fail';                       // 後面幾節照原本的狀態跑
+  }
+
   // ---------- v1.72.1：舊文案怎麼換成新的 ----------
   // 使用者實測 v1.72.0 回報「更新後字卡還是舊句子」。查出來機制是對的，
   // 但每一種擋下來的情況都靜默（不是建立者／沒金鑰／超上限／API 掛掉），

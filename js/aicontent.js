@@ -11,6 +11,7 @@
 import * as store from './store.js';
 import { aiOn, aiComplete, aiJSON } from './ai.js';
 import { myDeviceId } from './identity.js';
+import { uuid } from './ids.js';
 import { themeMeta, trustedThemeOf } from './theme.js';
 import { loadPlaceLookup, placeLookupSync } from './quests/generate.js';
 
@@ -305,6 +306,64 @@ export async function ensureSpotQuests(tripId) {
   return payload;
 }
 
+// ================= 3b. 不在景點庫的景點：由 AI 出題（2026-12-11 Yolin 決定「乙」）=================
+// 推翻 v1.74「只有對上景點庫才出題」的一部分，是 Yolin 本人的決定（見 STATUS「守夜 2026-12-11」）。護欄：
+//   · 只在這趟開了 AI、有金鑰、是建立者那台時才做（ensure 守：isCreator、aiOn）；額度算進同一個上限（aiJSON 記用量）
+//   · 只補「完全沒有任務記錄」的景點：連刪掉的（墓碑）、照片用的中性任務都算有——使用者刪過就不再冒出來
+//   · 出的題 source:'aiNew'、aiQuest:true，跟景點庫的題（curated／must／template）在資料上分得開；
+//     也不在 ensureSpotQuests 的改寫名單裡（不會被再改一次、多花一次錢）
+//   · 失敗一律安靜（沒題就維持留白）；景點早就加好了，這裡只在背景補題，不擋加景點
+// payload: { [spotId]: [{ title, hint }] }
+export async function ensureAutoSpotQuests(tripId) {
+  const had = new Set(store.exportRecords().filter((r) => r.type === 'quest' && r.tripId === tripId).map((r) => r.spotId));
+  const targets = store.spotsOf(tripId).filter((s) => s.source === 'auto' && !had.has(s.id));
+  if (!targets.length) return null;
+  const sig = sigOf([PROMPT_V, targets.map((s) => [s.id, s.name])]);
+
+  const payload = await ensure(tripId, 'autoQuests', sig, async () => {
+    const trip = store.get(tripId);
+    const list = targets.map((s, i) => `${i + 1}. ${s.name}${s.region ? '（' + s.region + '）' : ''}`).join('\n');
+    const obj = await aiJSON(tripId, {
+      feature: 'recommend', maxTokens: 900,
+      system: '你在幫一個家庭旅遊拍照 App 替地點出「拍照任務」。每個地點出 2 個。每個任務有標題（約 6～12 字，像闖關）'
+        + '與提示（一句完整的話，說要拍成怎樣算完成）。'
+        + '你不一定認識這些地點：不認識就出不靠地點特色也能做的題（合照、招牌、門口、當下吃的喝的），不要編造那裡有什麼。\n'
+        + ZH_STYLE
+        + '嚴格回 JSON 物件：{"1":[{"title":"…","hint":"…"},{"title":"…","hint":"…"}],"2":[...]}，數字對應清單編號。',
+      prompt: `旅程：${(trip && trip.title) || ''}\n地點：\n${list}`,
+    });
+    if (!obj || typeof obj !== 'object') return null;
+    const out = {};
+    targets.forEach((s, i) => {
+      const items = obj[String(i + 1)] || obj[i + 1];
+      if (!Array.isArray(items)) return;
+      const qs = items.slice(0, 2).map((it) => ({
+        title: String((it && it.title) || '').trim().slice(0, 24),
+        hint: String((it && it.hint) || '').trim().slice(0, 80),
+      })).filter((it) => it.title);
+      if (qs.length) out[s.id] = qs;
+    });
+    return Object.keys(out).length ? out : null;
+  });
+
+  if (payload) {
+    // 寫之前再看一次：等 AI 的這幾秒，使用者可能已經自己加了題、或把景點刪了
+    const now = new Set(store.exportRecords().filter((r) => r.type === 'quest' && r.tripId === tripId).map((r) => r.spotId));
+    for (const s of targets) {
+      const items = payload[s.id];
+      if (!Array.isArray(items) || now.has(s.id) || !store.get(s.id)) continue;
+      for (let i = 0; i < items.length; i++) {
+        await store.put({
+          id: uuid(), type: 'quest', tripId, spotId: s.id,
+          title: items[i].title, hint: items[i].hint, kind: 'thing',
+          source: 'aiNew', aiQuest: true, order: i, refImage: null, when: null,
+        });
+      }
+    }
+  }
+  return payload;
+}
+
 // ================= 4. 照片字幕（只補使用者沒寫 caption 的）=================
 // payload: { [photoHash]: caption }
 export async function ensurePhotoCaptions(tripId) {
@@ -452,6 +511,7 @@ export function warmTripContent(tripId) {
     try {
       await ensureTripText(tripId);
       await ensureSpotBlurbs(tripId);
+      await ensureAutoSpotQuests(tripId);
       await ensureSpotQuests(tripId);
     } catch { /* 靜默 */ }
     return warmStamp(tripId) !== before;
@@ -461,7 +521,7 @@ export function warmTripContent(tripId) {
 }
 
 function warmStamp(tripId) {
-  const parts = ['tripText', 'spotBlurbs', 'spotQuests'].map((k) => {
+  const parts = ['tripText', 'spotBlurbs', 'autoQuests', 'spotQuests'].map((k) => {
     const r = aiTextRec(tripId, k);
     return k + (r ? r.sig + ':' + r.aiAt : '-');
   });
