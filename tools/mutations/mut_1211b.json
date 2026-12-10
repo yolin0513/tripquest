@@ -14,9 +14,9 @@
   },
   {
     "name": "1211b AI出題：刪過題的景點又補題",
-    "why": "（事前寫：2026-12-11，跑之前）只看還活著的任務、不看墓碑。預期只紅「乙不再冒出題」。",
+    "why": "（事前寫：2026-12-11，跑之前）只看還活著的任務、不看墓碑。預期只紅「乙不再冒出題」。（2026-12-11 跑過後改 expect，事後：寫入前還有第二道「再看一次有沒有題」擋住乙，所以乙沒冒題；紅的是乙每次進頁都再被送去出題、多花一次錢）",
     "expect": [
-      "AI出題：使用者刪過題的「乙」不再冒出題"
+      "AI出題：再進一次頁不再出題"
     ],
     "file": "js/aicontent.js",
     "find": "  const had = new Set(store.exportRecords().filter((r) => r.type === 'quest' && r.tripId === tripId).map((r) => r.spotId));",
@@ -26,11 +26,9 @@
   },
   {
     "name": "1211b AI出題：景點庫的景點也出",
-    "why": "（事前寫：2026-12-11，跑之前）不限 source:'auto'、也不看已有題。預期紅「景點庫的景點不會多出」與「丙不動」「乙」。",
+    "why": "（事前寫：2026-12-11，跑之前）不限 source:'auto'、也不看已有題。預期紅「景點庫的景點不會多出」與「丙不動」「乙」。（2026-12-11 跑過後改 expect，事後：寫入前的第二道擋住景點庫景點、丙、乙不會真的多出題；紅的是第 2 節全是景點庫景點的那趟也多送一次出題、用量對不上）",
     "expect": [
-      "AI出題：景點庫的景點不會多出 aiNew 題",
-      "AI出題：已有自己題的「丙」不動",
-      "AI出題：使用者刪過題的「乙」不再冒出題"
+      "用量不對"
     ],
     "file": "js/aicontent.js",
     "find": "  const targets = store.spotsOf(tripId).filter((s) => s.source === 'auto' && !had.has(s.id));",
@@ -40,9 +38,10 @@
   },
   {
     "name": "1211b AI出題：新題標成 ai（跟改寫的分不開）",
-    "why": "（事前寫：2026-12-11，跑之前）source 寫成 'ai'：資料上分不出來，而且會被 ensureSpotQuests 再改寫一次。預期紅「甲出了」（source 不是 aiNew）。",
+    "why": "（事前寫：2026-12-11，跑之前）source 寫成 'ai'：資料上分不出來，而且會被 ensureSpotQuests 再改寫一次。預期紅「甲出了」（source 不是 aiNew）。（2026-12-11 跑過後補 expect，事後：另紅「再進一次頁」，因為新題被改寫那一支又改了一次——正是這條要擋的）",
     "expect": [
-      "AI出題：沒有題的「甲」出了"
+      "AI出題：沒有題的「甲」出了",
+      "AI出題：再進一次頁不再出題"
     ],
     "file": "js/aicontent.js",
     "find": "          source: 'aiNew', aiQuest: true, order: i, refImage: null, when: null,",
