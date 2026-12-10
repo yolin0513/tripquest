@@ -317,7 +317,8 @@ try {
     const count = (re) => (txt.match(re) || []).length;
     return {
       // 2026-12-09 地圖代理：keyNotice 改講實話（Google 金鑰開共用時會存一份在伺服器），句子從「只存在」改成「存在這支手機…例外…」；判準不變：整頁只講一次
-      notice: count(/金鑰存在這支手機/g),
+      // 2026-12-10 定案順序 8：keyNotice 改成一行「金鑰只存在這支手機。」＋ⓘ（補充收著）；判準不變：整頁只講一次
+      notice: count(/金鑰只存在這支手機/g),
       tts: count(/語音|旁白配音|TTS/g),
       googleKeys: count(/貼上 Google 金鑰|Google 金鑰/g),
       hasAi: txt.includes('AI 加值'),

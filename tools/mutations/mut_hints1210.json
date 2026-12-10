@@ -1,0 +1,70 @@
+[
+  {
+    "name": "1210i ⓘ：點了不展開",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 H02。",
+    "expect": [
+      "H02 點 ⓘ 展開補充"
+    ],
+    "file": "js/ui.js",
+    "find": "    extra.hidden = !extra.hidden; btn.setAttribute",
+    "replace": "    extra.hidden = extra.hidden; btn.setAttribute",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210i 航班頁：說明沒收成一行",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 H03。",
+    "expect": [
+      "H03 航班頁底下的說明"
+    ],
+    "file": "js/views/flights.js",
+    "find": "hintMore('時間填機票上的當地時間。', '倒數只算天數、依這支手機的日期。航班跟旅伴同步。', { cls: 'sm muted fl-foot' })",
+    "replace": "hintMore('時間照機票上寫的當地時間填。倒數只算天數、依這支手機的日期。航班跟旅伴同步。', '', { cls: 'sm muted fl-foot' })",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210i 旅程設定：維基說明沒縮",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 H01。",
+    "expect": [
+      "H01 旅程設定的灰色說明"
+    ],
+    "file": "js/views/trip.js",
+    "find": "hintMore('抓維基百科的參考圖。', '只送景點名稱、抓回後可離線看。', { tag: 'div' })",
+    "replace": "hintMore('從維基百科抓一張「要拍的東西長怎樣」的參考圖（只送景點名稱、抓回後可離線看）。', '只送景點名稱、抓回後可離線看。', { tag: 'div' })",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210i 金鑰說明：一行版拿掉「只存在」",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 transittest「整頁只講一次」。",
+    "expect": [
+      "「金鑰存在這支手機」整頁只講一次"
+    ],
+    "file": "js/views/ai-config.js",
+    "find": "hintMore('🔑 金鑰只存在這支手機。',",
+    "replace": "hintMore('🔑 金鑰存在手機。',",
+    "cmd": "node scripts/transittest.mjs"
+  },
+  {
+    "name": "1210i 找景點：還沒打字的說明不講貼紙",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 E0。",
+    "expect": [
+      "E0 沒選國家、還沒加景點"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "'標「📸 有任務」的是景點資料庫收的，加進來會自動出拍照任務。'",
+    "replace": "'景點資料庫收的加進來會自動出拍照任務。'",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210i ⓘ：不排兩欄（字換行時跟 ⓘ 疊）",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 layouttest 零版面問題（overlap）。",
+    "expect": [
+      "零版面問題"
+    ],
+    "file": "css/style.css",
+    "find": ".hint1 { display: flex; flex-wrap: wrap; align-items: center; column-gap: 2px; }\n",
+    "replace": ".hint1 { column-gap: 2px; }\n",
+    "cmd": "node scripts/layouttest.mjs",
+    "timeoutMs": 1500000,
+    "timeoutBasis": "照 mut_fix1118.json 同一個數（layouttest 改壞後乾淨實測最長 726 秒 × 2、進位到百秒）；第一次用預設 400 秒，原樣逾時被殺（事後補）"
+  }
+]

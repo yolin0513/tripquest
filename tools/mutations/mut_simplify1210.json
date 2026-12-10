@@ -73,8 +73,8 @@
       "E3 這一筆不是靠名字比對來的"
     ],
     "file": "js/views/findspot.js",
-    "find": "        lat: p.lat, lng: p.lng, tag: '📖 景點資料庫・有拍照任務', curated: p })), list);",
-    "replace": "        lat: p.lat, lng: p.lng, tag: '📖 景點資料庫・有拍照任務' })), list);",
+    "find": "        lat: p.lat, lng: p.lng, tag: '📖 景點資料庫', curated: p })), list);",
+    "replace": "        lat: p.lat, lng: p.lng, tag: '📖 景點資料庫' })), list);",
     "cmd": "node scripts/pickertest.mjs"
   },
   {

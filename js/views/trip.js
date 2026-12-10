@@ -2195,7 +2195,7 @@ export async function settings(tripId, { drawPage, setTop }) {
 
     h('label', { class: 'switch-row' },
       h('div', {}, h('div', { style: 'font-weight:700' }, '記錄照片位置'),
-        hintMore('預設關閉；開了照片保留 GPS。', '開啟後，之後匯入的照片會保留 GPS（只存本機，用於相簿地圖）。照片一律不會上傳。', { tag: 'div' })),
+        hintMore('開了照片會保留 GPS。', '預設關閉。開啟後，之後匯入的照片會保留 GPS（只存本機，用於相簿地圖）。照片一律不會上傳。', { tag: 'div' })),
       geoToggle),
 
     settingRow('重新產生任務', h('button', { class: 'btn btn-soft', onclick: () => regenerate(tripId) }, '補齊')),
