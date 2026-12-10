@@ -203,13 +203,18 @@ try {
     const r = p.getBoundingClientRect(); const cs = getComputedStyle(p);
     const out = { pos: cs.position, bottomGap: Math.round(innerHeight - r.bottom), w: Math.round(r.width), vw: innerWidth, bg: !!bg && getComputedStyle(bg).position === 'fixed',
       title: p.querySelector('.fs-sheet-t')?.textContent || '', opt: [...p.querySelectorAll('select')[0].options].map((o) => o.textContent).slice(0, 2) };
+    // 疊在最上面：面板裡「加入」鈕的正中間點下去就是它（不是分頁列、🆘、半透明底）；這頁不是精靈，分頁列在
+    const go = [...p.querySelectorAll('.btn')].filter((b) => b.textContent.includes('加入')).pop();
+    const gr = go ? go.getBoundingClientRect() : null;
+    out.onTop = !!gr && go.contains(document.elementFromPoint(gr.x + gr.width / 2, gr.y + gr.height / 2));
+    out.tabbar = getComputedStyle(document.getElementById('tabbar')).display !== 'none';
     p.querySelector('.fs-sheet-x')?.click();
     await new Promise((r) => setTimeout(r, 200));
     out.closed = !row.querySelector('.fs-panel') && !row.querySelector('.fs-sheet-bg');
     out.btn = row.querySelector('.fs-add')?.textContent || '';
     return out;
   });
-  yes(b01 && b01.pos === 'fixed' && Math.abs(b01.bottomGap) <= 1 && b01.w === b01.vw && b01.bg && b01.title && b01.opt[0] === '第 1 天・12/26' && b01.opt[1] === '第 2 天・12/27' && b01.closed && b01.btn.includes('加入'),
+  yes(b01 && b01.pos === 'fixed' && Math.abs(b01.bottomGap) <= 1 && b01.w === b01.vw && b01.bg && b01.title && b01.opt[0] === '第 1 天・12/26' && b01.opt[1] === '第 2 天・12/27' && b01.closed && b01.btn.includes('加入') && b01.onTop && b01.tabbar,
     'B01 「加入」是底部面板（固定在畫面底、有半透明底、標題是景點名）；「第 1 天・12/26」；按取消收起', J(b01));
   // B02：景點庫那幾筆有「📸 有任務」貼紙、免費地圖那幾筆沒有。上面「星野」的結果都是免費地圖的（沒有景點庫那筆），
   // 所以另外看還沒打字時的清單（那裡全是景點庫）——兩邊都要有，才分得出「有貼紙」是看 curated
@@ -537,6 +542,38 @@ try {
     'N02 月曆摘要「12/13 – 12/22　共 10 天 9 夜」：兩段各自不換行（不會斷成「4／夜」）', J(n0.sum));
   yes(n0.adv && n0.advOpen === false && n0.advSum.includes('進階') && n0.advHasKeys,
     'N03 旅程設定的「進階：自帶金鑰」預設收起來（金鑰卡在裡面、打開才看到）', J(n0));
+  // N04：打開「進階」之後頁面重畫（金鑰卡存好會 refreshPage）→ 還是開著；換到別的行程照舊收著
+  const n4 = await page.evaluate(async (tid) => {
+    location.hash = `#/trip/${tid}/settings`;
+    await new Promise((r) => setTimeout(r, 1200));
+    const d0 = document.querySelector('details.adv-keys');
+    if (!d0) return null;
+    d0.querySelector('summary').click();
+    await new Promise((r) => setTimeout(r, 200));
+    const opened = d0.open;
+    location.hash = '#/'; await new Promise((r) => setTimeout(r, 400));
+    location.hash = `#/trip/${tid}/settings`; await new Promise((r) => setTimeout(r, 1200));
+    const d1 = document.querySelector('details.adv-keys');
+    const out = { opened, sameEl: d0 === d1, after: d1 ? d1.open : null };
+    d1.querySelector('summary').click();      // 收回去，免得影響後面
+    return out;
+  }, t5);
+  yes(n4 && n4.opened && !n4.sameEl && n4.after === true,
+    'N04 打開「進階」後整頁重畫：還是開著（不會一按金鑰卡就收回去）', J(n4));
+  // R01：住宿改過名稱（表單清了 placeId）→ 舊 placeId、座標一起清；只改備註（placeId 照帶）→ 都留著
+  const rn1 = await page.evaluate(async (tid) => {
+    const st = await import('./js/stays.js'); const s = await import('./js/store.js');
+    const mk = async (nm) => { const rec = await st.saveStay(tid, { name: nm, checkIn: '', checkOut: '', address: 'x', note: '', placeId: 'gp-' + nm, lat: 43.1, lng: 141.3 }); return s.get(rec.id || rec); };
+    const a = await mk('合成甲'); const b = await mk('合成乙');
+    await st.saveStay(tid, { ...a, note: '只改備註' }, a);
+    await st.saveStay(tid, { ...b, name: '合成乙改', placeId: '', lat: null, lng: null }, b);
+    const a2 = s.get(a.id), b2 = s.get(b.id);
+    const out = { a: { pid: a2.placeId, lat: a2.lat, note: a2.note }, b: { pid: b2.placeId, lat: b2.lat, name: b2.name } };
+    await st.removeStay(a.id); await st.removeStay(b.id);
+    return out;
+  }, t5);
+  yes(rn1.a.pid === "gp-合成甲" && rn1.a.lat === 43.1 && rn1.a.note === "只改備註" && !rn1.b.pid && rn1.b.lat == null && rn1.b.name === "合成乙改",
+    "R01 住宿只改備註：Google 的 placeId、座標留著；改了名稱：一起清掉", J(rn1));
   await page.setViewport({ width: 390, height: 844 });
   yes(l2 && l2.text === '12/13–22・10\u00a0天' && l2.sw <= l2.cw + 1 && l2.right <= l2.vw,
     'L02 旅程設定的日期按鈕：短格式「12/13–22・10 天」（數字和「天」不拆開），整段看得到、不超出畫面', J(l2));

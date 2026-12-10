@@ -78,13 +78,47 @@
   },
   {
     "name": "1210h 旅程設定：進階預設打開",
-    "why": "（事前寫：2026-12-10，跑之前）預期紅 N03。",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 N03。（事後：加了「重畫記住開著」，錨點改到 open 那一段）；也紅 N04（一開就開著、點一下反而收起），expect 事後補上",
     "expect": [
-      "N03 旅程設定的「進階"
+      "N03 旅程設定的「進階",
+      "N04 打開「進階」後整頁重畫"
     ],
     "file": "js/views/trip.js",
-    "find": "h('details', { class: 'adv-keys' },",
-    "replace": "h('details', { class: 'adv-keys', open: true },",
+    "find": "open: advOpen.has(tripId) || null,",
+    "replace": "open: true,",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210h 旅程設定：進階重畫就收回",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 N04。",
+    "expect": [
+      "N04 打開「進階」後整頁重畫"
+    ],
+    "file": "js/views/trip.js",
+    "find": "open: advOpen.has(tripId) || null,",
+    "replace": "open: null,",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210h 找景點：底部面板疊在分頁列下面",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 B01（onTop）。",
+    "expect": [
+      "B01 「加入」是底部面板"
+    ],
+    "file": "css/style.css",
+    "find": "bottom: 0; width: 100%; max-width: var(--maxw); z-index: 65;",
+    "replace": "bottom: 0; width: 100%; max-width: var(--maxw); z-index: 15;",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210h 住宿：改名不清舊 placeId／座標",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 R01。",
+    "expect": [
+      "R01 住宿只改備註"
+    ],
+    "file": "js/stays.js",
+    "find": "  if (existing && existing.placeId && !v.placeId) { rec.placeId = ''; rec.lat = null; rec.lng = null; }\n",
+    "replace": "  if (existing && existing.placeId && !v.placeId && false) { rec.placeId = ''; rec.lat = null; rec.lng = null; }\n",
     "cmd": "node scripts/pickertest.mjs"
   }
 ]

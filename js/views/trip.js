@@ -2131,6 +2131,7 @@ function itinSignature(tripId) {
   return [t.title, t.startDate, t.endDate, staysOf(tripId).length, total, left, fl, sp, store.submissionsOfTrip(tripId).length].join('|');
 }
 
+const advOpen = new Set();   // 旅程設定「進階」打開過的行程（同一次開 App 內記得；重開 App 照舊收著）
 export async function settings(tripId, { drawPage, setTop }) {
   const t = store.get(tripId);
   if (!t) { navigate('/', { replace: true }); return; }
@@ -2204,7 +2205,8 @@ export async function settings(tripId, { drawPage, setTop }) {
 
     // 進階收起來（2026-12-10 12:16 定案順序 8「旅程設定收起進階」）：建行程時已自動帶入記住的金鑰，多數人不用打開；
     // 摘要一行寫現況。DOM 照舊在頁面裡（只是收著），按鈕、測試照舊找得到
-    h('details', { class: 'adv-keys' },
+    // 開著的狀態記在這個模組裡：金鑰卡存好會整頁重畫（refreshPage），不記的話一按就收回去
+    h('details', { class: 'adv-keys', open: advOpen.has(tripId) || null, ontoggle: (e) => { if (e.target.open) advOpen.add(tripId); else advOpen.delete(tripId); } },
       h('summary', { class: 'section-label adv-keys-sum' }, '進階：自帶金鑰（可選）',
         h('span', { class: 'adv-keys-state' }, t.aiEnabled ? '・AI 已開' : '・AI 沒開')),
       h('div', { class: 'sub-label' }, 'AI 加值'),

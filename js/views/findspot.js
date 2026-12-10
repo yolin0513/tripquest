@@ -332,10 +332,11 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
         drawResults(osm.map((o) => ({ ...o, tag: o.wiki ? '📚 維基百科' : geoTypeLabel(o.cls, o.type) })), box);
       } }, `🗺️ 改用免費地圖找「${q}」`);
     const cur = h('div', {});
-    // 同名的景點庫那筆排到 Google 前面（2026-12-10 12:16 定案順序 6）：名字一樣（或一邊包含另一邊）＝同一個地方，加景點庫那筆才會出拍照任務
+    // 同名的景點庫那筆排到 Google 前面（2026-12-10 12:16 定案順序 6）：名字一樣（去空白、不分大小寫），或 Google 的名字裡含整個景點庫名字且景點庫名字至少 4 個字
+    // ＝當成同一個地方（短名字像「運河」不算，免得把別的地方拉上來）；加景點庫那筆才會出拍照任務。其餘景點庫的照舊在 Google 下面那一塊
     const norm = (x) => String(x || '').replace(/\s+/g, '').toLowerCase();
     const gNames = gs.map((g) => norm(g.name));
-    const same = curated.filter((c) => { const n = norm(c.name); return n && gNames.some((g) => g && (g === n || g.includes(n) || n.includes(g))); });
+    const same = curated.filter((c) => { const n = norm(c.name); return n && gNames.some((g) => g && (g === n || (n.length >= 4 && g.includes(n)))); });
     const top = h('div', {});
     if (same.length) {
       const list = h('div', {});

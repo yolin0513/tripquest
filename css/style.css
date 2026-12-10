@@ -2882,9 +2882,9 @@ input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-dat
 .wiz-name { white-space: nowrap; }
 .wiz-nav { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
 body.in-wizard #tabbar { display: none; }
-/* 找景點「加入」的底部面板（2026-12-10 12:16 定案順序 6） */
-.fs-sheet-bg { position: fixed; inset: 0; z-index: 84; background: rgba(5, 8, 16, 0.55); animation: fade 0.15s ease; }
-.fs-panel.fs-sheet { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: var(--maxw); z-index: 85;
+/* 找景點「加入」的底部面板（2026-12-10 12:16 定案順序 6）。疊在分頁列（20）、🆘（60）上面、提示訊息 #toast（70）下面——「先填…」要看得到 */
+.fs-sheet-bg { position: fixed; inset: 0; z-index: 64; background: rgba(5, 8, 16, 0.55); animation: fade 0.15s ease; }
+.fs-panel.fs-sheet { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: var(--maxw); z-index: 65;
   margin: 0; background: var(--bg-elev); border: 1px solid var(--line); border-bottom: 0; border-radius: 18px 18px 0 0;
   padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); max-height: 82vh; overflow-y: auto; box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.35); }
 .fs-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
