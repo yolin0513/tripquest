@@ -48,13 +48,13 @@
   },
   {
     "name": "1211a 金鑰：清過的又從別趟補回來",
-    "why": "（事前寫：2026-12-11，跑之前）預期紅 U20（清掉後預設也拿掉）。",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 U20（清掉後預設也拿掉）。（改成存雜湊後重新錨定）",
     "expect": [
       "U20 清掉這趟的 Google 金鑰"
     ],
     "file": "js/aikeys.js",
-    "find": "looksLikeGoogleKey(x.mapsKey) && x.mapsKey.trim() !== fm)",
-    "replace": "looksLikeGoogleKey(x.mapsKey))",
+    "find": "(!mark || (await keyDigest(x[field])) !== mark)",
+    "replace": "true",
     "cmd": "node scripts/mapsuitest.mjs"
   },
   {
@@ -125,13 +125,59 @@
   },
   {
     "name": "1211b 住宿頁：不傳已有住宿",
-    "why": "（事前寫：2026-12-11，跑之前）預期紅 W06。",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 W06。（2026-12-11 第一次跑沒紅：原本的 replace「[] && …」在 JS 裡回的還是後面那串，等於沒改——突變寫錯，改成真的回空陣列）",
     "expect": [
       "W06 住宿月曆"
     ],
     "file": "js/views/stays.js",
     "find": "        busy: () => staysOf(tripId)",
-    "replace": "        busy: () => [] && staysOf(tripId)",
+    "replace": "        busy: () => [], _unused: () => staysOf(tripId)",
     "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1211c 行程分頁：不用推算停留接著推",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 八之一、八之二、八之三。",
+    "expect": [
+      "八之一",
+      "八之二",
+      "八之三"
+    ],
+    "file": "js/views/trip.js",
+    "find": "LEG_NO_DURATION.includes(legModeOf(a, b)), (s) => stayForSpot(s)).forEach",
+    "replace": "LEG_NO_DURATION.includes(legModeOf(a, b))).forEach",
+    "cmd": "node scripts/legviewtest.mjs"
+  },
+  {
+    "name": "1211c 行程分頁：推算的不講是推算",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 八之一。",
+    "expect": [
+      "八之一"
+    ],
+    "file": "js/views/trip.js",
+    "find": "    if (c.est && c.stayGuess) {",
+    "replace": "    if (false) {",
+    "cmd": "node scripts/legviewtest.mjs"
+  },
+  {
+    "name": "1211c etaChain：推算的停留沒用上",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 E2b。",
+    "expect": [
+      "行程推算（給推算停留）"
+    ],
+    "file": "js/spottime.js",
+    "find": "if (arrive != null && !stay && estStayOf)",
+    "replace": "if (false)",
+    "cmd": "node scripts/legtest.mjs"
+  },
+  {
+    "name": "1211c etaChain：自己設的停留也被推算蓋掉",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 E2b。",
+    "expect": [
+      "行程推算（給推算停留）"
+    ],
+    "file": "js/spottime.js",
+    "find": "if (arrive != null && !stay && estStayOf)",
+    "replace": "if (arrive != null && estStayOf)",
+    "cmd": "node scripts/legtest.mjs"
   }
 ]

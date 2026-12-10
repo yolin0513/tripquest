@@ -90,6 +90,11 @@ const modes = (spots) => dayMapModel(spots).segs.map((s) => `${s.from}→${s.to}
   // E2：上一站沒設停留 → 不推（不拿猜的停留補）
   const e2 = etaChain([{ id: 'p1', startMin: 600 }, { id: 'p2', stayMin: 60 }], legs(L));
   yes(brief(e2) === '10:00 缺停留' && e2[1].arrive == null, '行程推算：上一站沒設停留時間 → 下一站不推、標「缺停留」', brief(e2));
+  // E2b（2026-12-11，SPEC §0-4）：給了推算停留 → 上一站沒設停留也接著推（10:00＋推算 90 分＋40 分 → 約 12:10），標用了推算的幾分鐘；
+  // 自己有設停留的那一站不用推算（第二站 60 分 → 第三站 12:10＋60＋16 → 約 13:26、stayGuess 是空的）
+  const e2b = etaChain([{ id: 'p1', startMin: 600 }, { id: 'p2', stayMin: 60 }, { id: 'p3' }], legs(L), () => false, () => 90);
+  yes(brief(e2b) === '10:00 約12:10 約13:26' && e2b[1].stayGuess === 90 && e2b[2].stayGuess == null,
+    '行程推算（給推算停留）：上一站沒設停留 → 用推算的接著推、標用了推算；有設停留的那一站不推算', J(e2b));
   // E3：使用者自己填的時間優先（推出來是 13:40，他填 15:00 → 用 15:00，下一站從 15:00 接）
   const e3 = etaChain([{ id: 'p1', startMin: 600, stayMin: 180 }, { id: 'p2', startMin: 900, stayMin: 60 }, { id: 'p3' }], legs(L));
   yes(brief(e3) === '10:00 15:00 約16:16' && !e3[1].est, '行程推算：使用者自己填的時間優先、不覆蓋，鏈從他填的那一站接上（15:00＋1 小時＋16 分 → 約 16:16）', brief(e3));

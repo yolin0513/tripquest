@@ -14,7 +14,7 @@ import { addPhotoButtons } from '../addphoto.js';
 import { activeMemberId, ensureMember } from '../claim.js';
 import { myName } from '../identity.js';
 import { pickDateRange, rangeLabel } from '../daterange.js';
-import { loadThemes, themeForSpot, themeMeta, themePlaceholder, trustedTheme } from '../theme.js';
+import { loadThemes, themeForSpot, themeMeta, themePlaceholder, trustedTheme, stayForSpot } from '../theme.js';
 import { placeIconForSpot, placeIconImg, placeEmojiForSpot, spotMark } from '../placeicon.js';
 import { loadEmergency } from '../emergency.js';
 import { aiConfigCard, mapsConfigCard, keyNotice, AI_WHY } from './ai-config.js';
@@ -1116,10 +1116,12 @@ function fillEta(ol, daySpots, mins) {
   if (!ol.isConnected) return;
   const cells = [...ol.children].filter((li) => li.classList.contains('tl-item')).map((li) => li.querySelector(':scope > .tl-time'));
   if (cells.length !== daySpots.length) return;
-  etaChain(daySpots, (a, b) => mins.get(`${a.id}>${b.id}`) ?? null, (a, b) => LEG_NO_DURATION.includes(legModeOf(a, b))).forEach((c, i) => {
+  // 2026-12-11（SPEC §0-4）：上一站沒設停留就用推算的停留（stayForSpot，類別對照表）接著推，那一格講明是推算的；推算值不存
+  etaChain(daySpots, (a, b) => mins.get(`${a.id}>${b.id}`) ?? null, (a, b) => LEG_NO_DURATION.includes(legModeOf(a, b)), (s) => stayForSpot(s)).forEach((c, i) => {
     const cell = cells[i];
     if (!cell) return;
-    if (c.est) { cell.textContent = `約 ${fmtHHMM(c.arrive)} 到`; cell.classList.add('tl-eta'); }
+    if (c.est && c.stayGuess) { cell.textContent = `約 ${fmtHHMM(c.arrive)} 到（上一站停留以約 ${stayText(c.stayGuess).replace('停留 ', '')}推算）`; cell.classList.add('tl-eta'); }
+    else if (c.est) { cell.textContent = `約 ${fmtHHMM(c.arrive)} 到`; cell.classList.add('tl-eta'); }
     else if (c.noData) { cell.textContent = '鐵路／公車沒有車程資料，之後幾站推不出幾點到'; cell.classList.add('tl-eta-miss'); }
     else if (c.missStay) { cell.textContent = '上一站沒設停留時間，推不出幾點到'; cell.classList.add('tl-eta-miss'); }
   });

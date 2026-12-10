@@ -139,8 +139,8 @@
     "why": "（事前寫 2026-11-14，跑之前）拿猜的停留補（設計原則不准）。預期紅 legtest E1（第四站變成推出來的、不是缺停留）與 E2（上一站沒設停留）。",
     "expect": ["行程推算：10:00＋停 3 小時", "行程推算：上一站沒設停留時間"],
     "file": "js/spottime.js",
-    "find": "    leave = arrive != null && t.stayMin ? arrive + t.stayMin : null;",
-    "replace": "    leave = arrive != null ? arrive + (t.stayMin || 60) : null;",
+    "find": "    leave = arrive != null && stay ? arrive + stay : null;",
+    "replace": "    leave = arrive != null ? arrive + (stay || 60) : null;",
     "cmd": "node scripts/legtest.mjs", "done": "^交通方式等三組欄位：\\d+ 項通過"
   },
   {

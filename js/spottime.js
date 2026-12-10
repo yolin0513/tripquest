@@ -85,21 +85,27 @@ export function stayText(min) {
 // 鏈推到這一段斷掉時標 noData（v1.87.1）——比「缺停留」優先：那一段就算補了停留也推不出來，講停留會叫人去補一個沒用的東西。
 // 鏈在更前面就斷了（上一站本來就沒有時間）不標：那時推不出來不是這一段的錯。
 // 回傳每一站 { id, arrive（分鐘，可能 ≥ 1440＝隔天）, est（是推算的）, missStay（只差上一站的停留就推得出來）, noData（斷在沒有車程資料的那一段） }。
-export function etaChain(spots, legMinOf, noDataOf = () => false) {
+// estStayOf（2026-12-11 守夜，SPEC_簡化排行程 §0-4、Yolin「設定景點後排順序及時間」）：給了就在上一站沒設停留時，
+// 用它推算的停留接著往下推，那一站標 stayGuess＝用了幾分鐘（畫面要寫「約」、講是推算的）。推算值不存。沒給照 v1.87.1 不推。
+export function etaChain(spots, legMinOf, noDataOf = () => false, estStayOf = null) {
   const out = [];
   let leave = null;            // 上一站幾點離開（知道才有）
-  let prevArrive = null, prevStay = null;
+  let prevArrive = null, prevStay = null, guessed = null;
   for (let i = 0; i < spots.length; i++) {
     const t = spotTimes(spots[i]);
     const leg = i > 0 ? legMinOf(spots[i - 1], spots[i]) : null;
     let arrive = null, est = false, missStay = false, noData = false;
+    let stayGuess = null;
     if (Number.isFinite(t.startMin)) arrive = t.startMin;
-    else if (leave != null && Number.isFinite(leg)) { arrive = leave + leg; est = true; }
+    else if (leave != null && Number.isFinite(leg)) { arrive = leave + leg; est = true; stayGuess = guessed; }
     else if (i > 0 && prevArrive != null && noDataOf(spots[i - 1], spots[i])) noData = true;
     else if (i > 0 && prevArrive != null && prevStay == null && Number.isFinite(leg)) missStay = true;
-    out.push({ id: spots[i].id, arrive, est, missStay, noData });
+    out.push({ id: spots[i].id, arrive, est, missStay, noData, stayGuess });
     prevArrive = arrive; prevStay = t.stayMin;
-    leave = arrive != null && t.stayMin ? arrive + t.stayMin : null;
+    guessed = null;
+    let stay = t.stayMin;
+    if (arrive != null && !stay && estStayOf) { const g = estStayOf(spots[i]); if (Number.isFinite(g) && g > 0) { stay = g; guessed = g; } }
+    leave = arrive != null && stay ? arrive + stay : null;
   }
   return out;
 }

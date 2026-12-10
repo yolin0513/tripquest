@@ -486,7 +486,8 @@ try {
   //    後面幾站沒帶出時間；第一站卡上也看不到停留時間）。另一趟（上面的 ETA）：
   //    子 10:00 停 3 小時 →(搭車 40 分)→ 丑 停 1 小時 →(16 分)→ 寅 停 30 分 →(10 分)→ 卯 自己填 16:00、停 30 分 →(25 分)→ 辰 沒設停留 →(12 分)→ 巳
   //    期望（2026-11-14 事前寫）：子「10:00」、丑「約 13:40 到」、寅「約 14:56 到」、卯照他填的「16:00」（推出來會是 15:36，不覆蓋）、
-  //    辰「約 16:55 到」（從卯填的 16:00 接）、巳「上一站沒設停留時間，推不出幾點到」。站卡第二行：子「停留 3 小時」、丑「停留 1 小時」、
+  //    辰「約 16:55 到」（從卯填的 16:00 接）、巳〔2026-12-11 改，SPEC §0-4：辰沒設停留用推算的 60 分（journey）接著推〕
+  //    「約 18:07 到（上一站停留以約 1 小時推算）」（16:55＋60＋12）。原本 2026-11-14 寫的是「上一站沒設停留時間，推不出幾點到」。站卡第二行：子「停留 3 小時」、丑「停留 1 小時」、
   //    寅、卯「停留 30 分」，辰、巳沒有。子→丑那一段從畫面設（使用者的路：點「怎麼去：還沒設定」→ 搭車）；設之前丑、寅推不出來
   //    （鏈的起點那一段沒有車程），辰、巳照樣有（從卯填的時間接）。其餘四段事先寫好。
   const etaIds = await page.evaluate(async (spots, firstTrip) => {
@@ -518,9 +519,9 @@ try {
     for (const b of await page.$$('.itin-seg button')) if ((await b.evaluate((e) => e.textContent)) === '行程') { await b.click(); break; }
   }
   await page.waitForSelector(`${DC} .tl-leg`, { timeout: 10000 });
-  const pre8 = (await cellIs(4, '約 16:55 到')) && (await cellIs(5, '上一站沒設停留時間，推不出幾點到'));
+  const pre8 = (await cellIs(4, '約 16:55 到')) && (await cellIs(5, '約 18:07 到（上一站停留以約 1 小時推算）'));
   const R0 = await etaRead();
-  yes(pre8 && J(R0.map((x) => x.t)) === J(['10:00', '', '', '16:00', '約 16:55 到', '上一站沒設停留時間，推不出幾點到'])
+  yes(pre8 && J(R0.map((x) => x.t)) === J(['10:00', '', '', '16:00', '約 16:55 到', '約 18:07 到（上一站停留以約 1 小時推算）'])
     && J(R0.map((x) => x.stay)) === J(['停留 3 小時', '停留 1 小時', '停留 30 分', '停留 30 分', '', '']),
     `八之一 子→丑還沒設怎麼去：丑、寅推不出來；卯照他填的、辰從卯接上「約 16:55 到」、巳說缺上一站的停留；站卡寫停留時間（${J(R0.map((x) => x.t))}；${J(R0.map((x) => x.stay))}）`);
   // 從畫面設子→丑＝搭車（那一列掛在丑上）：點「怎麼去：還沒設定」→ 點寫著「搭車」的那一格（點法見檔頭 pickLeg 那段：先捲到畫面中間）
@@ -531,7 +532,7 @@ try {
   const R1 = await etaRead();
   const mins8 = await page.evaluate((dc) => [...document.querySelectorAll(`${dc} .tl-leg-min`)].map((x) => x.textContent), DC);
   const hash2 = await page.evaluate(() => location.hash);
-  yes(tapped && got13 && J(R1.map((x) => x.t)) === J(['10:00', '約 13:40 到', '約 14:56 到', '16:00', '約 16:55 到', '上一站沒設停留時間，推不出幾點到'])
+  yes(tapped && got13 && J(R1.map((x) => x.t)) === J(['10:00', '約 13:40 到', '約 14:56 到', '16:00', '約 16:55 到', '約 18:07 到（上一站停留以約 1 小時推算）'])
     && J(mins8) === J(['約 40 分', '約 16 分', '約 10 分', '約 25 分', '約 12 分']),
     `八之二 從畫面把子→丑設成搭車 → 丑「約 13:40 到」（10:00＋停 3 小時＋40 分）、寅「約 14:56 到」，其餘不變；每段車程照畫面上寫的分鐘算（${J(R1.map((x) => x.t))}；${J(mins8)}）`,
     `點到了：${tapped}、現在的網址 ${hash2}`);
@@ -541,8 +542,8 @@ try {
     return ids.map((id) => { const r = s.get(id); return [r.startTime || '', r.startMin ?? null]; });
   }, etaIds.ids);
   const userW = R1.filter((x) => x.t && !x.eta && !x.miss).map((x) => x.w), etaW = R1.filter((x) => x.eta).map((x) => x.w);
-  yes(got13 && !R1[0].eta && !R1[3].eta && R1[1].eta && R1[2].eta && R1[4].eta && R1[5].miss
-    && userW.length === 2 && etaW.length === 3 && userW.every((w) => etaW.every((e) => Number(e) < Number(w)))
+  yes(got13 && !R1[0].eta && !R1[3].eta && R1[1].eta && R1[2].eta && R1[4].eta && R1[5].eta
+    && userW.length === 2 && etaW.length === 4 && userW.every((w) => etaW.every((e) => Number(e) < Number(w)))
     && J(kept) === J([['10:00', null], ['', null], ['', null], ['16:00', null], ['', null], ['', null]]),
     `八之三 自己填的時間不被蓋掉（資料照舊、推出來的沒寫進去）、推算的「約…到」字比較細（自己填的 ${J(userW)}、推算的 ${J(etaW)}；資料 ${J(kept)}）`);
   const blank8 = await blankTextScan(page);
@@ -563,7 +564,7 @@ try {
     const RN = await etaRead();
     const minsN = await page.evaluate((dc) => [...document.querySelectorAll(`${dc} .tl-leg-min`)].map((x) => x.textContent), DC);
     const hashN = await page.evaluate(() => location.hash);
-    yes(gotN && J(RN.map((x) => x.t)) === J(['10:00', NODATA, '', '16:00', '約 16:55 到', '上一站沒設停留時間，推不出幾點到'])
+    yes(gotN && J(RN.map((x) => x.t)) === J(['10:00', NODATA, '', '16:00', '約 16:55 到', '約 18:07 到（上一站停留以約 1 小時推算）'])
       && RN[1].miss && !RN[1].eta && J(minsN) === J(['', '約 16 分', '約 10 分', '約 25 分', '約 12 分']),
       `${no} 從畫面把子→丑改成${label} → 丑寫「${NODATA}」、寅留白、卯照他填的、辰「約 16:55 到」；那一段不寫分鐘（${J(RN.map((x) => x.t))}；${J(minsN)}）`,
       `點到了：${tapN.ok}、換成${label}：${switched}、現在的網址 ${hashN}`);
