@@ -1,6 +1,6 @@
 // 建行程與找景點（v1.103「一個畫面」，簡化排行程 2026-12-10）：從使用者真的會按的地方進去（npm run pickertest）
 //
-//   C 建行程頁只剩名稱、日期、旅伴、國家（選填）、匯入小連結；按「建立，開始找景點」直接進找景點；
+//   C 建行程頁只剩名稱、日期、旅伴、國家（選填）、匯入小連結；按「建立旅程」直接進找景點；
 //     不問城市——新行程 region 是空的（Yolin 2026-12-10：行程會跨縣市甚至跨國）。
 //   S 找景點的免費地圖搜尋不加城市字尾（v1.102 以前帶 trip.region，北海道行程搜「星野」變成「星野 札幌」）。
 //   E 找景點還沒打字時列景點資料庫（會出拍照任務）：城市取自這趟已加的景點庫景點，沒有就用選的國家，都沒有就只講一句；
@@ -112,11 +112,13 @@ try {
     planner: [...document.querySelectorAll('button')].some((b) => b.textContent.includes('幫我規劃行程')),
   }));
   yes(form.picker === 0 && form.country.length >= 2 && form.country[0][0] === '' && form.country[0][1].includes('不選')
-      && form.importLink && form.submit.length === 1 && form.submit[0].includes('建立，開始找景點') && !form.planner,
-    'C01 建行程頁只有名稱、日期、旅伴、國家（預設「不選」）、匯入小連結與一顆「建立，開始找景點」；沒有階層選景點、貼文字、第二顆送出鈕', J(form));
+      && form.importLink && form.submit.length === 1 && form.submit[0].includes('建立旅程') && !form.planner,
+    'C01 建行程頁只有名稱、日期、旅伴、國家（預設「不選」）、匯入小連結與一顆「建立旅程」；沒有階層選景點、貼文字、第二顆送出鈕', J(form));
 
   await page.type('.form-field input', '合成跨國行程');
-  await clickText('.btn-big', '建立，開始找景點');
+  await clickText('.btn-big', '建立旅程');
+  await page.waitForSelector('.cr-next-find', { timeout: 15000 }).catch(() => {});
+  await clickText('.cr-next-find', '直接找景點');
   await page.waitForFunction(() => location.hash.includes('/findspot'), { timeout: 15000 }).catch(() => {});
   const h1 = await hash();
   const tid1 = h1.split('/')[2];
@@ -134,7 +136,9 @@ try {
   await page.waitForSelector('.form-field input');
   await page.type('.form-field input', '合成日本行程');
   await page.select('select[aria-label^="去哪個國家"]', 'JP');
-  await clickText('.btn-big', '建立，開始找景點');
+  await clickText('.btn-big', '建立旅程');
+  await page.waitForSelector('.cr-next-find', { timeout: 15000 }).catch(() => {});
+  await clickText('.cr-next-find', '直接找景點');
   await page.waitForFunction(() => location.hash.includes('/findspot'), { timeout: 15000 }).catch(() => {});
   const tid2 = (await hash()).split('/')[2];
   const t2 = await tripOf(tid2);
@@ -346,6 +350,58 @@ try {
     add: [...document.querySelectorAll('.plan-addspot')].length,
   }));
   yes(pl.pick === 0 && pl.add >= 3, 'C04 調整行程沒有「📖 從景點清單挑」、每天一顆找景點的入口', J(pl));
+
+  // C05（2026-12-10 Yolin 實機選甲）：建好行程先問「先設定航班與住宿／直接找景點」；選前者 → 航班 → 住宿 → 找景點，每頁一顆下一步。
+  // 住宿設一次（連住 2 晚）→ 行程分頁的那兩天最後都有「🏨 今晚住」，退房那天沒有；航班出現在起飛那天最前面。都不是景點（景點數不變）
+  await page.goto(ORIGIN + '/#/new', { waitUntil: 'networkidle0' });
+  await page.waitForSelector('.form-field input');
+  await page.type('.form-field input', '合成住宿行程');
+  await clickText('.btn-big', '建立旅程');
+  await page.waitForSelector('.cr-next-setup', { timeout: 15000 }).catch(() => {});
+  const ch = await page.evaluate(() => ({ setup: document.querySelector('.cr-next-setup')?.textContent || '', find: document.querySelector('.cr-next-find')?.textContent || '', hash: location.hash }));
+  yes(ch.setup.includes('先設定航班與住宿') && ch.find.includes('直接找景點') && !ch.hash.includes('/findspot'),
+    'C05 建好行程先問：「先設定航班與住宿」「直接找景點」兩顆，還沒進找景點', J(ch));
+  await clickText('.cr-next-setup', '先設定航班與住宿');
+  await page.waitForFunction(() => location.hash.includes('/flights'), { timeout: 10000 }).catch(() => {});
+  const fh = await hash();
+  const fNext = await page.evaluate(() => document.querySelector('.setup-next')?.textContent || '');
+  await clickText('.setup-next', '下一步');
+  await page.waitForFunction(() => location.hash.includes('/stays'), { timeout: 10000 }).catch(() => {});
+  const sh = await hash();
+  const sNext = await page.evaluate(() => document.querySelector('.setup-next')?.textContent || '');
+  await clickText('.setup-next', '下一步');
+  await page.waitForFunction(() => location.hash.includes('/findspot'), { timeout: 10000 }).catch(() => {});
+  const zh = await hash();
+  yes(fh.includes('/flights') && fNext.includes('住宿') && sh.includes('/stays') && sNext.includes('找景點') && zh.endsWith('/findspot?day=1'),
+    'C05 先設定：航班頁 →「下一步：住宿」→ 住宿頁 →「下一步：找景點」→ 找景點第 1 天', J({ fh, fNext, sh, sNext, zh }));
+  const t5 = zh.split('/')[2];
+  const shown = await page.evaluate(async (tid) => {
+    const s = await import('./js/store.js');
+    const tr = s.get(tid);
+    await s.patch(tid, { startDate: '2031-03-01', endDate: '2031-03-04' });
+    for (let d = 1; d <= 3; d++) await s.put({ id: 'synthSpot' + d, type: 'spot', tripId: tid, name: '合成景點' + d, day: d, order: 1 });
+    await s.put({ id: 'synthStay', type: 'stay', tripId: tid, name: '合成飯店', checkIn: '2031-03-01', checkOut: '2031-03-03', address: '', note: '' });
+    await s.put({ id: 'synthFlight', type: 'flight', tripId: tid, flightNo: 'ZZ123', depDate: '2031-03-01', depTime: '08:30', depPlace: '', arrDate: '2031-03-01', arrTime: '12:40', arrPlace: '', note: '' });
+    location.hash = '#/';
+    await new Promise((r) => setTimeout(r, 300));
+    location.hash = `#/trip/${tid}/itinerary`;
+    await new Promise((r) => setTimeout(r, 2500));
+    const days = {};
+    for (const sec of document.querySelectorAll('.itin-day')) {
+      days[sec.dataset.day] = {
+        stay: [...sec.querySelectorAll('.itin-stay-night')].map((x) => x.textContent),
+        flight: [...sec.querySelectorAll('.itin-flight')].map((x) => x.textContent),
+        lastIsStay: (() => { const kids = [...(sec.querySelector('.dc-inner')?.children || [])]; const iS = kids.findIndex((k) => k.classList.contains('itin-stay-night')); const iT = kids.findIndex((k) => !k.classList.contains('itin-extra')); return iT >= 0 && iS > iT; })(),
+      };
+    }
+    return { days, spots: s.spotsOf(tid).length, title: tr && tr.title };
+  }, t5);
+  const d = shown.days;
+  yes(d['1'] && d['2'] && d['3'] && d['1'].stay.length === 1 && d['1'].stay[0].includes('今晚住 合成飯店') && d['2'].stay.length === 1 && d['3'].stay.length === 0
+      && d['1'].lastIsStay && shown.spots === 3,
+    'C05 住宿設一次（3/1 入住、3/3 退房）：第 1、2 天最後都有「🏨 今晚住 合成飯店」，退房那天沒有；不是景點（景點還是 3 個）', J(shown));
+  yes(d['1'] && d['1'].flight.length === 2 && d['1'].flight[0].includes('ZZ123') && d['1'].flight[0].includes('08:30') && d['1'].flight[1].includes('抵達') && d['2'].flight.length === 0,
+    'C05 航班出現在起飛、抵達那天（起飛 08:30、抵達 12:40），別天沒有', J(d));
 } catch (e) {
   fail++; console.log('✗ 例外：' + (e && e.stack || e));
 } finally {

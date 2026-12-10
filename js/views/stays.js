@@ -9,7 +9,7 @@ import { staysOf, nightsOf, tripNights, checkStay, saveStay, removeStay } from '
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
 const md = (iso) => { const d = new Date(iso + 'T00:00:00'); return `${d.getMonth() + 1}/${d.getDate()}（${WEEK[d.getDay()]}）`; };
 
-export default async function staysView(tripId, { drawPage, setTop }) {
+export default async function staysView(tripId, { drawPage, setTop, query = {} }) {
   const t = store.get(tripId);
   setTop({ title: '住宿' });
   if (!t) { drawPage(h('div', { class: 'page' }, h('div', { class: 'empty' }, h('p', {}, '找不到這個旅程')))); return; }
@@ -18,6 +18,8 @@ export default async function staysView(tripId, { drawPage, setTop }) {
   const formBox = h('div', { class: 'stay-formbox' });
   const addBtn = h('button', { class: 'btn btn-primary btn-block stay-addbtn', type: 'button', onclick: () => openForm(null) }, '＋ 加一間住宿');
   page.append(listBox, addBtn, formBox, h('p', { class: 'sm muted stay-foot' }, '住宿跟旅伴同步，大家看到的是同一份。'));
+  if (query && query.setup) page.append(h('button', { class: 'btn btn-soft btn-block setup-next', type: 'button', style: 'margin-top:14px',
+    onclick: async () => (await import('../router.js')).navigate(`/trip/${tripId}/findspot?day=1`, { replace: true }) }, '下一步：找景點 ›'));
   drawPage(page);
   draw();
   const off = store.subscribe(() => { if (!page.isConnected) { off(); return; } if (!formBox.firstChild) draw(); });

@@ -15,7 +15,7 @@ const end = (date, time, place) => h('span', { class: 'fl-endtext' },
   h('span', { class: time ? 'fl-time' : 'fl-time-none' }, time || '時間未填'),
   place ? '・' : null, place ? h('span', { class: 'fl-place' }, place) : null);
 
-export default async function flightsView(tripId, { drawPage, setTop }) {
+export default async function flightsView(tripId, { drawPage, setTop, query = {} }) {
   const t = store.get(tripId);
   setTop({ title: '航班' });
   if (!t) { drawPage(h('div', { class: 'page' }, h('div', { class: 'empty' }, h('p', {}, '找不到這個旅程')))); return; }
@@ -25,6 +25,9 @@ export default async function flightsView(tripId, { drawPage, setTop }) {
   const addBtn = h('button', { class: 'btn btn-primary btn-block fl-addbtn', type: 'button', onclick: () => openForm(null) }, '＋ 加一段航班');
   page.append(listBox, addBtn, formBox,
     h('p', { class: 'sm muted fl-foot' }, '時間照機票上寫的當地時間填。倒數只算天數、依這支手機的日期。航班跟旅伴同步。'));
+  // 建好行程選了「先設定航班與住宿」（create.js）：航班 → 住宿 → 找景點，每頁底下一顆下一步（沒有航班也能直接下一步）
+  if (query && query.setup) page.append(h('button', { class: 'btn btn-soft btn-block setup-next', type: 'button', style: 'margin-top:14px',
+    onclick: async () => (await import('../router.js')).navigate(`/trip/${tripId}/stays?setup=1`, { replace: true }) }, '下一步：住宿 ›'));
   drawPage(page);
   draw();
   const off = store.subscribe(() => { if (!page.isConnected) { off(); return; } if (!formBox.firstChild) draw(); });

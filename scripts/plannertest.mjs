@@ -324,12 +324,12 @@ try {
   console.log('  匯出樣本：\n' + rt.text.split('\n').slice(0, 6).map((l) => '    ' + l).join('\n'));
 
   // ---------- 完整真實流程（實機回報的死路，逐步釘住） ----------
-  console.log('\n— 完整流程：新建 →「建立，開始找景點」→ 加第一個景點 → 每頁都有下一步 —');
+  console.log('\n— 完整流程：新建 →「建立旅程」→ 加第一個景點 → 每頁都有下一步 —');
   await page.goto('about:blank');
   await page.goto(`http://localhost:${WEB}/#/new`, { waitUntil: 'networkidle0' });
   await page.waitForSelector('.page');
   // ① 沒填名稱：要聚焦到欄位＋明確提示，不是只捲動
-  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('建立，開始找景點')).click());
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('建立旅程')).click());
   await sleep(400);
   const guard = await page.evaluate(() => ({
     toast: document.getElementById('toast')?.textContent || '',
@@ -341,7 +341,10 @@ try {
   yes(guard.attn, '欄位有視覺強調（不是只捲動）');
   // ② 填名稱（不填日期 —— 實機就是這樣觸發 NaN 天的）→ 建立 → 應落在搜尋頁
   await page.type('input[placeholder*="京都"]', '流程驗證');
-  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('建立，開始找景點')).click());
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('建立旅程')).click());
+  // 2026-12-10 建好之後先問「先設定航班與住宿／直接找景點」（pickertest C05 驗那一頁）；這裡走直接找景點
+  await page.waitForSelector('.cr-next-find', { timeout: 20000 });
+  await page.evaluate(() => document.querySelector('.cr-next-find').click());
   await page.waitForSelector('.fs-bar input', { timeout: 20000 });
   ok('建立成功，直接落在搜尋頁');
   const tid2 = await page.evaluate(() => location.hash.match(/trip\/([^/]+)\//)[1]);

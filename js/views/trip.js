@@ -797,6 +797,33 @@ function dayForToday(t) {
   return { none: null, before: 0, after: -1, during: p.day }[p.phase];
 }
 
+// 第幾天 → YYYY-MM-DD（沒有開始日就 null）。住宿、航班存的是實際日期（js/stays.js、js/flights.js 檔頭）
+function dayIso(t, day) {
+  if (!t.startDate) return null;
+  const d = new Date(t.startDate + 'T00:00:00');
+  if (Number.isNaN(d.getTime())) return null;
+  d.setDate(d.getDate() + (day - 1));
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+// 2026-12-10 Yolin 實機（第 4 點選甲）：住宿、航班照日期出現在每天的行程裡——從住宿、航班的資料算出來顯示，
+// 不是景點（不排序、不能刪、不存任何東西）。住宿：入住日 ≤ 這天 < 退房日（只填入住日的，只有入住那天）。
+function dayFlights(tripId, iso) {
+  if (!iso) return [];
+  const out = [];
+  for (const f of flightsOf(tripId)) {
+    const no = f.flightNo ? f.flightNo + ' ' : '';
+    if (f.depDate === iso) out.push(h('p', { class: 'itin-extra itin-flight' }, `✈️ ${no}起飛${f.depTime ? ' ' + f.depTime : ''}${f.depPlace ? '・' + f.depPlace : ''}`));
+    if (f.arrDate === iso) out.push(h('p', { class: 'itin-extra itin-flight' }, `🛬 ${no}抵達${f.arrTime ? ' ' + f.arrTime : ''}${f.arrPlace ? '・' + f.arrPlace : ''}`));
+  }
+  return out;
+}
+function dayStays(tripId, iso) {
+  if (!iso) return [];
+  return staysOf(tripId).filter((s) => s.checkIn && (s.checkOut ? s.checkIn <= iso && iso < s.checkOut : s.checkIn === iso))
+    .map((s) => h('a', { class: 'itin-extra itin-stay-night', target: '_blank', rel: 'noopener',
+      href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address || s.name)}` }, `🏨 今晚住 ${s.name}`));
+}
+
 function dayDate(t, day) {
   if (!t.startDate) return '';
   const d = new Date(t.startDate + 'T00:00:00');
@@ -2056,11 +2083,13 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
             h('span', { class: 'dc-meta' }, h('span', {}, meta)))),
         // v1.87.0 行程內容在上、可以播放的路線圖放到最下面（Yolin 看 v1.86.0 實機：先看今天去哪、怎麼去，地圖要看再往下）
         h('div', { class: 'dc-body' }, h('div', { class: 'dc-inner' },
+          ...dayFlights(tripId, dayIso(t, day)),
           legTimeline(ds, (s) => h('li', { class: 'tl-item' },
             h('span', { class: 'tl-time' }, spotTimes(s).startTime || ''),
             h('span', { class: 'tl-dot', 'aria-hidden': 'true' }),
             h('div', { class: 'itin-stop' }, itinStopHead(s),
               spotTimes(s).stayMin ? h('span', { class: 'itin-stay' }, stayText(spotTimes(s).stayMin)) : null))),
+          ...dayStays(tripId, dayIso(t, day)),
           dayMap(ds, tripId, day))));
       secs.set(day, sec);
       planPane.append(sec);

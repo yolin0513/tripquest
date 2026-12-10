@@ -64,7 +64,7 @@ export default async function create({ drawPage, setTop }) {
   const importBar = h('div', { class: 'imp-bar', hidden: true });
   const drawImported = () => {
     importBar.hidden = !state.imported.length;
-    submitLabel.textContent = state.imported.length ? '建立旅程' : '建立，開始找景點';
+    submitLabel.textContent = '建立旅程';
     if (!state.imported.length) return;
     const days = new Set(state.imported.map((i) => i.day)).size;
     importBar.replaceChildren(
@@ -89,7 +89,7 @@ export default async function create({ drawPage, setTop }) {
   } }, '匯入現有行程表 ›');
 
   // 字放在自己的 span：新姿勢的阿灰掛在這顆按鈕裡（點牠＝點按鈕），換字時只換 span，不能用 textContent 把整顆按鈕清掉
-  const submitLabel = h('span', {}, '建立，開始找景點');
+  const submitLabel = h('span', {}, '建立旅程');
   const submitBtn = h('button', { class: 'btn btn-primary btn-block btn-big', onclick: submit }, submitLabel);
   // 新姿勢（Yolin 2026-11-18 晚上；規劃 C1～C3）：阿灰拿望遠鏡從這顆按鈕上緣探頭。這一頁只在導覽進來時畫一次（沒有自己重畫），
   // 所以畫好就跳上來；按下去「建立中…」時拿望遠鏡左右看（等待時一直重複，跟載入中同一個意思）；
@@ -158,8 +158,15 @@ export default async function create({ drawPage, setTop }) {
         navigate(`/trip/${tripId}`, { replace: true });
         enrichTrip(tripId).catch(() => {});
       } else {
-        toast('旅程建好了，開始找景點');
-        navigate(`/trip/${tripId}/findspot?day=1`, { replace: true });
+        // 2026-12-10 Yolin 實機（第 4 點選甲）：建好之後先問要不要先設定航班與住宿——住宿設一次就出現在住的每一晚，
+        // 不用把飯店當景點每天加、每天設停留時間。在同一頁畫，不另開路由（重新整理回到建行程頁，不會重建）。
+        drawPage(h('div', { class: 'page form cr-next' },
+          h('h2', { class: 'cr-next-title' }, '旅程建好了'),
+          h('p', { class: 'form-hint' }, '住宿設定一次，住的每一晚都會出現在當天行程的最後；航班出現在起飛、抵達那天。之後也能在「行程」分頁的旅途資訊改。'),
+          h('button', { class: 'btn btn-primary btn-block btn-big cr-next-setup', type: 'button',
+            onclick: () => navigate(`/trip/${tripId}/flights?setup=1`, { replace: true }) }, '✈️🏨 先設定航班與住宿'),
+          h('button', { class: 'btn btn-soft btn-block cr-next-find', type: 'button', style: 'margin-top:10px',
+            onclick: () => navigate(`/trip/${tripId}/findspot?day=1`, { replace: true }) }, '📍 直接找景點')));
       }
     } catch (err) {
       console.error(err);

@@ -510,6 +510,8 @@ try {
   await A.waitForSelector('.form-field input', { timeout: 10000 });
   await A.type('.form-field input', '合成新行程');
   await A.evaluate(() => [...document.querySelectorAll('.btn-big')].find((b) => b.textContent.includes('建立'))?.click());
+  await A.waitForSelector('.cr-next-find', { timeout: 15000 }).catch(() => {});
+  await A.evaluate(() => document.querySelector('.cr-next-find')?.click());
   await A.waitForFunction(() => location.hash.includes('/findspot'), { timeout: 15000 }).catch(() => {});
   const nt = await A.evaluate(async () => {
     const ak = await import('./js/aikeys.js');

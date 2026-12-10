@@ -2849,3 +2849,7 @@ textarea.field { resize: vertical; line-height: 1.6; }
 /* 例外：載入中的轉圈。停住的圈看起來像當掉了，放慢照轉。 */
 .reduce-motion .spinner { animation-duration: 1.6s !important; animation-iteration-count: infinite !important; }
 .fs-hint:empty { display: none; }
+
+/* 2026-12-10 每天行程裡的航班與「今晚住」（只顯示，trip.js dayFlights／dayStays） */
+.itin-extra { display: block; margin: 6px 0; padding: 10px 12px; min-height: 44px; border-radius: 12px; background: var(--bg-elev-2); color: var(--text); border: 1px solid var(--line); text-decoration: none; }
+.cr-next-title { margin: 8px 0 6px; }

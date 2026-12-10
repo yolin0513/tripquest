@@ -567,12 +567,12 @@ try {
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 });
   await page.evaluate(() => { document.documentElement.dataset.fs = 'm'; });
 
-  // 建立行程頁唯一的送出鈕「建立，開始找景點」（v1.103 把「幫我規劃行程」併進去；舊的「產生拍照任務」拿掉）
+  // 建立行程頁唯一的送出鈕「建立旅程」（v1.103 把「幫我規劃行程」併進去；舊的「產生拍照任務」拿掉）
   await page.goto('about:blank');
   await page.goto(`http://localhost:${WEB}/#/new`, { waitUntil: 'networkidle0' });
   await page.waitForSelector('.page');
   const planner = await page.evaluate(() => [...document.querySelectorAll('.btn-big')].map((b) => b.textContent.trim()));
-  yes(planner.length === 1 && planner[0].includes('建立，開始找景點'), '建立行程頁只有一顆送出鈕「建立，開始找景點」', JSON.stringify(planner));
+  yes(planner.length === 1 && planner[0].includes('建立旅程'), '建立行程頁只有一顆送出鈕「建立旅程」', JSON.stringify(planner));
 
   console.log('\n' + M.summary());
   console.log('\n規劃第 2 批測試結束');
