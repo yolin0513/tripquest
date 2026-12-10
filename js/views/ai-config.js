@@ -85,6 +85,7 @@ export async function clearKeysSafely(tripId, what) {
   const old = await getTripKey(tripId);
   const ok = await clearKeysInner(tripId, what);
   if (ok && old && old.mapsKey) { try { await (await import('../aikeys.js')).forgetDeviceMapsKey(old.mapsKey); } catch { /* noop */ } }
+  if (ok && what === 'all' && old && old.key) { try { await (await import('../aikeys.js')).forgetDeviceClaudeKey(old.key); } catch { /* noop */ } }
   return ok;
 }
 async function clearKeysInner(tripId, what) {
@@ -359,6 +360,30 @@ const PASTE_HINT_IOS = 'iPhone 會跳出系統的「貼上」小框，點它一�
 const PASTE_WAIT_MS = 5000;
 async function pasteKey(tripId, provider, refresh, btn) {
   const isMaps = provider === 'maps';
+  // 對話框的按鈕字要問 mapsClient（會 await）——放進函式、開對話框時才算：在 readText 之前 await 會讓 iPhone 不認這一下是使用者按的
+  const saveLabel = async () => (isMaps && (await peekMapsAvailable(tripId)) && !(store.get(tripId) || {}).mapsShared ? '測試、儲存並開啟共用' : '測試並儲存');
+  const val = await readPastedKey(isMaps, btn, saveLabel);
+  if (val) await saveKey(tripId, isMaps, val, refresh);
+}
+async function peekMapsAvailable(tripId) { try { return (await mapsClient()).available(tripId); } catch { return false; } }
+
+// 建行程頁（2026-12-10 Yolin 11:34 第 4 點）：行程還不存在，貼的金鑰測過就記成這支手機的預設，建好時複製進那一趟。回 { ok, message }
+export async function pasteDeviceKey(provider, btn) {
+  const isMaps = provider === 'maps';
+  const val = await readPastedKey(isMaps, btn, async () => '測試並儲存');
+  if (!val) return { ok: false };
+  toast('測試中…');
+  const t = isMaps ? await (await import('../transit.js')).testMapsKey(val) : await aiTestKey(val);
+  if (!t.ok) { toast(t.message); return { ok: false, message: t.message }; }
+  const ak = await import('../aikeys.js');
+  if (isMaps) await ak.rememberDeviceMapsKey(val); else await ak.setDeviceKey({ key: val });
+  toast(t.message);
+  return { ok: true };
+}
+
+// 一步貼上：按鈕 → 點系統「貼上」→ 是金鑰就回它；讀不到、不是金鑰、PASTE_WAIT_MS 內沒點才開對話框。按取消或沒貼東西回 null
+// （readText 必須在第一個 await 之前發出——呼叫端在這之前不能 await 任何東西）
+async function readPastedKey(isMaps, btn, saveLabel) {
   const looks = isMaps ? looksLikeGoogleKey : looksLikeAnthropicKey;
   let clip = null;
   // readText 必須在第一個 await 之前發出，才算在使用者按的這一下裡
@@ -371,7 +396,7 @@ async function pasteKey(tripId, provider, refresh, btn) {
     const raw = await Promise.race([clip, new Promise((r) => setTimeout(() => r(undefined), PASTE_WAIT_MS))]);
     if (btn) { btn.disabled = false; btn.textContent = label; }
     const got = raw === undefined ? '' : String(raw || '').trim();
-    if (got && looks(got)) { await saveKey(tripId, isMaps, got, refresh); return; }
+    if (got && looks(got)) return got;
     why = raw === undefined ? 'wait' : (got ? 'notkey' : 'denied');
   }
   const field = h('input', {
@@ -403,14 +428,14 @@ async function pasteKey(tripId, provider, refresh, btn) {
           + 'Google 的預算警示只會通知、不會停止計費。'
         : 'sk-ant- 開頭那一長串。'),
     ),
-    actions: [{ label: '取消', value: null }, { label: isMaps && (await mapsClient()).available(tripId) && !(store.get(tripId) || {}).mapsShared ? '測試、儲存並開啟共用' : '測試並儲存', value: 'save', primary: true }],
+    actions: [{ label: '取消', value: null }, { label: await saveLabel(), value: 'save', primary: true }],
   });
-  if (res !== 'save') return;
+  if (res !== 'save') return null;
   const val = field.value.trim();
-  if (!val) { toast('沒有貼上東西'); return; }
-  if (isMaps && !looksLikeGoogleKey(val)) { toast('看起來不像 Google 金鑰（AIza 開頭）'); return; }
-  if (!isMaps && !looksLikeAnthropicKey(val)) { toast('看起來不像 Claude 金鑰（sk-ant- 開頭）'); return; }
-  await saveKey(tripId, isMaps, val, refresh);
+  if (!val) { toast('沒有貼上東西'); return null; }
+  if (isMaps && !looksLikeGoogleKey(val)) { toast('看起來不像 Google 金鑰（AIza 開頭）'); return null; }
+  if (!isMaps && !looksLikeAnthropicKey(val)) { toast('看起來不像 Claude 金鑰（sk-ant- 開頭）'); return null; }
+  return val;
 }
 
 // 測試、存進這支手機；Google 金鑰再順手開／換全行程共用（貼上＝一個動作，Yolin 2026-12-09 14:41 的 2a）
@@ -419,7 +444,11 @@ async function saveKey(tripId, isMaps, val, refresh) {
   const t = isMaps ? await (await import('../transit.js')).testMapsKey(val) : await aiTestKey(val);
   if (!t.ok) { toast(t.message); return; }
   await setTripKey(tripId, isMaps ? { mapsKey: val } : { key: val });
-  if (isMaps) { try { await (await import('../aikeys.js')).rememberDeviceMapsKey(val); } catch { /* 記不住只是下一趟要再貼 */ } }
+  // 兩種金鑰都記成這支手機的預設，下一趟建行程時帶入（Claude 金鑰原本只在匯入行程表時記；2026-12-10 Yolin 11:34 第 4 點）
+  try {
+    const ak = await import('../aikeys.js');
+    if (isMaps) await ak.rememberDeviceMapsKey(val); else await ak.setDeviceKey({ key: val });
+  } catch { /* 記不住只是下一趟要再貼 */ }
   toast(t.message);
   // 換了 Google 金鑰、而這趟正在全行程共用：伺服器上那一份也要換，不然旅伴還在用舊的（同一個管理碼重新 PUT＝覆蓋）
   // 還沒共用、而這趟有雲端同步：貼上＝為這趟開啟全行程共用，一個動作（Yolin 2026-12-09 14:41 的 2a）

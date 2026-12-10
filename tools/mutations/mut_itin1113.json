@@ -2,7 +2,9 @@
   {
     "name": "行程分頁：返回只退回任務頁",
     "why": "（事前寫 2026-11-13）isMainScreen 不認行程分頁：在「行程」按左上返回，退回上一頁（任務頁），不是一步回「我的旅程」——第一版就是這樣，washitest 新加的路徑才抓到。預期只紅 W4 的「行程分頁按左上返回」（之後 toSettings 自己會再按一次返回，不連帶別條）。",
-    "expect": ["W4 和紙 行程分頁按左上返回"],
+    "expect": [
+      "W4 和紙 行程分頁按左上返回"
+    ],
     "file": "js/app.js",
     "find": "  if (/^\\/trip\\/[^/]+\\/(home|itinerary|people|expenses)$/.test(p)) return true;  // 底部分頁（行程分頁 2026-11-13 加、主頁 v1.84.0 加）",
     "replace": "  if (/^\\/trip\\/[^/]+\\/(home|people|expenses)$/.test(p)) return true;",
@@ -12,7 +14,9 @@
   {
     "name": "今天主角卡：時間不是大字",
     "why": "（事前寫 2026-11-13）「今天」主角卡的時間跟內文一樣大。預期只紅 W10「今天主角卡」。",
-    "expect": ["W10 今天主角卡"],
+    "expect": [
+      "W10 今天主角卡"
+    ],
     "file": "css/style.css",
     "find": ".today-time { font-size: 1.7rem; font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums; }",
     "replace": ".today-time { font-size: 1rem; font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums; }",
@@ -21,7 +25,9 @@
   {
     "name": "今天主角卡：沒有帶路",
     "why": "（事前寫 2026-11-13）主角卡裡少了「用地圖帶我去」那顆（帶路按鈕仍要留在任務頁）。預期只紅 W10「卡裡有帶路」。",
-    "expect": ["W10 卡裡有帶路"],
+    "expect": [
+      "W10 卡裡有帶路"
+    ],
     "file": "js/views/trip.js",
     "find": "      time ? h('span', { class: 'today-time' }, time) : null),\n    nav,\n",
     "replace": "      time ? h('span', { class: 'today-time' }, time) : null),\n    null,\n",
@@ -31,7 +37,9 @@
   {
     "name": "頁首按鈕只剩圖示",
     "why": "（事前寫 2026-11-13）頁首右上又變回只有齒輪、沒有字。預期只紅 W10「頁首右上是有字的按鈕」。",
-    "expect": ["W10 頁首右上是有字的按鈕"],
+    "expect": [
+      "W10 頁首右上是有字的按鈕"
+    ],
     "file": "js/app.js",
     "find": "      h('span', { class: 'top-act-text', 'aria-hidden': 'true' }, action.short || action.label || ''));",
     "replace": "      '');",
@@ -40,7 +48,9 @@
   {
     "name": "任務頁還留著航班／住宿／待買",
     "why": "（事前寫 2026-11-13）三樣入口搬到行程分頁之後，任務頁也還放一份。預期只紅 recordstest 的「任務頁已經沒有航班／住宿／待買入口」。",
-    "expect": ["任務頁已經沒有航班／住宿／待買入口"],
+    "expect": [
+      "任務頁已經沒有航班／住宿／待買入口"
+    ],
     "file": "js/views/trip.js",
     "find": "    syncBanner(tripId, t),\n    prog.total > 0 ? h('div', { class: 'task-prog', role: 'status' },",
     "replace": "    syncBanner(tripId, t), infoCard(tripId),\n    prog.total > 0 ? h('div', { class: 'task-prog', role: 'status' },",
@@ -50,7 +60,9 @@
   {
     "name": "行程分頁不亮",
     "why": "（事前寫 2026-11-13）進了行程分頁，底部沒有任何一格亮著。預期只紅 recordstest 的「行程分頁：底部亮的是「行程」」。",
-    "expect": ["行程分頁：底部亮的是「行程」"],
+    "expect": [
+      "行程分頁：底部亮的是「行程」"
+    ],
     "file": "js/app.js",
     "find": "    const isItin = /^\\/trip\\/[^/]+\\/(itinerary|plan|flights|stays|buy|memories|album|badges|recap|poster|itinposter)$/.test(p);",
     "note": "v1.84.0 回顧那幾頁也算行程分頁，find 跟著加長（意思不變、預期不變）；v1.88.0 行程海報（itinposter）也算，find 再加長（意思不變、預期不變）",
@@ -60,7 +72,9 @@
   {
     "name": "三樣入口不在同一張卡",
     "why": "（事前寫 2026-11-13）航班／住宿／待買不是包在同一張旅途資訊卡裡。預期只紅 recordstest 的「航班／住宿／待買合成一張卡」。",
-    "expect": ["航班／住宿／待買合成一張卡"],
+    "expect": [
+      "航班／住宿／待買合成一張卡"
+    ],
     "file": "js/views/trip.js",
     "find": "  return h('div', { class: 'info-card' },",
     "replace": "  return h('div', { class: 'info-box' },",
@@ -69,7 +83,9 @@
   {
     "name": "航班時間不是大字",
     "why": "（事前寫 2026-11-13）航班卡的起飛時間跟內文一樣大。預期只紅 recordstest 的「航班大數字」。",
-    "expect": ["航班大數字"],
+    "expect": [
+      "航班大數字"
+    ],
     "file": "css/style.css",
     "find": ".fl-time { font-size: 1.6rem; font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums; }",
     "replace": ".fl-time { font-size: 1rem; font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums; }",
@@ -78,37 +94,58 @@
   {
     "name": "任務頁還有當天地圖",
     "why": "（事前寫 2026-11-13）當天地圖（查看路線）搬到行程分頁之後，任務頁每天也還畫一張。預期只紅 legviewtest 的「任務頁沒有當天地圖」。v1.86.0 同行夥伴那一列（原本的 find）拿掉了，find 改指任務頁時間軸那一行、地圖插在它前面（事前寫 2026-11-14，預期不變）。",
-    "expect": ["零 任務頁"],
+    "expect": [
+      "零 任務頁"
+    ],
     "file": "js/views/trip.js",
     "find": "        h('ol', { class: 'timeline' }, ...daySpots.map((s) => h('li', { class: 'tl-item' + (states",
     "replace": "        dayMap(daySpots, tripId, day), h('ol', { class: 'timeline' }, ...daySpots.map((s) => h('li', { class: 'tl-item' + (states",
     "note": "v1.87.0（2026-11-14 事前改）任務頁的時間軸不再用 legTimeline（「怎麼去」只在行程分頁），find 改指新的那一行、地圖照樣插在它前面；legviewtest 改寫後「任務頁沒有當天地圖」併進「零 任務頁：…沒有「怎麼去」…、沒有當天地圖」那一條，expect 跟著改（同一件事、預期不變）",
-    "cmd": "node scripts/legviewtest.mjs", "done": "^交通方式畫面：\\d+ 項通過"
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
   },
   {
     "name": "行程頁的怎麼去是空的",
-    "why": "（事前寫 2026-11-13）行程頁的時間軸畫了、但兩站之間「怎麼去」都是空的（沒讀那一站的 legMode；地圖照舊有）。預期只紅 legviewtest 的「行程頁也看得到同一份「怎麼去」」。",
-    "expect": ["甲→乙 設成鐵路", "丁→戊 設成公車", "重開行程分頁，設好的「怎麼去」還在", "對照：丁→戊 沒被動到", "點畫面上寫「搭車」的那一格", "舊版存的 train", "八之一 子→丑還沒設怎麼去", "八之二 從畫面把子→丑設成搭車", "八之三 自己填的時間不被蓋掉", "八之五 從畫面把子→丑改成鐵路", "八之六 從畫面把子→丑改成公車"],
+    "why": "（事前寫 2026-11-13）行程頁的時間軸畫了、但兩站之間「怎麼去」都是空的（沒讀那一站的 legMode；地圖照舊有）。預期只紅 legviewtest 的「行程頁也看得到同一份「怎麼去」」。（2026-12-10 v1.103.2～.4 改了行程頁／建行程頁後 find 改寫，行為同一件）",
+    "expect": [
+      "甲→乙 設成鐵路",
+      "丁→戊 設成公車",
+      "重開行程分頁，設好的「怎麼去」還在",
+      "對照：丁→戊 沒被動到",
+      "點畫面上寫「搭車」的那一格",
+      "舊版存的 train",
+      "八之一 子→丑還沒設怎麼去",
+      "八之二 從畫面把子→丑設成搭車",
+      "八之三 自己填的時間不被蓋掉",
+      "八之五 從畫面把子→丑改成鐵路",
+      "八之六 從畫面把子→丑改成公車"
+    ],
     "note": "〔2026-11-18 expect 補後 5 條（八之一、二、三、五、六），**事後**——2026-11-18 C 場（帳本第 1511 次）看過才補，不算預測。第八節（v1.87.1）比這條預期晚加；那 5 條都讀時間軸上兩站之間的「怎麼去」與推算的到達時間，行程分頁的「怎麼去」是空的，推算也跟著推不出來，所以紅。八之四（掃空值）不紅。〕v1.87.0（2026-11-14 事前改，跑之前）「怎麼去」只在行程分頁，legviewtest 全部改在行程分頁設、讀——行程分頁的「怎麼去」是空的，凡是讀「設好之後那一列寫什麼」的都紅：甲→乙 鐵路、丁→戊 公車、重開之後還在、重排後的對照（丁→戊 仍是公車）、點「搭車」之後按鈕的字、舊版存的 train。不紅：一開始全部沒設定那幾條（本來就是空的）、存下去的值（讀資料庫）、播放（地圖讀的是原本的站，沒有被清掉）、重排與刪站「不套用」那兩條（本來就要空）、選項格子、第七段。原本的預期「行程頁也看得到同一份」那一條 v1.87.0 拿掉了（任務頁沒有了，沒有「也」）。",
     "file": "js/views/trip.js",
-    "find": "          legTimeline(ds, (s) => h('li', { class: 'tl-item' },",
-    "replace": "          legTimeline(ds.map((x) => ({ ...x, legMode: null })), (s) => h('li', { class: 'tl-item' },",
-    "cmd": "node scripts/legviewtest.mjs", "done": "^交通方式畫面：\\d+ 項通過"
+    "find": "          !ds.length ? null : legTimeline(ds, (s) => h('li', { class: 'tl-item' },",
+    "replace": "          !ds.length ? null : legTimeline(ds.map((x) => ({ ...x, legMode: null })), (s) => h('li', { class: 'tl-item' },",
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
   },
   {
     "name": "行程頁不跟著資料重畫",
     "why": "（事前寫 2026-11-13）onTripPage 不認行程分頁：別人改了行程，停在行程頁看不到（要離開再進來）。第一版就是這樣，overviewtest 改走行程分頁後抓到。預期只紅 overviewtest 的「前置：整頁真的重畫了」。",
-    "expect": ["前置：整頁真的重畫了"],
+    "expect": [
+      "前置：整頁真的重畫了"
+    ],
     "file": "js/views/trip.js",
     "find": "  return path === `/trip/${tripId}` || path === `/trip/${tripId}/itinerary` || path === `/trip/${tripId}/home`;",
     "replace": "  return path === `/trip/${tripId}` || path === `/trip/${tripId}/home`;",
     "note": "v1.84.0 onTripPage 多認主頁，find 跟著改；replace 只拿掉行程分頁（意思不變、預期不變）",
-    "cmd": "node scripts/overviewtest.mjs", "done": "^總覽地圖：\\d+ 項通過"
+    "cmd": "node scripts/overviewtest.mjs",
+    "done": "^總覽地圖：\\d+ 項通過"
   },
   {
     "name": "任務頁日期列又出現總覽格",
     "why": "（事前寫 2026-11-13）總覽搬到行程分頁之後，任務頁的日期列又多出「總覽」那一格（點了也沒有總覽可看）。scrolltest 那條原本要求總覽格要在，第二段改成要求不在；這條證明改過的條件會紅。預期只紅 scrolltest 的「日期列不對」。",
-    "expect": ["日期列不對"],
+    "expect": [
+      "日期列不對"
+    ],
     "file": "js/views/trip.js",
     "find": "    const strip = dayStrip(dayNums, byDay, t, { todayDay, sel, onPick: (d) => pick(d), overview: false });",
     "replace": "    const strip = dayStrip(dayNums, byDay, t, { todayDay, sel, onPick: (d) => pick(d), overview: true });",
@@ -118,7 +155,9 @@
   {
     "name": "任務頁日期列又出現總覽格（collapsetest）",
     "why": "（事前寫 2026-11-13）同上一條的改壞法，證明 collapsetest 改過的那條（要 1,2、原本要 0,1,2）會紅。預期只紅「日期列：兩天都看得到」。",
-    "expect": ["日期列：兩天都看得到"],
+    "expect": [
+      "日期列：兩天都看得到"
+    ],
     "file": "js/views/trip.js",
     "find": "    const strip = dayStrip(dayNums, byDay, t, { todayDay, sel, onPick: (d) => pick(d), overview: false });",
     "replace": "    const strip = dayStrip(dayNums, byDay, t, { todayDay, sel, onPick: (d) => pick(d), overview: true });",
@@ -127,7 +166,10 @@
   {
     "name": "任務頁日期列又出現總覽格（itinviewtest）",
     "why": "（事前寫 2026-11-13）同上一條的改壞法，證明 itinviewtest 改過的兩條（三天 1,2,3、十五天 15 格；原本 0,1,2,3、16 格）會紅。預期紅 S1 日期列與 S4 十五天格數兩條。",
-    "expect": ["S1 日期列：三天各一格", "S4 十五天：日期列 15 格都在"],
+    "expect": [
+      "S1 日期列：三天各一格",
+      "S4 十五天：日期列 15 格都在"
+    ],
     "file": "js/views/trip.js",
     "find": "    const strip = dayStrip(dayNums, byDay, t, { todayDay, sel, onPick: (d) => pick(d), overview: false });",
     "replace": "    const strip = dayStrip(dayNums, byDay, t, { todayDay, sel, onPick: (d) => pick(d), overview: true });",

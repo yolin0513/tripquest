@@ -2,7 +2,9 @@
   {
     "name": "1210b 建行程：匯入按鈕回到舊字",
     "why": "（事前寫：2026-12-10，跑之前）Yolin 10:19 要「匯入現有行程表」。改回舊字，預期紅 importtest 的「建行程頁有「匯入現有行程表」小連結」與「按下匯入」；推論：後面整段匯入流程都從這顆鈕進去，也會跟著紅。",
-    "expect": ["建行程頁有「匯入現有行程表」小連結"],
+    "expect": [
+      "建行程頁有「匯入現有行程表」小連結"
+    ],
     "file": "js/views/create.js",
     "find": "'匯入現有行程表 ›'",
     "replace": "'有現成的行程表？匯入（照片／PDF／文字）›'",
@@ -11,7 +13,9 @@
   {
     "name": "1210b 找景點：免費地圖的說明那段放回來",
     "why": "（事前寫：2026-12-10，跑之前）預期只紅 S02「輸入框下面沒有說明那段」。",
-    "expect": ["S02 免費地圖：輸入框下面沒有說明那段"],
+    "expect": [
+      "S02 免費地圖：輸入框下面沒有說明那段"
+    ],
     "file": "js/views/findspot.js",
     "find": "  const hint = h('p', { class: 'form-hint fs-hint' });",
     "replace": "  const hint = h('p', { class: 'form-hint fs-hint' }, '輸入名稱或地名後按「搜尋」。');",
@@ -20,7 +24,9 @@
   {
     "name": "1210b 找景點：查不到又叫人換個寫法",
     "why": "（事前寫：2026-12-10，跑之前）預期只紅 S02「查不到：講可以手動輸入，不再叫人換個寫法」。",
-    "expect": ["S02 查不到"],
+    "expect": [
+      "S02 查不到"
+    ],
     "file": "js/views/findspot.js",
     "find": "'免費地圖查不到不代表店不存在，可以直接手動輸入。'",
     "replace": "'免費地圖查不到不代表店不存在 —— 換個寫法（去掉分店名）再試，或直接手動輸入。'",
@@ -28,10 +34,12 @@
   },
   {
     "name": "1210b 貼金鑰：讀到金鑰還是開對話框",
-    "why": "（事前寫：2026-12-10，跑之前）讀到像金鑰的也照舊開對話框（不直接存）。預期紅 U13「剪貼簿是金鑰：按一下就測試並存好、沒有開對話框」。",
-    "expect": ["U13 剪貼簿是金鑰"],
+    "why": "（事前寫：2026-12-10，跑之前）讀到像金鑰的也照舊開對話框（不直接存）。預期紅 U13「剪貼簿是金鑰：按一下就測試並存好、沒有開對話框」。（2026-12-10 v1.103.4 拆出 readPastedKey 後 find 改寫，行為同一件）",
+    "expect": [
+      "U13 剪貼簿是金鑰"
+    ],
     "file": "js/views/ai-config.js",
-    "find": "    if (got && looks(got)) { await saveKey(tripId, isMaps, got, refresh); return; }",
+    "find": "    if (got && looks(got)) return got;",
     "replace": "    if (got && looks(got)) why = 'notkey';",
     "cmd": "node scripts/mapsuitest.mjs"
   }

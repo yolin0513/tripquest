@@ -578,6 +578,24 @@
 
 ## 目前進行中／交接（給下一個接手的 Session）
 
+### 📌 2026-12-10 中午 Yolin 11:34 實機回報：v1.103.3＋v1.103.4（分支 `fix-1210c`、本機 commit、**沒推**；推送由 Yolin 另派的工作做）
+- **v1.103.3**（605b542）：行程分頁也畫「沒有景點、但有航班或住宿」的那幾天（顯示「還沒排景點」），補掉上一版的已知限制。C06。
+- **v1.103.4（一）**（4a40187）：
+  - 1. 航班、住宿表單的日期／時間框在 iPhone 凸出卡片：iOS 原生 date／time 框有自己的最小寬度，全域加 `-webkit-appearance:none` ＋ `width:100%; min-width:0`（匯入頁的時間框一起套到）。「存」全改「儲存」（航班、住宿、記帳的輸入框）。L01。
+  - 2. 旅程設定「旅程日期」按鈕內容長時被切：`.setting-row > button` 改成可換行、不再 `max-width:60%`＋省略號。L02（320px＋大字級）。
+- **v1.103.4（二）**：
+  - 4. **建行程頁就有兩塊金鑰**「🤖 AI（Claude）」「🗺️ Google 地圖」：這支手機記著的顯示「已記在這支手機（遮罩）」並預設帶入；沒有就當場一步貼上（`ai-config.pasteDeviceKey`，與設定頁共用 `readPastedKey`）。
+    有 Claude 金鑰＝「這趟開啟 AI 加值」預設勾；有 Google 金鑰＝「這趟開啟 Google（全行程共用）」預設勾（看得見、可取消）。
+    勾著按「建立旅程」→ 建好先 `outbox.drain` 把這趟推上同步伺服器（`PUT /maps/key` 要 D1 已有這趟，不然 404），再 `enable` 開共用；沒開成照實講、不擋建行程，找景點／旅程設定還能再開。沒開雲端同步的手機那個勾的說明改成「只在這支手機用」。
+    Claude 金鑰在設定頁貼上時也記成這支手機的預設（原本只有匯入行程表時記）；設定頁清掉 Claude 金鑰時預設一起拿掉（`forgetDeviceClaudeKey`）。U21（含「取消勾就不上傳」對照）。
+  - 🔁 **取代投票條件**：`SPEC_簡化排行程.md` §0-1／§13-1「新行程不自動上傳金鑰」、`SPEC_Google地圖代理.md`〔投票〕「`adoptDeviceKey` 複製時永遠不自動上傳」——**Yolin 2026-12-10 11:34 本人要求改掉**（「建行程時就先出現輸入金鑰…不然搜尋都只有景點庫，還要跳出到設定才能啟用 google」）。
+    現在的規則：上傳只因為建行程頁上那個看得見、預設勾著的「這趟開啟 Google（全行程共用）」；`adoptDeviceKey`／`adoptDeviceMapsKey` 本身仍只複製、不上傳。secret-leak-test 通過。
+  - 5. 住宿表單「住哪裡」下面有「🔎 用 Google 找」（這趟開著全行程共用、這支是開的那支才有，同找景點的 search 權限；算 Google 額度）：一次 search、點一列填正式名稱與地址，存下 `placeId`（新欄位，只有 Google 找到的才寫；舊資料不動）。U22。
+  - 修好 8 條因 v1.103.2～.4 改程式而失效的舊突變錨點（find 改寫、行為同一件），mutlint 0 條死掉。
+- 測試（上班模式，只跑有改的）：pickertest 26、mapsuitest 36（含 U21、U22）、recordstest、plannertest、routetest、motiontest、importtest、transittest、secret-leak-test 全綠。
+  突變 mut_fix1210e：L01×2、L02、U21×3、U22×2 都紅；修好錨點的 6 條舊突變重跑也都紅（.logs/mut-revive.log）；「設定頁貼 Claude 金鑰不記預設」那條沒紅（U21 是直接造裝置金鑰、不經設定頁）——**已知測不到**，拿掉沒收。
+  **沒跑**：全套（排在推送之後）、layouttest。
+
 ### 📌 2026-12-10 上午 Yolin 實機回報小修：v1.103.1＋v1.103.2，**v1.103.2 已上線（2026-12-10 上午，30b6c77）**
 - **上線紀錄（實測）**：Yolin 從手機在這台另派一個 Code 工作推送（開發 Session 的兩次 `merge --ff-only` 被這台的自動權限審核擋下）：
   main 從 b232ea3 快轉到 30b6c77（5 個 commit：bc95f2d v1.103.1、db5cead、e0f7153、fdef606、30b6c77）→ `npm run f8verify` 全部擋下、已登記（258 秒）→

@@ -24,15 +24,15 @@
   },
   {
     "name": "1210 建行程：沒匯入也進行程頁（不直接進找景點）",
-    "why": "（事前寫：2026-12-10，跑之前）回到舊的「建好進行程頁」。預期紅 C02（hash 不是 findspot）；E0、E1 量的是找景點頁的空白狀態，人不在那一頁，也會紅。",
+    "why": "（事前寫：2026-12-10，跑之前）回到舊的「建好進行程頁」。預期紅 C02（hash 不是 findspot）；E0、E1 量的是找景點頁的空白狀態，人不在那一頁，也會紅。（2026-12-10 v1.103.2～.4 改了行程頁／建行程頁後 find 改寫，行為同一件）",
     "expect": [
       "C02 只填名稱按建立",
       "E0 沒選國家",
       "E1 選了日本"
     ],
     "file": "js/views/create.js",
-    "find": "        navigate(`/trip/${tripId}/findspot?day=1`, { replace: true });",
-    "replace": "        navigate(`/trip/${tripId}`, { replace: true });",
+    "find": "            onclick: () => navigate(`/trip/${tripId}/findspot?day=1`, { replace: true }) }",
+    "replace": "            onclick: () => navigate(`/trip/${tripId}`, { replace: true }) }",
     "cmd": "node scripts/pickertest.mjs"
   },
   {

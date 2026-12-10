@@ -64,6 +64,11 @@ export async function forgetDeviceMapsKey(val) {
   if (d && d.mapsKey && (!val || d.mapsKey === val)) await setDeviceKey({ mapsKey: '' });
 }
 
+export async function forgetDeviceClaudeKey(val) {
+  const d = await getDeviceKey();
+  if (d && d.key && (!val || d.key === val)) await setDeviceKey({ key: '' });
+}
+
 export async function getTripKey(tripId) {
   const e = await db.tripSecretGet(tripId);
   if (!e) return null;

@@ -2,35 +2,47 @@
   {
     "name": "任務頁：「怎麼去」又放回時間軸",
     "why": "（事前寫 2026-11-14 11:30，跑之前）v1.87.0 Yolin：任務頁不顯示移動方式、只在行程頁顯示。任務頁的時間軸改回 legTimeline（兩站之間又夾一列「怎麼去」）。預期紅 legviewtest 的「零 任務頁」與「設了鐵路、公車之後，任務頁照樣沒有」；行程分頁那幾條不紅（設定、讀取都在行程分頁）。",
-    "expect": ["零 任務頁", "設了鐵路、公車之後，任務頁照樣沒有"],
+    "expect": [
+      "零 任務頁",
+      "設了鐵路、公車之後，任務頁照樣沒有"
+    ],
     "file": "js/views/trip.js",
     "find": "        h('ol', { class: 'timeline' }, ...daySpots.map((s) => h('li', { class: 'tl-item' + (states[s.id] ? ' tl-' + states[s.id] : '') },",
     "replace": "        legTimeline(daySpots, ((s) => h('li', { class: 'tl-item' + (states[s.id] ? ' tl-' + states[s.id] : '') },",
-    "cmd": "node scripts/legviewtest.mjs", "done": "^交通方式畫面：\\d+ 項通過"
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
   },
   {
     "name": "行程分頁：路線圖又放回行程內容上面",
-    "why": "（事前寫 2026-11-14 11:30，跑之前）v1.87.0 Yolin：行程內容在上、可以播放的路線圖在最下面。改回地圖在時間軸前面。預期只紅 legviewtest 的「行程分頁那一天：時間軸在最上面、可以播放的路線圖在最下面」；播放那幾條不紅（地圖照樣在、照樣播）。",
-    "expect": ["行程分頁那一天"],
+    "why": "（事前寫 2026-11-14 11:30，跑之前）v1.87.0 Yolin：行程內容在上、可以播放的路線圖在最下面。改回地圖在時間軸前面。預期只紅 legviewtest 的「行程分頁那一天：時間軸在最上面、可以播放的路線圖在最下面」；播放那幾條不紅（地圖照樣在、照樣播）。（2026-12-10 v1.103.2～.4 改了行程頁／建行程頁後 find 改寫，行為同一件）",
+    "expect": [
+      "行程分頁那一天"
+    ],
     "file": "js/views/trip.js",
-    "find": "          legTimeline(ds, (s) => h('li', { class: 'tl-item' },\n            h('span', { class: 'tl-time' }, spotTimes(s).startTime || ''),\n            h('span', { class: 'tl-dot', 'aria-hidden': 'true' }),\n            h('div', { class: 'itin-stop' }, itinStopHead(s),\n              spotTimes(s).stayMin ? h('span', { class: 'itin-stay' }, stayText(spotTimes(s).stayMin)) : null))),\n          dayMap(ds, tripId, day))));",
-    "replace": "          dayMap(ds, tripId, day),\n          legTimeline(ds, (s) => h('li', { class: 'tl-item' },\n            h('span', { class: 'tl-time' }, spotTimes(s).startTime || ''),\n            h('span', { class: 'tl-dot', 'aria-hidden': 'true' }),\n            h('div', { class: 'itin-stop' }, itinStopHead(s),\n              spotTimes(s).stayMin ? h('span', { class: 'itin-stay' }, stayText(spotTimes(s).stayMin)) : null))))));",
+    "find": "          !ds.length ? null : legTimeline(ds, (s) => h('li', { class: 'tl-item' },\n            h('span', { class: 'tl-time' }, spotTimes(s).startTime || ''),\n            h('span', { class: 'tl-dot', 'aria-hidden': 'true' }),\n            h('div', { class: 'itin-stop' }, itinStopHead(s),\n              spotTimes(s).stayMin ? h('span', { class: 'itin-stay' }, stayText(spotTimes(s).stayMin)) : null))),\n          ...dayStays(tripId, dayIso(t, day)),\n          ds.length ? dayMap(ds, tripId, day) : null)));",
+    "replace": "          ds.length ? dayMap(ds, tripId, day) : null,\n          !ds.length ? null : legTimeline(ds, (s) => h('li', { class: 'tl-item' },\n            h('span', { class: 'tl-time' }, spotTimes(s).startTime || ''),\n            h('span', { class: 'tl-dot', 'aria-hidden': 'true' }),\n            h('div', { class: 'itin-stop' }, itinStopHead(s),\n              spotTimes(s).stayMin ? h('span', { class: 'itin-stay' }, stayText(spotTimes(s).stayMin)) : null))),\n          ...dayStays(tripId, dayIso(t, day)))));",
     "note": "v1.87.1（2026-11-14）站卡多了停留時間那一行，find／replace 跟著改成新的那幾行；突變的意思不變（路線圖搬回時間軸前面）。v1.92.0（2026-11-16）站卡第一行改成 itinStopHead(s)（對得回景點庫的畫類型圖示），find／replace 再跟著改；意思不變",
-    "cmd": "node scripts/legviewtest.mjs", "done": "^交通方式畫面：\\d+ 項通過"
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
   },
   {
     "name": "行程分頁：簽章把補圖欄位也算進去",
     "why": "（事前寫 2026-11-14 11:30，跑之前）legviewtest 原本 flaky 的根因：背景補維基圖片寫 heroHash／heroAttr、推高 updatedAt → 頁面整頁重畫。行程分頁的簽章（itinSignature）把這兩個欄位也算進去，補圖就會讓行程分頁重畫。預期只紅 legviewtest 的「七之一」（補圖那一類寫入 → 行程分頁不重畫）；外站一律攔下，其他段落不會有真的補圖寫入。",
-    "expect": ["七之一"],
+    "expect": [
+      "七之一"
+    ],
     "file": "js/views/trip.js",
     "find": "    s.legFrom, s.legMode, s.lat, s.lng].join(',')).join(';');",
     "replace": "    s.legFrom, s.legMode, s.lat, s.lng, s.heroAttr, s.heroHash].join(',')).join(';');",
-    "cmd": "node scripts/legviewtest.mjs", "done": "^交通方式畫面：\\d+ 項通過"
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
   },
   {
     "name": "旅程設定：名單上沒有旅伴列",
     "why": "（事前寫 2026-11-14 11:30，跑之前）v1.87.0 旅伴列（頭像＋N/M 位已加入）從主頁搬進旅程設定的旅伴名單最上面；名單上沒放。預期只紅 hometest 的「M4 旅伴列」（主頁那幾條不受影響：主頁本來就沒有）。",
-    "expect": ["M4 旅伴列"],
+    "expect": [
+      "M4 旅伴列"
+    ],
     "file": "js/views/trip.js",
     "find": "      ...(t && info.length ? [crewSummary(tripId, t, () => { if (wrap.isConnected) draw(); })] : []),\n",
     "replace": "",
@@ -39,7 +51,9 @@
   {
     "name": "旅程設定：名單上沒有旅伴列（itinviewtest）",
     "why": "（事前寫 2026-11-14 11:30，跑之前）同上一條的改壞法，證明 itinviewtest 改過的 B3 前置（主頁頁首「設定」進旅程設定、名單最上面的旅伴列兩個頭像）會紅。預期只紅「B3 前置」。",
-    "expect": ["B3 前置"],
+    "expect": [
+      "B3 前置"
+    ],
     "file": "js/views/trip.js",
     "find": "      ...(t && info.length ? [crewSummary(tripId, t, () => { if (wrap.isConnected) draw(); })] : []),\n",
     "replace": "",
@@ -48,7 +62,12 @@
   {
     "name": "旅程設定：名單上沒有旅伴列（jointest）",
     "why": "（事前寫 2026-11-14 11:30，跑之前）同上一條的改壞法，證明 jointest 改過的那段（主頁 → 頁首設定 → 名單最上面的旅伴列；點它開加入紀錄）會紅。預期紅「旅程設定的旅伴列標示」「新加入掛「新」」，以及點不到旅伴列、加入紀錄打不開的「清單第一列」「清單第二列」；「名單每一位寫加入了沒」不紅（每一位那一行照樣在）。",
-    "expect": ["旅程設定的旅伴列標示", "新加入掛「新」", "清單第一列", "清單第二列"],
+    "expect": [
+      "旅程設定的旅伴列標示",
+      "新加入掛「新」",
+      "清單第一列",
+      "清單第二列"
+    ],
     "file": "js/views/trip.js",
     "find": "      ...(t && info.length ? [crewSummary(tripId, t, () => { if (wrap.isConnected) draw(); })] : []),\n",
     "replace": "",
@@ -57,7 +76,9 @@
   {
     "name": "旅程設定：名單沒寫加入了沒",
     "why": "（事前寫 2026-11-14 11:30，跑之前）名單每一位名字下面那一行「✓ 已加入／⏳ 還沒加入」沒放。預期只紅 hometest 的「M4 旅伴列」。",
-    "expect": ["M4 旅伴列"],
+    "expect": [
+      "M4 旅伴列"
+    ],
     "file": "js/views/trip.js",
     "find": "          byId.has(m.id) ? h('div', { class: 'member-joined' + (byId.get(m.id).joined ? ' ok' : '') },\n            byId.get(m.id).joined ? '✓ 已加入' : '⏳ 還沒加入') : null,\n",
     "replace": "",
@@ -66,7 +87,9 @@
   {
     "name": "旅程設定：名單沒寫加入了沒（jointest）",
     "why": "（事前寫 2026-11-14 11:30，跑之前）同上一條的改壞法；jointest 有真的認領（爸爸已加入、媽媽還沒）。預期只紅「名單每一位寫加入了沒」。",
-    "expect": ["名單每一位寫加入了沒"],
+    "expect": [
+      "名單每一位寫加入了沒"
+    ],
     "file": "js/views/trip.js",
     "find": "          byId.has(m.id) ? h('div', { class: 'member-joined' + (byId.get(m.id).joined ? ' ok' : '') },\n            byId.get(m.id).joined ? '✓ 已加入' : '⏳ 還沒加入') : null,\n",
     "replace": "",
@@ -75,7 +98,9 @@
   {
     "name": "主頁：旅伴列放回主頁（jointest）",
     "why": "（事前寫 2026-11-14 11:30，跑之前）旅伴列又放回主頁的小工具（mut_home1113 同一個改壞法，這條證明 jointest 新加的「主頁沒有旅伴列」會紅）。預期只紅「主頁沒有旅伴列」。",
-    "expect": ["主頁沒有旅伴列"],
+    "expect": [
+      "主頁沒有旅伴列"
+    ],
     "file": "js/views/trip.js",
     "find": "      posBanner(tripId)),",
     "replace": "      members.length ? crewSummary(tripId, t) : null,\n      posBanner(tripId)),",
@@ -84,7 +109,9 @@
   {
     "name": "主頁：沒有加入橫幅（livesynctest）",
     "why": "（事前寫 2026-11-14 11:30，跑之前）livesynctest 原本等主頁的旅伴列變成「N/M 位已加入」，v1.87.0 旅伴列搬走，改等主頁的加入橫幅；這條證明改過的等待條件會紅：主頁不放加入橫幅。預期只紅「A 等了 N 秒還是沒看到 B 加入」。",
-    "expect": ["A 等了"],
+    "expect": [
+      "A 等了"
+    ],
     "file": "js/views/trip.js",
     "find": "  const note = joinBanner(tripId, members) || claimNudge(tripId, t, members);",
     "replace": "  const note = claimNudge(tripId, t, members);",
@@ -93,182 +120,259 @@
   {
     "name": "出發那一句：不看幾點",
     "why": "（事前寫 2026-11-14 11:30，跑之前）出發當天下午也講「今天出發！」。預期紅 saytest 的 S0（12:00 該不講）與 S9（當地 15 點不講）；其他段落不紅（完成任務那幾趟今天出發、但只看慶祝畫面）。",
-    "expect": ["S0 純函式", "S9 出發當天下午"],
+    "expect": [
+      "S0 純函式",
+      "S9 出發當天下午"
+    ],
     "file": "js/says.js",
     "find": "  if (!trip || !trip.startDate || trip.startDate !== ymd(now) || now.getHours() >= 12) return null;",
     "replace": "  if (!trip || !trip.startDate || trip.startDate !== ymd(now)) return null;",
-    "cmd": "node scripts/saytest.mjs", "done": "^吉祥物講一句：\\d+ 項通過"
+    "cmd": "node scripts/saytest.mjs",
+    "done": "^吉祥物講一句：\\d+ 項通過"
   },
   {
     "name": "關掉的那一句照樣再講",
     "why": "（事前寫 2026-11-14 11:30，跑之前）sayRow 不看「關過了沒」。預期紅：S6（出發那一句關掉又出現、天氣那一句因此輪不到）、S6b（天氣那一句不在，量不到）、S7（天氣那一句沒出現、關不了）、S12（結束那一句關掉又出現）。不紅：S8（出發日改成明天之後沒有出發那一句，天氣那一句照樣講）。",
-    "expect": ["S6 按 ✕", "S6b 天氣那一句也不疊", "S7 下雨那一句關掉", "S12 結束那一句關掉"],
+    "expect": [
+      "S6 按 ✕",
+      "S6b 天氣那一句也不疊",
+      "S7 下雨那一句關掉",
+      "S12 結束那一句關掉"
+    ],
     "file": "js/says.js",
     "find": "  if (!line || saidKeys(tripId).includes(line.key)) return null;",
     "replace": "  if (!line) return null;",
-    "cmd": "node scripts/saytest.mjs", "done": "^吉祥物講一句：\\d+ 項通過"
+    "cmd": "node scripts/saytest.mjs",
+    "done": "^吉祥物講一句：\\d+ 項通過"
   },
   {
     "name": "天氣那一句不分哪一天",
     "why": "（事前寫 2026-11-14 11:30，跑之前）天氣那兩句的鍵不帶日期：今天關掉下雨那句，出發日改成明天、明天下雨也不講。預期紅 S0（鍵的格式）與 S8（使用者看得到的結果）；S6、S7 用「哪一種」找那一句，不紅；S10（另一個瀏覽情境、沒關過）不紅。",
-    "expect": ["S0 純函式", "S8 天氣那一句照"],
+    "expect": [
+      "S0 純函式",
+      "S8 天氣那一句照"
+    ],
     "file": "js/says.js",
     "find": "  return { key: `${alert.kind}:${alert.day.date}`, who: SAY_WHO[alert.kind], text, peek: alert.kind };",
     "replace": "  return { key: alert.kind, who: SAY_WHO[alert.kind], text, peek: alert.kind };",
     "note": "v1.87.1（2026-11-14）weatherLine 多帶一個 peek 欄位，find／replace 跟著改；突變的意思不變（鍵不帶日期）",
-    "cmd": "node scripts/saytest.mjs", "done": "^吉祥物講一句：\\d+ 項通過"
+    "cmd": "node scripts/saytest.mjs",
+    "done": "^吉祥物講一句：\\d+ 項通過"
   },
   {
     "name": "主頁一次講兩句",
     "why": "（事前寫 2026-11-14 11:30，跑之前）出發那一句在的時候，天氣那一句照樣講。預期只紅 S2（一次最多一句）；S1、S3（出發那一句本身）不紅。",
-    "expect": ["S2 主頁一次最多一句"],
+    "expect": [
+      "S2 主頁一次最多一句"
+    ],
     "file": "js/views/trip.js",
     "find": "    fillWeather(wxSlot, page, tripId, t, { say: !sayDepart && !sayEnd, animate: fresh });",
     "replace": "    fillWeather(wxSlot, page, tripId, t, { say: true, animate: fresh });",
-    "cmd": "node scripts/saytest.mjs", "done": "^吉祥物講一句：\\d+ 項通過"
+    "cmd": "node scripts/saytest.mjs",
+    "done": "^吉祥物講一句：\\d+ 項通過"
   },
   {
     "name": "減少動態效果：主頁那一句照樣淡入",
     "why": "（事前寫 2026-11-14 11:30，跑之前）sayRow 不看減少動態效果。總開關（.reduce-motion *）只把動畫時間壓到 0.01ms、不會拿掉 say-in。預期只紅 S16。",
-    "expect": ["S16 減少動態效果：主頁"],
+    "expect": [
+      "S16 減少動態效果：主頁"
+    ],
     "file": "js/says.js",
     "find": "  if (animate && !reducedMotion()) el.classList.add('say-in');",
     "replace": "  if (animate) el.classList.add('say-in');",
-    "cmd": "node scripts/saytest.mjs", "done": "^吉祥物講一句：\\d+ 項通過"
+    "cmd": "node scripts/saytest.mjs",
+    "done": "^吉祥物講一句：\\d+ 項通過"
   },
   {
     "name": "減少動態效果：慶祝畫面那一句照樣淡入",
     "why": "（事前寫 2026-11-14 11:30，跑之前）sayOnPeek 不看減少動態效果。預期只紅 S17。",
-    "expect": ["S17 減少動態效果：慶祝畫面"],
+    "expect": [
+      "S17 減少動態效果：慶祝畫面"
+    ],
     "file": "js/says.js",
     "find": "  if (!reducedMotion()) el.classList.add('say-in');",
     "replace": "  el.classList.add('say-in');",
-    "cmd": "node scripts/saytest.mjs", "done": "^吉祥物講一句：\\d+ 項通過"
+    "cmd": "node scripts/saytest.mjs",
+    "done": "^吉祥物講一句：\\d+ 項通過"
   },
   {
     "name": "慶祝畫面那一句寬度改回跟著照片",
     "why": "（事前寫 2026-11-14 11:30，跑之前）第一版的寫法：right:0、寬度跟著照片算（照片只有 210px 寬，那一句只剩約 40px，字一個一個直排、疊到標題上）。預期紅慶祝畫面四條：S13（390 寬）、S14（360／320）、S15（全部拍完）、S17（減少動態效果）；S13b（出場動畫）不紅。（事前寫 2026-11-14 12:3x，跑之前：saytest 加了 S18 夜市那一張，字直排一樣疊到標題 → 再多紅「S18 夜市」；「S18 前置」只看探頭的是哪一張、不紅）",
-    "expect": ["S13 完成任務", "S14 窄螢幕", "S15 全部拍完", "S17 減少動態效果：慶祝畫面", "S18 夜市"],
+    "expect": [
+      "S13 完成任務",
+      "S14 窄螢幕",
+      "S15 全部拍完",
+      "S17 減少動態效果：慶祝畫面",
+      "S18 夜市"
+    ],
     "file": "css/style.css",
     "find": ".celebrate-shot > .say-pk { position: absolute; left: calc(50% + var(--say-off, 64px)); right: auto; bottom: calc(100% + 10px); margin: 0;\n  width: max-content; max-width: calc(50vw - var(--say-off, 64px) - 12px); padding: 8px 10px; font-size: 0.95rem; }",
     "replace": ".celebrate-shot > .say-pk { position: absolute; left: calc(50% + var(--say-off, 64px)); right: 0; bottom: calc(100% + 10px); margin: 0;\n  padding: 8px 10px; font-size: 0.95rem; }",
-    "cmd": "node scripts/saytest.mjs", "done": "^吉祥物講一句：\\d+ 項通過"
+    "cmd": "node scripts/saytest.mjs",
+    "done": "^吉祥物講一句：\\d+ 項通過"
   },
   {
     "name": "慶祝畫面：有那一句時照片上面沒多留空間",
     "why": "（事前寫 2026-11-14 11:30，跑之前；推測、沒先量）照片上面原本只留探頭圖的高度＋14px；那一句排成三行時會頂到上面的「進度」那一行。預期紅三行的那幾格：S14（360／320 寬都是三行）、S15（全部拍完，390 寬就三行）。兩行的 S13（390 寬）、S17 推測不紅（原本的空間夠兩行）——這兩格是推測，紅了照實記成非預期。（2026-11-14 12:17 實跑：沒紅——那時 saytest 只用龍山寺，探頭的是預設那張，邊線以上最高、照片上面原本就留得夠，三行也不碰到上面的字。五張探頭圖裡夜市那張最矮，saytest 補 S18 夜市那一站；原樣量到 360／320 寬離上面的字只剩 6px，拿掉多留的 26px 就會疊上去。預期改寫在 12:3x，這條突變重跑之前：只紅「S18 夜市」；S14、S15 照實跑過不紅，從預期拿掉。12:34 重跑還是沒紅：S18 當時用「下一個」那一句，量到垂直疊上 20px，但慶祝畫面置中排、每一行只有字那麼寬，上面那一行「進度 N / M」很窄，那一句在右邊、碰不到字。S18 改成夜市那一站是這趟最後一個任務（全部拍完，上面那一行是較寬的「可以來做回憶影片了」），12:4x 再重跑之前，預期不變。12:36 重跑：**原樣就紅**——320 寬、夜市那一張、全部拍完排成四行，正常程式也疊到上面那一行 20px（寫死的＋40 不夠）。改成 js/ui.js 的 roomForSay 量了再設、CSS 那一條拿掉；這條突變改成拿掉 roomForSay 那一行＝照片上面只留探頭圖的高度＋14px（同 12:17 那一次改壞後的版面：預設那張 S13～S17 量過都不疊）。預期寫在 12:4x、跑之前：只紅「S18 夜市」）",
-    "expect": ["S18 夜市"],
+    "expect": [
+      "S18 夜市"
+    ],
     "file": "js/ui.js",
     "find": "    if (shot && say) roomForSay(shot, say);\n",
     "replace": "",
-    "cmd": "node scripts/saytest.mjs", "done": "^吉祥物講一句：\\d+ 項通過"
+    "cmd": "node scripts/saytest.mjs",
+    "done": "^吉祥物講一句：\\d+ 項通過"
   },
   {
     "name": "慶祝畫面沒有放那一句",
     "why": "（事前寫 2026-11-14 11:30，跑之前）celebrate 收到那一句卻沒放上去。預期紅慶祝畫面全部五條：S13、S13b、S14、S15、S17。（事前寫 2026-11-14 12:3x，跑之前：saytest 加了 S18 夜市那一張 → 「S18 前置」「S18 夜市」也紅：沒有那一句就量不到探頭的是哪一張）",
-    "expect": ["S13 完成任務", "S13b 慶祝畫面那一句", "S14 窄螢幕", "S15 全部拍完", "S17 減少動態效果：慶祝畫面", "S18 前置", "S18 夜市"],
+    "expect": [
+      "S13 完成任務",
+      "S13b 慶祝畫面那一句",
+      "S14 窄螢幕",
+      "S15 全部拍完",
+      "S17 減少動態效果：慶祝畫面",
+      "S18 前置",
+      "S18 夜市"
+    ],
     "file": "js/ui.js",
     "find": "    if (shot && say) { shot.append(say); shot.classList.add('has-say'); }   // 照片上面要留得下那一句：見 roomForSay（放進畫面之後才量得到）\n",
     "replace": "",
-    "cmd": "node scripts/saytest.mjs", "done": "^吉祥物講一句：\\d+ 項通過"
+    "cmd": "node scripts/saytest.mjs",
+    "done": "^吉祥物講一句：\\d+ 項通過"
   },
   {
     "name": "那一句出場動到版面屬性",
     "why": "（事前寫 2026-11-14 11:30，跑之前）Dispatch 規矩：只用 transform／opacity。出場改成動 margin-top。預期紅 S5（主頁）與 S13b（慶祝畫面）；減少動態效果那兩條沒有 say-in、不紅；動畫結束後 margin-top 回到 0，量位置的那幾條不紅。",
-    "expect": ["S5 出場只動", "S13b 慶祝畫面那一句"],
+    "expect": [
+      "S5 出場只動",
+      "S13b 慶祝畫面那一句"
+    ],
     "file": "css/style.css",
     "find": "@keyframes say-in { 0% { opacity: 0; transform: translateY(6px); } 100% { opacity: 1; transform: translateY(0); } }",
     "replace": "@keyframes say-in { 0% { opacity: 0; margin-top: 6px; } 100% { opacity: 1; margin-top: 0; } }",
-    "cmd": "node scripts/saytest.mjs", "done": "^吉祥物講一句：\\d+ 項通過"
+    "cmd": "node scripts/saytest.mjs",
+    "done": "^吉祥物講一句：\\d+ 項通過"
   },
   {
     "name": "慶祝畫面：照片上面留多高不跟著轉螢幕重算",
     "why": "（事前寫 2026-11-14 12:4x，跑之前）roomForSay 只在打開時量一次（不看 ResizeObserver）。S18 先在 390 寬量（三行，留的高度照三行算），再換 360、320——320 寬排成四行時留的高度還是三行的，疊到上面那一行。預期只紅「S18 夜市」；S14 用預設那張（露出來的高度＋40 本來就夠三行），不紅。跟「沒多留空間」那條紅在同一條斷言：都是 S18 在窄螢幕量到疊上去，偵測共用，照實寫明。",
-    "expect": ["S18 夜市"],
+    "expect": [
+      "S18 夜市"
+    ],
     "file": "js/ui.js",
     "find": "  if (ro) ro.observe(say);\n",
     "replace": "",
-    "cmd": "node scripts/saytest.mjs", "done": "^吉祥物講一句：\\d+ 項通過"
+    "cmd": "node scripts/saytest.mjs",
+    "done": "^吉祥物講一句：\\d+ 項通過"
   },
   {
     "name": "H1：出發那一句的鬍鬍不從對話框上緣探頭",
     "why": "（事前寫 2026-11-18 17:15，跑之前；v1.95.0 吉祥物融入介面第一版）js/views/trip.js 不給出發那一句探頭圖（departPeek 一直是 null）：照舊站在對話框左邊、對話框有尾巴。只紅「S1b 出發那一句」（探頭圖沒有、左邊那一隻 true、尾巴 true）；S1 不看是誰站著、照樣綠；S3／S4／S5 照樣綠（跟著版面排、✕、出場動畫都在）。（2026-11-18 21:14 只換錨點，跑之前：新姿勢起出發那一句是揮手那一張 pk.pose('hello', 'l')，原本那一行不在了。departPeek 一直是 null 時，「畫面上沒有別張探頭圖」那條規則會改在今天那張卡上放阿灰望遠鏡（H3）——saytest 不量那張卡，推論不影響其他條；預期不變。）",
-    "expect": ["S1b 出發那一句"],
+    "expect": [
+      "S1b 出發那一句"
+    ],
     "file": "js/views/trip.js",
     "find": "  if (!sayEnd && todayDay === 1 && pk) departPeek = pk.pose('hello', 'l');",
     "replace": "  /* 突變：出發那一句不探頭 */",
-    "cmd": "node scripts/saytest.mjs", "done": "^吉祥物講一句：\\d+ 項通過"
+    "cmd": "node scripts/saytest.mjs",
+    "done": "^吉祥物講一句：\\d+ 項通過"
   },
   {
     "name": "H2：結束那一句不掛在卡上",
     "why": "（事前寫 2026-11-18 17:15，跑之前）js/views/trip.js 不傳 onCard：結束那一句照 v1.94.0 放在卡片下面、北北站在左邊講。紅「S11 旅程結束」（who 是 bear、不在卡上）與「S11b 結束那一句的位置」（不在卡上，量不到）；S12（關掉之後不再講）照樣綠；S16 減少動態效果照樣綠（照樣講、不動）。",
-    "expect": ["S11 旅程結束", "S11b 結束那一句的位置"],
+    "expect": [
+      "S11 旅程結束",
+      "S11b 結束那一句的位置"
+    ],
     "file": "js/views/trip.js",
     "find": "sayRow(tripId, endLine(true), endPeek ? { animate: fresh, onCard: main } : { animate: fresh })",
     "replace": "sayRow(tripId, endLine(true), { animate: fresh })",
-    "cmd": "node scripts/saytest.mjs", "done": "^吉祥物講一句：\\d+ 項通過"
+    "cmd": "node scripts/saytest.mjs",
+    "done": "^吉祥物講一句：\\d+ 項通過"
   },
   {
     "name": "H2：卡上那一句標成原本的白熊",
     "why": "（事前寫 2026-11-18 17:15，跑之前）js/says.js 的 dataset.who 不看 onCard、照舊寫 line.who（bear）：畫面一樣、但標的是不在畫面上的那一隻。只紅「S11 旅程結束」（who 不是 cockatiel）；位置那條照樣綠。",
-    "expect": ["S11 旅程結束"],
+    "expect": [
+      "S11 旅程結束"
+    ],
     "file": "js/says.js",
     "find": "dataset: { say: line.key, who: onCard ? CARD_WHO : line.who } }",
     "replace": "dataset: { say: line.key, who: line.who } }",
-    "cmd": "node scripts/saytest.mjs", "done": "^吉祥物講一句：\\d+ 項通過"
+    "cmd": "node scripts/saytest.mjs",
+    "done": "^吉祥物講一句：\\d+ 項通過"
   },
   {
     "name": "H2：卡上那一句還另外站一隻",
     "why": "（事前寫 2026-11-18 17:15，跑之前）js/says.js 只在有 peek 時才不放左邊那一隻（拿掉 onCard）：卡上那一句多一隻站著的北北。只紅「S11 旅程結束」（左邊那一隻 true）；✕ 照樣在最左邊（order -1）、整列照樣在卡片上緣上面、在頁面裡（roomOnCard 照多出來的高度重算），位置那條照樣綠。",
-    "expect": ["S11 旅程結束"],
+    "expect": [
+      "S11 旅程結束"
+    ],
     "file": "js/says.js",
     "find": "    peek || onCard ? null : h('span', { class: 'say-who', 'aria-hidden': 'true' }, mascot(line.who, WHO_PX)),",
     "replace": "    peek ? null : h('span', { class: 'say-who', 'aria-hidden': 'true' }, mascot(line.who, WHO_PX)),",
-    "cmd": "node scripts/saytest.mjs", "done": "^吉祥物講一句：\\d+ 項通過"
+    "cmd": "node scripts/saytest.mjs",
+    "done": "^吉祥物講一句：\\d+ 項通過"
   },
   {
     "name": "H2：卡上那一句沒讓出小鳳的寬度",
     "why": "（事前寫 2026-11-18 17:15，跑之前）css 的 .th-end > .say-card 右邊從 var(--say-right) 改成 0：整列伸到卡片右緣、蓋到小鳳。只紅「S11b 結束那一句的位置」的「不疊到小鳳」那一支（離小鳳變負的）；離卡片上緣、在頁面裡、尾巴、✕ 照樣對。",
-    "expect": ["S11b 結束那一句的位置"],
+    "expect": [
+      "S11b 結束那一句的位置"
+    ],
     "file": "css/style.css",
     "find": ".th-end > .say-card { position: absolute; left: 0; right: var(--say-right, 80px); bottom: calc(100% + 4px); margin: 0; }",
     "replace": ".th-end > .say-card { position: absolute; left: 0; right: 0; bottom: calc(100% + 4px); margin: 0; }",
-    "cmd": "node scripts/saytest.mjs", "done": "^吉祥物講一句：\\d+ 項通過"
+    "cmd": "node scripts/saytest.mjs",
+    "done": "^吉祥物講一句：\\d+ 項通過"
   },
   {
     "name": "H2：卡上那一句往下陷進卡片",
     "why": "（事前寫 2026-11-18 17:15，跑之前）css 的 .th-end > .say-card 底從卡片上緣上面 4px 改成往下 20px：對話框疊進卡片。只紅「S11b 結束那一句的位置」的「離卡片上緣 0～8px」那一支（變負的）；在頁面裡（離頁面頂更遠了）、不疊到小鳳（左右沒變）、尾巴、✕ 照樣對；疊到別的區塊那一支不看卡片本身（卡片包著那一句）。",
-    "expect": ["S11b 結束那一句的位置"],
+    "expect": [
+      "S11b 結束那一句的位置"
+    ],
     "file": "css/style.css",
     "find": "right: var(--say-right, 80px); bottom: calc(100% + 4px); margin: 0; }",
     "replace": "right: var(--say-right, 80px); bottom: calc(100% - 20px); margin: 0; }",
-    "cmd": "node scripts/saytest.mjs", "done": "^吉祥物講一句：\\d+ 項通過"
+    "cmd": "node scripts/saytest.mjs",
+    "done": "^吉祥物講一句：\\d+ 項通過"
   },
   {
     "name": "H2：卡片上面沒照那一列的高度留空間",
     "why": "（事前寫 2026-11-18 17:15，跑之前）js/says.js 的 roomOnCard 不設卡片的上邊距：只剩 .th-end.has-peek 的「露出高度＋8」。390 寬時那一句排兩行（1rem＝18.88px、12 個字放不進一行），比小鳳露出來的高：整列頂超出頁面內容區。只紅「S11b 結束那一句的位置」的「整列在頁面裡」那一支；其餘幾支量的是相對卡片與小鳳，照樣對。若實跑沒紅：先查那一次是不是排成一行（量到的高度），不是去放寬斷言。",
-    "expect": ["S11b 結束那一句的位置"],
+    "expect": [
+      "S11b 結束那一句的位置"
+    ],
     "file": "js/says.js",
     "find": "    card.style.marginTop = `${Math.ceil(Math.max(rise + 8, el.offsetHeight + 12))}px`;",
     "replace": "    /* 突變：卡片上面不留那一列的高度 */",
-    "cmd": "node scripts/saytest.mjs", "done": "^吉祥物講一句：\\d+ 項通過"
+    "cmd": "node scripts/saytest.mjs",
+    "done": "^吉祥物講一句：\\d+ 項通過"
   },
   {
     "name": "H2：卡上那一句的尾巴還在左邊",
     "why": "（事前寫 2026-11-18 17:15，跑之前）css 拿掉 .say-card 的尾巴改向：尾巴照 .say-text 的預設在左邊、指向沒有吉祥物的地方。只紅「S11b 結束那一句的位置」的「尾巴朝右」那一支；位置、✕ 照樣對。",
-    "expect": ["S11b 結束那一句的位置"],
+    "expect": [
+      "S11b 結束那一句的位置"
+    ],
     "file": "css/style.css",
     "find": ".say-card .say-text::before { left: auto; right: -8px; transform: rotate(-135deg); }",
     "replace": "",
-    "cmd": "node scripts/saytest.mjs", "done": "^吉祥物講一句：\\d+ 項通過"
+    "cmd": "node scripts/saytest.mjs",
+    "done": "^吉祥物講一句：\\d+ 項通過"
   },
   {
     "name": "H2：卡上那一句的 ✕ 還在右邊",
     "why": "（事前寫 2026-11-18 17:15，跑之前）css 拿掉 .say-card .say-x 的 order: -1：✕ 照 DOM 順序排在對話框右邊、夾在對話框與小鳳中間。只紅「S11b 結束那一句的位置」的「✕ 在對話框左邊」那一支；整列的框沒變（離小鳳、離卡片上緣照樣對），尾巴照樣朝右。",
-    "expect": ["S11b 結束那一句的位置"],
+    "expect": [
+      "S11b 結束那一句的位置"
+    ],
     "file": "css/style.css",
     "find": ".say-card .say-x { order: -1; margin-bottom: 0; }",
     "replace": ".say-card .say-x { margin-bottom: 0; }",
-    "cmd": "node scripts/saytest.mjs", "done": "^吉祥物講一句：\\d+ 項通過"
+    "cmd": "node scripts/saytest.mjs",
+    "done": "^吉祥物講一句：\\d+ 項通過"
   }
 ]

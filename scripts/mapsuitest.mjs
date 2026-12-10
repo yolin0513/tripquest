@@ -116,6 +116,7 @@ function overpassFor(q) {
 // ---------- 攔截 ----------
 const blocked = [];          // 擋下的對外請求（不含本機與合成的端點）
 const geoHits = [];          // 免費地圖（合成的 geo.test＝Nominatim）收到的查詢 {who, q}
+let syncLive = false;        // U21 才打開：同步請求真的送到 Worker
 let routesHits = 0;          // 貼金鑰時的直連測試（合成的 routes.test）
 const mapsReqs = [];         // 瀏覽器送到同步伺服器 /maps/* 的請求 {ctx, method, path, op, body}
 async function wire(page, who) {
@@ -128,7 +129,8 @@ async function wire(page, who) {
       if (u.startsWith('https://worker.test/')) {
         const p = new URL(u).pathname;
         if (req.method() === 'OPTIONS') return req.respond({ status: 204, headers: cors });
-        if (!p.startsWith('/maps/')) return req.respond({ status: 503, headers: cors, body: '{}' });
+        // 同步本身（/sync…）平常回 503：這支只驗地圖代理，不讓同步改動畫面。U21 要「建好就開共用」才打開（syncLive），新行程才推得上 D1
+        if (!p.startsWith('/maps/') && !syncLive) return req.respond({ status: 503, headers: cors, body: '{}' });
         const body = req.postData() || undefined;
         let op = '';
         try { op = body ? (JSON.parse(body).op || '') : ''; } catch { /* noop */ }
@@ -359,6 +361,28 @@ try {
   yes(!fA.gBtn && fA.osmBtn && geoHits.length === geo0,
     'U10 預設走 Google 時不再有「用 Google 找」那顆鈕、改成「改用免費地圖找」；這一次沒有問免費地圖', J({ fA, geo: geoHits.length - geo0 }));
 
+  // U22（2026-12-10 Yolin 11:34 第 5 點）：住宿表單「住哪裡」旁有「用 Google 找」（開行程者、共用開著）→ 一次 search、點一列填正式名稱與地址、存下 placeId
+  await go(A, 'home'); await go(A, 'stays');
+  await A.waitForSelector('.stay-add, .btn-primary', { timeout: 10000 }).catch(() => {});
+  await A.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('加一間住宿'))?.click());
+  await A.waitForSelector('.stay-google', { timeout: 8000 }).catch(() => {});
+  const sq22 = countMaps('A', (r) => r.op === 'search');
+  await A.evaluate(() => { const i = document.querySelector('.stay-form input[data-k="name"]'); i.value = '合成星野'; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.stay-google')?.click(); });
+  await A.waitForSelector('.stay-grow', { timeout: 10000 }).catch(() => {});
+  const g22 = await A.evaluate(() => [...document.querySelectorAll('.stay-grow .fs-name')].map((x) => x.textContent));
+  await A.evaluate(() => [...document.querySelectorAll('.stay-grow')].find((b) => b.textContent.includes('合成星野度假村'))?.click());
+  await A.evaluate(() => {
+    const set = (k, v) => { const i = document.querySelector(`.stay-form input[data-k="${k}"]`); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); };
+    set('checkIn', '2031-01-01'); set('checkOut', '2031-01-03');
+  });
+  const f22 = await A.evaluate(() => ({ name: document.querySelector('.stay-form input[data-k="name"]')?.value, addr: document.querySelector('.stay-form input[data-k="address"]')?.value }));
+  await A.evaluate(() => document.querySelector('.stay-form button[type=submit]')?.click());
+  await sleep(800);
+  const r22 = await A.evaluate(async (tid) => { const s = await import('./js/store.js'); return s.exportRecords().filter((r) => r.type === 'stay' && r.tripId === tid).map((r) => ({ name: r.name, address: r.address, placeId: r.placeId })); }, TRIP);
+  yes(countMaps('A', (r) => r.op === 'search') === sq22 + 1 && g22.includes('合成星野度假村') && f22.name === '合成星野度假村' && f22.addr === '合成市 2 號'
+      && r22.some((x) => x.name === '合成星野度假村' && x.placeId === 'ChIJuiStar00002'),
+    'U22 住宿「用 Google 找」：一次 search、點一列填正式名稱與地址、存下的住宿帶 placeId', J({ search: countMaps('A', (r) => r.op === 'search') - sq22, g22, f22, r22 }));
+
   // U11 Google 失敗（上游 500）：退回免費地圖、講出原因、留一顆「用 Google 找」可以重試
   searchMode = 'fail';
   const fF = await findOn(A, '合成星野');
@@ -508,6 +532,9 @@ try {
   await sleep(300);
   await A.evaluate(() => { location.hash = '#/new'; });
   await A.waitForSelector('.form-field input', { timeout: 10000 });
+  // v1.103.4 起建行程頁有「這趟開啟 Google（全行程共用）」、有金鑰時預設勾著；U20 只驗本機複製，取消勾（上傳的那一條是 U21）
+  await A.waitForSelector('.cr-maps-chk', { timeout: 10000 }).catch(() => {});
+  await A.evaluate(() => { const c = document.querySelector('.cr-maps-chk'); if (c && c.checked) c.click(); });
   await A.type('.form-field input', '合成新行程');
   await A.evaluate(() => [...document.querySelectorAll('.btn-big')].find((b) => b.textContent.includes('建立'))?.click());
   await A.waitForSelector('.cr-next-find', { timeout: 15000 }).catch(() => {});
@@ -537,6 +564,47 @@ try {
   }
   yes(cl && cl.trip === '' && cl.dev === '' && cl.other === KEY2,
     'U20 清掉這趟的 Google 金鑰：這支手機的預設也拿掉；已經複製到別趟的那一份不動', J({ trip: cl && !!cl.trip, dev: cl && !!cl.dev, other: cl && cl.other === KEY2 }));
+
+  // U21（2026-12-10 Yolin 11:34 第 4 點）：建行程頁就有兩塊金鑰。這支手機記著 Claude 與 Google 金鑰 → 兩塊都顯示「已記在這支手機」、
+  // 「這趟開啟 AI 加值」「這趟開啟 Google（全行程共用）」預設勾著；按「建立旅程」→ 建好就 PUT /maps/key 一次、這趟 mapsShared 開了、AI 加值開了、Claude 金鑰帶進這趟。
+  // 取代 SPEC §13-1「新行程不自動上傳」：上傳只因為畫面上那個勾（對照：取消勾就不上傳）
+  const CK = 'sk-' + 'ant-' + rand(30);                                   // 執行時才拼，免得推送閘當成真金鑰
+  const seedDev = () => A.evaluate(async (o) => { const ak = await import('./js/aikeys.js'); await ak.setDeviceKey({ key: o.CK, mapsKey: o.KEY }); }, { CK, KEY });
+  const makeTrip = async (title, uncheckMaps) => {
+    await A.evaluate(() => { location.hash = '#/'; });
+    await sleep(300);
+    await A.evaluate(() => { location.hash = '#/new'; });
+    await A.waitForSelector('.cr-keys .cr-key-maps', { timeout: 10000 }).catch(() => {});
+    const form = await A.evaluate(() => ({
+      have: [...document.querySelectorAll('.cr-key-have')].map((x) => x.textContent),
+      ai: !!document.querySelector('.cr-ai-chk')?.checked, maps: !!document.querySelector('.cr-maps-chk')?.checked,
+    }));
+    if (uncheckMaps) await A.evaluate(() => { document.querySelector('.cr-maps-chk').click(); });
+    await A.type('.form-field input', title);
+    await A.evaluate(() => [...document.querySelectorAll('.btn-big')].find((b) => b.textContent.includes('建立'))?.click());
+    await A.waitForSelector('.cr-next-find', { timeout: 30000 }).catch(() => {});
+    const tid = await A.evaluate(async (t) => { const s = await import('./js/store.js'); const tr = s.tripsAll ? null : null; return [...document.querySelectorAll('.cr-next-find')].length ? (s.exportRecords().filter((r) => r.type === 'trip' && r.title === t)[0] || {}).id : null; }, title);
+    const st = await A.evaluate(async (o) => {
+      const s = await import('./js/store.js'); const ak = await import('./js/aikeys.js');
+      const tr = s.get(o.tid) || {}; const k = (await ak.getTripKey(o.tid)) || {};
+      const sy = await import('./js/sync.js'); const g = s.getRaw(tr.groupId) || {};
+      return { shared: tr.mapsShared === true, ai: tr.aiEnabled === true, claude: k.key === o.CK, maps: k.mapsKey === o.KEY, owner: !!k.mapsOwner, sync: sy.syncEnabled(), gsec: !!g.syncSecret, toast: document.getElementById('toast')?.textContent || '' };
+    }, { tid, CK, KEY });
+    return { form, tid, st };
+  };
+  await seedDev();
+  syncLive = true;
+  const putU = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
+  const u21 = await makeTrip('合成建行程帶金鑰', false);
+  const putU2 = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
+  yes(u21.form.have.length === 2 && u21.form.ai && u21.form.maps,
+    'U21 建行程頁：Claude 與 Google 兩塊都顯示「已記在這支手機」，「這趟開啟 AI 加值」「這趟開啟 Google（全行程共用）」預設勾著', J(u21.form.have.length ? { n: u21.form.have.length, ai: u21.form.ai, maps: u21.form.maps } : u21.form));
+  yes(u21.tid && putU2 === putU + 1 && u21.st.shared && u21.st.owner && u21.st.ai && u21.st.claude && u21.st.maps,
+    'U21 按「建立旅程」：建好就開了全行程共用（PUT 一次、mapsShared、這支是管理者）、AI 加值開了、兩把金鑰都帶進這趟', J({ tid: !!u21.tid, put: putU2 - putU, ...u21.st }));
+  const u21b = await makeTrip('合成建行程不共用', true);
+  const putU3 = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
+  yes(u21b.tid && putU3 === putU2 && !u21b.st.shared && u21b.st.maps,
+    'U21 對照：取消勾「這趟開啟 Google」→ 不上傳（沒有 PUT）、金鑰照樣只複製到這支手機的這一趟', J({ tid: !!u21b.tid, put: putU3 - putU2, ...u21b.st }));
 
   // U09 全程瀏覽器沒有直接打 Google 地圖的 API（字型 fonts.googleapis.com 不算）。
   // 對照：貼金鑰時那一次直連測試確實發生了、走的是合成的 routes.test——不然「0 個」可能只是那條路根本沒跑

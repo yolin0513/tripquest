@@ -52,6 +52,34 @@ export default async function staysView(tripId, { drawPage, setTop, query = {} }
     const inp = (k, label, props = {}) => h('label', { class: 'stay-field' }, h('span', { class: 'stay-label' }, label),
       h('input', { class: 'field', value: v[k] || '', oninput: (e) => { v[k] = e.target.value; }, ...props }));
     const err = h('p', { class: 'stay-err', role: 'alert' });
+    // 「用 Google 找」（2026-12-10 Yolin 11:34 第 5 點）：這趟開著全行程共用、這支是開的那支（search 只准開行程者，同找景點）才有。
+    // 走現有的 /maps search（算 Google 額度），點一列填正式名稱、地址、placeId；查不到或沒共用就照舊手動打
+    const gBox = h('div', { class: 'stay-gbox' });
+    (async () => {
+      try {
+        const mp = await (await import('../mapsproxy.js')).live();
+        if (!(mp.shared(tripId) && await mp.isOwner(tripId))) return;
+        const btn = h('button', { class: 'btn btn-soft btn-sm stay-google', type: 'button', onclick: async () => {
+          const q = String(v.name || '').trim();
+          if (!q) { toast('先打飯店或民宿的名字'); return; }
+          btn.disabled = true; btn.textContent = 'Google 找中…';
+          const r = await mp.search(tripId, q, null);
+          btn.disabled = false; btn.textContent = '🔎 用 Google 找';
+          const list = h('div', { class: 'stay-glist' });
+          gBox.querySelector('.stay-glist')?.remove();
+          gBox.append(list);
+          if (!r.ok) { list.append(h('p', { class: 'form-hint' }, 'Google 搜尋暫時不能用，請直接手動輸入。')); return; }
+          if (!r.results.length) { list.append(h('p', { class: 'form-hint' }, `Google 找不到「${q}」，請直接手動輸入。`)); return; }
+          list.append(...r.results.slice(0, 5).map((g) => h('button', { class: 'stay-grow', type: 'button', onclick: () => {
+            v.name = g.name; v.address = g.addr || v.address || ''; v.placeId = g.placeId || '';
+            const set = (k, val) => { const i = formBox.querySelector(`input[data-k="${k}"]`); if (i) i.value = val; };
+            set('name', v.name); set('address', v.address);
+            list.replaceChildren(h('p', { class: 'form-hint stay-gpicked' }, `已填入 Google 上的「${g.name}」`));
+          } }, h('div', { class: 'fs-name' }, g.name), g.addr ? h('div', { class: 'fs-meta' }, g.addr) : null)));
+        } }, '🔎 用 Google 找');
+        gBox.append(btn);
+      } catch { /* 沒有地圖代理就只能手動打 */ }
+    })();
     addBtn.hidden = true;
     mount(formBox, h('form', { class: 'stay-form', onsubmit: async (e) => {
       e.preventDefault();
@@ -64,6 +92,7 @@ export default async function staysView(tripId, { drawPage, setTop, query = {} }
     } },
     h('h3', { class: 'stay-form-t' }, existing ? '修改住宿' : '加一間住宿'),
     inp('name', '住哪裡', { placeholder: '飯店或民宿的名字', maxlength: 80, 'data-k': 'name' }),
+    gBox,
     h('div', { class: 'stay-daterow' },
       inp('checkIn', '入住', { type: 'date', 'data-k': 'checkIn' }),
       inp('checkOut', '退房', { type: 'date', 'data-k': 'checkOut' })),
