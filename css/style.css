@@ -2875,10 +2875,10 @@ input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-dat
 /* 設定精靈（js/wizard.js） */
 .wiz-bar { display: flex; gap: 6px; list-style: none; margin: 0 0 14px; padding: 0; counter-reset: none; }
 .wiz-step { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 4px; border-radius: 999px;
-  background: var(--line); color: var(--muted, #777); font-weight: 700; font-size: .95em; min-width: 0; }
+  background: var(--bg-elev-2); color: var(--text); font-weight: 700; font-size: .95em; min-width: 0; }   /* design-1211 D1：原本 var(--line) 底配 --muted 字，和紙下是墨底灰字（palettetest 1.90） */
 .wiz-step.is-on { background: var(--primary); color: var(--primary-ink); }
-.wiz-step.is-done { background: color-mix(in srgb, var(--primary) 25%, transparent); color: inherit; }
-.wiz-n { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: 50%; background: rgba(255,255,255,.35); flex: none; }
+.wiz-step.is-done { background: color-mix(in srgb, var(--primary) 25%, var(--bg)); color: var(--text); }
+.wiz-n { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: 50%; background: var(--bg-elev); color: var(--text); flex: none; }   /* design-1211 D1：原本半透明白（深色 3.98） */
 .wiz-name { white-space: nowrap; }
 .wiz-nav { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
 body.in-wizard #tabbar { display: none; }
@@ -2912,12 +2912,8 @@ body.in-wizard #tabbar { display: none; }
    只動框線、影子、間距、底色走既有變數；不碰字色變數（palettetest 照舊算得到）。深色主題不動（都帶 washi 前綴），
    只有 D7 觸控底線兩個主題都改。 */
 
-/* D1 設定精靈的步驟膠囊：還沒到的步驟原本是墨色實心底配灰字（像「被停用」，字也看不清），
-   改成米色底＋本文色；已完成維持淡珊瑚、進行中維持珊瑚。 */
-html[data-theme="washi"] .wiz-step { background: var(--bg-elev-2); color: var(--text); }
-html[data-theme="washi"] .wiz-step:not(.is-on):not(.is-done) .wiz-n { background: var(--bg-elev); }
-html[data-theme="washi"] .wiz-step.is-on { background: var(--primary); color: var(--primary-ink); }
-html[data-theme="washi"] .wiz-step.is-done { background: color-mix(in srgb, var(--primary) 25%, var(--bg)); color: var(--text); }
+/* D1 設定精靈的步驟膠囊：直接改在上面「設定精靈」那幾條本體規則（不加 washi 前綴）——
+   palettetest 跳過 html[data-…] 開頭的規則，顏色寫在這裡的覆寫它算不到。未到的步驟：米色底＋本文色（原本墨底灰字）。 */
 
 /* D2 卡片硬影子減輕（審視第 7 點定案）：4px → 2px。框線粗細不變（不影響版面高度）；按鈕的 3px 不動，按鈕跟卡片因此分得出層級。 */
 html[data-theme="washi"] .card,
