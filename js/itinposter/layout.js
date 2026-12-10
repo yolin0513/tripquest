@@ -262,8 +262,9 @@ function tipsPanel(c, tips, asOf, y0) {
 
 // 頁尾：左邊 TripQuest，右邊第幾張（多張時）
 function footer(c, h, pageText) {
-  c.text('TripQuest', M, h - 40, 26, { weight: 800, color: SUB, role: 'foot' });
-  if (pageText) c.text(pageText, PW - M, h - 40, 24, { weight: 700, color: SUB, align: 'right', role: 'foot' });
+  // design-1211：署名 26 → 22、頁次 24 → 22（署名不該比必吃清單的品名 26 還搶眼；Codex 第一輪 c-7）
+  c.text('TripQuest', M, h - 40, 22, { weight: 800, color: SUB, role: 'foot' });
+  if (pageText) c.text(pageText, PW - M, h - 40, 22, { weight: 700, color: SUB, align: 'right', role: 'foot' });
 }
 
 // 吉祥物講一句：對話框在牠左邊、尾巴朝右指向牠。x1＝對話框連尾巴的右緣、cy＝對話框的中線
@@ -463,11 +464,12 @@ function routeDay(model, d, idx, total, measure) {
   for (const s of st) {
     const sp = s.sp, bh = hs[s.i];
     const bx = s.left ? LX : RX, by = s.y - bh / 2;
-    if (s.left) c.path(`M ${LX + LW} ${s.y} L ${s.x - 24} ${s.y}`, { stroke: col, lw: 4, dash: [8, 8] });
-    else c.path(`M ${s.x + 24} ${s.y} L ${RX} ${s.y}`, { stroke: col, lw: 4, dash: [8, 8] });
+    // design-1211：每天一張的站卡框與接線 4 → 3（Codex 第二輪 b-5、b-6：粗紅框加中央的路，紅線太密）
+    if (s.left) c.path(`M ${LX + LW} ${s.y} L ${s.x - 24} ${s.y}`, { stroke: col, lw: 3, dash: [8, 8] });
+    else c.path(`M ${s.x + 24} ${s.y} L ${RX} ${s.y}`, { stroke: col, lw: 3, dash: [8, 8] });
     c.circle(s.x, s.y, 24, { fill: col, stroke: '#ffffff', lw: 5 });
     c.text(String(s.i + 1), s.x, s.y + 9, 24, { weight: 900, color: '#ffffff', align: 'center', role: 'stopnum' });
-    c.rect(bx, by, LW, bh, { r: 20, fill: '#ffffff', stroke: col, lw: 4 });
+    c.rect(bx, by, LW, bh, { r: 20, fill: '#ffffff', stroke: col, lw: 3 });
     // 那一天的吉祥物：站在第一站的卡上（卡的左邊那一端），手掌扣在卡的上緣
     if (s.i === 0) c.peek(d.peek, bx + 20, by, p.s.rise, PEEK_W, { day: d.day });
     routeCard(c, sp, bx, by, LW, s.i === 0 ? pad : 0, d.day);
@@ -523,7 +525,7 @@ function band(c, d, y0, { tab = true, nameSize = 28 } = {}) {
   const foodLine = d.foods.length ? listFit(m, d.foods.map((f) => f.name), x1 - x0 - 90, 24, 600) : null;
   const h = Math.max(tab ? 190 : 0, 26 + rows * rowH + (foodLine ? 46 : 0) + 14);
   // 底與標籤
-  c.rect(M, y0, PW - 2 * M, h, { r: 26, fill: mix(col, 0.12), stroke: col, lw: 3 });
+  c.rect(M, y0, PW - 2 * M, h, { r: 26, fill: mix(col, 0.12), stroke: col, lw: 2.5 });   // design-1211：色帶外框 3 → 2.5（Codex 第二輪 b-4）
   if (tab) {
     c.rect(M, y0, TAB, h, { r: 26, fill: col });
     c.text('DAY', M + TAB / 2, y0 + 50, 26, { weight: 800, color: '#ffffff', align: 'center', role: 'label' });
@@ -619,7 +621,7 @@ function bandDay(model, d, idx, total, measure) {
   const air = airOf(p.h, 1 + (d.foods.length ? 1 : 0) + (tip.length ? 1 : 0));
   const { s, padT, bandH } = p;
   y += air + Math.ceil(s.rise);
-  c.rect(M, y, PW - 2 * M, bandH, { r: 26, fill: mix(col, 0.12), stroke: col, lw: 3 });
+  c.rect(M, y, PW - 2 * M, bandH, { r: 26, fill: mix(col, 0.12), stroke: col, lw: 2.5 });   // design-1211：同上
   c.peek(d.peek, PX, y, s.rise, PEEK_W, { align: 'right', day: d.day });
   bubble(c, line, PX - s.w - 16, y - Math.min(s.rise, BUBBLE_H + 80) / 2 - 10);
   const bx = M + 34, bw = PW - 2 * M - 68;

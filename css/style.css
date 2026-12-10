@@ -2879,10 +2879,10 @@ input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-dat
 /* 設定精靈（js/wizard.js） */
 .wiz-bar { display: flex; gap: 6px; list-style: none; margin: 0 0 14px; padding: 0; counter-reset: none; }
 .wiz-step { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 4px; border-radius: 999px;
-  background: var(--line); color: var(--muted, #777); font-weight: 700; font-size: .95em; min-width: 0; }
+  background: var(--bg-elev-2); color: var(--text); font-weight: 700; font-size: .95em; min-width: 0; }   /* design-1211 D1：原本 var(--line) 底配 --muted 字，和紙下是墨底灰字（palettetest 1.90） */
 .wiz-step.is-on { background: var(--primary); color: var(--primary-ink); }
-.wiz-step.is-done { background: color-mix(in srgb, var(--primary) 25%, transparent); color: inherit; }
-.wiz-n { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: 50%; background: rgba(255,255,255,.35); flex: none; }
+.wiz-step.is-done { background: color-mix(in srgb, var(--primary) 25%, var(--bg)); color: var(--text); }
+.wiz-n { display: inline-grid; place-items: center; width: 1.5em; height: 1.5em; border-radius: 50%; background: var(--bg-elev); color: var(--text); flex: none; }   /* design-1211 D1：原本半透明白（深色 3.98） */
 .wiz-name { white-space: nowrap; }
 .wiz-nav { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
 body.in-wizard #tabbar { display: none; }
@@ -2910,3 +2910,55 @@ body.in-wizard #tabbar { display: none; }
 .hint1 { display: flex; flex-wrap: wrap; align-items: center; column-gap: 2px; }
 .hint1-t { flex: 1 1 0; min-width: 0; }
 .hint1 > .hint-more { flex: 1 0 100%; }
+
+/* ==================== design-1211（設計感小改；細節與理由見 docs/design-1211/README.md） ====================
+   全部是覆寫、集中在這一段，方便跟同時在改 stays／findspot／plan／create／trip 的分支合併。
+   只動框線、影子、間距、底色（走既有變數）；不改字色。注意：palettetest 跳過 html[data-…] 開頭的規則，
+   這一段（D3 按下的底色、D5 白底）它算不到——D1 的顏色因此改在上面「設定精靈」本體規則裡（兩個主題都變）。
+   這一段都帶 washi 前綴，深色主題不動。D8 只限行程海報那一頁（.itin-poster），回憶海報那一頁的 .poster-frame 不動。 */
+
+/* D1 設定精靈的步驟膠囊：直接改在上面「設定精靈」那幾條本體規則（不加 washi 前綴）——
+   palettetest 跳過 html[data-…] 開頭的規則，顏色寫在這裡的覆寫它算不到。未到的步驟：米色底＋本文色（原本墨底灰字）。 */
+
+/* D2 卡片硬影子減輕（審視第 7 點定案）：4px → 2px。框線粗細不變（不影響版面高度）；按鈕的 3px 不動，按鈕跟卡片因此分得出層級。 */
+html[data-theme="washi"] .card,
+html[data-theme="washi"] .fl-card,
+html[data-theme="washi"] .stay-card,
+html[data-theme="washi"] .info-card,
+html[data-theme="washi"] .today-card,
+html[data-theme="washi"] .itin-stop,
+html[data-theme="washi"] .qcollapse,
+html[data-theme="washi"] .th-end,
+html[data-theme="washi"] .th-stay,
+html[data-theme="washi"] .th-nums,
+html[data-theme="washi"] .th-shots,
+html[data-theme="washi"] .th-plan { box-shadow: 2px 2px 0 var(--line); }
+
+/* D3 次要的「略過／取消」（.btn-ghost）不要跟主按鈕一樣有硬影子與縫線：主次一眼分得出。高度、整寬不變。 */
+html[data-theme="washi"] .btn.btn-ghost { box-shadow: none; }
+html[data-theme="washi"] .btn.btn-ghost::after { content: none; }
+html[data-theme="washi"] .btn.btn-ghost:active { transform: none; background: var(--bg-elev-2); }
+
+/* D4 區塊標題上方 40px → 28px：行程分頁「旅途資訊」「每天的行程」之間空太多，整頁被拉長。
+   第二輪（Codex r2-a 第 1 條）：只限行程分頁，其他頁維持 11-13 貼紙風定的 40px，不連帶把設定、找景點變密。 */
+html[data-theme="washi"] .itin-pane > .section-label:not(:first-child) { margin-top: 28px; }
+
+/* D5 找景點的結果卡：米色底＋細框 → 白卡＋墨框，跟 App 其他卡同一套；珊瑚「＋ 加入」在白底上才是唯一的重點。 */
+html[data-theme="washi"] .fs-row { background: var(--bg-elev); border: 2px solid var(--line); }
+
+/* D6 旅程設定裡「值」的按鈕（名稱、日期、國家）：影子 3px → 2px，看起來是可改的值，不是主要動作。 */
+html[data-theme="washi"] .setting-row > .btn { box-shadow: 2px 2px 0 var(--line); }
+html[data-theme="washi"] .setting-row > .btn:active { transform: translate(2px, 2px); box-shadow: none; }
+html[data-theme="washi"].reduce-motion .setting-row > .btn:active { transform: none; }   /* 減少動態效果：照既有 .btn 的規矩不位移 */
+
+/* D7（退回）：Codex 說「全部展開／全部收合」只有 40px 高，照 CSS 的 min-height 看是這樣；實量（390 寬、標準字級）已經 45px，
+   不用補。第一輪改的 min-height 44／上方 20 → 16 都拿掉（後者會讓任務頁上移 4px，不是要的效果）。 */
+
+/* D8 行程海報那一頁：說明字縮小、靠左（原本跟標題一樣大、置中占兩行）；預覽框的大片模糊陰影 → 墨框＋2px 硬影（跟卡片同一套）。 */
+html[data-theme="washi"] .itin-poster > p.muted.center:first-child { font-size: 0.92rem; text-align: left; line-height: 1.5; }
+html[data-theme="washi"] .itin-poster .poster-frame { border: 2px solid var(--line); box-shadow: 2px 2px 0 var(--line); }
+html[data-theme="washi"] .itin-poster .poster-frame.paged { box-shadow: 2px 2px 0 var(--line); }
+html[data-theme="washi"] .itin-poster .poster-frame.paged .poster-canvas { box-shadow: none; }   /* 第二輪（Codex r2-a 第 2 條）：外框硬影、裡面不再混一層模糊影 */
+
+/* D9 空狀態（主頁「這個旅程還沒有景點」等）上下 44px → 28px：吉祥物探頭＋按鈕跟上面的倒數卡靠近一點，不像畫面中間掉了一塊。 */
+html[data-theme="washi"] .empty.th-empty { padding-top: 28px; padding-bottom: 28px; }
