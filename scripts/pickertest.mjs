@@ -365,6 +365,25 @@ try {
   await page.waitForFunction(() => location.hash.includes('/flights'), { timeout: 10000 }).catch(() => {});
   const fh = await hash();
   const fNext = await page.evaluate(() => document.querySelector('.setup-next')?.textContent || '');
+  // L01（2026-12-10 Yolin 實機）：航班表單的日期／時間框不超出卡片、送出鈕寫「儲存」。
+  // headless Chromium 重現不出 iOS 原生 date 框的最小寬度，所以另驗那一條 CSS 有套上（-webkit-appearance:none）——那才是修 iOS 的那一行
+  await clickText('.fl-addbtn', '加一段航班');
+  await page.waitForSelector('.fl-form input[type=date]', { timeout: 5000 }).catch(() => {});
+  const fl = await page.evaluate(() => {
+    const form = document.querySelector('.fl-form');
+    if (!form) return null;
+    const fr = form.getBoundingClientRect();
+    const ins = [...form.querySelectorAll('input[type=date], input[type=time]')];
+    return {
+      n: ins.length,
+      inside: ins.every((i) => i.getBoundingClientRect().right <= fr.right + 0.5),
+      appearance: ins.map((i) => getComputedStyle(i).webkitAppearance || getComputedStyle(i).appearance),
+      save: form.querySelector('button[type=submit]')?.textContent.trim() || '',
+    };
+  });
+  yes(fl && fl.n === 4 && fl.inside && fl.appearance.every((x) => x === 'none') && fl.save === '儲存',
+    'L01 航班表單：4 個日期／時間框都在卡片裡、拿掉 iOS 原生外觀（不然 iPhone 上會凸出去）；送出鈕寫「儲存」', J(fl));
+  await clickText('.fl-actions .btn', '取消');
   await clickText('.setup-next', '下一步');
   await page.waitForFunction(() => location.hash.includes('/stays'), { timeout: 10000 }).catch(() => {});
   const sh = await hash();
@@ -401,6 +420,26 @@ try {
     return { days, spots: s.spotsOf(tid).length, title: tr && tr.title };
   }, t5);
   const d = shown.days;
+  // L02（2026-12-10 Yolin 實機）：旅程設定的日期按鈕內容太長（12/13 – 12/22・共 10 天 9 夜）時換行、不被切；320px＋大字級最壞情況
+  await page.setViewport({ width: 320, height: 844 });
+  const l2 = await page.evaluate(async (tid) => {
+    const s = await import('./js/store.js');
+    await s.patch(tid, { startDate: '2031-12-13', endDate: '2031-12-22' });
+    document.documentElement.dataset.fs = 'l';
+    location.hash = '#/';
+    await new Promise((r) => setTimeout(r, 300));
+    location.hash = `#/trip/${tid}/settings`;
+    await new Promise((r) => setTimeout(r, 1500));
+    const row = [...document.querySelectorAll('.setting-row')].find((r) => r.textContent.includes('旅程日期'));
+    const b = row && row.querySelector('button');
+    if (!b) return null;
+    const out = { text: b.textContent, sw: b.scrollWidth, cw: b.clientWidth, right: b.getBoundingClientRect().right, vw: innerWidth };
+    document.documentElement.dataset.fs = 'm';
+    return out;
+  }, t5);
+  await page.setViewport({ width: 390, height: 844 });
+  yes(l2 && l2.text.includes('共 10 天 9 夜') && l2.sw <= l2.cw + 1 && l2.right <= l2.vw,
+    'L02 旅程設定的日期按鈕：內容很長也整段看得到（不溢出、不超出畫面）', J(l2));
   yes(d['1'] && d['2'] && d['3'] && d['1'].stay.length === 1 && d['1'].stay[0].includes('今晚住 合成飯店') && d['2'].stay.length === 1 && d['2'].stay[0].includes('合成飯店')
       && !d['3'].stay.some((x) => x.includes('合成飯店')) && d['1'].lastIsStay && shown.spots === 2,
     'C05 住宿設一次（3/1 入住、3/3 退房）：第 1、2 天最後都有「🏨 今晚住 合成飯店」，退房那天沒有；不是景點（景點還是 2 個）', J(shown));

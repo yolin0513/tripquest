@@ -77,7 +77,7 @@ export default async function flightsView(tripId, { drawPage, setTop, query = {}
     inp('note', '備註（可不填）', { placeholder: '例如 訂位代號、行李幾公斤', maxlength: 200 }),
     err,
     h('div', { class: 'fl-actions' },
-      h('button', { class: 'btn btn-primary', type: 'submit' }, '存'),
+      h('button', { class: 'btn btn-primary', type: 'submit' }, '儲存'),
       h('button', { class: 'btn', type: 'button', onclick: () => close() }, '取消'),
       existing ? h('button', { class: 'btn btn-danger', type: 'button', onclick: async () => {
         if (await confirmDialog(`把「${existing.flightNo || '這段航班'}」刪掉？`, { danger: true, okLabel: '刪除' })) { await removeFlight(existing.id); toast('已刪除'); close(); }

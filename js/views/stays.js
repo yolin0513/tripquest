@@ -71,7 +71,7 @@ export default async function staysView(tripId, { drawPage, setTop, query = {} }
     inp('note', '備註（可不填）', { placeholder: '例如：訂房代號、幾點前入住', maxlength: 200, 'data-k': 'note' }),
     err,
     h('div', { class: 'stay-actions' },
-      h('button', { class: 'btn btn-primary', type: 'submit' }, '存'),
+      h('button', { class: 'btn btn-primary', type: 'submit' }, '儲存'),
       h('button', { class: 'btn', type: 'button', onclick: () => close() }, '取消'),
       existing ? h('button', { class: 'btn btn-danger', type: 'button', onclick: async () => {
         if (await confirmDialog(`把「${existing.name}」刪掉？`, { danger: true, okLabel: '刪除' })) { await removeStay(existing.id); toast('已刪除'); close(); }

@@ -2853,3 +2853,12 @@ textarea.field { resize: vertical; line-height: 1.6; }
 /* 2026-12-10 每天行程裡的航班與「今晚住」（只顯示，trip.js dayFlights／dayStays） */
 .itin-extra { display: block; margin: 6px 0; padding: 10px 12px; min-height: 44px; border-radius: 12px; background: var(--bg-elev-2); color: var(--text); border: 1px solid var(--line); text-decoration: none; }
 .cr-next-title { margin: 8px 0 6px; }
+
+/* 2026-12-10 Yolin 實機（iPhone）：日期／時間輸入框比卡片寬、右邊被切掉。iOS Safari 的原生 date/time 輸入框有自己的最小寬度，
+   width:100%＋min-width:0 壓不住；把原生外觀拿掉（-webkit-appearance:none）才會照寬度排，值靠左、高度跟一般輸入框一樣。全站的 date/time 一起套。 */
+input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"] {
+  -webkit-appearance: none; appearance: none; display: block; width: 100%; min-width: 0; max-width: 100%;
+}
+input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-date-and-time-value { text-align: left; min-height: 1.4em; }
+/* 旅程設定右邊的按鈕（例：「12/13 – 12/22・共 10 天 9 夜」）：太長就換行，不被切 */
+.setting-row > button { flex: 0 1 auto; white-space: normal; overflow-wrap: anywhere; text-overflow: clip; line-height: 1.3; }

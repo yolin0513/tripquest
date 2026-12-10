@@ -73,7 +73,7 @@ export default async function buyView(tripId, { drawPage, setTop }) {
       actions: [{ label: '改字', value: 'edit' }, { label: '刪除', value: 'del', danger: true }, { label: '取消', value: null }],
     });
     if (act === 'edit') {
-      const v = await promptDialog('改成什麼？', { value: it.text, okLabel: '存' });
+      const v = await promptDialog('改成什麼？', { value: it.text, okLabel: '儲存' });
       if (v != null && String(v).trim()) { await setBuyText(it.id, v); draw(); }
     } else if (act === 'del') {
       if (await confirmDialog(`把「${it.text}」從清單刪掉？`, { danger: true, okLabel: '刪除' })) { await removeBuy(it.id); toast('已刪除'); draw(); }
