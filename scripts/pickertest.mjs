@@ -457,6 +457,27 @@ try {
   yes(w2.on.includes('住宿') && w2.tabsHidden && w2.title === '設定新旅程' && c2.trip === 5 && st2.native === 0 && st2.btn.includes('3/1 → 3/3') && st2.btn.includes('2') && st2.ci === '2031-03-01' && st2.co === '2031-03-03',
     'W03 精靈第 2 步「住宿」：入住→退房一個區間月曆（行程日期標出來），選 3/1、3/3 → 「3/1 → 3/3・2 晚」', J({ w2, c2, st2 }));
   await clickText('.stay-actions .btn', '取消');
+  // W06（2026-12-11 Yolin「住宿選日期時，已有安排住宿的日期用其他顏色」）：這趟已有一間 3/1→3/3（住 3/1、3/2 兩晚）→
+  // 再加一間時那兩晚換底色、下面說明「灰底＝已有住宿」；選 3/2→3/4 碰到 → 講是哪一間（不擋）；選 3/3→3/5（退房那天接著住）→ 不講
+  const stayId = await page.evaluate(async () => { const st = await import('./js/stays.js'); const r = await st.saveStay(location.hash.split('/')[2], { name: '合成一館', checkIn: '2031-03-01', checkOut: '2031-03-03' }); return r && r.id; });
+  await sleep(300);
+  await clickText('.stay-addbtn', '加一間住宿');
+  await page.waitForSelector('.stay-form .date-pick', { timeout: 5000 }).catch(() => {});
+  await page.evaluate(() => document.querySelector('.stay-form .date-pick')?.click());
+  await page.waitForSelector('.cal-card', { timeout: 5000 }).catch(() => {});
+  const tapDay = (x) => page.evaluate((l) => document.querySelector(`.cal-card [aria-label="${l}"]`)?.click(), x);
+  const calNow = () => page.evaluate(() => ({ busy: [...document.querySelectorAll('.cal-card .cal-busy')].map((b) => b.textContent),
+    sum: document.querySelector('.cal-card .cal-summary')?.textContent || '', warn: document.querySelector('.cal-card .cal-busy-warn')?.textContent || '' }));
+  const b0 = await calNow();
+  await tapDay('3 月 2 日'); await tapDay('3 月 4 日');
+  const b1 = await calNow();
+  await tapDay('3 月 3 日'); await tapDay('3 月 5 日');
+  const b2 = await calNow();
+  await page.evaluate(() => [...document.querySelectorAll('.cal-card .btn')].find((b) => b.textContent.trim() === '取消')?.click());
+  await clickText('.stay-actions .btn', '取消');
+  await page.evaluate(async (id) => { const st = await import('./js/stays.js'); await st.removeStay(id); }, stayId);
+  yes(J(b0.busy) === J(['1', '2']) && b0.sum.includes('灰底＝已有住宿') && !b0.warn && b1.warn.includes('合成一館') && !b2.warn,
+    'W06 住宿月曆：這趟已有住宿的那幾晚（3/1、3/2；退房日不算）換底色並說明；選的晚上碰到就講是哪一間、退房日接著住不講', J({ b0, b1, b2 }));
   await clickText('.setup-next', '下一步');
   await page.waitForFunction(() => location.hash.includes('/findspot'), { timeout: 10000 }).catch(() => {});
   const w3 = await wz();

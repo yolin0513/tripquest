@@ -88,5 +88,49 @@
     "find": "if (sec.mapsAutoPending && !sessionStorage.getItem(triedKey))",
     "replace": "if (!sessionStorage.getItem(triedKey))",
     "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1211b 住宿月曆：已有住宿不換底色",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 W06。",
+    "expect": [
+      "W06 住宿月曆"
+    ],
+    "file": "js/daterange.js",
+    "find": "        if (busyAt(iso)) cls.push('cal-busy');\n",
+    "replace": "",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1211b 住宿月曆：退房日也算住",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 W06（3/3 不該換底色）。",
+    "expect": [
+      "W06 住宿月曆"
+    ],
+    "file": "js/daterange.js",
+    "find": "busyList.some((b) => iso >= b.start && iso < b.end)",
+    "replace": "busyList.some((b) => iso >= b.start && iso <= b.end)",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1211b 住宿月曆：碰到不講",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 W06。",
+    "expect": [
+      "W06 住宿月曆"
+    ],
+    "file": "js/daterange.js",
+    "find": "      if (hit) summary.append(",
+    "replace": "      if (false) summary.append(",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1211b 住宿頁：不傳已有住宿",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 W06。",
+    "expect": [
+      "W06 住宿月曆"
+    ],
+    "file": "js/views/stays.js",
+    "find": "        busy: () => staysOf(tripId)",
+    "replace": "        busy: () => [] && staysOf(tripId)",
+    "cmd": "node scripts/pickertest.mjs"
   }
 ]

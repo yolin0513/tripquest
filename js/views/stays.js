@@ -4,7 +4,7 @@
 
 import * as store from '../store.js';
 import { h, mount, toast, confirmDialog } from '../ui.js';
-import { staysOf, nightsOf, tripNights, checkStay, saveStay, removeStay } from '../stays.js';
+import { staysOf, nightsOf, tripNights, checkStay, saveStay, removeStay, normDate } from '../stays.js';
 import { datePickField, nw } from '../daterange.js';
 import { wizardBar, wizardNav } from '../wizard.js';
 
@@ -108,6 +108,9 @@ export default async function staysView(tripId, { drawPage, setTop, query = {} }
     // 入住→退房用同一個區間月曆、旅程日期標底線（2026-12-10 12:16 定案 2）
     h('div', { class: 'stay-field', role: 'group', 'aria-label': '入住 → 退房' }, h('span', { class: 'stay-label' }, '入住 → 退房'),
       datePickField(v, 'checkIn', { kEnd: 'checkOut', title: '選入住、退房日', startWord: '入住日', endWord: '退房日', placeholder: '點這裡選入住、退房日',
+        // 這趟其他間住宿住的晚上換底色（修改時不算自己）
+        busy: () => staysOf(tripId).filter((s) => !existing || s.id !== existing.id).filter((s) => nightsOf(s))
+          .map((s) => ({ start: normDate(s.checkIn), end: normDate(s.checkOut), label: s.name || '' })),
         mark: (store.get(tripId) || t).startDate ? { start: (store.get(tripId) || t).startDate, end: (store.get(tripId) || t).endDate || (store.get(tripId) || t).startDate } : null })),
     inp('address', '地址（可不填）', { maxlength: 160, 'data-k': 'address' }),
     inp('note', '備註（可不填）', { placeholder: '例如：訂房代號、幾點前入住', maxlength: 200, 'data-k': 'note' }),
