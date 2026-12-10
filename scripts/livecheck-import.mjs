@@ -140,6 +140,10 @@ try {
     yes(helped, `線上：「${src}」選了檔案、這台沒有 AI 金鑰 → 出現「照片需要文字辨識」的說明`);
     yes(!outbound.slice(before).some((u) => /api\.anthropic\.com/.test(u)), `線上：「${src}」沒有把檔案送去 AI 服務`);
     fs.unlinkSync(file);
+    // 使用者看完說明會按「我去複製文字」關掉它，再去做下一件事（v1.103：匯入小連結在頁面上方，說明框沒關會蓋住它；
+    // 下一輪的 goto 只換 hash、不重新載入，框不會自己消失）
+    if (helped) await mustClickText(page, '.modal-actions .btn', '我去複製文字');
+    await page.waitForFunction(() => !document.querySelector('.modal-overlay'), { timeout: 5000 }).catch(() => {});
   }
 
   // 已知、而且只放行這一種：雲端 Worker 的 /pull 回 404。推論是「剛在這個瀏覽器建立的行程，群組還沒推上雲端就先拉了一次」，
