@@ -45,13 +45,14 @@
   },
   {
     "name": "1210d 每天行程：沒排景點的那天不畫",
-    "why": "（事前寫：2026-12-10，跑之前）extraDays 永遠回空。預期只紅 C06。",
+    "why": "（事前寫：2026-12-10，跑之前）extraDays 永遠回空。預期只紅 C06。（2026-12-10 v1.103.5 改寫 find，行為同一件）",
     "expect": [
-      "C06 還沒排景點的那天也畫出來"
+      "C06 還沒排景點的那天也畫出來",
+      "C07 5 天的行程"
     ],
     "file": "js/views/trip.js",
-    "find": "      if (dayFlights(tripId, iso).length || dayStays(tripId, iso).length) out.push(d);",
-    "replace": "      if (false) out.push(d);",
+    "find": "    for (let d = 1; d <= n; d++) if (!byDay.has(d)) out.push(d);",
+    "replace": "    for (let d = 1; d <= n; d++) if (false) out.push(d);",
     "cmd": "node scripts/pickertest.mjs"
   }
 ]

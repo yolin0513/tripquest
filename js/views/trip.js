@@ -2047,15 +2047,12 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
         infoCard(tripId)));
     }
   }
-  // 2026-12-10（Yolin 第 4 點甲的補完）：行程日期範圍內、還沒排景點、但有航班或住宿的那幾天也要畫出來（只有航班列、今晚住）
+  // 行程日期範圍內還沒排景點的日子也要畫出來（有航班列、今晚住就列；什麼都沒有就寫「還沒安排」）。
+  // 2026-12-10 12:16 定案順序 5：以前只列有景點／航班／住宿的日子，5 天 4 夜的行程寫「全部 3 天」、第 4、5 天不見
   function extraDays() {
     const n = tripSpanDays(t);
     const out = [];
-    for (let d = 1; d <= n; d++) {
-      if (byDay.has(d)) continue;
-      const iso = dayIso(t, d);
-      if (dayFlights(tripId, iso).length || dayStays(tripId, iso).length) out.push(d);
-    }
+    for (let d = 1; d <= n; d++) if (!byDay.has(d)) out.push(d);
     return out;
   }
   function planDays() {
@@ -2095,7 +2092,7 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
       const dstr = dayDate(t, day);
       const route = ds.length ? dayRoute(ds) : '';
       const isToday = todayDay === day && todayDay > 0;
-      const meta = [dstr ? `${dstr} ${weekdayLabel(t.startDate, day)}`.trim() : null, ds.length ? `${ds.length} 個景點` : '還沒排景點'].filter(Boolean).join(' · ');
+      const meta = [dstr ? `${dstr} ${weekdayLabel(t.startDate, day)}`.trim() : null, ds.length ? `${ds.length} 個景點` : '還沒安排'].filter(Boolean).join(' · ');
       const sec = h('section', { class: 'daycollapse itin-day' + (day === sel ? ' open' : ''), dataset: { day: String(day) } },
         h('div', { class: 'dc-head' + (isToday ? ' is-today' : '') },
           h('span', { class: 'dc-main' },

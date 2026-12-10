@@ -39,6 +39,9 @@ export async function claimAsCreator(tripId) {
   const members = store.membersOf(trip.groupId);
   if (!members.length) return null;
   if (members.length === 1) { await claim(tripId, members[0].id); return members[0].id; }
+  // 2026-12-10 12:16 Yolin 定案：建立者就是旅伴名單裡的「我」（建行程頁預設第一位就是「我」）；名單裡沒有「我」才問
+  const me = members.find((m) => String(m.displayName || '').trim() === '我');
+  if (me) { await claim(tripId, me.id); return me.id; }
   return ensureMember(tripId, { force: true });
 }
 

@@ -1,0 +1,47 @@
+[
+  {
+    "name": "1210f 建行程：有 Claude 金鑰也不開 AI 加值",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 U21「按建立旅程」。",
+    "expect": [
+      "U21 按「建立旅程」"
+    ],
+    "file": "js/views/create.js",
+    "find": "    const aiOn = !!dev.key, mapsOn = !!dev.mapsKey;",
+    "replace": "    const aiOn = false, mapsOn = !!dev.mapsKey;",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1210f 建行程頁：又放回金鑰欄位",
+    "why": "（事前寫：2026-12-10，跑之前）建行程頁多一個密碼框。預期紅 U21 兩條「沒有金鑰欄位」。",
+    "expect": [
+      "U21 建行程頁沒有金鑰欄位",
+      "U21 對照"
+    ],
+    "file": "js/views/create.js",
+    "find": "    keyHint,\n",
+    "replace": "    keyHint, h('input', { type: 'password', class: 'field' }),\n",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1210f 認我：名單有「我」也問",
+    "why": "（事前寫：2026-12-10，跑之前）預期只紅 M01。",
+    "expect": [
+      "M01 建立者自動認成"
+    ],
+    "file": "js/claim.js",
+    "find": "  if (me) { await claim(tripId, me.id); return me.id; }\n",
+    "replace": "\n",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210f 日期按鈕：回到長格式「・共 N 天 M 夜」",
+    "why": "（事前寫：2026-12-10，跑之前）回到會斷在詞中間的舊長格式。預期只紅 L02。（不換行空白改一般空白那種突變 mutlint 判成只改空白，不收）",
+    "expect": [
+      "L02 旅程設定的日期按鈕"
+    ],
+    "file": "js/daterange.js",
+    "find": "  return `${span}・${nd.days} 天`;",
+    "replace": "  return `${span}・共 ${nd.days} 天 ${nd.nights} 夜`;",
+    "cmd": "node scripts/pickertest.mjs"
+  }
+]

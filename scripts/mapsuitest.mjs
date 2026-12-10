@@ -539,9 +539,7 @@ try {
   await sleep(300);
   await A.evaluate(() => { location.hash = '#/new'; });
   await A.waitForSelector('.form-field input', { timeout: 10000 });
-  // v1.103.4 起建行程頁有「這趟開啟 Google（全行程共用）」、有金鑰時預設勾著；U20 只驗本機複製，取消勾（上傳的那一條是 U21）
-  await A.waitForSelector('.cr-maps-chk', { timeout: 10000 }).catch(() => {});
-  await A.evaluate(() => { const c = document.querySelector('.cr-maps-chk'); if (c && c.checked) c.click(); });
+  // v1.103.5 起有 Google 金鑰就建好自動開全行程共用（U21 驗）；這時同步請求還是 503、這趟推不上 D1，共用會沒開成——U20 只驗本機複製與清除
   await A.type('.form-field input', '合成新行程');
   await A.evaluate(() => [...document.querySelectorAll('.btn-big')].find((b) => b.textContent.includes('建立'))?.click());
   await A.waitForSelector('.cr-next-find', { timeout: 15000 }).catch(() => {});
@@ -552,8 +550,8 @@ try {
     const tid = location.hash.split('/')[2];
     return { tid, dev: ((await ak.getDeviceKey()) || {}).mapsKey || '', trip: await ak.getMapsKey(tid) };
   });
-  yes(nt.tid && nt.tid !== TRIP && nt.dev === KEY2 && nt.trip === KEY2 && countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key') === put20,
-    'U20 貼過 Google 金鑰的手機建新行程：新的那一趟自動有同一把金鑰（只在本機，沒有上傳）', J({ tid: !!nt.tid, dev: nt.dev === KEY2, trip: nt.trip === KEY2 }));
+  yes(nt.tid && nt.tid !== TRIP && nt.dev === KEY2 && nt.trip === KEY2,
+    'U20 貼過 Google 金鑰的手機建新行程：新的那一趟自動有同一把金鑰', J({ tid: !!nt.tid, dev: nt.dev === KEY2, trip: nt.trip === KEY2 }));
   await A.evaluate(() => { location.hash = '#/'; });
   await sleep(300);
   await go(A, 'settings');
@@ -572,66 +570,63 @@ try {
   yes(cl && cl.trip === '' && cl.dev === '' && cl.other === KEY2,
     'U20 清掉這趟的 Google 金鑰：這支手機的預設也拿掉；已經複製到別趟的那一份不動', J({ trip: cl && !!cl.trip, dev: cl && !!cl.dev, other: cl && cl.other === KEY2 }));
 
-  // U21（2026-12-10 Yolin 11:34 第 4 點）：建行程頁就有兩塊金鑰。這支手機記著 Claude 與 Google 金鑰 → 兩塊都顯示「已記在這支手機」、
-  // 「這趟開啟 AI 加值」「這趟開啟 Google（全行程共用）」預設勾著；按「建立旅程」→ 建好就 PUT /maps/key 一次、這趟 mapsShared 開了、AI 加值開了、Claude 金鑰帶進這趟。
-  // 取代 SPEC §13-1「新行程不自動上傳」：上傳只因為畫面上那個勾（對照：取消勾就不上傳）
+  // U21（2026-12-10 12:16 Yolin 定案）：建行程頁不放金鑰欄位。這支手機記著 Claude 與 Google 金鑰 → 只有一行「會自動帶入…」；
+  // 按「建立旅程」→ 不用勾任何東西，建好就 PUT /maps/key 一次、這趟 mapsShared 開了、AI 加值開了、兩把金鑰帶進這趟（取代 SPEC §13-1「新行程不自動上傳」）
   const CK = 'sk-' + 'ant-' + rand(30);                                   // 執行時才拼，免得推送閘當成真金鑰
-  const seedDev = () => A.evaluate(async (o) => { const ak = await import('./js/aikeys.js'); await ak.setDeviceKey({ key: o.CK, mapsKey: o.KEY }); }, { CK, KEY });
-  const makeTrip = async (title, uncheckMaps) => {
+  const makeTrip = async (title) => {
     await A.evaluate(() => { location.hash = '#/'; });
     await sleep(300);
     await A.evaluate(() => { location.hash = '#/new'; });
-    await A.waitForSelector('.cr-keys .cr-key-maps', { timeout: 10000 }).catch(() => {});
+    await A.waitForSelector('.cr-keyhint', { timeout: 10000 }).catch(() => {});
     const form = await A.evaluate(() => ({
-      have: [...document.querySelectorAll('.cr-key-have')].map((x) => x.textContent),
-      ai: !!document.querySelector('.cr-ai-chk')?.checked, maps: !!document.querySelector('.cr-maps-chk')?.checked,
+      hint: document.querySelector('.cr-keyhint')?.textContent || '',
+      fields: document.querySelectorAll('.cr-keys, .cr-key-paste, .cr-ai-chk, .cr-maps-chk, input[type=password]').length,
     }));
-    if (uncheckMaps) await A.evaluate(() => { document.querySelector('.cr-maps-chk').click(); });
     await A.type('.form-field input', title);
     await A.evaluate(() => [...document.querySelectorAll('.btn-big')].find((b) => b.textContent.includes('建立'))?.click());
     await A.waitForSelector('.cr-next-find', { timeout: 30000 }).catch(() => {});
-    const tid = await A.evaluate(async (t) => { const s = await import('./js/store.js'); const tr = s.tripsAll ? null : null; return [...document.querySelectorAll('.cr-next-find')].length ? (s.exportRecords().filter((r) => r.type === 'trip' && r.title === t)[0] || {}).id : null; }, title);
+    const tid = await A.evaluate(async (t) => { const s = await import('./js/store.js'); return [...document.querySelectorAll('.cr-next-find')].length ? (s.exportRecords().filter((r) => r.type === 'trip' && r.title === t)[0] || {}).id : null; }, title);
     const st = await A.evaluate(async (o) => {
       const s = await import('./js/store.js'); const ak = await import('./js/aikeys.js');
       const tr = s.get(o.tid) || {}; const k = (await ak.getTripKey(o.tid)) || {};
-      const sy = await import('./js/sync.js'); const g = s.getRaw(tr.groupId) || {};
-      return { shared: tr.mapsShared === true, ai: tr.aiEnabled === true, claude: k.key === o.CK, maps: k.mapsKey === o.KEY, owner: !!k.mapsOwner, sync: sy.syncEnabled(), gsec: !!g.syncSecret, toast: document.getElementById('toast')?.textContent || '' };
+      return { shared: tr.mapsShared === true, ai: tr.aiEnabled === true, claude: k.key === o.CK, maps: k.mapsKey === o.KEY, owner: !!k.mapsOwner, toast: document.getElementById('toast')?.textContent || '' };
     }, { tid, CK, KEY });
     return { form, tid, st };
   };
-  await seedDev();
+  await A.evaluate(async (o) => { const ak = await import('./js/aikeys.js'); await ak.setDeviceKey({ key: o.CK, mapsKey: o.KEY }); }, { CK, KEY });
   syncLive = true;
   const putU = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
-  const u21 = await makeTrip('合成建行程帶金鑰', false);
+  const u21 = await makeTrip('合成建行程帶金鑰');
   const putU2 = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
-  yes(u21.form.have.length === 2 && u21.form.ai && u21.form.maps,
-    'U21 建行程頁：Claude 與 Google 兩塊都顯示「已記在這支手機」，「這趟開啟 AI 加值」「這趟開啟 Google（全行程共用）」預設勾著', J(u21.form.have.length ? { n: u21.form.have.length, ai: u21.form.ai, maps: u21.form.maps } : u21.form));
+  yes(u21.form.fields === 0 && u21.form.hint.includes('Claude') && u21.form.hint.includes('Google') && u21.form.hint.includes('自動帶入'),
+    'U21 建行程頁沒有金鑰欄位、沒有勾選框，只有一行「會自動帶入這支手機記住的 Claude、Google 金鑰」', J(u21.form));
   yes(u21.tid && putU2 === putU + 1 && u21.st.shared && u21.st.owner && u21.st.ai && u21.st.claude && u21.st.maps,
-    'U21 按「建立旅程」：建好就開了全行程共用（PUT 一次、mapsShared、這支是管理者）、AI 加值開了、兩把金鑰都帶進這趟', J({ tid: !!u21.tid, put: putU2 - putU, ...u21.st }));
-  const u21b = await makeTrip('合成建行程不共用', true);
+    'U21 按「建立旅程」：建好就自動開了全行程共用（PUT 一次、mapsShared、這支是管理者）、AI 加值開了、兩把金鑰都帶進這趟', J({ tid: !!u21.tid, put: putU2 - putU, ...u21.st }));
+  // 對照：這支手機沒記任何金鑰 → 一行「AI、Google 可之後在旅程設定開啟」、不上傳、AI 加值不開
+  await A.evaluate(async () => { const ak = await import('./js/aikeys.js'); await ak.setDeviceKey({ key: '', mapsKey: '' }); });
+  const u21b = await makeTrip('合成建行程沒金鑰');
   const putU3 = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
-  yes(u21b.tid && putU3 === putU2 && !u21b.st.shared && u21b.st.maps,
-    'U21 對照：取消勾「這趟開啟 Google」→ 不上傳（沒有 PUT）、金鑰照樣只複製到這支手機的這一趟', J({ tid: !!u21b.tid, put: putU3 - putU2, ...u21b.st }));
+  yes(u21b.tid && putU3 === putU2 && !u21b.st.shared && !u21b.st.ai && u21b.form.fields === 0 && u21b.form.hint.includes('旅程設定'),
+    'U21 對照：手機沒記金鑰 → 建行程頁只說「之後在旅程設定開啟」、建好不上傳（沒有 PUT）、AI 加值不開', J({ tid: !!u21b.tid, put: putU3 - putU2, hint: u21b.form.hint, ...u21b.st }));
 
-  // U23（2026-12-10 Yolin 11:34 第 4 點）：這支手機還沒記 Claude 金鑰 → 建行程頁那塊是「＋ 貼上 Claude 金鑰」；剪貼簿是金鑰、點一下 →
-  // 測試過就記成這支手機的預設、那塊變成「已記在這支手機」、「這趟開啟 AI 加值」勾起來（headless 測不到 iPhone 的使用者手勢限制，那是推論）
-  await A.evaluate(async () => { const ak = await import('./js/aikeys.js'); await ak.setDeviceKey({ key: '' }); });
+  // U23（2026-12-10 Yolin 11:34 第 4 點）：Claude 金鑰在「旅程設定」貼上也記成這支手機的預設（以前只有匯入行程表時記），下一趟建行程就自動帶入
+  // （headless 測不到 iPhone 的使用者手勢限制，那是推論）
+  await A.evaluate(async (tid) => { const s = await import('./js/store.js'); await s.patch(tid, { aiEnabled: true }); }, u21b.tid);
   await A.evaluate(() => { location.hash = '#/'; }); await sleep(300);
-  await A.evaluate(() => { location.hash = '#/new'; });
-  await A.waitForSelector('.cr-key-ai .cr-key-paste', { timeout: 10000 }).catch(() => {});
+  await A.evaluate((tid) => { location.hash = `#/trip/${tid}/settings`; }, u21b.tid);
+  await A.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent.includes('貼上 Claude 金鑰')), { timeout: 10000 }).catch(() => {});
   const CK2 = 'sk-' + 'ant-' + rand(30);
   const ch0 = claudeHits;
-  const u23a = await A.evaluate(() => ({ btn: !!document.querySelector('.cr-key-ai .cr-key-paste'), ai: !!document.querySelector('.cr-ai-chk')?.checked }));
   await A.bringToFront();
   await A.evaluate((v) => navigator.clipboard.writeText(v), CK2);
-  await A.evaluate(() => document.querySelector('.cr-key-ai .cr-key-paste')?.click());
-  await A.waitForSelector('.cr-key-ai .cr-key-have', { timeout: 10000 }).catch(() => {});
-  const u23 = await A.evaluate(async (k) => ({
-    have: document.querySelector('.cr-key-ai .cr-key-have')?.textContent || '', ai: !!document.querySelector('.cr-ai-chk')?.checked,
-    dev: (((await (await import('./js/aikeys.js')).getDeviceKey()) || {}).key === k), modal: !!document.querySelector('.modal-card'),
-  }), CK2);
-  yes(u23a.btn && !u23a.ai && claudeHits === ch0 + 1 && u23.have.includes('已記在這支手機') && u23.ai && u23.dev && !u23.modal,
-    'U23 建行程頁沒記 Claude 金鑰：點「＋ 貼上 Claude 金鑰」→ 測一次、記成這支手機的預設、顯示「已記在這支手機」、AI 加值勾起來', J({ ...u23a, test: claudeHits - ch0, ...u23 }));
+  await A.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('貼上 Claude 金鑰'))?.click());
+  let u23 = null;
+  for (const t0 = Date.now(); Date.now() - t0 < 10000;) {
+    u23 = await A.evaluate(async (o) => { const ak = await import('./js/aikeys.js'); return { dev: (((await ak.getDeviceKey()) || {}).key === o.k), trip: (((await ak.getTripKey(o.tid)) || {}).key === o.k) }; }, { k: CK2, tid: u21b.tid });
+    if (u23.dev) break; await sleep(200);
+  }
+  yes(claudeHits === ch0 + 1 && u23 && u23.dev && u23.trip,
+    'U23 在旅程設定貼 Claude 金鑰：測一次、存進這趟、也記成這支手機的預設（下一趟建行程自動帶入）', J({ test: claudeHits - ch0, ...u23 }));
 
   // U09 全程瀏覽器沒有直接打 Google 地圖的 API（字型 fonts.googleapis.com 不算）。
   // 對照：貼金鑰時那一次直連測試確實發生了、走的是合成的 routes.test——不然「0 個」可能只是那條路根本沒跑

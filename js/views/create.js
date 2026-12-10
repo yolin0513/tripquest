@@ -58,48 +58,19 @@ export default async function create({ drawPage, setTop }) {
     h('option', { value: '', selected: true }, '不選（跨國或還沒決定）'),
     ...((idx && idx.countries) || []).map((c) => h('option', { value: c.id }, `${c.emoji || ''} ${c.name}`.trim())));
 
-  const aiChk = h('input', { type: 'checkbox', class: 'cr-ai-chk' });
-  // ---- 加值金鑰（2026-12-10 Yolin 11:34 第 4 點）：建行程時就能放，建好不用再跑去設定 ----
-  // 這支手機記住的金鑰（tripSecrets 的 __device__：不同步、不進備份、不進邀請連結）顯示成遮罩、預設帶入；沒有就當場一步貼上（ai-config.js pasteDeviceKey）。
-  // Google 那塊有一個看得見、預設勾著的「這趟開啟 Google（全行程共用）」：勾著＝建好就上傳金鑰、開共用。
-  // 這取代了 SPEC_簡化排行程 §13-1「新行程不自動上傳、要另按按鈕」——Yolin 本人此刻的要求；畫面上的明確選項就是他的同意（記在 STATUS）。
-  const mapsChk = h('input', { type: 'checkbox', class: 'cr-maps-chk' });
-  const keyBox = h('div', { class: 'cr-keys' });
+  // ---- 加值金鑰（2026-12-10 12:16 Yolin 定案：金鑰區移出建行程頁）----
+  // 建行程頁不放金鑰欄位。這支手機記住的金鑰（tripSecrets 的 __device__：不同步、不進備份、不進邀請連結）建立時自動帶入：
+  //   有 Claude 金鑰 → 這趟自動開 AI 加值；有 Google 金鑰 → 建好自動開「全行程共用」（不顯示勾選框），建好馬上能用 Google 找景點、找住宿。
+  // 這取代了 SPEC_簡化排行程 §13-1「新行程不自動上傳、要另按按鈕」——Yolin 本人 12:16 的決定（記在 STATUS）。
+  // 沒記過金鑰的手機：只留一行提示，到「旅程設定」的加值卡貼；貼過一次就記成這支手機的預設（ai-config.js saveKey）。
   const ak = await import('../aikeys.js');
   const { syncEnabled: syncOn } = await import('../sync.js');
-  async function drawKeys() {
-    const d = (await ak.getDeviceKey()) || {};
-    const hasAi = !!d.key, hasMaps = !!d.mapsKey;
-    // 模組先載好、按下去第一句就呼叫 pasteDeviceKey：在 readText 之前 await 任何東西（例如在 onclick 裡才 import），
-    // iPhone 就不認這一下是使用者按的、不跳系統「貼上」
-    const cfg = await import('./ai-config.js').catch(() => null);
-    const pasteBtn = (provider, label) => {
-      if (!cfg) return null;
-      const b = h('button', { class: 'btn btn-soft btn-block cr-key-paste', type: 'button', dataset: { provider },
-        onclick: () => cfg.pasteDeviceKey(provider, b).then((r) => { if (r.ok) { if (provider === 'maps') mapsChk.checked = true; else aiChk.checked = true; drawKeys(); } }) }, label);
-      return b;
-    };
-    keyBox.replaceChildren(
-      h('div', { class: 'form-label', style: 'margin-top:6px' }, '加值（選填，金鑰只存這支手機）'),
-      h('div', { class: 'cr-key cr-key-ai' },
-        h('div', { style: 'font-weight:700' }, '🤖 AI（Claude）'),
-        hasAi ? h('p', { class: 'form-hint cr-key-have' }, `已記在這支手機（${ak.maskKey(d.key)}）`) : pasteBtn('anthropic', '＋ 貼上 Claude 金鑰'),
-        h('label', { class: 'switch-row' }, h('div', {}, h('div', { style: 'font-weight:700' }, '這趟開啟 AI 加值'),
-          h('div', { class: 'form-hint' }, hasAi ? '產出拍照任務、讀行程表用得到。' : '先貼金鑰；之後也能在「旅程設定」貼。')), aiChk)),
-      h('div', { class: 'cr-key cr-key-maps' },
-        h('div', { style: 'font-weight:700' }, '🗺️ Google 地圖'),
-        hasMaps ? h('p', { class: 'form-hint cr-key-have' }, `已記在這支手機（${ak.maskKey(d.mapsKey)}）`) : pasteBtn('maps', '＋ 貼上 Google 金鑰'),
-        hasMaps ? h('label', { class: 'switch-row' }, h('div', {}, h('div', { style: 'font-weight:700' }, '這趟開啟 Google（全行程共用）'),
-          h('div', { class: 'form-hint' }, syncOn()
-            ? '建好就把金鑰加密上傳到同步伺服器，旅伴找景點、找附近也用 Google；之後可在「旅程設定」關閉。'
-            : '這支手機沒開雲端同步：Google 只在這支手機用，旅伴用不到。')), mapsChk) : null));
-  }
-  {
-    const d = (await ak.getDeviceKey()) || {};
-    aiChk.checked = !!d.key;                 // 有金鑰就預設開 AI 加值
-    mapsChk.checked = !!d.mapsKey;           // 有金鑰就預設開全行程共用（畫面上看得到、可以取消）
-  }
-  await drawKeys();
+  const dev0 = (await ak.getDeviceKey()) || {};
+  const keyHint = h('p', { class: 'form-hint cr-keyhint' },
+    (dev0.key || dev0.mapsKey)
+      ? `會自動帶入這支手機記住的${[dev0.key && 'Claude', dev0.mapsKey && 'Google'].filter(Boolean).join('、')}金鑰`
+        + (dev0.mapsKey && syncOn() ? '，建好就能用 Google 找景點、找住宿。' : '。')
+      : 'AI、Google 可之後在「旅程設定」開啟。');
 
   // ---- 匯入行程表（照片 / PDF / 文字）：一行小連結 ----
   const importBar = h('div', { class: 'imp-bar', hidden: true });
@@ -118,7 +89,6 @@ export default async function create({ drawPage, setTop }) {
     const res = await openImport({ cityHint: '' });
     if (!res) return;
     state.imported = res.items;
-    if (res.usedAi) aiChk.checked = true;      // 已經有金鑰了，順手把 AI 加值打開
     // 行程表上寫了名字就幫他填 —— 但不覆蓋他自己已經打好的
     let filled = '';
     if (res.title && !titleField.value.trim()) {
@@ -153,6 +123,9 @@ export default async function create({ drawPage, setTop }) {
     if (memberField.value.trim()) addMember(memberField.value);
     if (!state.members.length) state.members.push('我');
 
+    // 這支手機記住的金鑰（匯入行程表時也可能剛記下 Claude 金鑰）→ 自動開 AI 加值、自動開 Google 全行程共用
+    const dev = (await ak.getDeviceKey().catch(() => null)) || {};
+    const aiOn = !!dev.key, mapsOn = !!dev.mapsKey;
     submitBtn.disabled = true;
     const idleLabel = submitLabel.textContent;
     submitLabel.textContent = '建立中…';
@@ -170,16 +143,16 @@ export default async function create({ drawPage, setTop }) {
         startDate: state.dates.start || '', endDate: state.dates.end || '',
         region: '', country, allowGeo: false, allowWiki: true,
         createdByDevice: myDeviceId(),
-        aiEnabled: !!aiChk.checked,
+        aiEnabled: aiOn,
       });
 
       // 這台手機已經有預設金鑰的話，複製一份給這趟（各自算自己的花費上限）。
       // 不複製的話使用者要在「旅程設定」再貼一次同一支金鑰。
-      if (aiChk.checked) {
+      if (aiOn) {
         try { await ak.adoptDeviceKey(tripId); } catch { /* 沒有就算了 */ }
       }
-      // Google 金鑰不看 AI 勾不勾：這支手機貼過就複製一份給這趟（只在本機；要全行程共用得在找景點或設定按「開啟」）
-      try { const { adoptDeviceMapsKey } = await import('../aikeys.js'); await adoptDeviceMapsKey(tripId); } catch { /* 沒有就算了 */ }
+      // Google 金鑰不看 AI：這支手機貼過就複製一份給這趟（複製本身只在本機；上傳在下面「自動開全行程共用」）
+      try { await ak.adoptDeviceMapsKey(tripId); } catch { /* 沒有就算了 */ }
 
       let made = { spots: [], quests: [] };
       if (imported.length) {
@@ -194,9 +167,10 @@ export default async function create({ drawPage, setTop }) {
       const { syncEnabled } = await import('../sync.js');
       if (syncEnabled()) { const { ensureGroupSync } = await import('../share.js'); await ensureGroupSync(groupId); }
 
-      // 勾了「這趟開啟 Google（全行程共用）」：先把這趟推上同步伺服器（PUT /maps/key 要 D1 裡已經有這趟），再開共用。
+      // 這支手機有 Google 金鑰 → 自動開「全行程共用」：先把這趟推上同步伺服器（PUT /maps/key 要 D1 裡已經有這趟，不然 404），再開共用。
       // 沒開成照實講，找景點那顆「用這支手機的 Google 金鑰為這趟開啟」還在、可以再按，不擋建行程。
-      if (mapsChk.checked && syncEnabled()) {
+      if (mapsOn && !syncEnabled()) toast('這支手機沒開雲端同步，Google 地圖沒辦法全行程共用（到「設定」開同步後，可在找景點開啟）');
+      if (mapsOn && syncEnabled()) {
         submitLabel.textContent = '開啟 Google 共用中…';
         try {
           const { drain } = await import('../outbox.js');
@@ -239,8 +213,8 @@ export default async function create({ drawPage, setTop }) {
     h('label', { class: 'form-field' },
       h('span', { class: 'form-label' }, '去哪個國家？（選填）'),
       countrySel,
-      h('span', { class: 'form-hint' }, '只用來決定記帳的預設幣別、時區和緊急電話。跨國或還沒決定就不用選；找景點會照你加的景點位置找。')),
-    keyBox,
+      h('span', { class: 'form-hint' }, '用來定記帳幣別、時區和緊急電話；跨國可不選。')),
+    keyHint,
     submitBtn,
     importLink,
     importBar,

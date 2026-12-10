@@ -397,8 +397,8 @@ try {
   const shown = await page.evaluate(async (tid) => {
     const s = await import('./js/store.js');
     const tr = s.get(tid);
-    await s.patch(tid, { startDate: '2031-03-01', endDate: '2031-03-04' });
-    // 第 3、4 天故意不排景點：沒景點的那天也要畫出來（只有航班列、今晚住）
+    await s.patch(tid, { startDate: '2031-03-01', endDate: '2031-03-05' });
+    // 第 3、4 天故意不排景點：沒景點的那天也要畫出來（只有航班列、今晚住）；第 5 天什麼都沒有（5 天 4 夜只列 3 天的 bug，2026-12-10 12:16 定案順序 5）
     for (let d = 1; d <= 2; d++) await s.put({ id: 'synthSpot' + d, type: 'spot', tripId: tid, name: '合成景點' + d, day: d, order: 1 });
     await s.put({ id: 'synthStay', type: 'stay', tripId: tid, name: '合成飯店', checkIn: '2031-03-01', checkOut: '2031-03-03', address: '', note: '' });
     await s.put({ id: 'synthStay2', type: 'stay', tripId: tid, name: '合成民宿', checkIn: '2031-03-03', checkOut: '2031-03-04', address: '', note: '' });
@@ -438,16 +438,44 @@ try {
     return out;
   }, t5);
   await page.setViewport({ width: 390, height: 844 });
-  yes(l2 && l2.text.includes('共 10 天 9 夜') && l2.sw <= l2.cw + 1 && l2.right <= l2.vw,
-    'L02 旅程設定的日期按鈕：內容很長也整段看得到（不溢出、不超出畫面）', J(l2));
+  yes(l2 && l2.text === '12/13–22・10\u00a0天' && l2.sw <= l2.cw + 1 && l2.right <= l2.vw,
+    'L02 旅程設定的日期按鈕：短格式「12/13–22・10 天」（數字和「天」不拆開），整段看得到、不超出畫面', J(l2));
   yes(d['1'] && d['2'] && d['3'] && d['1'].stay.length === 1 && d['1'].stay[0].includes('今晚住 合成飯店') && d['2'].stay.length === 1 && d['2'].stay[0].includes('合成飯店')
       && !d['3'].stay.some((x) => x.includes('合成飯店')) && d['1'].lastIsStay && shown.spots === 2,
     'C05 住宿設一次（3/1 入住、3/3 退房）：第 1、2 天最後都有「🏨 今晚住 合成飯店」，退房那天沒有；不是景點（景點還是 2 個）', J(shown));
   yes(d['1'] && d['1'].flight.length === 2 && d['1'].flight[0].includes('ZZ123') && d['1'].flight[0].includes('08:30') && d['1'].flight[1].includes('抵達') && d['2'].flight.length === 0,
     'C05 航班出現在起飛、抵達那天（起飛 08:30、抵達 12:40），別天沒有', J(d));
-  yes(d['3'] && d['3'].stay.length === 1 && d['3'].stay[0].includes('今晚住 合成民宿') && d['3'].meta.includes('還沒排景點')
+  yes(d['3'] && d['3'].stay.length === 1 && d['3'].stay[0].includes('今晚住 合成民宿') && d['3'].meta.includes('還沒安排')
       && d['4'] && d['4'].flight.length === 2 && d['4'].flight[0].includes('ZZ456') && d['4'].stay.length === 0,
-    'C06 還沒排景點的那天也畫出來：第 3 天只有「今晚住 合成民宿」、寫「還沒排景點」；第 4 天只有回程航班', J({ d3: d['3'], d4: d['4'] }));
+    'C06 還沒排景點的那天也畫出來：第 3 天只有「今晚住 合成民宿」、寫「還沒安排」；第 4 天只有回程航班', J({ d3: d['3'], d4: d['4'] }));
+  yes(d['5'] && d['5'].meta.includes('還沒安排') && d['5'].flight.length === 0 && d['5'].stay.length === 0 && Object.keys(d).length === 5,
+    'C07 5 天的行程 5 天都列出來：第 5 天什麼都沒有也在、寫「還沒安排」', J({ days: Object.keys(d), d5: d['5'] }));
+  // M01（2026-12-10 12:16 定案 3）：建立者就是旅伴名單裡的「我」——兩位以上旅伴也不再問「這是誰的手機」；名單裡沒有「我」才問（對照）
+  const m01 = await page.evaluate(async () => {
+    const s = await import('./js/store.js'); const { uuid } = await import('./js/ids.js'); const c = await import('./js/claim.js');
+    const mk = async (names) => {
+      const gid = uuid(), tid = uuid(); const ids = {};
+      await s.put({ id: gid, type: 'group', name: '合成旅伴' });
+      for (const n of names) { ids[n] = uuid(); await s.put({ id: ids[n], type: 'member', groupId: gid, displayName: n }); }
+      await s.put({ id: tid, type: 'trip', groupId: gid, title: '合成認我', startDate: '', endDate: '', allowWiki: false });
+      return { tid, ids };
+    };
+    const a = await mk(['我', '阿公', '小美']);
+    // 問了的話（錯的行為）這裡會一直等人點——等 1.5 秒就看畫面，再把對話框關掉
+    const got = await Promise.race([c.claimAsCreator(a.tid), new Promise((r) => setTimeout(() => r('timeout'), 1500))]);
+    const noModal = !document.querySelector('.modal-card');
+    if (!noModal) [...document.querySelectorAll('.modal-card button')].find((x) => x.textContent.includes('我'))?.click();
+    await new Promise((r) => setTimeout(r, 300));
+    const b = await mk(['媽媽', '爸爸']);
+    const pending = c.claimAsCreator(b.tid);
+    await new Promise((r) => setTimeout(r, 600));
+    const asked = !!document.querySelector('.modal-card');
+    [...document.querySelectorAll('.modal-card button')].find((x) => x.textContent.includes('媽媽'))?.click();
+    await Promise.race([pending, new Promise((r) => setTimeout(r, 2000))]);
+    return { me: got === a.ids['我'], active: s.activeMemberId ? s.activeMemberId(a.tid) === a.ids['我'] : null, noModal, asked };
+  });
+  yes(m01.me && m01.noModal && m01.asked,
+    'M01 建立者自動認成名單裡的「我」（三位旅伴也不問）；對照：名單裡沒有「我」才跳「這是誰的手機」', J(m01));
 } catch (e) {
   fail++; console.log('✗ 例外：' + (e && e.stack || e));
 } finally {

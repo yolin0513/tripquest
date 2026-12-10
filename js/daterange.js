@@ -28,9 +28,12 @@ export function nightsDays(start, end) {
 export function rangeLabel(start, end) {
   if (!start) return '';
   const nd = nightsDays(start, end);
-  const span = (!end || end === start) ? mdLabel(start) : `${mdLabel(start)} – ${mdLabel(end)}`;
+  // 短格式（2026-12-10 12:16 定案順序 8）：「12/20–24・5 天」；跨月「12/30–1/3・5 天」。數字和「天」之間用不換行空白，不會斷成「5／天」
+  const a = parseISO(start), b = parseISO(end);
+  const span = (!end || end === start || !b) ? mdLabel(start)
+    : (a && a.getMonth() === b.getMonth() && a.getFullYear() === b.getFullYear()) ? `${mdLabel(start)}–${b.getDate()}` : `${mdLabel(start)}–${mdLabel(end)}`;
   if (!nd) return span;
-  return `${span}・共 ${nd.days} 天${nd.nights ? ` ${nd.nights} 夜` : ''}`;
+  return `${span}・${nd.days} 天`;
 }
 
 const WD = ['日', '一', '二', '三', '四', '五', '六'];
