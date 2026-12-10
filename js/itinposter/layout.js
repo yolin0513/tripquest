@@ -262,8 +262,9 @@ function tipsPanel(c, tips, asOf, y0) {
 
 // 頁尾：左邊 TripQuest，右邊第幾張（多張時）
 function footer(c, h, pageText) {
-  c.text('TripQuest', M, h - 40, 26, { weight: 800, color: SUB, role: 'foot' });
-  if (pageText) c.text(pageText, PW - M, h - 40, 24, { weight: 700, color: SUB, align: 'right', role: 'foot' });
+  // design-1211：署名 26 → 22、頁次 24 → 22（署名不該比必吃清單的品名 26 還搶眼；Codex 第一輪 c-7）
+  c.text('TripQuest', M, h - 40, 22, { weight: 800, color: SUB, role: 'foot' });
+  if (pageText) c.text(pageText, PW - M, h - 40, 22, { weight: 700, color: SUB, align: 'right', role: 'foot' });
 }
 
 // 吉祥物講一句：對話框在牠左邊、尾巴朝右指向牠。x1＝對話框連尾巴的右緣、cy＝對話框的中線
