@@ -13,7 +13,7 @@ const md = (iso) => { const d = new Date(iso + 'T00:00:00'); return `${d.getMont
 
 export default async function staysView(tripId, { drawPage, setTop, query = {} }) {
   const t = store.get(tripId);
-  setTop({ title: '住宿' });
+  setTop({ title: query && query.setup ? '設定新旅程' : '住宿' });   // 精靈中三步同一個頁首（js/wizard.js）
   if (!t) { drawPage(h('div', { class: 'page' }, h('div', { class: 'empty' }, h('p', {}, '找不到這個旅程')))); return; }
   const page = h('div', { class: 'page stay-page' });
   const listBox = h('div', { class: 'stay-list' });

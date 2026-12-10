@@ -25,7 +25,7 @@ import { enrichTrip } from '../enrich.js';
 export default async function findspot(tripId, query = {}, { drawPage, setTop }) {
   const t = store.get(tripId);
   if (!t) { navigate('/', { replace: true }); return; }
-  setTop({ title: '搜尋景點' });
+  setTop({ title: query && query.setup ? '設定新旅程' : '搜尋景點' });   // 精靈中三步同一個頁首（js/wizard.js）
 
   let day = Math.max(1, parseInt(query.day, 10) || 1);
   // 「幫我規劃」建立的行程可以沒有日期 —— new Date('') 是 Invalid Date，

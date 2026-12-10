@@ -62,6 +62,8 @@ export async function saveStay(tripId, v, existing = null) {
   if (v.placeId) rec.placeId = String(v.placeId);
   // 座標只有 Google 選的那一筆查得到才寫（兩個都要是數字）；手動打的不寫，舊資料不動
   if (Number.isFinite(v.lat) && Number.isFinite(v.lng)) { rec.lat = v.lat; rec.lng = v.lng; }
+  // 改過名稱（表單把 placeId 清空了）：之前 Google 給的 placeId 與座標不再是這一間，一起清掉
+  if (existing && existing.placeId && !v.placeId) { rec.placeId = ''; rec.lat = null; rec.lng = null; }
   if (existing) return store.patch(existing.id, rec);
   return store.put({ type: 'stay', tripId, ...rec });
 }

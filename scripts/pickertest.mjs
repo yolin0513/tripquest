@@ -367,10 +367,11 @@ try {
     on: document.querySelector('.wiz-step.is-on')?.textContent || '',
     steps: [...document.querySelectorAll('.wiz-step')].map((x) => x.textContent),
     tabsHidden: getComputedStyle(document.getElementById('tabbar')).display === 'none',
+    title: document.querySelector('.top-title-text')?.textContent || '',
     next: document.querySelector('.setup-next')?.textContent || '', skip: document.querySelector('.setup-skip')?.textContent || '',
   }));
   const w1 = await wz();
-  yes(w1.hash.includes('/flights?setup=1') && w1.steps.length === 3 && w1.on.includes('航班') && w1.tabsHidden && w1.next.includes('住宿') && w1.skip.includes('略過'),
+  yes(w1.hash.includes('/flights?setup=1') && w1.steps.length === 3 && w1.on.includes('航班') && w1.tabsHidden && w1.next.includes('住宿') && w1.skip.includes('略過') && w1.title === '設定新旅程',
     'W01 建好直接進精靈第 1 步「航班」：三步進度條、底部導覽列藏起來、有「下一步：住宿」和「略過，之後再設定」', J(w1));
   const fh = w1.hash, fNext = w1.next;
   // 行程設 3/1～3/5，再開航班表單：起飛日預設 3/1；月曆選 3/2 → 抵達日自動變 3/2
@@ -387,12 +388,12 @@ try {
       native: form.querySelectorAll('input[type=date]').length, time: form.querySelectorAll('input[type=time]').length, picks: form.querySelectorAll('.date-pick').length,
       inside: ins.every((i) => i.getBoundingClientRect().right <= fr.right + 0.5),
       appearance: [...form.querySelectorAll('input[type=time]')].map((i) => getComputedStyle(i).webkitAppearance || getComputedStyle(i).appearance),
-      dep: form.querySelector('.date-pick[data-k=depDate]')?.textContent || '',
+      dep: form.querySelector('.date-pick[data-k=depDate]')?.textContent || '', arr: form.querySelector('.date-pick[data-k=arrDate]')?.textContent || '',
       save: form.querySelector('button[type=submit]')?.textContent.trim() || '',
     };
   });
-  yes(fl && fl.native === 0 && fl.time === 2 && fl.picks === 2 && fl.inside && fl.appearance.every((x) => x === 'none') && fl.save === '儲存' && fl.dep.includes('3/1'),
-    'L01 航班表單：日期改成自訂月曆（沒有原生日期框）、時間是原生框（拿掉 iOS 外觀），都在卡片裡；起飛日預設行程第一天 3/1；送出鈕「儲存」', J(fl));
+  yes(fl && fl.native === 0 && fl.time === 2 && fl.picks === 2 && fl.inside && fl.appearance.every((x) => x === 'none') && fl.save === '儲存' && fl.dep.includes('3/1') && !fl.arr.includes('3/'),
+    'L01 航班表單：日期改成自訂月曆（沒有原生日期框）、時間是原生框（拿掉 iOS 外觀），都在卡片裡；起飛日預設行程第一天 3/1（抵達日不憑空預填，選了起飛日才帶）；送出鈕「儲存」', J(fl));
   const pickDay = async (sel, labels) => {
     await page.evaluate((s) => document.querySelector(s)?.click(), sel);
     await page.waitForSelector('.cal-card', { timeout: 5000 }).catch(() => {});
@@ -417,7 +418,7 @@ try {
   const c2 = await pickDay('.stay-form .date-pick', ['3 月 1 日', '3 月 3 日']);
   const st2 = await page.evaluate(() => ({ btn: document.querySelector('.stay-form .date-pick')?.textContent || '', native: document.querySelectorAll('.stay-form input[type=date]').length,
     ci: document.querySelector('.stay-form input[data-k=checkIn]')?.value, co: document.querySelector('.stay-form input[data-k=checkOut]')?.value }));
-  yes(w2.on.includes('住宿') && w2.tabsHidden && c2.trip === 5 && st2.native === 0 && st2.btn.includes('3/1 → 3/3') && st2.btn.includes('2') && st2.ci === '2031-03-01' && st2.co === '2031-03-03',
+  yes(w2.on.includes('住宿') && w2.tabsHidden && w2.title === '設定新旅程' && c2.trip === 5 && st2.native === 0 && st2.btn.includes('3/1 → 3/3') && st2.btn.includes('2') && st2.ci === '2031-03-01' && st2.co === '2031-03-03',
     'W03 精靈第 2 步「住宿」：入住→退房一個區間月曆（行程日期標出來），選 3/1、3/3 → 「3/1 → 3/3・2 晚」', J({ w2, c2, st2 }));
   await clickText('.stay-actions .btn', '取消');
   await clickText('.setup-next', '下一步');
@@ -425,7 +426,7 @@ try {
   const w3 = await wz();
   const zh = w3.hash;
   const done = await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('完成'))?.textContent || '');
-  yes(w3.on.includes('景點') && w3.tabsHidden && done.includes('去看行程'),
+  yes(w3.on.includes('景點') && w3.tabsHidden && w3.title === '設定新旅程' && done.includes('去看行程'),
     'W04 精靈第 3 步「景點」（找景點）：同一條進度條、導覽列還是藏著、底下「✔ 完成，去看行程」', J({ w3, done }));
   yes(fh.includes('/flights') && fNext.includes('住宿') && sh.includes('/stays') && sNext.includes('景點') && zh.endsWith('/findspot?day=1&setup=1'),
     'C05 精靈：航班頁 →「下一步：住宿」→ 住宿頁 →「下一步：景點」→ 找景點第 1 天', J({ fh, fNext, sh, sNext, zh }));

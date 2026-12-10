@@ -19,7 +19,7 @@ const end = (date, time, place) => h('span', { class: 'fl-endtext' },
 
 export default async function flightsView(tripId, { drawPage, setTop, query = {} }) {
   const t = store.get(tripId);
-  setTop({ title: '航班' });
+  setTop({ title: query && query.setup ? '設定新旅程' : '航班' });   // 精靈中三步同一個頁首（js/wizard.js）
   if (!t) { drawPage(h('div', { class: 'page' }, h('div', { class: 'empty' }, h('p', {}, '找不到這個旅程')))); return; }
   const page = h('div', { class: 'page fl-page' });
   const listBox = h('div', { class: 'fl-list' });
@@ -53,7 +53,8 @@ export default async function flightsView(tripId, { drawPage, setTop, query = {}
   }
 
   function openForm(existing) {
-    // 新的一段：起飛日預設帶旅程第一天（2026-12-10 12:16 定案優先 1）
+    // 新的一段：起飛日預設帶旅程第一天（2026-12-10 12:16 定案優先 1）。抵達日不預填：使用者在月曆選了起飛日才自動帶（onPick）——
+    // 沒動過的抵達日不能憑空存成一個日期（2026-11-05 投票：抵達沒填就寫「日期未填」、不從起飛日推；recordstest 那條守著）
     const tt = store.get(tripId) || t;
     const v = existing ? { ...existing } : { flightNo: '', depDate: tt.startDate || '', depTime: '', depPlace: '', arrDate: '', arrTime: '', arrPlace: '', note: '' };
     const mark = tt.startDate ? { start: tt.startDate, end: tt.endDate || tt.startDate } : null;
