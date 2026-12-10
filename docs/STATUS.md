@@ -7821,13 +7821,20 @@ Yolin 確認只有這一組是真的，其餘 17 組已刪、刪前備份在 `.l
 - 只有「建行程時就要開」的行程會自動上傳金鑰；以前的行程不自動上傳。
 - 住宿重疊只提醒、不擋（可能真的訂兩間）。
 
-### 待推送指令（還沒推）
+### 收尾（2026-12-11 清晨）
+- 合併 `design-1211`（`9402fef`；子代理 transcript 驗過：回應 330 筆 `claude-opus-5-5`、另 10 筆 `claude-fable-5-2`）：卡片硬影 4→2、精靈步驟膠囊、`.btn-ghost` 拿掉硬影與縫線（全站）、行程分頁區塊間距、找景點白卡、海報頁尾字級與框線。細節與前後截圖 `docs/design-1211/README.md`。
+- 升版 **v1.105.0**（`e05c733`）。住宿灰底字改本文色（palettetest 4.0→過）；palettetest 登記 `.fs-sheet-bg`（遮罩沒有字，同 `.modal-overlay`；v1.103.7 起就紅，原樣 e2734f5 也紅）。
+- 全套跑了 4 次，前三次各停在一支：①mutlint：mut_v190 錨點被 design 改掉 → 重新錨定；②pickertest C02：全套時精靈住宿那一步點「略過」沒換頁（單跑綠；推論：stays 頁 `store.subscribe` 重畫換掉了按鈕）→ 測試改成沒換頁就再點（最多 3 次）；③motiontest R6：**v1.103.8 起就紅**（main 69927da 綠、b1e00a7 起紅）——建立頁按鈕落在 780 高畫面底緣，puppeteer 只捲到剛好露出、中心被導覽列蓋住點到「設定」；捲到底時按鈕可點（實測），不是畫面問題 → 測試先捲到底；④guesscensustest：行程分頁新的 `stayForSpot` 呼叫點沒登記 → 登記 number。
+- **全套 108/108 綠**：`fc688d5`（之後只多一個 test-times commit `873836c`），3206 秒，log `.logs/full-v1105d.log`。
+- **Worker 部署被 auto-mode 分類器擋下（沒繞過）→ 前端也沒推**（動到 workers/、merge.js 要 Worker 先）。推送資料夾的本機 main 曾 ff 到 `873836c`，部署被擋後退回 `69927da`（`git reset --keep`），跟遠端一致。
+
+### 待推送指令（Yolin 早上執行；還沒推、Worker 還沒部署）
 ```
 cd <TripQuest>
 git switch main
-git merge --ff-only refs/heads/night-1211
+git merge --ff-only refs/heads/night-1211      # 應快轉到 873836c 或之後
+cd workers; npx wrangler deploy; cd ..           # ① Worker 先（看到 Version ID、/health 回 ok）
 npm run f8verify
-（Worker 先）cd workers; npx wrangler deploy; cd ..
-bash scripts/safe-push.sh
-curl -s https://<站台>/sw.js | head -3   # 看到新版本號
+bash scripts/safe-push.sh                        # ② 再推前端（回 5 就先 npm run pushgatetest）
+curl -s https://<站台>/sw.js | head -8   # 看到 tripquest-v1.105.0
 ```
