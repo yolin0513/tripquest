@@ -578,6 +578,21 @@
 
 ## 目前進行中／交接（給下一個接手的 Session）
 
+### 📌 2026-12-10 上午 Yolin 實機回報小修：v1.103.1（`fix-1210b`）＋ v1.103.2（`fix-1210c`），**都還沒上線**
+- **v1.103.1**（bc95f2d，分支 `fix-1210b`，從 main 開）：建行程按鈕「匯入現有行程表」；找景點拿掉免費地圖說明段、查不到不再叫人換寫法；
+  貼金鑰改成「按鈕 → 點 iOS 系統『貼上』→ 是金鑰就直接測試並存好」，讀不到／不是金鑰／5 秒內沒點才開對話框（`PASTE_WAIT_MS`）。
+  Yolin 10:35、10:38 放行推送（經統籌轉述）；這台的自動權限審核兩次擋下 `git switch main && merge --ff-only`，**沒有推**，等 Yolin 自己推或開權限。
+- **v1.103.2**（分支 `fix-1210c`，接在 v1.103.1 後面；Yolin 10:35 選定）：
+  - 5(b)：貼 Google 金鑰同時記成這支手機的預設（`aikeys.rememberDeviceMapsKey`），建新行程自動複製（`adoptDeviceMapsKey`，只在本機），清掉某趟時預設一起拿掉。U20。
+  - 5(a) 甲：免費地圖有行程座標時先 `bounded=1` 只查周圍，查不到才查全世界並標「⚠️ 離行程很遠」（`geocode.nearFirst`；快取鍵改 `geo:s4`）。S03。
+  - 第 4 點甲：建好行程先問「先設定航班與住宿／直接找景點」（create.js 同頁畫，航班 → 住宿 → 找景點用 `?setup=1`）；
+    行程分頁每天最前面列當天起飛／抵達的航班、最後列「🏨 今晚住」（trip.js `dayFlights`／`dayStays`，只顯示、不是景點、不動同步欄位）。送出鈕改「建立旅程」。C05。
+  - 已知限制：行程分頁只畫「有景點的那幾天」，一個景點都沒有的那天不會出現「今晚住」。
+- 測試（上班模式，只跑有改的）：pickertest 23、mapsuitest 32、geotest 22、curatedtest 48、secret-leak-test、plannertest、routetest、motiontest、itinviewtest、legviewtest、recordstest 全綠；
+  突變 mut_fix1210b（4 條：紅 3、1 條崩潰不算）、mut_fix1210c（5 條全紅）、mut_fix1210d（4 條全紅）。**沒跑**：layouttest、test:affected（css／app.js 改了→放大成全套 108 支、約 54 分）、全套突變。
+- v1.104（旅伴也能用，分支 `companion-1210`，471192c）暫停中；最後補的 5 條突變還沒跑。
+
+
 ### 📌 2026-12-10 凌晨 簡化排行程：方案＋3 代理投票（分支 `simplify-1210`、本機 commit、不推、不合併 main）
 - 方案 `docs/SPEC_簡化排行程.md`（§0 是投票後的修正，以它為準；§12 分版；§13 要 Yolin 決定的 9 件）；投票 `docs/VOTE_20261210_簡化排行程.md`：3 票都是整體 GO-有條件，實際模型讀子代理 transcript 驗過（全部回應都是 `claude-opus-5-5`）。
 - 今晚只做 v1.103 不受 §13 影響的部分（只動客戶端）；v1.104 以後要 Worker 部署或 Yolin 決定，不動。
