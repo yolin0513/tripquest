@@ -824,6 +824,14 @@ function dayStays(tripId, iso) {
       href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address || s.name)}` }, `🏨 今晚住 ${s.name}`));
 }
 
+// 行程有幾天（開始到結束，含頭尾）；缺日期或倒過來就 0
+function tripSpanDays(t) {
+  if (!t.startDate || !t.endDate) return 0;
+  const a = new Date(t.startDate + 'T00:00:00'), b = new Date(t.endDate + 'T00:00:00');
+  const n = Math.round((b - a) / 86400000) + 1;
+  return Number.isFinite(n) && n > 0 && n < 400 ? n : 0;
+}
+
 function dayDate(t, day) {
   if (!t.startDate) return '';
   const d = new Date(t.startDate + 'T00:00:00');
@@ -2032,15 +2040,29 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
       const go = planPane.querySelector('.itin-edit');
       if (go) { const el = pk.pose('map', 'c'); mountPose(go, el); if (poseOnce('map')) pk.cheer(el); }
     }
-    if (spots.length) planDays();
+    if (spots.length || extraDays().length) planDays();
     if (ended) {
       planPane.append(h('details', { class: 'info-fold' },
         h('summary', { class: 'info-fold-sum' }, '旅途資訊（航班・住宿・待買）'),
         infoCard(tripId)));
     }
   }
+  // 2026-12-10（Yolin 第 4 點甲的補完）：行程日期範圍內、還沒排景點、但有航班或住宿的那幾天也要畫出來（只有航班列、今晚住）
+  function extraDays() {
+    const n = tripSpanDays(t);
+    const out = [];
+    for (let d = 1; d <= n; d++) {
+      if (byDay.has(d)) continue;
+      const iso = dayIso(t, d);
+      if (dayFlights(tripId, iso).length || dayStays(tripId, iso).length) out.push(d);
+    }
+    return out;
+  }
   function planDays() {
-    const dayNums = [...byDay.keys()].sort((a, b) => a - b);
+    const spotDays = [...byDay.keys()].sort((a, b) => a - b);
+    const dayNums = [...spotDays, ...extraDays()].sort((a, b) => a - b);
+    const allDays = new Map(byDay);
+    for (const d of dayNums) if (!allDays.has(d)) allDays.set(d, []);
     const todayDay = dayForToday(t);
     const key = 'tripquest.itinDay.' + tripId;
     const many = dayNums.length > 1;
@@ -2056,7 +2078,7 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
       try { localStorage.setItem(key, String(d)); } catch { /* noop */ }
     };
     // 日期列最前面一格是「總覽」（整趟所有天畫在同一張地圖；Yolin 2026-11-05 選 A；2026-11-13 從任務頁搬來）
-    const strip = dayStrip(dayNums, byDay, t, { todayDay, sel, onPick: pickDay, overview: many });
+    const strip = dayStrip(dayNums, allDays, t, { todayDay, sel, onPick: pickDay, overview: many });
     if (many) {
       planPane.append(strip.el);
       const ov = h('section', { class: 'daycollapse dc-overview' + (sel === 0 ? ' open' : ''), dataset: { day: '0' } },
@@ -2064,16 +2086,16 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
           h('span', { class: 'dc-row1' }, h('span', { class: 'dc-daynum' }, '總覽')),
           h('span', { class: 'dc-meta' }, h('span', {}, `全部 ${dayNums.length} 天 · ${spots.length} 個景點`)))),
         h('div', { class: 'dc-body' }, h('div', { class: 'dc-inner' },
-          tripOverviewMap(byDay, dayNums, { onPickDay: pickDay }))));
+          tripOverviewMap(byDay, spotDays, { onPickDay: pickDay }))));
       secs.set(0, ov);
       planPane.append(ov);
     }
     for (const day of dayNums) {
-      const ds = byDay.get(day);
+      const ds = allDays.get(day);
       const dstr = dayDate(t, day);
-      const route = dayRoute(ds);
+      const route = ds.length ? dayRoute(ds) : '';
       const isToday = todayDay === day && todayDay > 0;
-      const meta = [dstr ? `${dstr} ${weekdayLabel(t.startDate, day)}`.trim() : null, `${ds.length} 個景點`].filter(Boolean).join(' · ');
+      const meta = [dstr ? `${dstr} ${weekdayLabel(t.startDate, day)}`.trim() : null, ds.length ? `${ds.length} 個景點` : '還沒排景點'].filter(Boolean).join(' · ');
       const sec = h('section', { class: 'daycollapse itin-day' + (day === sel ? ' open' : ''), dataset: { day: String(day) } },
         h('div', { class: 'dc-head' + (isToday ? ' is-today' : '') },
           h('span', { class: 'dc-main' },
@@ -2084,13 +2106,13 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
         // v1.87.0 行程內容在上、可以播放的路線圖放到最下面（Yolin 看 v1.86.0 實機：先看今天去哪、怎麼去，地圖要看再往下）
         h('div', { class: 'dc-body' }, h('div', { class: 'dc-inner' },
           ...dayFlights(tripId, dayIso(t, day)),
-          legTimeline(ds, (s) => h('li', { class: 'tl-item' },
+          !ds.length ? null : legTimeline(ds, (s) => h('li', { class: 'tl-item' },
             h('span', { class: 'tl-time' }, spotTimes(s).startTime || ''),
             h('span', { class: 'tl-dot', 'aria-hidden': 'true' }),
             h('div', { class: 'itin-stop' }, itinStopHead(s),
               spotTimes(s).stayMin ? h('span', { class: 'itin-stay' }, stayText(spotTimes(s).stayMin)) : null))),
           ...dayStays(tripId, dayIso(t, day)),
-          dayMap(ds, tripId, day))));
+          ds.length ? dayMap(ds, tripId, day) : null)));
       secs.set(day, sec);
       planPane.append(sec);
     }

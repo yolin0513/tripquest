@@ -2,7 +2,9 @@
   {
     "name": "1210d 建行程：建好直接進找景點（不問）",
     "why": "（事前寫：2026-12-10，跑之前）建好後照舊直接導到找景點。預期紅 C05「建好行程先問」；推論 C05 後面兩條因為沒有那一頁也會紅。",
-    "expect": ["C05 建好行程先問"],
+    "expect": [
+      "C05 建好行程先問"
+    ],
     "file": "js/views/create.js",
     "find": "        drawPage(h('div', { class: 'page form cr-next' },",
     "replace": "        navigate(`/trip/${tripId}/findspot?day=1`, { replace: true }); if (0) drawPage(h('div', { class: 'page form cr-next' },",
@@ -11,7 +13,9 @@
   {
     "name": "1210d 住宿頁：先設定流程沒有下一步",
     "why": "（事前寫：2026-12-10，跑之前）預期紅 C05「先設定：航班頁 →」；推論後面的「今晚住」那兩條也會紅（停在住宿頁，t5 取不到）。",
-    "expect": ["C05 先設定"],
+    "expect": [
+      "C05 先設定"
+    ],
     "file": "js/views/stays.js",
     "find": "  if (query && query.setup) page.append(",
     "replace": "  if (false) page.append(",
@@ -20,7 +24,9 @@
   {
     "name": "1210d 每天行程：退房那天也顯示今晚住",
     "why": "（事前寫：2026-12-10，跑之前）住宿的區間改成含退房日。預期只紅 C05「住宿設一次」。",
-    "expect": ["C05 住宿設一次"],
+    "expect": [
+      "C05 住宿設一次"
+    ],
     "file": "js/views/trip.js",
     "find": "  return staysOf(tripId).filter((s) => s.checkIn && (s.checkOut ? s.checkIn <= iso && iso < s.checkOut : s.checkIn === iso))",
     "replace": "  return staysOf(tripId).filter((s) => s.checkIn && (s.checkOut ? s.checkIn <= iso && iso <= s.checkOut : s.checkIn === iso))",
@@ -29,10 +35,23 @@
   {
     "name": "1210d 每天行程：不顯示航班",
     "why": "（事前寫：2026-12-10，跑之前）預期只紅 C05「航班出現在起飛、抵達那天」。",
-    "expect": ["C05 航班出現在起飛"],
+    "expect": [
+      "C05 航班出現在起飛"
+    ],
     "file": "js/views/trip.js",
     "find": "          ...dayFlights(tripId, dayIso(t, day)),",
     "replace": "",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210d 每天行程：沒排景點的那天不畫",
+    "why": "（事前寫：2026-12-10，跑之前）extraDays 永遠回空。預期只紅 C06。",
+    "expect": [
+      "C06 還沒排景點的那天也畫出來"
+    ],
+    "file": "js/views/trip.js",
+    "find": "      if (dayFlights(tripId, iso).length || dayStays(tripId, iso).length) out.push(d);",
+    "replace": "      if (false) out.push(d);",
     "cmd": "node scripts/pickertest.mjs"
   }
 ]

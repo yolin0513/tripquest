@@ -379,8 +379,11 @@ try {
     const s = await import('./js/store.js');
     const tr = s.get(tid);
     await s.patch(tid, { startDate: '2031-03-01', endDate: '2031-03-04' });
-    for (let d = 1; d <= 3; d++) await s.put({ id: 'synthSpot' + d, type: 'spot', tripId: tid, name: '合成景點' + d, day: d, order: 1 });
+    // 第 3、4 天故意不排景點：沒景點的那天也要畫出來（只有航班列、今晚住）
+    for (let d = 1; d <= 2; d++) await s.put({ id: 'synthSpot' + d, type: 'spot', tripId: tid, name: '合成景點' + d, day: d, order: 1 });
     await s.put({ id: 'synthStay', type: 'stay', tripId: tid, name: '合成飯店', checkIn: '2031-03-01', checkOut: '2031-03-03', address: '', note: '' });
+    await s.put({ id: 'synthStay2', type: 'stay', tripId: tid, name: '合成民宿', checkIn: '2031-03-03', checkOut: '2031-03-04', address: '', note: '' });
+    await s.put({ id: 'synthFlight2', type: 'flight', tripId: tid, flightNo: 'ZZ456', depDate: '2031-03-04', depTime: '18:00', depPlace: '', arrDate: '2031-03-04', arrTime: '22:10', arrPlace: '', note: '' });
     await s.put({ id: 'synthFlight', type: 'flight', tripId: tid, flightNo: 'ZZ123', depDate: '2031-03-01', depTime: '08:30', depPlace: '', arrDate: '2031-03-01', arrTime: '12:40', arrPlace: '', note: '' });
     location.hash = '#/';
     await new Promise((r) => setTimeout(r, 300));
@@ -390,6 +393,7 @@ try {
     for (const sec of document.querySelectorAll('.itin-day')) {
       days[sec.dataset.day] = {
         stay: [...sec.querySelectorAll('.itin-stay-night')].map((x) => x.textContent),
+        meta: sec.querySelector('.dc-meta')?.textContent || '',
         flight: [...sec.querySelectorAll('.itin-flight')].map((x) => x.textContent),
         lastIsStay: (() => { const kids = [...(sec.querySelector('.dc-inner')?.children || [])]; const iS = kids.findIndex((k) => k.classList.contains('itin-stay-night')); const iT = kids.findIndex((k) => !k.classList.contains('itin-extra')); return iT >= 0 && iS > iT; })(),
       };
@@ -397,11 +401,14 @@ try {
     return { days, spots: s.spotsOf(tid).length, title: tr && tr.title };
   }, t5);
   const d = shown.days;
-  yes(d['1'] && d['2'] && d['3'] && d['1'].stay.length === 1 && d['1'].stay[0].includes('今晚住 合成飯店') && d['2'].stay.length === 1 && d['3'].stay.length === 0
-      && d['1'].lastIsStay && shown.spots === 3,
-    'C05 住宿設一次（3/1 入住、3/3 退房）：第 1、2 天最後都有「🏨 今晚住 合成飯店」，退房那天沒有；不是景點（景點還是 3 個）', J(shown));
+  yes(d['1'] && d['2'] && d['3'] && d['1'].stay.length === 1 && d['1'].stay[0].includes('今晚住 合成飯店') && d['2'].stay.length === 1 && d['2'].stay[0].includes('合成飯店')
+      && !d['3'].stay.some((x) => x.includes('合成飯店')) && d['1'].lastIsStay && shown.spots === 2,
+    'C05 住宿設一次（3/1 入住、3/3 退房）：第 1、2 天最後都有「🏨 今晚住 合成飯店」，退房那天沒有；不是景點（景點還是 2 個）', J(shown));
   yes(d['1'] && d['1'].flight.length === 2 && d['1'].flight[0].includes('ZZ123') && d['1'].flight[0].includes('08:30') && d['1'].flight[1].includes('抵達') && d['2'].flight.length === 0,
     'C05 航班出現在起飛、抵達那天（起飛 08:30、抵達 12:40），別天沒有', J(d));
+  yes(d['3'] && d['3'].stay.length === 1 && d['3'].stay[0].includes('今晚住 合成民宿') && d['3'].meta.includes('還沒排景點')
+      && d['4'] && d['4'].flight.length === 2 && d['4'].flight[0].includes('ZZ456') && d['4'].stay.length === 0,
+    'C06 還沒排景點的那天也畫出來：第 3 天只有「今晚住 合成民宿」、寫「還沒排景點」；第 4 天只有回程航班', J({ d3: d['3'], d4: d['4'] }));
 } catch (e) {
   fail++; console.log('✗ 例外：' + (e && e.stack || e));
 } finally {
