@@ -2202,12 +2202,16 @@ export async function settings(tripId, { drawPage, setTop }) {
     // 只在有開 AI 的行程出現 —— 沒開的人看到這顆按鈕只會困惑。
     t.aiEnabled ? aiTextRow(tripId) : null,
 
-    h('div', { class: 'section-label', style: 'margin:22px 2px 8px' }, '進階：自帶金鑰（可選）'),
-    h('div', { class: 'sub-label' }, 'AI 加值'),
-    aiConfigCard(tripId, () => refreshPage()),
-    h('div', { class: 'sub-label' }, '地圖加值'),
-    mapsConfigCard(tripId),
-    keyNotice(),
+    // 進階收起來（2026-12-10 12:16 定案順序 8「旅程設定收起進階」）：建行程時已自動帶入記住的金鑰，多數人不用打開；
+    // 摘要一行寫現況。DOM 照舊在頁面裡（只是收著），按鈕、測試照舊找得到
+    h('details', { class: 'adv-keys' },
+      h('summary', { class: 'section-label adv-keys-sum' }, '進階：自帶金鑰（可選）',
+        h('span', { class: 'adv-keys-state' }, t.aiEnabled ? '・AI 已開' : '・AI 沒開')),
+      h('div', { class: 'sub-label' }, 'AI 加值'),
+      aiConfigCard(tripId, () => refreshPage()),
+      h('div', { class: 'sub-label' }, '地圖加值'),
+      mapsConfigCard(tripId),
+      keyNotice()),
 
     h('div', { class: 'danger-zone' },
       h('button', { class: 'btn btn-soft btn-block', onclick: async () => {

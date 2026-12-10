@@ -105,11 +105,19 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
 
   // 共用的設定版面：「哪一天／停留多久」一列（兩個 select 窄螢幕也安全），
   // 「幾點到」自己一整列（iOS 原生 time input 的實際寬度壓不進三欄 —— 重疊回報過兩次）。
-  function settingsPanel(onAdd, labelFn) {
+  // 「第 1 天・12/20」（2026-12-10 12:16 定案順序 6）：有出發日才帶日期
+  const dayLabel = (d) => {
+    if (!t.startDate) return `第 ${d} 天`;
+    const x = new Date(t.startDate + 'T00:00:00'); x.setDate(x.getDate() + d - 1);
+    return Number.isNaN(x.getTime()) ? `第 ${d} 天` : `第 ${d} 天・${x.getMonth() + 1}/${x.getDate()}`;
+  };
+  // sheet：搜尋結果的「加入」改成從底部升起的面板（定案順序 6）；手動輸入的彈窗裡照舊內嵌（sheet 不給）。
+  // 面板還是掛在那一列底下（DOM 位置不變，測試、加入後的標示都照舊），只是畫成固定在畫面底部；另放一層半透明底，點底＝取消
+  function settingsPanel(onAdd, labelFn, sheet = null) {
     const nDays = Math.max(1, totalDays()) + 1;
     const daySel = h('select', { class: 'field' },
       ...Array.from({ length: nDays }, (_, i) => i + 1).map((d) =>
-        h('option', { value: d, selected: d === day }, `第 ${d} 天`)));
+        h('option', { value: d, selected: d === day }, dayLabel(d))));
     const staySel = h('select', { class: 'field' },
       ...stayOptions(60).map((o) => h('option', { value: o.v, selected: o.v === '60' }, o.label)));
     // 幾點到：iOS 原生時間滾輪（2026-12-10 12:16 定案 2，取代以前的「時／分雙下拉」）。空著＝沒設定 → 存 null（不會把當下時間當成使用者的選擇）
@@ -124,7 +132,9 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
           pickedMin(), staySel.value ? +staySel.value : null);
       },
     }, labelFn());
-    return h('div', { class: 'fs-panel' },
+    return h('div', { class: 'fs-panel' + (sheet ? ' fs-sheet' : ''), role: sheet ? 'dialog' : null, 'aria-label': sheet ? sheet.title : null },
+      sheet ? h('div', { class: 'fs-sheet-head' }, h('b', { class: 'fs-sheet-t' }, sheet.title),
+        h('button', { class: 'btn btn-ghost btn-sm fs-sheet-x', type: 'button', onclick: sheet.onClose }, '取消')) : null,
       h('div', { class: 'fs-grid2' },
         h('label', {}, h('span', { class: 'form-label' }, '哪一天'), daySel),
         h('label', {}, h('span', { class: 'form-label' }, '停留多久'), staySel)),
@@ -322,7 +332,18 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
         drawResults(osm.map((o) => ({ ...o, tag: o.wiki ? '📚 維基百科' : geoTypeLabel(o.cls, o.type) })), box);
       } }, `🗺️ 改用免費地圖找「${q}」`);
     const cur = h('div', {});
-    results.replaceChildren(...googleRows(gs), cur, osmBtn);
+    // 同名的景點庫那筆排到 Google 前面（2026-12-10 12:16 定案順序 6）：名字一樣（或一邊包含另一邊）＝同一個地方，加景點庫那筆才會出拍照任務
+    const norm = (x) => String(x || '').replace(/\s+/g, '').toLowerCase();
+    const gNames = gs.map((g) => norm(g.name));
+    const same = curated.filter((c) => { const n = norm(c.name); return n && gNames.some((g) => g && (g === n || g.includes(n) || n.includes(g))); });
+    const top = h('div', {});
+    if (same.length) {
+      const list = h('div', {});
+      top.append(h('p', { class: 'form-hint fs-ghead fs-curhead fs-curtop' }, '景點資料庫也有這個地方（加這筆會自動出拍照任務）：'), list);
+      drawResults(same, list);
+      curated = curated.filter((c) => !same.includes(c));
+    }
+    results.replaceChildren(top, ...googleRows(gs), cur, osmBtn);
     if (curated.length) {
       // 2026-12-10（簡化排行程投票 §0-11）：講明加這一筆才會出拍照任務——預設走 Google 之後，使用者多半點 Google 那一列（不出題）
       // 標題放在清單外面：drawResults 會 replaceChildren 整個容器（v1.102 以前標題放在同一個容器裡，一畫清單就被清掉、從沒顯示過）
@@ -343,14 +364,14 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
         addBtn));
       let panel = null;
       function toggle() {
-        if (panel) { panel.remove(); panel = null; addBtn.textContent = '＋ 加入'; return; }
+        if (panel) { closeSheet(row); panel = null; addBtn.textContent = '＋ 加入'; return; }
         addBtn.textContent = '收合';
         panel = settingsPanel(async (d, startMin, stayMin) => {
           const pos = await nominatimFor(g);
           await addSpot({ name: g.name, placeId: g.placeId, lat: pos ? pos.lat : null, lng: pos ? pos.lng : null,
             manual: !pos }, d, startMin, stayMin, row);
-        }, () => `加入「${g.name}」`);
-        row.append(panel);
+        }, () => `加入「${g.name}」`, { title: g.name, onClose: () => toggle() });
+        openSheet(row, panel, () => toggle());
       }
       return row;
     });
@@ -365,6 +386,16 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     return null;
   }
 
+  // 底部面板：面板與半透明底都掛在那一列裡（一次只開一個：開新的先關掉別列的）
+  function openSheet(row, panel, onCancel) {
+    for (const r of results.querySelectorAll('.fs-row')) if (r !== row && r.querySelector('.fs-sheet')) r.querySelector('.fs-add')?.click();
+    row.append(h('div', { class: 'fs-sheet-bg', onclick: onCancel }), panel);
+  }
+  function closeSheet(row) {
+    row.querySelector('.fs-sheet-bg')?.remove();
+    row.querySelector('.fs-panel')?.remove();
+  }
+
   function drawResults(list, into = results) {
     const c = centroid();
     into.replaceChildren(...list.map((cand) => {
@@ -377,6 +408,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       const head = h('div', { class: 'fs-head' },
         h('div', { class: 'fs-main' },
           h('div', { class: 'fs-name' }, cand.name),
+          cand.curated ? h('span', { class: 'fs-quest' }, '📸 有任務') : null,
           h('div', { class: 'fs-meta' }, meta || 'OpenStreetMap'),
         ),
         addBtn);
@@ -384,13 +416,14 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
 
       let panel = null;
       function togglePanel() {
-        if (panel) { panel.remove(); panel = null; addBtn.textContent = '＋ 加入'; return; }
+        if (panel) { closeSheet(row); panel = null; addBtn.textContent = '＋ 加入'; return; }
         addBtn.textContent = '收合';
         panel = settingsPanel(
           (d, startMin, stayMin) => addSpot(cand, d, startMin, stayMin, row),
           () => `加入「${cand.name}」`,
+          { title: cand.name, onClose: () => togglePanel() },
         );
-        row.append(panel);
+        openSheet(row, panel, () => togglePanel());
       }
       return row;
     }));
@@ -431,7 +464,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     addedLine.textContent = `已加入 ${addedCount} 個景點，可以繼續搜尋下一個`;
     if (row) {
       row.classList.add('fs-done');
-      row.querySelector('.fs-panel')?.remove();
+      closeSheet(row);
       const btn = row.querySelector('.fs-add');
       if (btn) { btn.textContent = `✔ 已加入第 ${d} 天`; btn.disabled = true; }
     }

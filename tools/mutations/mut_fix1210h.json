@@ -1,0 +1,90 @@
+[
+  {
+    "name": "1210h 找景點：加入不是底部面板",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 B01。",
+    "expect": [
+      "B01 「加入」是底部面板"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "class: 'fs-panel' + (sheet ? ' fs-sheet' : '')",
+    "replace": "class: 'fs-panel' + (sheet ? ' fs-sheet-x0' : '')",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210h 找景點：取消後半透明底留著",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 B01（closed）。",
+    "expect": [
+      "B01 「加入」是底部面板"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "    row.querySelector('.fs-sheet-bg')?.remove();\n",
+    "replace": "    row.querySelector('.fs-sheet-bg-x0')?.remove();\n",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210h 找景點：哪一天不帶日期",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 B01（第 1 天・12/26）。",
+    "expect": [
+      "B01 「加入」是底部面板"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "`第 ${d} 天・${x.getMonth() + 1}/${x.getDate()}`",
+    "replace": "`第 ${d} 天`",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210h 找景點：景點庫沒貼紙",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 B02。第一次跑沒紅（B02 當時只看「星野」結果、裡面沒有景點庫那筆＝空真）；B02 改成另看還沒打字時的清單後重跑紅在 B02，expect 跟著改測試名（事後）。",
+    "expect": [
+      "B02 景點庫那幾筆"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "cand.curated ? h('span', { class: 'fs-quest' }, '📸 有任務') : null,",
+    "replace": "cand.wiki ? h('span', { class: 'fs-quest' }, '📸 有任務') : null,",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210h 找景點：同名景點庫不排前面",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 U24。",
+    "expect": [
+      "U24 同名結果"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "    if (same.length) {\n      const list = h('div', {});",
+    "replace": "    if (same.length < 0) {\n      const list = h('div', {});",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1210h 住宿卡：退房那段沒包不換行",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 N01。",
+    "expect": [
+      "N01 住宿卡"
+    ],
+    "file": "js/views/stays.js",
+    "find": "' → ', nw(`${md(s.checkOut)} 退房`)]",
+    "replace": "' → ', `${md(s.checkOut)} 退房`]",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210h 月曆摘要：共幾天幾夜沒包不換行",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 N02。",
+    "expect": [
+      "N02 月曆摘要"
+    ],
+    "file": "js/daterange.js",
+    "find": "        nw(endWord === '回程日' ? `共 ${nd.days} 天 ${nd.nights} 夜` : `${nd.nights} 晚`));",
+    "replace": "        endWord === '回程日' ? `共 ${nd.days} 天 ${nd.nights} 夜` : `${nd.nights} 晚`);",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210h 旅程設定：進階預設打開",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 N03。",
+    "expect": [
+      "N03 旅程設定的「進階"
+    ],
+    "file": "js/views/trip.js",
+    "find": "h('details', { class: 'adv-keys' },",
+    "replace": "h('details', { class: 'adv-keys', open: true },",
+    "cmd": "node scripts/pickertest.mjs"
+  }
+]

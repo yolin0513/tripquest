@@ -2882,3 +2882,18 @@ input[type="date"]::-webkit-date-and-time-value, input[type="time"]::-webkit-dat
 .wiz-name { white-space: nowrap; }
 .wiz-nav { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
 body.in-wizard #tabbar { display: none; }
+/* 找景點「加入」的底部面板（2026-12-10 12:16 定案順序 6） */
+.fs-sheet-bg { position: fixed; inset: 0; z-index: 84; background: rgba(5, 8, 16, 0.55); animation: fade 0.15s ease; }
+.fs-panel.fs-sheet { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: 100%; max-width: var(--maxw); z-index: 85;
+  margin: 0; background: var(--bg-elev); border: 1px solid var(--line); border-bottom: 0; border-radius: 18px 18px 0 0;
+  padding: 14px 16px calc(16px + env(safe-area-inset-bottom)); max-height: 82vh; overflow-y: auto; box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.35); }
+.fs-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.fs-sheet-t { font-size: 1.05em; min-width: 0; overflow-wrap: anywhere; }
+.fs-quest { display: inline-block; margin: 4px 0 2px; padding: 2px 8px; border-radius: 999px; font-size: .82em; font-weight: 700;
+  background: color-mix(in srgb, var(--primary) 22%, transparent); }
+/* 一段字不在中間斷行（定案順序 8：「共 5 天 4／夜」「退／房」） */
+.nw { white-space: nowrap; }
+/* 旅程設定的進階（金鑰）收起來（定案順序 8） */
+.adv-keys { margin: 22px 0 0; }
+.adv-keys-sum { cursor: pointer; margin: 0 2px 8px; list-style-position: inside; }
+.adv-keys-state { font-weight: 400; opacity: .75; margin-left: 4px; }

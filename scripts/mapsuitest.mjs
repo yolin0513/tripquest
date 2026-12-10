@@ -452,6 +452,15 @@ try {
   searchMode = 'ok';
   const fC = await findOn(A, '小樽運河');
   const curHead = await A.evaluate(() => document.querySelector('.fs-results .fs-curhead')?.textContent || '');
+  // U24（2026-12-10 12:16 定案順序 6）：Google 也找到同名的「小樽運河」→ 景點庫那筆（有「📸 有任務」貼紙）排在 Google 結果前面
+  const u24 = await A.evaluate(() => {
+    const rows = [...document.querySelectorAll('.fs-results .fs-row')];
+    const first = rows[0];
+    return { firstGoogle: first ? first.classList.contains('fs-grow') : null, firstName: first?.querySelector('.fs-name')?.textContent || '', tag: !!first?.querySelector('.fs-quest'),
+      top: !!document.querySelector('.fs-results .fs-curtop'), gAfter: rows.findIndex((r) => r.classList.contains('fs-grow')) };
+  });
+  yes(u24.firstGoogle === false && u24.firstName === '小樽運河' && u24.tag && u24.top && u24.gAfter > 0,
+    'U24 同名結果：景點庫的小樽運河（「📸 有任務」）排在 Google 結果前面', J(u24));
   yes(fC.ghead && curHead.includes('拍照任務') && fC.names.filter((n) => n === '小樽運河').length >= 2,
     'U14 Google 結果下面有「景點資料庫也有（…會自動出拍照任務）」那一塊、裡面有小樽運河', J({ fC, curHead }));
   const addC = await A.evaluate(() => {

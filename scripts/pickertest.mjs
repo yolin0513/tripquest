@@ -191,6 +191,37 @@ try {
   const sent = geoHits.slice(g0);
   yes(sent.length >= 1 && sent.every((q) => !q.includes('札幌')) && sent[0] === '星野',
     'S01 舊行程存著地區「札幌」：搜「星野」送去免費地圖的就是「星野」，不加城市字尾', J(sent));
+  // B01（2026-12-10 12:16 定案順序 6）：按「＋ 加入」→ 從畫面底部升起的面板（固定在底部、後面一層半透明底）；
+  // 「哪一天」寫成「第 1 天・12/26」（這趟 12/26 出發）；按「取消」收起、面板與底都拿掉
+  const b01 = await page.evaluate(async () => {
+    const row = document.querySelector('.fs-results .fs-row');
+    if (!row) return null;
+    row.querySelector('.fs-add').click();
+    await new Promise((r) => setTimeout(r, 200));
+    const p = row.querySelector('.fs-panel'); const bg = row.querySelector('.fs-sheet-bg');
+    if (!p) return { noPanel: true };
+    const r = p.getBoundingClientRect(); const cs = getComputedStyle(p);
+    const out = { pos: cs.position, bottomGap: Math.round(innerHeight - r.bottom), w: Math.round(r.width), vw: innerWidth, bg: !!bg && getComputedStyle(bg).position === 'fixed',
+      title: p.querySelector('.fs-sheet-t')?.textContent || '', opt: [...p.querySelectorAll('select')[0].options].map((o) => o.textContent).slice(0, 2) };
+    p.querySelector('.fs-sheet-x')?.click();
+    await new Promise((r) => setTimeout(r, 200));
+    out.closed = !row.querySelector('.fs-panel') && !row.querySelector('.fs-sheet-bg');
+    out.btn = row.querySelector('.fs-add')?.textContent || '';
+    return out;
+  });
+  yes(b01 && b01.pos === 'fixed' && Math.abs(b01.bottomGap) <= 1 && b01.w === b01.vw && b01.bg && b01.title && b01.opt[0] === '第 1 天・12/26' && b01.opt[1] === '第 2 天・12/27' && b01.closed && b01.btn.includes('加入'),
+    'B01 「加入」是底部面板（固定在畫面底、有半透明底、標題是景點名）；「第 1 天・12/26」；按取消收起', J(b01));
+  // B02：景點庫那幾筆有「📸 有任務」貼紙、免費地圖那幾筆沒有。上面「星野」的結果都是免費地圖的（沒有景點庫那筆），
+  // 所以另外看還沒打字時的清單（那裡全是景點庫）——兩邊都要有，才分得出「有貼紙」是看 curated
+  const b02osm = await page.evaluate(() => [...document.querySelectorAll('.fs-results .fs-row')].map((r) => ({ cur: (r.querySelector('.fs-meta')?.textContent || '').includes('景點資料庫'), tag: !!r.querySelector('.fs-quest') })));
+  await page.evaluate((t) => { location.hash = `#/trip/${t}/findspot?day=2`; }, old.tid);
+  await page.waitForSelector('.fs-bar input');
+  await waitEmpty();
+  const b02cur = await page.evaluate(() => [...document.querySelectorAll('.fs-cur-list .fs-row')].map((r) => ({ name: r.querySelector('.fs-name')?.textContent || '', tag: !!r.querySelector('.fs-quest') })));
+  const b02 = { osm: b02osm, cur: b02cur };
+  yes(b02osm.length > 0 && b02osm.every((x) => !x.cur && !x.tag) && b02cur.length > 0 && b02cur.every((x) => x.tag),
+    'B02 景點庫那幾筆（還沒打字時的清單）都有「📸 有任務」貼紙、免費地圖那幾筆（搜「星野」）沒有', J(b02));
+
   // S03（2026-12-10 Yolin 實機）：行程有座標時先只查周圍（bounded=1）；周圍一筆都沒有才查全世界，那些結果標「離行程很遠」
   const r0 = geoReq.length;
   await page.evaluate(() => { const i = document.querySelector('.fs-bar input'); i.value = '合成度假村'; });
@@ -478,6 +509,34 @@ try {
     document.documentElement.dataset.fs = 'm';
     return out;
   }, t5);
+  // N01～N03（2026-12-10 12:16 定案順序 8）：同樣 320px＋大字級——住宿卡「入住／退房」、月曆摘要「共 10 天 9 夜」每一段不在中間斷行；
+  // 旅程設定的進階（金鑰）預設收起來
+  const n0 = await page.evaluate(async (tid) => {
+    const one = (el) => el.getClientRects().length === 1;
+    document.documentElement.dataset.fs = 'l';
+    const adv = document.querySelector('details.adv-keys');
+    const out = { adv: !!adv, advOpen: adv ? adv.open : null, advSum: adv?.querySelector('summary')?.textContent || '', advHasKeys: !!adv?.querySelector('.setting-row, button') };
+    location.hash = `#/trip/${tid}/stays`;
+    await new Promise((r) => setTimeout(r, 1200));
+    const sd = [...document.querySelectorAll('.stay-dates')];
+    out.stay = sd.map((p) => ({ text: p.textContent, nw: [...p.querySelectorAll('.nw')].map((x) => ({ t: x.textContent, one: one(x) })) }));
+    const { pickDateRange } = await import('./js/daterange.js');
+    const pr = pickDateRange({ start: '2031-12-13', end: '2031-12-22' });
+    await new Promise((r) => setTimeout(r, 400));
+    const sum = document.querySelector('.cal-summary');
+    out.sum = sum ? { text: sum.textContent, nw: [...sum.querySelectorAll('.nw')].map((x) => ({ t: x.textContent, one: one(x) })) } : null;
+    [...document.querySelectorAll('.modal-card button')].find((b) => b.textContent === '取消')?.click();
+    await pr;
+    document.documentElement.dataset.fs = 'm';
+    return out;
+  }, t5);
+  const stayDone = n0.stay.find((x) => x.text.includes('退房'));
+  yes(stayDone && stayDone.nw.length >= 2 && stayDone.nw.every((x) => x.one) && stayDone.nw.some((x) => x.t.endsWith('退房')) && /入住 → .* 退房/.test(stayDone.text),
+    'N01 住宿卡「3/1 入住 → 3/3 退房」：每一段不換行（不會斷成「退／房」），字照舊', J(n0.stay));
+  yes(n0.sum && n0.sum.text.includes('共 10 天 9 夜') && n0.sum.nw.length === 2 && n0.sum.nw.every((x) => x.one),
+    'N02 月曆摘要「12/13 – 12/22　共 10 天 9 夜」：兩段各自不換行（不會斷成「4／夜」）', J(n0.sum));
+  yes(n0.adv && n0.advOpen === false && n0.advSum.includes('進階') && n0.advHasKeys,
+    'N03 旅程設定的「進階：自帶金鑰」預設收起來（金鑰卡在裡面、打開才看到）', J(n0));
   await page.setViewport({ width: 390, height: 844 });
   yes(l2 && l2.text === '12/13–22・10\u00a0天' && l2.sw <= l2.cw + 1 && l2.right <= l2.vw,
     'L02 旅程設定的日期按鈕：短格式「12/13–22・10 天」（數字和「天」不拆開），整段看得到、不超出畫面', J(l2));

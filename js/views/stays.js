@@ -5,7 +5,7 @@
 import * as store from '../store.js';
 import { h, mount, toast, confirmDialog } from '../ui.js';
 import { staysOf, nightsOf, tripNights, checkStay, saveStay, removeStay } from '../stays.js';
-import { datePickField } from '../daterange.js';
+import { datePickField, nw } from '../daterange.js';
 import { wizardBar, wizardNav } from '../wizard.js';
 
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
@@ -31,16 +31,17 @@ export default async function staysView(tripId, { drawPage, setTop, query = {} }
     mount(listBox, ...items.map((s) => {
       const n = nightsOf(s);
       const tn = tripNights(s, store.get(tripId) || t);
-      const dates = s.checkIn && s.checkOut ? `${md(s.checkIn)} 入住 → ${md(s.checkOut)} 退房`
-        : s.checkIn ? `${md(s.checkIn)} 入住・退房日期還沒填`
-          : s.checkOut ? `退房 ${md(s.checkOut)}・入住日期還沒填` : '入住、退房日期還沒填';
+      // 每一段各自不換行（定案順序 8：窄螢幕把「退房」斷成「退／房」）；整串字跟原本一樣
+      const dates = s.checkIn && s.checkOut ? [nw(`${md(s.checkIn)} 入住`), ' → ', nw(`${md(s.checkOut)} 退房`)]
+        : s.checkIn ? [nw(`${md(s.checkIn)} 入住`), '・', nw('退房日期還沒填')]
+          : s.checkOut ? [nw(`退房 ${md(s.checkOut)}`), '・', nw('入住日期還沒填')] : ['入住、退房日期還沒填'];
       const where = tn == null ? '' : (tn.inTrip ? (tn.from === tn.to ? `行程第 ${tn.from} 晚` : `行程第 ${tn.from}～${tn.to} 晚`) : '不在行程日期內');
       return h('article', { class: 'stay-card' + (tn && !tn.inTrip ? ' is-out' : ''), dataset: { id: s.id } },
         h('div', { class: 'stay-head' },
           h('span', { class: 'stay-ic', 'aria-hidden': 'true' }, '🏨'),
           h('h3', { class: 'stay-name' }, s.name),
           h('button', { class: 'btn btn-soft stay-edit', type: 'button', onclick: () => openForm(s) }, '修改')),
-        h('p', { class: 'stay-dates' }, dates, n ? h('b', { class: 'stay-n' }, `・${n} 晚`) : null),
+        h('p', { class: 'stay-dates' }, ...dates, n ? h('b', { class: 'stay-n nw' }, `・${n} 晚`) : null),
         where ? h('p', { class: 'stay-where' + (tn.inTrip ? '' : ' is-out') }, where) : null,
         s.address ? h('p', { class: 'stay-addr' }, '📍 ', s.address, ' ',
           h('a', { class: 'stay-map', href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address)}`, target: '_blank', rel: 'noopener' }, '開地圖')) : null,

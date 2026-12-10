@@ -5,6 +5,9 @@
 import { h } from './ui.js';
 
 const P2 = (n) => String(n).padStart(2, '0');
+// 一段字不在中間斷行（中文字之間瀏覽器隨處可斷，nbsp 擋不住，只能包一層 nowrap）
+export const nw = (text) => { const x = document.createElement('span'); x.className = 'nw'; x.textContent = text; return x; };
+
 export const toISO = (d) => `${d.getFullYear()}-${P2(d.getMonth() + 1)}-${P2(d.getDate())}`;
 export function parseISO(s) {
   const [y, m, d] = String(s || '').split('-').map(Number);
@@ -108,7 +111,9 @@ export function pickDateRange({ start = '', end = '', single = false, mark = nul
       }
       if (!sel.start) summary.textContent = `請點一下「${startWord}」${tripNote}`;
       else if (!sel.end) summary.textContent = `${startWord.replace('日', '')} ${mdLabel(sel.start)}　再點「${endWord}」` + (endWord === '回程日' ? '（同一天就是單日行程）' : '');
-      else summary.textContent = endWord === '回程日' ? `${mdLabel(sel.start)} – ${mdLabel(sel.end)}　共 ${nd.days} 天 ${nd.nights} 夜` : `${mdLabel(sel.start)} – ${mdLabel(sel.end)}　${nd.nights} 晚`;
+      // 每一段各自不換行（2026-12-10 定案順序 8：窄螢幕斷成「共 5 天 4／夜」）；字跟原本一樣
+      else summary.replaceChildren(nw(`${mdLabel(sel.start)} – ${mdLabel(sel.end)}`), '　',
+        nw(endWord === '回程日' ? `共 ${nd.days} 天 ${nd.nights} 夜` : `${nd.nights} 晚`));
       doneBtn.disabled = !sel.start;
       doneBtn.textContent = sel.start && !sel.end ? (endWord === '回程日' ? '選這一天（單日）' : `只填${startWord.replace('日', '')}`) : '完成';
     }

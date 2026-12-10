@@ -208,8 +208,9 @@ try {
     const r = [...document.querySelectorAll('.fs-results .fs-row')].find((x) => (x.querySelector('.fs-name')?.textContent || '').startsWith('梧棲漁港'));
     return { text: r ? r.textContent : '', imgs: r ? r.querySelectorAll('img').length : -1 };
   });
-  yes(fsRow.text.includes('景點資料庫') && fsRow.imgs === 0 && !/[\u{1F300}-\u{1FAFF}]/u.test(fsRow.text.replace('📖', '')),
-    `H4-5 找景點搜「梧棲」：梧棲漁港那一列標「景點資料庫」、沒有圖示、除了 📖 標籤沒有任何符號（不會露出照名字猜的）`, JSON.stringify(fsRow));
+  // 「📸 有任務」貼紙（2026-12-10 定案順序 6）是固定標籤、每筆景點庫都一樣，不是照名字猜的符號：一併扣掉，但要真的有
+  yes(fsRow.text.includes('景點資料庫') && fsRow.text.includes('📸 有任務') && fsRow.imgs === 0 && !/[\u{1F300}-\u{1FAFF}]/u.test(fsRow.text.replace('📖', '').replace('📸 有任務', '')),
+    `H4-5 找景點搜「梧棲」：梧棲漁港那一列標「景點資料庫」、有「📸 有任務」貼紙、沒有圖示、除了這兩個標籤沒有任何符號（不會露出照名字猜的）`, JSON.stringify(fsRow));
 
   // ---------- H5（v1.94.0）：舊行程存著照名字配的符號——畫面上一律從景點庫重算（js/placeicon.js 的 spotMark／placeEmojiForSpot） ----------
   // Dispatch 2026-11-16「顯示時重算（甲）、不改寫存著的資料」＋「打卡改成中性、不顯示主題小標」＋「景點類型圖示接到其餘畫面」。
