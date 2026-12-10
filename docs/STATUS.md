@@ -578,10 +578,15 @@
 
 ## 目前進行中／交接（給下一個接手的 Session）
 
-### 📌 2026-12-10 上午 Yolin 實機回報小修：v1.103.1（`fix-1210b`）＋ v1.103.2（`fix-1210c`），**都還沒上線**
+### 📌 2026-12-10 上午 Yolin 實機回報小修：v1.103.1＋v1.103.2，**v1.103.2 已上線（2026-12-10 上午，30b6c77）**
+- **上線紀錄（實測）**：Yolin 從手機在這台另派一個 Code 工作推送（開發 Session 的兩次 `merge --ff-only` 被這台的自動權限審核擋下）：
+  main 從 b232ea3 快轉到 30b6c77（5 個 commit：bc95f2d v1.103.1、db5cead、e0f7153、fdef606、30b6c77）→ `npm run f8verify` 全部擋下、已登記（258 秒）→
+  `bash scripts/safe-push.sh` 通過、遠端 main ＝ 30b6c77 → 開發 Session 事後複核：`git ls-remote` 遠端 main 是 30b6c77、curl 線上 `sw.js` 是 `tripquest-v1.103.2`。
+  紀錄檔在 `.logs/`：`ff-v11032.log`、`f8verify-v11032.log`、`safepush-v11032.log`（不進版控）。只改 App，Worker 沒動。
+- 推送前的測試是上班模式縮小過的（見下面「測試」那一點）；**全套還沒跑**，排在上線之後。
 - **v1.103.1**（bc95f2d，分支 `fix-1210b`，從 main 開）：建行程按鈕「匯入現有行程表」；找景點拿掉免費地圖說明段、查不到不再叫人換寫法；
   貼金鑰改成「按鈕 → 點 iOS 系統『貼上』→ 是金鑰就直接測試並存好」，讀不到／不是金鑰／5 秒內沒點才開對話框（`PASTE_WAIT_MS`）。
-  Yolin 10:35、10:38 放行推送（經統籌轉述）；這台的自動權限審核兩次擋下 `git switch main && merge --ff-only`，**沒有推**，等 Yolin 自己推或開權限。
+  Yolin 10:35、10:38 放行推送；開發 Session 的 `git switch main && merge --ff-only` 被這台的自動權限審核擋下兩次，最後由另一個工作推上去（見上面上線紀錄）。
 - **v1.103.2**（分支 `fix-1210c`，接在 v1.103.1 後面；Yolin 10:35 選定）：
   - 5(b)：貼 Google 金鑰同時記成這支手機的預設（`aikeys.rememberDeviceMapsKey`），建新行程自動複製（`adoptDeviceMapsKey`，只在本機），清掉某趟時預設一起拿掉。U20。
   - 5(a) 甲：免費地圖有行程座標時先 `bounded=1` 只查周圍，查不到才查全世界並標「⚠️ 離行程很遠」（`geocode.nearFirst`；快取鍵改 `geo:s4`）。S03。
