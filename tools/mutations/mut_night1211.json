@@ -145,7 +145,8 @@
     "file": "js/views/trip.js",
     "find": "LEG_NO_DURATION.includes(legModeOf(a, b)), (s) => stayForSpot(s)).forEach",
     "replace": "LEG_NO_DURATION.includes(legModeOf(a, b))).forEach",
-    "cmd": "node scripts/legviewtest.mjs"
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
   },
   {
     "name": "1211c 行程分頁：推算的不講是推算",
@@ -156,7 +157,8 @@
     "file": "js/views/trip.js",
     "find": "    if (c.est && c.stayGuess) {",
     "replace": "    if (false) {",
-    "cmd": "node scripts/legviewtest.mjs"
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
   },
   {
     "name": "1211c etaChain：推算的停留沒用上",
@@ -167,7 +169,8 @@
     "file": "js/spottime.js",
     "find": "if (arrive != null && !stay && estStayOf)",
     "replace": "if (false)",
-    "cmd": "node scripts/legtest.mjs"
+    "cmd": "node scripts/legtest.mjs",
+    "done": "^交通方式等三組欄位：\\d+ 項通過"
   },
   {
     "name": "1211c etaChain：自己設的停留也被推算蓋掉",
@@ -178,7 +181,8 @@
     "file": "js/spottime.js",
     "find": "if (arrive != null && !stay && estStayOf)",
     "replace": "if (arrive != null && estStayOf)",
-    "cmd": "node scripts/legtest.mjs"
+    "cmd": "node scripts/legtest.mjs",
+    "done": "^交通方式等三組欄位：\\d+ 項通過"
   },
   {
     "name": "1211d 行程分頁：沒有排順序鈕",
@@ -189,7 +193,8 @@
     "file": "js/views/trip.js",
     "find": "          ds.length >= 3 ? h('button', { class: 'btn btn-soft btn-block itin-opt'",
     "replace": "          ds.length >= 99 ? h('button', { class: 'btn btn-soft btn-block itin-opt'",
-    "cmd": "node scripts/legviewtest.mjs"
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
   },
   {
     "name": "1211d 調整行程：不認 ?opt",
@@ -200,7 +205,8 @@
     "file": "js/views/plan.js",
     "find": "  if (optDay >= 1) {",
     "replace": "  if (false) {",
-    "cmd": "node scripts/legviewtest.mjs"
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
   },
   {
     "name": "1211d 調整行程：網址留著 ?opt",
@@ -211,6 +217,7 @@
     "file": "js/views/plan.js",
     "find": "    try { history.replaceState(history.state, '', `#/trip/${tripId}/plan`); }",
     "replace": "    try { void 0; }",
-    "cmd": "node scripts/legviewtest.mjs"
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
   }
 ]
