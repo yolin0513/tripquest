@@ -27,6 +27,7 @@ export const KINDS = ['color', 'number', 'curated', 'internal'];
 // 2026-10-27：generate.js 那兩處（建立景點、補任務）改用 trustedTheme（從景點庫重算），不再呼叫 themeForSpot，登記拿掉。
 export const REGISTRY = [
   { file: 'js/route.js', needle: 'stayForSpot(s)', kind: 'number', why: '停留分鐘數，plan.js 標「停留未設，先用 X 推算」' },
+  { file: 'js/views/trip.js', needle: '(s) => stayForSpot(s)).forEach((c, i) => {', kind: 'number', why: '2026-12-11（SPEC §0-4）行程分頁上一站沒設停留時推算接著推；那一格寫「上一站停留以約 X 推算」，推算值不存（legviewtest 八之一）' },
   { file: 'js/theme.js', needle: 'const key = guessed || spot.theme || themeForSpot(spot, themes);', kind: 'number', why: 'stayForSpot 內部' },
   { file: 'js/theme.js', needle: '.map((s) => s.theme || themeForSpot(s, themes));', kind: 'internal', why: 'majorityTheme（themeForDay／themeForTrip 的本體），呼叫端另外登記' },
   { file: 'js/views/quest.js', needle: 'paintRef(heroPhoto, refImageFor(q, spot, null), spot ? (spot.theme || themeForSpot(spot))', kind: 'color', why: '佔位圖 themePlaceholder 只是色圓與波浪' },
