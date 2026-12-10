@@ -87,5 +87,16 @@
     "find": "v.address = g.addr || v.address || '';",
     "replace": "v.address = v.address || '';",
     "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1210e 建行程頁貼 Claude 金鑰：不記成這支手機的預設",
+    "why": "（事前寫：2026-12-10，跑之前）預期只紅 U23。",
+    "expect": [
+      "U23 建行程頁沒記 Claude 金鑰"
+    ],
+    "file": "js/views/ai-config.js",
+    "find": "  if (isMaps) await ak.rememberDeviceMapsKey(val); else await ak.setDeviceKey({ key: val });\n  toast(t.message);\n  return { ok: true };",
+    "replace": "  if (isMaps) await ak.rememberDeviceMapsKey(val);\n  toast(t.message);\n  return { ok: true };",
+    "cmd": "node scripts/mapsuitest.mjs"
   }
 ]

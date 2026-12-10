@@ -50,7 +50,7 @@ export default async function staysView(tripId, { drawPage, setTop, query = {} }
   function openForm(existing) {
     const v = existing ? { ...existing } : { name: '', checkIn: '', checkOut: '', address: '', note: '' };
     const inp = (k, label, props = {}) => h('label', { class: 'stay-field' }, h('span', { class: 'stay-label' }, label),
-      h('input', { class: 'field', value: v[k] || '', oninput: (e) => { v[k] = e.target.value; }, ...props }));
+      h('input', { class: 'field', value: v[k] || '', oninput: (e) => { v[k] = e.target.value; if (k === 'name') v.placeId = ''; }, ...props }));
     const err = h('p', { class: 'stay-err', role: 'alert' });
     // 「用 Google 找」（2026-12-10 Yolin 11:34 第 5 點）：這趟開著全行程共用、這支是開的那支（search 只准開行程者，同找景點）才有。
     // 走現有的 /maps search（算 Google 額度），點一列填正式名稱、地址、placeId；查不到或沒共用就照舊手動打

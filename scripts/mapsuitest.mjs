@@ -116,7 +116,8 @@ function overpassFor(q) {
 // ---------- 攔截 ----------
 const blocked = [];          // 擋下的對外請求（不含本機與合成的端點）
 const geoHits = [];          // 免費地圖（合成的 geo.test＝Nominatim）收到的查詢 {who, q}
-let syncLive = false;        // U21 才打開：同步請求真的送到 Worker
+let syncLive = false;
+let claudeHits = 0;          // U23：瀏覽器測 Claude 金鑰的次數        // U21 才打開：同步請求真的送到 Worker
 let routesHits = 0;          // 貼金鑰時的直連測試（合成的 routes.test）
 const mapsReqs = [];         // 瀏覽器送到同步伺服器 /maps/* 的請求 {ctx, method, path, op, body}
 async function wire(page, who) {
@@ -147,6 +148,12 @@ async function wire(page, who) {
         geoHits.push({ who, q: new URL(u).searchParams.get('q') || '' });
         return req.respond({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify([
           { lat: String(C.lat), lon: String(C.lng), display_name: '合成北野OSM, 合成市', category: 'amenity', type: 'school', address: {} }]) });
+      }
+      if (u.startsWith('https://api.anthropic.com/')) {      // U23：測 Claude 金鑰（aiTestKey）用的合成回應
+        if (req.method() === 'OPTIONS') return req.respond({ status: 204, headers: cors });
+        claudeHits++;
+        return req.respond({ status: 200, headers: { ...cors, 'content-type': 'application/json' },
+          body: JSON.stringify({ content: [{ type: 'text', text: 'OK' }], usage: { input_tokens: 1, output_tokens: 1 } }) });
       }
       if (u.startsWith('https://routes.test/')) {
         routesHits++;
@@ -605,6 +612,26 @@ try {
   const putU3 = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
   yes(u21b.tid && putU3 === putU2 && !u21b.st.shared && u21b.st.maps,
     'U21 對照：取消勾「這趟開啟 Google」→ 不上傳（沒有 PUT）、金鑰照樣只複製到這支手機的這一趟', J({ tid: !!u21b.tid, put: putU3 - putU2, ...u21b.st }));
+
+  // U23（2026-12-10 Yolin 11:34 第 4 點）：這支手機還沒記 Claude 金鑰 → 建行程頁那塊是「＋ 貼上 Claude 金鑰」；剪貼簿是金鑰、點一下 →
+  // 測試過就記成這支手機的預設、那塊變成「已記在這支手機」、「這趟開啟 AI 加值」勾起來（headless 測不到 iPhone 的使用者手勢限制，那是推論）
+  await A.evaluate(async () => { const ak = await import('./js/aikeys.js'); await ak.setDeviceKey({ key: '' }); });
+  await A.evaluate(() => { location.hash = '#/'; }); await sleep(300);
+  await A.evaluate(() => { location.hash = '#/new'; });
+  await A.waitForSelector('.cr-key-ai .cr-key-paste', { timeout: 10000 }).catch(() => {});
+  const CK2 = 'sk-' + 'ant-' + rand(30);
+  const ch0 = claudeHits;
+  const u23a = await A.evaluate(() => ({ btn: !!document.querySelector('.cr-key-ai .cr-key-paste'), ai: !!document.querySelector('.cr-ai-chk')?.checked }));
+  await A.bringToFront();
+  await A.evaluate((v) => navigator.clipboard.writeText(v), CK2);
+  await A.evaluate(() => document.querySelector('.cr-key-ai .cr-key-paste')?.click());
+  await A.waitForSelector('.cr-key-ai .cr-key-have', { timeout: 10000 }).catch(() => {});
+  const u23 = await A.evaluate(async (k) => ({
+    have: document.querySelector('.cr-key-ai .cr-key-have')?.textContent || '', ai: !!document.querySelector('.cr-ai-chk')?.checked,
+    dev: (((await (await import('./js/aikeys.js')).getDeviceKey()) || {}).key === k), modal: !!document.querySelector('.modal-card'),
+  }), CK2);
+  yes(u23a.btn && !u23a.ai && claudeHits === ch0 + 1 && u23.have.includes('已記在這支手機') && u23.ai && u23.dev && !u23.modal,
+    'U23 建行程頁沒記 Claude 金鑰：點「＋ 貼上 Claude 金鑰」→ 測一次、記成這支手機的預設、顯示「已記在這支手機」、AI 加值勾起來', J({ ...u23a, test: claudeHits - ch0, ...u23 }));
 
   // U09 全程瀏覽器沒有直接打 Google 地圖的 API（字型 fonts.googleapis.com 不算）。
   // 對照：貼金鑰時那一次直連測試確實發生了、走的是合成的 routes.test——不然「0 個」可能只是那條路根本沒跑

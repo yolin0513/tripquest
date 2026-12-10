@@ -70,13 +70,15 @@ export default async function create({ drawPage, setTop }) {
   async function drawKeys() {
     const d = (await ak.getDeviceKey()) || {};
     const hasAi = !!d.key, hasMaps = !!d.mapsKey;
+    // 模組先載好、按下去第一句就呼叫 pasteDeviceKey：在 readText 之前 await 任何東西（例如在 onclick 裡才 import），
+    // iPhone 就不認這一下是使用者按的、不跳系統「貼上」
+    const cfg = await import('./ai-config.js').catch(() => null);
     const pasteBtn = (provider, label) => {
+      if (!cfg) return null;
       const b = h('button', { class: 'btn btn-soft btn-block cr-key-paste', type: 'button', dataset: { provider },
-        onclick: async () => { const { pasteDeviceKey } = await import('./ai-config.js'); const r = await pasteDeviceKey(provider, b); if (r.ok) { if (provider === 'maps') mapsChk.checked = true; else aiChk.checked = true; drawKeys(); } } }, label);
+        onclick: () => cfg.pasteDeviceKey(provider, b).then((r) => { if (r.ok) { if (provider === 'maps') mapsChk.checked = true; else aiChk.checked = true; drawKeys(); } }) }, label);
       return b;
     };
-    // pasteDeviceKey 是動態 import：第一次按下去 import 要時間，readText 就不在「使用者按的這一下」裡了——先載好
-    import('./ai-config.js').catch(() => {});
     keyBox.replaceChildren(
       h('div', { class: 'form-label', style: 'margin-top:6px' }, '加值（選填，金鑰只存這支手機）'),
       h('div', { class: 'cr-key cr-key-ai' },

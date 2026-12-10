@@ -587,13 +587,15 @@
   - 4. **建行程頁就有兩塊金鑰**「🤖 AI（Claude）」「🗺️ Google 地圖」：這支手機記著的顯示「已記在這支手機（遮罩）」並預設帶入；沒有就當場一步貼上（`ai-config.pasteDeviceKey`，與設定頁共用 `readPastedKey`）。
     有 Claude 金鑰＝「這趟開啟 AI 加值」預設勾；有 Google 金鑰＝「這趟開啟 Google（全行程共用）」預設勾（看得見、可取消）。
     勾著按「建立旅程」→ 建好先 `outbox.drain` 把這趟推上同步伺服器（`PUT /maps/key` 要 D1 已有這趟，不然 404），再 `enable` 開共用；沒開成照實講、不擋建行程，找景點／旅程設定還能再開。沒開雲端同步的手機那個勾的說明改成「只在這支手機用」。
-    Claude 金鑰在設定頁貼上時也記成這支手機的預設（原本只有匯入行程表時記）；設定頁清掉 Claude 金鑰時預設一起拿掉（`forgetDeviceClaudeKey`）。U21（含「取消勾就不上傳」對照）。
+    Claude 金鑰在設定頁貼上時也記成這支手機的預設（原本只有匯入行程表時記）；設定頁清掉 Claude 金鑰時預設一起拿掉（`forgetDeviceClaudeKey`）。U21（含「取消勾就不上傳」對照）、U23（建行程頁一步貼上 Claude 金鑰）。
+    建行程頁的貼上鈕：ai-config 模組畫面時就載好、按下去第一句就呼叫，readText 前沒有 await（iPhone 使用者手勢；headless 測不到，**推論**）。
+    住宿名稱手動改過就清掉之前 Google 給的 placeId。
   - 🔁 **取代投票條件**：`SPEC_簡化排行程.md` §0-1／§13-1「新行程不自動上傳金鑰」、`SPEC_Google地圖代理.md`〔投票〕「`adoptDeviceKey` 複製時永遠不自動上傳」——**Yolin 2026-12-10 11:34 本人要求改掉**（「建行程時就先出現輸入金鑰…不然搜尋都只有景點庫，還要跳出到設定才能啟用 google」）。
     現在的規則：上傳只因為建行程頁上那個看得見、預設勾著的「這趟開啟 Google（全行程共用）」；`adoptDeviceKey`／`adoptDeviceMapsKey` 本身仍只複製、不上傳。secret-leak-test 通過。
   - 5. 住宿表單「住哪裡」下面有「🔎 用 Google 找」（這趟開著全行程共用、這支是開的那支才有，同找景點的 search 權限；算 Google 額度）：一次 search、點一列填正式名稱與地址，存下 `placeId`（新欄位，只有 Google 找到的才寫；舊資料不動）。U22。
   - 修好 8 條因 v1.103.2～.4 改程式而失效的舊突變錨點（find 改寫、行為同一件），mutlint 0 條死掉。
-- 測試（上班模式，只跑有改的）：pickertest 26、mapsuitest 36（含 U21、U22）、recordstest、plannertest、routetest、motiontest、importtest、transittest、secret-leak-test 全綠。
-  突變 mut_fix1210e：L01×2、L02、U21×3、U22×2 都紅；修好錨點的 6 條舊突變重跑也都紅（.logs/mut-revive.log）；「設定頁貼 Claude 金鑰不記預設」那條沒紅（U21 是直接造裝置金鑰、不經設定頁）——**已知測不到**，拿掉沒收。
+- 測試（上班模式，只跑有改的）：pickertest 26、mapsuitest 37（含 U21～U23）、recordstest、plannertest、routetest、motiontest、importtest、transittest、secret-leak-test 全綠。
+  突變 mut_fix1210e：L01×2、L02、U21×3、U22×2、U23 都紅；修好錨點的 6 條舊突變重跑也都紅（.logs/mut-revive.log）；「設定頁貼 Claude 金鑰不記預設」那條沒紅（U21 是直接造裝置金鑰、不經設定頁）——**已知測不到**，拿掉沒收。
   **沒跑**：全套（排在推送之後）、layouttest。
 
 ### 📌 2026-12-10 上午 Yolin 實機回報小修：v1.103.1＋v1.103.2，**v1.103.2 已上線（2026-12-10 上午，30b6c77）**
