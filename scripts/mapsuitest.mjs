@@ -117,6 +117,7 @@ function overpassFor(q) {
 const blocked = [];          // 擋下的對外請求（不含本機與合成的端點）
 const geoHits = [];          // 免費地圖（合成的 geo.test＝Nominatim）收到的查詢 {who, q}
 let syncLive = false;
+let push429 = false;         // U27：新群組的 POST /push 回 429（跟 Worker 的 LIMITS.newgroup 一樣），不靠分鐘邊界
 let fail404Once = false;     // U26：下一個 PUT /maps/key 先回 404（伺服器還不認得這個群組），驗自動重推重開
 let claudeHits = 0;          // U23：瀏覽器測 Claude 金鑰的次數        // U21 才打開：同步請求真的送到 Worker
 let routesHits = 0;          // 貼金鑰時的直連測試（合成的 routes.test）
@@ -137,6 +138,9 @@ async function wire(page, who) {
         let op = '';
         try { op = body ? (JSON.parse(body).op || '') : ''; } catch { /* noop */ }
         mapsReqs.push({ who, method: req.method(), path: p, op, body: body || '' });
+        if (push429 && p === '/push' && req.method() === 'POST' && new URL(u).searchParams.get('g') !== G) {
+          return req.respond({ status: 429, headers: { ...cors, 'content-type': 'application/json', 'retry-after': '60' }, body: JSON.stringify({ error: 'rate limited', message: '同步太頻繁，請等一下再試。' }) });
+        }
         if (fail404Once && p === '/maps/key' && req.method() === 'PUT') {
           fail404Once = false;
           return req.respond({ status: 404, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify({ error: 'unknown group' }) });
@@ -735,10 +739,10 @@ try {
 
   // U27（2026-12-11 根因，實測）：同一個 IP 一分鐘內建第 4 趟 → 推上同步伺服器被擋（429，LIMITS.newgroup）、這趟不在伺服器上 →
   // 開共用 404。建好時照實講（人話、沒有「404」）、不假裝開了；等計數過了再進找景點，自動再開一次就開成（不用使用者按）
-  // 把這一分鐘的新群組計數灌滿（同一個 IP 的那一列；這支測試的請求都是同一個 IP）
-  await env.DB.prepare("UPDATE rl SET n = 99, win = ? WHERE k LIKE 'newgroup:%'").bind(Math.floor(Date.now() / 60000)).run();
-  const rlRows = await env.DB.prepare("SELECT k FROM rl WHERE k LIKE 'newgroup:%' AND n >= 3").all();
+  // 新群組的推送一律回 429（Worker 那邊 LIMITS.newgroup 擋下時回的就是這個）
+  push429 = true;
   const u27 = await makeTrip('合成建行程被擋新群組');
+  push429 = false;
   await clearNewGroup();
   await A.evaluate(async () => { (await import('./js/outbox.js')).drain({ force: true }); });
   await sleep(1500);
@@ -748,7 +752,7 @@ try {
     u27b = await A.evaluate(async (tid) => ({ shared: (await import('./js/store.js')).get(tid)?.mapsShared === true, btn: !!document.querySelector('.fs-genable') }), u27.tid);
     if (u27b.shared) break; await sleep(300);
   }
-  yes(u27.tid && (rlRows.results || rlRows).length >= 1 && !u27.st.shared && !u27.st.toast.includes('404') && u27.st.toast.includes('還沒同步到伺服器') && u27b && u27b.shared && !u27b.btn,
+  yes(u27.tid && !u27.st.shared && !u27.st.toast.includes('404') && u27.st.toast.includes('還沒同步到伺服器') && u27b && u27b.shared && !u27b.btn,
     'U27 一分鐘內建太多趟、推上伺服器被擋：建好時講「還沒同步到伺服器」不出現 404；之後進找景點自動再開一次就開成、鈕也收掉', J({ st: u27.st, after: u27b }));
 
   // U23（2026-12-10 Yolin 11:34 第 4 點）：Claude 金鑰在「旅程設定」貼上也記成這支手機的預設（以前只有匯入行程表時記），下一趟建行程就自動帶入

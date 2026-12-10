@@ -154,7 +154,7 @@ export function createMapsClient(deps) {
         if (deps.flush) { try { await deps.flush(); } catch { /* 推不上去就讓 enable 自己講原因 */ } }
         r = await api.enable(tripId, opts);
         if (r.ok || !(r.reason === 'trip' || r.reason === 'http404')) return r;
-        if (deps.sleep) await deps.sleep(1200 * (i + 1));
+        if (i < 2 && deps.sleep) await deps.sleep(1200 * (i + 1));   // 最後一次失敗就不用再等
       }
       return r;
     },
@@ -285,7 +285,7 @@ function enableErr(r) {
   if (r.reason === 'quota') return 'Google 說這把金鑰的額度用完了，沒有開成。';
   if (r.status === 429) return '操作太頻繁，等一分鐘再試。';
   // 404 沒帶 reason＝伺服器還不認得這個群組（剛建好、還沒推上去）：講人話，不丟數字
-  if (r.reason === 'trip' || r.status === 404) return '這趟還沒同步到伺服器，Google 共用還沒開成（連上網路後到找景點會再試）。';
+  if (r.reason === 'trip' || r.status === 404) return '這趟還沒同步到伺服器，等一下到找景點會自動再開。';
   return `沒有開成（${r.status}）。`;
 }
 

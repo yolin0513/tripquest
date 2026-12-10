@@ -179,7 +179,7 @@ export default async function create({ drawPage, setTop }) {
           // 沒開成（例如當下還沒同步上去）：記一個「建行程時就要開」的記號，進找景點時自動再試（js/views/findspot.js）。
           // 只有這種行程會自動上傳；以前建的、使用者沒要開的行程照舊要按鈕（SPEC §13-1 按了才上傳）
           if (!r.ok) await ak.setTripSecretFields(tripId, { mapsAutoPending: true });
-          toast(r.ok ? '已開啟：這趟全行程共用 Google 地圖' : `Google 共用沒開成：${r.message}（之後可在找景點或旅程設定再開）`);
+          toast(r.ok ? '已開啟：這趟全行程共用 Google 地圖' : `Google 共用還沒開：${r.message}`);
         } catch (e) { console.error(e); toast('Google 共用沒開成，之後可在找景點或旅程設定再開'); }
       }
 

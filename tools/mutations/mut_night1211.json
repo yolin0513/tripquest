@@ -1,10 +1,10 @@
 [
   {
     "name": "1211a 開共用：404 不重試",
-    "why": "（事前寫：2026-12-11，跑之前）預期紅 C16（第 3 次開成）、U26。",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 C16（第 3 次開成）、U26。（2026-12-11 跑過後修 expect：這條只跑 mapsclienttest，U26 不在裡面）",
     "expect": [
       "C16 伺服器還不認得",
-      "U26 第一次開共用被回 404"
+      "C16 一直 404"
     ],
     "file": "js/mapsproxy.js",
     "find": "        if (r.ok || !(r.reason === 'trip' || r.reason === 'http404')) return r;",
@@ -24,10 +24,9 @@
   },
   {
     "name": "1211a 開共用：404 訊息露數字",
-    "why": "（事前寫：2026-12-11，跑之前）預期紅 C16（人話）、U27。",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 C16（人話）、U27。（跑過後修 expect：只跑 mapsclienttest）",
     "expect": [
-      "C16 一直 404",
-      "U27 一分鐘內建太多趟"
+      "C16 一直 404"
     ],
     "file": "js/mapsproxy.js",
     "find": "  if (r.reason === 'trip' || r.status === 404) return",
@@ -36,9 +35,11 @@
   },
   {
     "name": "1211a 金鑰：預設空的不從以前行程補",
-    "why": "（事前寫：2026-12-11，跑之前）預期紅 U25。",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 U25。（跑過後補 expect：U26、U27 建行程也靠以前行程的金鑰）",
     "expect": [
-      "U25 手機預設是空的"
+      "U25 手機預設是空的",
+      "U26 第一次開共用被回 404",
+      "U27 一分鐘內建太多趟"
     ],
     "file": "js/aikeys.js",
     "find": "  await recallDeviceKeys().catch(() => {});\n  return (await db.tripSecretGet(DEVICE_KEY_ID)) || null;",
