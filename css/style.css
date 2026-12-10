@@ -2848,3 +2848,4 @@ textarea.field { resize: vertical; line-height: 1.6; }
 }
 /* 例外：載入中的轉圈。停住的圈看起來像當掉了，放慢照轉。 */
 .reduce-motion .spinner { animation-duration: 1.6s !important; animation-iteration-count: infinite !important; }
+.fs-hint:empty { display: none; }

@@ -239,7 +239,8 @@ try {
   await A.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent.includes('貼上 Google 金鑰')), { timeout: 10000 });
   yes(await A.evaluate(() => !document.querySelector('.mp-enable')), 'U02 還沒有金鑰：沒有「開啟」鈕（要先貼金鑰）');
   await A.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('貼上 Google 金鑰')).click());
-  await A.waitForSelector('.modal-card input', { timeout: 5000 });
+  // 這時候還沒給剪貼簿權限：readText 不回，等 PASTE_WAIT_MS（5 秒）才開對話框
+  await A.waitForSelector('.modal-card input', { timeout: 12000 });
   await A.type('.modal-card input', KEY);
   const saveLabel = await A.evaluate(() => document.querySelector('.modal-card .btn-primary')?.textContent || '');
   yes(saveLabel.includes('開啟共用'), 'U02 雲端同步且還沒共用：貼金鑰的按鈕寫明會一起開啟共用', saveLabel);
@@ -374,34 +375,43 @@ try {
     'U12 旅伴搜尋景點：/maps 請求 0 個、用免費地圖、畫面講明 Google 搜尋只有開啟的那支手機能用', J({ fB, maps: countMaps('C') - bq0 }));
 
   // ================= 2026-12-09 Yolin 實機回報 #1：貼上金鑰按一次就讀剪貼簿 =================
-  // U13 剪貼簿有金鑰：按「更換」（沒金鑰時是「＋ 貼上」，同一支 pasteKey）那一下就填好；對話框裡不再有會變成系統小框的「📋 貼上」
+  // U13（2026-12-10 Yolin 實機改）：剪貼簿是金鑰 → 按「更換」（沒金鑰時是「＋ 貼上」，同一支 pasteKey）、點系統「貼上」就直接測試並存好，
+  // **不開對話框、不用再按儲存**；剪貼簿不是金鑰才開對話框教長按貼上。對話框裡不再有會變成系統小框的「📋 貼上」
   await A.browserContext().overridePermissions(ORIGIN, ['geolocation', 'clipboard-read', 'clipboard-write', 'clipboard-sanitized-write']);
   await go(A, 'home'); await go(A, 'settings');
   await wait(A, '.mp-off', 10000);
-  const openPaste = async (clipText) => {
+  const pressPaste = async (clipText) => {
     await A.bringToFront();
     await A.evaluate((v) => navigator.clipboard.writeText(v), clipText);
     await A.evaluate(() => {
       const row = [...document.querySelectorAll('.setting-row')].find((r) => r.textContent.includes('Google 金鑰'));
       (row ? row.querySelector('button') : [...document.querySelectorAll('button')].find((b) => b.textContent.includes('貼上 Google 金鑰'))).click();
     });
-    // 剪貼簿是讀完才填（對話框先開、寫「正在讀」），等那句換掉再量
-    await A.waitForFunction(() => { const t = document.querySelector('.modal-card .key-paste-status')?.textContent || ''; return t && !t.includes('正在讀'); }, { timeout: 8000 }).catch(() => {});
-    const st = await A.evaluate(() => ({
-      val: document.querySelector('.modal-card input')?.value || '',
-      status: document.querySelector('.modal-card .key-paste-status')?.textContent || '',
-      clipBtn: [...document.querySelectorAll('.modal-card button')].some((b) => b.textContent.includes('📋')),
-    }));
-    await A.evaluate(() => [...document.querySelectorAll('.modal-actions .btn')].find((b) => b.textContent.includes('取消'))?.click());
-    await sleep(300);
-    return st;
   };
-  const p1 = await openPaste(KEY);
-  yes(p1.val === KEY && p1.status.includes('已從剪貼簿貼上') && !p1.clipBtn,
-    'U13 剪貼簿是金鑰：按一下就填好、講明已貼上，對話框裡沒有第二顆「📋 貼上」', J({ ...p1, val: p1.val === KEY ? '(金鑰)' : p1.val.slice(0, 6) }));
-  const p2 = await openPaste('不是金鑰的一段字');
-  yes(p2.val === '' && p2.status.includes('長按'),
-    'U13 剪貼簿不是金鑰：不填、教他長按輸入框貼上', J(p2));
+  const KEY2 = 'AI' + 'za' + rand(35);                                     // 換一把，才分得出「真的存了」
+  const putB = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
+  await pressPaste(KEY2);
+  let saved1 = null;
+  for (const t0 = Date.now(); Date.now() - t0 < 8000;) {
+    saved1 = await A.evaluate(async (t) => ((await (await import('./js/aikeys.js')).getTripKey(t)) || {}).mapsKey || '', TRIP);
+    if (saved1 === KEY2) break; await sleep(200);
+  }
+  await sleep(600);
+  const p1 = await A.evaluate(() => ({ modal: !!document.querySelector('.modal-card') }));
+  const putA = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
+  yes(saved1 === KEY2 && !p1.modal && putA === putB + 1,
+    'U13 剪貼簿是金鑰：按一下就測試並存好、沒有開對話框；這趟正在共用，伺服器那一份也跟著換（PUT 一次）', J({ same: saved1 === KEY2, ...p1, put: putA - putB }));
+  await pressPaste('不是金鑰的一段字');
+  await A.waitForFunction(() => { const t = document.querySelector('.modal-card .key-paste-status')?.textContent || ''; return !!t; }, { timeout: 8000 }).catch(() => {});
+  const p2 = await A.evaluate(() => ({
+    val: document.querySelector('.modal-card input')?.value || '',
+    status: document.querySelector('.modal-card .key-paste-status')?.textContent || '',
+    clipBtn: [...document.querySelectorAll('.modal-card button')].some((b) => b.textContent.includes('📋')),
+  }));
+  await A.evaluate(() => [...document.querySelectorAll('.modal-actions .btn')].find((b) => b.textContent.includes('取消'))?.click());
+  await sleep(300);
+  yes(p2.val === '' && p2.status.includes('不像金鑰') && p2.status.includes('長按') && !p2.clipBtn,
+    'U13 剪貼簿不是金鑰：才開對話框，不填、教他長按輸入框貼上，對話框裡沒有「📋 貼上」', J(p2));
 
   // U14（2026-12-10 簡化排行程 §0-11）：預設走 Google 時，景點庫也有的那一塊講明「會自動出拍照任務」；
   // 從那一塊加入 → 用景點庫那一筆（source curated、placeId＝景點庫 id、有任務），不靠名字再比一次
@@ -437,6 +447,8 @@ try {
   // U15（v1.103，SPEC_簡化排行程 §13-1）：開這趟的手機有 Google 金鑰（裝置金鑰）、這趟還沒開共用 →
   // 找景點有一顆「用這支手機的 Google 金鑰為這趟開啟」；**不按就不上傳**，按了才 PUT /maps/key、共用開起來、之後搜尋先問 Google。
   // 對照：這趟不是這支手機開的 → 沒有那顆鈕（旅伴不能拿自己的金鑰替別人的行程開）。
+  // 同一個群組每分鐘最多 3 次 PUT（mapsput）：U02、U08、U13（換金鑰＝重新 PUT）已經用掉，這裡清掉那一格，量的才是 U15 自己
+  db.prepare("DELETE FROM rl WHERE k LIKE 'mapsput:%'").run();
   const D = await phone('D');
   const seed2 = (by) => D.evaluate(async (o) => {
     const s = await import('./js/store.js');

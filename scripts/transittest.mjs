@@ -342,13 +342,14 @@ try {
     });
     // 2026-12-09（Yolin 實機 #1）：對話框裡的「📋 貼上」拿掉了（按「貼上／更換」那一下就讀剪貼簿），改量輸入框
     // 2026-12-09 推送前實跑抓到：這裡沒給剪貼簿權限，headless 的 readText() 永遠不回；舊寫法先 await 剪貼簿才開
-    // 對話框 → 對話框永遠開不出來（桌機 Chrome 不理權限框時也一樣）。對話框要立刻開、剪貼簿讀不到時講明長按貼上。
+    // 對話框 → 對話框永遠開不出來（桌機 Chrome 不理權限框時也一樣）。
+    // 2026-12-10（Yolin 實機）改成：先等使用者點系統「貼上」最多 5 秒（PASTE_WAIT_MS），讀不到才開對話框、講明長按貼上。
     const t0 = Date.now();
-    const opened = await page.waitForSelector('.modal-card .key-paste-status', { timeout: 15000 }).then(() => Date.now() - t0).catch(() => -1);
+    const opened = await page.waitForSelector('.modal-card .key-paste-status', { timeout: 20000 }).then(() => Date.now() - t0).catch(() => -1);
     if (w === 390) {
-      const later = opened >= 0 ? await page.waitForFunction(() => (document.querySelector('.modal-card .key-paste-status')?.textContent || '').includes('長按'), { timeout: 6000 }).then(() => true).catch(() => false) : false;
-      yes(opened >= 0 && opened < 2000 && later,
-        '剪貼簿權限沒給（readText 不回）：貼上對話框照樣立刻開、過一下講明可以長按輸入框貼上', JSON.stringify({ opened, later }));
+      const later = opened >= 0 ? await page.waitForFunction(() => (document.querySelector('.modal-card .key-paste-status')?.textContent || '').includes('長按'), { timeout: 1000 }).then(() => true).catch(() => false) : false;
+      yes(opened >= 4000 && opened < 9000 && later,
+        '剪貼簿權限沒給（readText 不回）：等 5 秒沒讀到就開貼上對話框、講明可以長按輸入框貼上', JSON.stringify({ opened, later }));
     }
     if (opened < 0) {
       // 對話框沒開：底下五項照樣記成紅（不丟例外，項數才對得上、突變判得出紅在哪）

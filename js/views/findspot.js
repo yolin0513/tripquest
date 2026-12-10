@@ -84,7 +84,8 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     onclick: () => openManual(),
   }, '✍️ 查不到嗎？手動輸入地點');
 
-  const hint = h('p', { class: 'form-hint fs-hint' }, '輸入名稱或地名後按「搜尋」。景點與地標都查得到；巷弄小店在免費地圖上常常沒有，查不到就用手動輸入。');
+  // 2026-12-10 Yolin 實機：免費地圖時這段說明拿掉（只留節點：開了 Google 共用時 G_HINT 寫進來）
+  const hint = h('p', { class: 'form-hint fs-hint' });
   drawPage(h('div', { class: 'page compact' },
     h('div', { class: 'fs-bar' }, input, searchBtn),
     hint,
@@ -185,7 +186,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       if (!list.length) {
         results.replaceChildren(h('div', { class: 'empty' },
           h('p', {}, `找不到「${q}」`),
-          h('p', { class: 'form-hint' }, '免費地圖查不到不代表店不存在 —— 換個寫法（去掉分店名）再試，或直接手動輸入。'),
+          h('p', { class: 'form-hint' }, '免費地圖查不到不代表店不存在，可以直接手動輸入。'),
           h('button', { class: 'btn btn-primary', style: 'margin-top:8px', onclick: () => openManual(q) },
             `✍️ 手動輸入「${q}」`)));
         return;

@@ -590,7 +590,8 @@ try {
     await page.waitForSelector('.page', { timeout: 15000 }).catch(() => {});
     await sleep(900);
     await page.evaluate(open).catch(() => {});
-    const shown = await page.waitForSelector('.modal-card', { timeout: 6000 }).then(() => true).catch(() => false);
+    // 12 秒：「貼上 Google 金鑰」要先等系統「貼上」最多 5 秒（js/views/ai-config.js 的 PASTE_WAIT_MS）才開對話框
+    const shown = await page.waitForSelector('.modal-card', { timeout: 12000 }).then(() => true).catch(() => false);
     // 「打不開就略過」＝ 掃描器可以無聲地縮水成 0 個對話框還說通過。
     // 開不起來要當失敗：不是選擇器過期了，就是那個入口真的壞了，兩種都要知道。
     if (!shown) { console.log(`  ✗ ${label}：對話框打不開（選擇器過期或入口壞了）`); notOpened.push(label); continue; }

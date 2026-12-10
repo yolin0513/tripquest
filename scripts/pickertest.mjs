@@ -177,6 +177,15 @@ try {
   const sent = geoHits.slice(g0);
   yes(sent.length >= 1 && sent.every((q) => !q.includes('札幌')) && sent[0] === '星野',
     'S01 舊行程存著地區「札幌」：搜「星野」送去免費地圖的就是「星野」，不加城市字尾', J(sent));
+  // S02（2026-12-10 Yolin 實機）：免費地圖時輸入框下面那段說明拿掉；查不到時不再叫人「換個寫法（去掉分店名）」
+  const hintNow = await page.evaluate(() => { const e = document.querySelector('.fs-hint'); return e ? { t: e.textContent, shown: !!e.offsetParent } : null; });
+  await page.evaluate(() => { const i = document.querySelector('.fs-bar input'); i.value = '合成查不到的小店'; });
+  await page.evaluate(() => document.querySelector('.fs-bar button').click());
+  await page.waitForFunction(() => !!document.querySelector('.fs-results .empty'), { timeout: 15000 }).catch(() => {});
+  const emptyTxt = await page.evaluate(() => document.querySelector('.fs-results .empty')?.textContent || '');
+  yes(hintNow && hintNow.t === '' && hintNow.shown === false, 'S02 免費地圖：輸入框下面沒有說明那段（節點是空的、不佔位置）', J(hintNow));
+  yes(emptyTxt.includes('找不到「合成查不到的小店」') && emptyTxt.includes('手動輸入') && !emptyTxt.includes('換個寫法') && !emptyTxt.includes('分店'),
+    'S02 查不到：講可以手動輸入，不再叫人換個寫法、去掉分店名', emptyTxt);
 
   // ================= E 從還沒打字時的清單加入 =================
   await page.evaluate((t) => { location.hash = `#/trip/${t}/plan`; }, old.tid);

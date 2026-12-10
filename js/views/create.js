@@ -86,7 +86,7 @@ export default async function create({ drawPage, setTop }) {
     }
     drawImported();
     toast(`讀到 ${res.items.length} 個景點` + filled);
-  } }, '有現成的行程表？匯入（照片／PDF／文字）›');
+  } }, '匯入現有行程表 ›');
 
   // 字放在自己的 span：新姿勢的阿灰掛在這顆按鈕裡（點牠＝點按鈕），換字時只換 span，不能用 textContent 把整顆按鈕清掉
   const submitLabel = h('span', {}, '建立，開始找景點');

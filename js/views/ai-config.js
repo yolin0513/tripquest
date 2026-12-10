@@ -132,7 +132,7 @@ export function aiConfigCard(tripId, refresh) {
         kids.push(h('div', { class: 'setting-row' },
           h('div', {}, h('div', { style: 'font-weight:700' }, 'Claude 金鑰'),
             h('div', { class: 'form-hint mono' }, maskKey(k.key))),
-          h('button', { class: 'btn btn-soft sm-btn', onclick: () => pasteKey(tripId, 'anthropic', draw) }, '更換')));
+          h('button', { class: 'btn btn-soft sm-btn', onclick: (e) => pasteKey(tripId, 'anthropic', draw, e.currentTarget) }, '更換')));
 
         const pct = u && u.capUsd ? Math.min(100, (u.usedUsd / u.capUsd) * 100) : 0;
         kids.push(
@@ -150,7 +150,7 @@ export function aiConfigCard(tripId, refresh) {
             } }, '🔑 清除')),
         );
       } else {
-        kids.push(h('button', { class: 'btn btn-primary btn-block', onclick: () => pasteKey(tripId, 'anthropic', draw) }, '＋ 貼上 Claude 金鑰'));
+        kids.push(h('button', { class: 'btn btn-primary btn-block', onclick: (e) => pasteKey(tripId, 'anthropic', draw, e.currentTarget) }, '＋ 貼上 Claude 金鑰'));
         kids.push(h('p', { class: 'form-hint' }, 'console.anthropic.com 申請，建議建專用的一把並設 Billing 上限。先複製金鑰再按，' + PASTE_HINT_IOS));
       }
     }
@@ -204,7 +204,7 @@ export function mapsConfigCard(tripId) {
       kids.push(h('div', { class: 'setting-row' },
         h('div', {}, h('div', { style: 'font-weight:700' }, 'Google 金鑰'),
           h('div', { class: 'form-hint mono' }, maskKey(k.mapsKey))),
-        h('button', { class: 'btn btn-soft sm-btn', onclick: () => pasteKey(tripId, 'maps', draw) }, '更換')));
+        h('button', { class: 'btn btn-soft sm-btn', onclick: (e) => pasteKey(tripId, 'maps', draw, e.currentTarget) }, '更換')));
 
       // ---- 全行程共用（經同步伺服器代理）：一個動作開、一個動作關；上限收在次要位置 ----
       if (canShare) {
@@ -256,7 +256,7 @@ export function mapsConfigCard(tripId) {
           } }, '🔑 清除')),
       );
     } else {
-      kids.push(h('button', { class: 'btn btn-primary btn-block', onclick: () => pasteKey(tripId, 'maps', draw) },
+      kids.push(h('button', { class: 'btn btn-primary btn-block', onclick: (e) => pasteKey(tripId, 'maps', draw, e.currentTarget) },
         '＋ 貼上 Google 金鑰'));
       kids.push(h('p', { class: 'form-hint' }, '沒有也照常用，只是沒有大眾運輸班次。先複製金鑰再按，' + PASTE_HINT_IOS));
       if (canShare && shared) kids.push(h('p', { class: 'sm muted' }, '這趟的 Google 地圖共用是在另一台手機開的，要從那台關閉。'));
@@ -343,29 +343,45 @@ async function checkStatus(tripId, mp) {
 // 現在：按「＋ 貼上金鑰」那一下就讀剪貼簿（必須在第一個 await 之前發出，才算在使用者的這一下裡），
 // 讀到像金鑰的就直接填好打開；讀不到（拒絕、沒權限、剪貼簿是別的東西）才開空的對話框，用一句話教長按貼上。
 // 對話框裡不再放那顆會變成系統小框的「📋 貼上」。
-const PASTE_HINT_IOS = 'iPhone 會先跳出系統的「貼上」小框，點它一下就好。';
-async function pasteKey(tripId, provider, refresh) {
+// 2026-12-10 Yolin 實機（v1.103）：「點了貼上按鈕後還是會先跑出貼上，且在貼上頁面處貼上按鈕不見了」。
+// 原因（推論，沒有 iPhone 可實測）：那時按下去同時做兩件事——readText() 叫出系統「貼上」小框、App 馬上開對話框；
+// 對話框一蓋上來，系統小框就不見了（或被蓋住），剪貼簿永遠讀不到，只剩空的輸入框。
+// 系統小框是 iOS 對「網頁用程式讀剪貼簿」強制的確認，網頁關不掉（user-select／-webkit-touch-callout 管的是長按文字的
+// 「拷貝」選單，不是這個）。所以改成最少步驟：按鈕 → 點系統「貼上」→ 是金鑰就直接測試並存好（不開對話框、不用再按儲存）；
+// 讀不到、不是金鑰、或 PASTE_WAIT_MS 內沒點，才開對話框教長按貼上。
+const PASTE_HINT_IOS = 'iPhone 會跳出系統的「貼上」小框，點它一下就存好。';
+const PASTE_WAIT_MS = 5000;
+async function pasteKey(tripId, provider, refresh, btn) {
   const isMaps = provider === 'maps';
   const looks = isMaps ? looksLikeGoogleKey : looksLikeAnthropicKey;
-  let clip = Promise.resolve(null);
+  let clip = null;
+  // readText 必須在第一個 await 之前發出，才算在使用者按的這一下裡
   try { if (navigator.clipboard && navigator.clipboard.readText) clip = navigator.clipboard.readText().catch(() => null); } catch { /* 沒有剪貼簿 API */ }
-  // 不 await 剪貼簿再開對話框：瀏覽器沒給權限時 readText() 可能一直等（桌機 Chrome 等使用者按權限框、
-  // headless 永遠不回），對話框就開不出來。先開對話框寫「正在讀」，讀到了再填（iPhone 的系統「貼上」小框點了才回來）。
+  let why = 'none';
+  if (clip) {
+    const label = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '點系統跳出來的「貼上」…'; }
+    // 瀏覽器沒給權限時 readText() 可能一直不回（桌機 Chrome 等權限框、headless 永遠不回）：等 PASTE_WAIT_MS 就改開對話框
+    const raw = await Promise.race([clip, new Promise((r) => setTimeout(() => r(undefined), PASTE_WAIT_MS))]);
+    if (btn) { btn.disabled = false; btn.textContent = label; }
+    const got = raw === undefined ? '' : String(raw || '').trim();
+    if (got && looks(got)) { await saveKey(tripId, isMaps, got, refresh); return; }
+    why = raw === undefined ? 'wait' : (got ? 'notkey' : 'denied');
+  }
   const field = h('input', {
     class: 'field mono', type: 'password', autocomplete: 'off', spellcheck: false,
     placeholder: isMaps ? 'AIza...' : 'sk-ant-...', value: '',
   });
-  const status = h('p', { class: 'form-hint key-paste-status' }, '正在讀剪貼簿…');
-  let clipDone = false;
-  setTimeout(() => { if (!clipDone && !field.value.trim()) status.textContent = '還沒讀到剪貼簿。也可以長按上面的輸入框，選「貼上」。'; }, 2500);
-  clip.then((raw) => {
-    clipDone = true;
+  const status = h('p', { class: 'form-hint key-paste-status' }, {
+    wait: '還沒讀到剪貼簿。請長按上面的輸入框，選「貼上」。',
+    notkey: '剪貼簿裡的不像金鑰。請長按上面的輸入框，選「貼上」。',
+    denied: '讀不到剪貼簿（瀏覽器沒給權限）。請長按上面的輸入框，選「貼上」。',
+    none: '請長按上面的輸入框，選「貼上」。',
+  }[why]);
+  // 等太久才點系統「貼上」的：對話框開了之後剪貼簿才回來，還沒手動貼的話就幫他填上
+  if (clip && why === 'wait') clip.then((raw) => {
     const got = String(raw || '').trim();
-    if (got && looks(got) && !field.value.trim()) { field.value = got; status.textContent = '已從剪貼簿貼上（為了安全只顯示成點點）。'; return; }
-    if (field.value.trim()) { status.textContent = ''; return; }
-    status.textContent = got
-      ? '剪貼簿裡的不像金鑰。請長按上面的輸入框，選「貼上」。'
-      : '讀不到剪貼簿（瀏覽器沒給權限）。請長按上面的輸入框，選「貼上」。';
+    if (got && looks(got) && !field.value.trim()) { field.value = got; status.textContent = '已從剪貼簿貼上（為了安全只顯示成點點）。'; }
   });
 
   // 這裡不再重複「只存這支手機」—— 設定頁底下已經講過一次了
@@ -388,7 +404,11 @@ async function pasteKey(tripId, provider, refresh) {
   if (!val) { toast('沒有貼上東西'); return; }
   if (isMaps && !looksLikeGoogleKey(val)) { toast('看起來不像 Google 金鑰（AIza 開頭）'); return; }
   if (!isMaps && !looksLikeAnthropicKey(val)) { toast('看起來不像 Claude 金鑰（sk-ant- 開頭）'); return; }
+  await saveKey(tripId, isMaps, val, refresh);
+}
 
+// 測試、存進這支手機；Google 金鑰再順手開／換全行程共用（貼上＝一個動作，Yolin 2026-12-09 14:41 的 2a）
+async function saveKey(tripId, isMaps, val, refresh) {
   toast('測試中…');
   const t = isMaps ? await (await import('../transit.js')).testMapsKey(val) : await aiTestKey(val);
   if (!t.ok) { toast(t.message); return; }

@@ -38,7 +38,7 @@ try {
   const local = (fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8').match(/const VERSION = '(tripquest-v[\d.]+)'/) || [])[1];
   yes(!!local && ver === local, `線上版本 ${ver || '（讀不到）'} ＝ 本機 sw.js 的 ${local || '（讀不到）'}`);
 
-  yes(await clickText('button.cr-import', '有現成的行程表？匯入'), '線上：建行程頁有匯入小連結，按得下去');
+  yes(await clickText('button.cr-import', '匯入現有行程表'), '線上：建行程頁有匯入小連結，按得下去');
   await page.waitForSelector('.imp-src', { timeout: 15000 });
   ok('線上：來源選單開得起來（新模組真的部署上去了）');
   // 來源的登記＋孤兒檢查（2026-09-24：原本只驗「直接打字」，線上其實有 3 種）：線上出現的每一種來源都要在
@@ -125,7 +125,7 @@ try {
     fs.writeFileSync(file, bytes);
     await page.goto(BASE + '#/new', { waitUntil: 'networkidle0', timeout: 60000 });
     await page.waitForSelector('.page.form', { timeout: 30000 });
-    await mustClickText(page, 'button.cr-import', '有現成的行程表？匯入');
+    await mustClickText(page, 'button.cr-import', '匯入現有行程表');
     await page.waitForSelector('.imp-src', { timeout: 15000 });
     const before = outbound.length;
     const [chooser] = await Promise.all([

@@ -76,7 +76,7 @@ try {
   });
   await shot('advanced');
 
-  await mustClickText(page,'button.cr-import', '有現成的行程表？匯入');
+  await mustClickText(page,'button.cr-import', '匯入現有行程表');
   await page.waitForSelector('.imp-src');
   await shot('source');
 
