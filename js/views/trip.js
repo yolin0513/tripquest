@@ -2111,6 +2111,9 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
             h('div', { class: 'itin-stop' }, itinStopHead(s),
               spotTimes(s).stayMin ? h('span', { class: 'itin-stay' }, stayText(spotTimes(s).stayMin)) : null))),
           ...dayStays(tripId, dayIso(t, day)),
+          // 2026-12-11：排順序的入口也放在這裡（不用先進「調整每天的行程」再找那顆鈕）；3 站以上才有得排
+          ds.length >= 3 ? h('button', { class: 'btn btn-soft btn-block itin-opt', type: 'button',
+            onclick: () => navigate(`/trip/${tripId}/plan?opt=${day}`) }, `✨ 幫第 ${day} 天排順序`) : null,
           ds.length ? dayMap(ds, tripId, day) : null)));
       secs.set(day, sec);
       planPane.append(sec);

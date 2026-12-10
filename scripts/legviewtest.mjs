@@ -546,6 +546,25 @@ try {
     && userW.length === 2 && etaW.length === 4 && userW.every((w) => etaW.every((e) => Number(e) < Number(w)))
     && J(kept) === J([['10:00', null], ['', null], ['', null], ['16:00', null], ['', null], ['', null]]),
     `八之三 自己填的時間不被蓋掉（資料照舊、推出來的沒寫進去）、推算的「約…到」字比較細（自己填的 ${J(userW)}、推算的 ${J(etaW)}；資料 ${J(kept)}）`);
+  // 八之四（2026-12-11 守夜，SPEC v1.105「排順序入口搬到行程分頁」）：這天 6 站 → 行程分頁那天有「✨ 幫第 1 天排順序」；
+  // 點了進調整行程頁、直接出那天的排順序結果（建議順序的對話框，或「已經很順了」），網址不留 ?opt（返回不會再跳一次）；順序還沒改（要按套用才改）
+  const optBtn = await page.evaluate((dc) => document.querySelector(`${dc} .itin-opt`)?.textContent || '', DC);
+  const order0 = await page.evaluate(async (ids) => { const s = await import('./js/store.js'); return ids.map((id) => s.get(id).order); }, etaIds.ids);
+  await page.evaluate((dc) => document.querySelector(`${dc} .itin-opt`)?.click(), DC);
+  const optSeen = await page.waitForFunction(() => {
+    const m = document.querySelector('.modal-card .modal-title')?.textContent || '';
+    const t = document.getElementById('toast')?.textContent || '';
+    return location.hash.endsWith('/plan') && (m.includes('第 1 天的建議順序') || t.includes('已經很順')) ? (m || t) : false;
+  }, { timeout: 15000 }).then((x) => x.jsonValue(), () => '');
+  const order1 = await page.evaluate(async (ids) => { const s = await import('./js/store.js'); return ids.map((id) => s.get(id).order); }, etaIds.ids);
+  yes(optBtn.includes('幫第 1 天排順序') && !!optSeen && J(order0) === J(order1),
+    '八之四 行程分頁那天有「✨ 幫第 1 天排順序」：點了進調整行程頁、直接出那天的排順序結果，網址不留 ?opt、還沒按套用就不改順序', J({ optBtn, optSeen, order0, order1 }));
+  await page.evaluate(() => [...document.querySelectorAll('.modal-card .btn')].find((b) => b.textContent.includes('先不要'))?.click());
+  await page.goto(`${ORIGIN}/#/trip/${etaIds.tid}/itinerary`, { waitUntil: 'networkidle0' });
+  await page.waitForSelector('.itin-page .itin-seg', { timeout: 10000 });
+  if (await page.evaluate(() => document.getElementById('itin-pane-plan')?.hidden !== false)) {
+    for (const b of await page.$$('.itin-seg button')) if ((await b.evaluate((e) => e.textContent)) === '行程') { await b.click(); break; }
+  }
   const blank8 = await blankTextScan(page);
   yes(blank8.ok && blank8.texts > 0 && blank8.hits.length === 0,
     `八之四 推算之後整個行程頁沒有空值被印成字（掃了 ${blank8.texts} 個文字節點、${blank8.attrs} 個屬性；對照樣本${blank8.ok ? '全中' : '沒中：' + blank8.broken.join('、')}）`,

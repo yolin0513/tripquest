@@ -179,5 +179,38 @@
     "find": "if (arrive != null && !stay && estStayOf)",
     "replace": "if (arrive != null && estStayOf)",
     "cmd": "node scripts/legtest.mjs"
+  },
+  {
+    "name": "1211d 行程分頁：沒有排順序鈕",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 八之四。",
+    "expect": [
+      "八之四"
+    ],
+    "file": "js/views/trip.js",
+    "find": "          ds.length >= 3 ? h('button', { class: 'btn btn-soft btn-block itin-opt'",
+    "replace": "          ds.length >= 99 ? h('button', { class: 'btn btn-soft btn-block itin-opt'",
+    "cmd": "node scripts/legviewtest.mjs"
+  },
+  {
+    "name": "1211d 調整行程：不認 ?opt",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 八之四。",
+    "expect": [
+      "八之四"
+    ],
+    "file": "js/views/plan.js",
+    "find": "  if (optDay >= 1) {",
+    "replace": "  if (false) {",
+    "cmd": "node scripts/legviewtest.mjs"
+  },
+  {
+    "name": "1211d 調整行程：網址留著 ?opt",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 八之四（網址要換掉）。",
+    "expect": [
+      "八之四"
+    ],
+    "file": "js/views/plan.js",
+    "find": "    try { history.replaceState(history.state, '', `#/trip/${tripId}/plan`); }",
+    "replace": "    try { void 0; }",
+    "cmd": "node scripts/legviewtest.mjs"
   }
 ]

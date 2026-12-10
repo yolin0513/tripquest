@@ -49,7 +49,7 @@ const tKey = (tripId, day) => `${tripId}:${day}`;
 // 這一天的檢查結果（跟 TRANSIT 一樣：推導值，只放記憶體）。
 const ISSUES = new Map();
 
-export default async function plan(tripId, { drawPage, setTop }) {
+export default async function plan(tripId, { drawPage, setTop, query = {} }) {
   const t = store.get(tripId);
   if (!t) { navigate('/', { replace: true }); return; }
   setTop({ title: '調整行程' });
@@ -921,5 +921,12 @@ export default async function plan(tripId, { drawPage, setTop }) {
   window.addEventListener('hashchange', () => { try { off && off(); } catch { /* noop */ } }, { once: true });
 
   draw();
+  // 2026-12-11（SPEC §0 v1.105「排順序入口搬到行程分頁」）：行程分頁那天的「✨ 排順序」帶 ?opt=第幾天 過來 → 直接出那天的建議順序
+  // （照舊先預覽、按「套用」才改；網址換掉，返回不會再跳一次）
+  const optDay = parseInt(query && query.opt, 10);
+  if (optDay >= 1) {
+    try { history.replaceState(history.state, '', `#/trip/${tripId}/plan`); } catch { /* 換不掉網址就算了 */ }   // 不觸發 hashchange（會重畫掉對話框）
+    suggestDay(optDay).catch(() => {});
+  }
 }
 
