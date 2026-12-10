@@ -377,21 +377,35 @@ const mate = device('M', { trips: new Map([[TRIP, tripRec(TRIP, { mapsShared: tr
   const nb = await m6.client.nearby(TRIP_C, 'parking', 25, 121.5);
   yes(a.ok === false && a.reason === 'mate' && fallbackNotice('mate').includes('20 次'), 'C14 旅伴今天 20 次用完：search 回 mate、有自己的一句', J(a));
   yes(nb.ok === true && m6.client.shared(TRIP_C) === true, 'C14 旅伴用完 search：這次畫面不把整趟標成不能用，nearby 照常送', J(nb).slice(0, 120));
+  const r6 = m6.reqs.length;
+  const a2 = await m6.client.search(TRIP_C, '合成景點二');
+  yes(a2.ok === false && a2.reason === 'mate' && m6.reqs.length === r6, 'C14 今天已知會被擋：再搜一次回同一個原因、零請求（重開找景點也一樣，記在 mapsproxy）', J({ a2, sent: m6.reqs.length - r6 }));
   const m7 = device('M7', { trips: new Map([[TRIP_C, tripRec(TRIP_C, { mapsShared: true })]]) });
   preset('mapssearch:' + G + '|' + TRIP_C, Math.floor(Number(keyRow(TRIP_C).cap_day) * 0.8));
   const b = await m7.client.search(TRIP_C, '合成景點');
   const nb2 = await m7.client.nearby(TRIP_C, 'parking', 25, 121.5);
   yes(b.ok === false && b.reason === 'search-share' && nb2.ok === true && m7.client.shared(TRIP_C) === true,
     'C14 這趟 search 到八成：回 search-share，nearby 照常送', J({ b, nb2: nb2.ok }));
+  const r7 = m7.reqs.length;
+  const b2 = await m7.client.search(TRIP_C, '合成景點二');
+  yes(b2.reason === 'search-share' && m7.reqs.length === r7, 'C14 八成：再搜一次零請求', J({ b2, sent: m7.reqs.length - r7 }));
   // 還沒更新的 Worker（v1.103 以前）對旅伴的 search 回 403 owner-only：新 App 要照實講、退回免費地圖
+  let oldN = 0;
   const old = createMapsClient({
-    fetch: async () => new Response(JSON.stringify({ error: 'owner only', reason: 'owner-only' }), { status: 403 }),
+    fetch: async () => { oldN++; return new Response(JSON.stringify({ error: 'owner only', reason: 'owner-only' }), { status: 403 }); },
     config: () => ({ mode: 'cloud', url: 'https://worker.test' }), trip: () => tripRec(TRIP_C, { mapsShared: true }),
     groupSecret: () => S, secrets: { get: async () => null, set: async () => {} }, patchTrip: async () => {},
     deviceId: () => 'devSynthOld1', online: () => true, timeout: () => undefined,
   });
   const o = await old.search(TRIP_C, '合成景點');
   yes(o.ok === false && o.reason === 'owner-only' && /同步伺服器還沒更新/.test(fallbackNotice('owner-only')), 'C14 舊 Worker 擋旅伴 search：回 owner-only、文字講明伺服器還沒更新', J(o));
+  const o2 = await old.search(TRIP_C, '合成景點二');
+  yes(o2.reason === 'owner-only' && oldN === 1, 'C14 舊 Worker：再搜一次零請求', J({ o2, oldN }));
+  // 換一天（UTC）就重新送：計數視窗也換了
+  const saved = now; now += DAY;
+  const a3 = await m6.client.search(TRIP_C, '合成景點三');
+  now = saved;
+  yes(a3.ok === true, 'C14 隔天（UTC）重新送 search（Worker 的計數也歸零了）', J(a3).slice(0, 120));
 }
 
 // ===== C12 有 place ID 的景點：導航連結帶上它；沒有的連結一個字都不變（js/maps.js）=====

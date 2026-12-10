@@ -981,14 +981,13 @@ async function handleMaps(request, env, url, path, groupId) {
     }
     const key = await openKey(env, cur);
     if (!key) return mapsJson({ error: 'server not configured', reason: 'kek' }, 503);
-    // 三層上限：這趟每分鐘（按次）→ 這支裝置每天 → 這趟每天（兩個每天都按上游請求數）
+    // 上限：這趟每分鐘（按次）→〔search 才有：旅伴每人每天 20 → 這趟 search 八成〕→ 這支裝置每天 → 這趟每天（每天的都按上游請求數）
     const l1 = await mapsBump(env, 'mapsmin', tk, 1, LIMITS.mapsmin.limit);
     if (l1) return l1;
-    const l2 = await mapsBump(env, 'mapsdev', tk + '|' + dev, ca.units, LIMITS.mapsdev.limit);
-    if (l2) return l2;
     if (op === 'search') {
-      // 旅伴先算自己的 20 次（擋下時只多算到他自己那一格），再算這趟 search 的八成；兩格都跟 mapsday 分開，
-      // 被擋下的 search 不會吃掉留給 SOS 找附近的那兩成（mapsBump 是先加再比，被擋的那一次也會加到它自己那一格）。
+      // 旅伴先算自己的 20 次（擋下時只多算到他自己那一格），再算這趟 search 的八成。兩格都放在「每裝置 50」與「這趟每天」之前：
+      // mapsBump 是先加再比，被擋的那一次也會加到它經過的每一格——放在前面，被擋下的 search 才不會吃掉
+      // 這支手機的 50 次（nearby／SOS 也算在裡面）與這趟每天的額度（留給 SOS 的兩成）。
       if (!isOwner) {
         const lm = await mapsBump(env, 'mapsmate', tk + '|' + dev, ca.units, LIMITS.mapsmate.limit);
         if (lm) return lm;
@@ -996,6 +995,8 @@ async function handleMaps(request, env, url, path, groupId) {
       const ls = await mapsBump(env, 'mapssearch', tk, ca.units, searchShare(cur.cap_day));
       if (ls) return ls;
     }
+    const l2 = await mapsBump(env, 'mapsdev', tk + '|' + dev, ca.units, LIMITS.mapsdev.limit);
+    if (l2) return l2;
     const l3 = await mapsBump(env, 'mapsday', tk, ca.units, Number(cur.cap_day));
     if (l3) return l3;
     const r = await UPSTREAM[op](key, ca.args);

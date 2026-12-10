@@ -60,6 +60,10 @@ export function newOwnerCode() {
 //   timeout(ms) → AbortSignal | undefined
 export function createMapsClient(deps) {
   const off = new Map();                                                  // tripId → reason：這次畫面已知不能用，不再送
+  // tripId → { reason, day }：只擋 search 的三種（旅伴 20 次、這趟 search 八成、舊 Worker 不給旅伴 search）。
+  // 今天（UTC 日，跟 Worker 的計數視窗同一天）這支手機不再送 search；nearby 不受影響，所以不放進 off。
+  const searchStop = new Map();
+  const utcDay = () => Math.floor(Date.now() / 86400000);
   const base = () => String((deps.config() || {}).url || '').replace(/\/$/, '');
 
   function ctx(tripId) {
@@ -180,6 +184,10 @@ export function createMapsClient(deps) {
     // 查詢。回 { ok:true, results, src:'google' } 或 { ok:false, reason }，reason ∈ off | closed | expired | quota | mate | search-share | offline | error | owner-only
     async query(tripId, op, args, { timeoutMs = 10000 } = {}) {
       if (!api.shared(tripId)) return { ok: false, reason: off.get(tripId) || 'off' };   // 1. 零請求
+      if (op === 'search') {
+        const st = searchStop.get(tripId);
+        if (st && st.day === utcDay()) return { ok: false, reason: st.reason };            // 今天已知會被擋：零請求
+      }
       const c = ctx(tripId);
       const body = { op, args, deviceId: deps.deviceId() };
       const s = await deps.secrets.get(tripId);
@@ -188,7 +196,9 @@ export function createMapsClient(deps) {
       if (s && s.mapsOwner && (OWNER_OPS.has(op) || op === 'search')) body.owner = s.mapsOwner;
       const r = await call(c, 'POST', '/maps/q', tripId, body, timeoutMs);
       if (r.ok) return { ok: true, src: 'google', results: Array.isArray(r.j.results) ? r.j.results : [] };
-      return { ok: false, reason: await classify(tripId, r), message: r.message };
+      const reason = await classify(tripId, r);
+      if (op === 'search' && (reason === 'mate' || reason === 'search-share' || reason === 'owner-only')) searchStop.set(tripId, { reason, day: utcDay() });
+      return { ok: false, reason, message: r.message };
     },
 
     nearby(tripId, cat, lat, lng, { radius, max, timeoutMs } = {}) {
@@ -213,6 +223,7 @@ export function createMapsClient(deps) {
     },
 
     _off: off,                                                            // 測試看得到這次畫面的狀態
+    _searchStop: searchStop,
   };
 
   async function classify(tripId, r) {

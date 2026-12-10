@@ -606,12 +606,31 @@ const mateQ = (dev, op, args, owner) => call('POST', '/maps/q', { body: { op, ar
   nextDay();
   nextMinute();
   const c0 = calls.length;
-  // 第 1 筆 mapsmin、第 2 筆 mapsdev、第 3 筆才是 mapsmate：只讓第 3 筆壞
+  // 第 1 筆 mapsmin、第 2 筆才是 mapsmate（旅伴上限排在每裝置 50 之前）：只讓第 2 筆壞
   let k = 0;
-  d1.fail = (sql) => (sql.includes('INSERT INTO rl') && ++k === 3 ? new Error('synthetic D1 failure') : null);
+  d1.fail = (sql) => (sql.includes('INSERT INTO rl') && ++k === 2 ? new Error('synthetic D1 failure') : null);
   const r = await mateQ('devMateFail01', 'search', { q: '合成' });
   d1.fail = null;
-  yes(k >= 3 && r.status === 503 && r.j.reason === 'counter' && calls.length === c0, 'M30 旅伴計數出錯：503 counter、不打上游', k + ' ' + r.status + ' ' + r.text);
+  yes(k >= 2 && r.status === 503 && r.j.reason === 'counter' && calls.length === c0, 'M30 旅伴計數出錯：503 counter、不打上游', k + ' ' + r.status + ' ' + r.text);
+}
+
+// ===== M31 被旅伴上限或八成擋下的 search 不吃這支手機的每天 50 次（nearby／SOS 也算在那 50 次裡）=====
+{
+  nextDay();
+  nextMinute();
+  const tk = G + '|' + TRIP;
+  preset('mapsmate:' + tk + '|devDevLeft01', 20);
+  preset('mapsdev:' + tk + '|devDevLeft01', 49);
+  const s1 = await mateQ('devDevLeft01', 'search', { q: '合成' });
+  const n1 = await mateQ('devDevLeft01', 'nearby', { cat: 'parking', lat: 25, lng: 121.5 });
+  yes(s1.status === 429 && s1.j.reason === 'mate' && n1.status === 200, 'M31 旅伴 20 次用完、這支手機每天 50 次只剩 1 次：被擋的 search 不吃那 1 次，nearby 照常',
+    [s1.status, s1.j.reason, n1.status, n1.j.reason || ''].join(' '));
+  preset('mapssearch:' + tk, Math.floor(1000 * 0.8));
+  preset('mapsdev:' + tk + '|devDevLeft02', 49);
+  const s2 = await mateQ('devDevLeft02', 'search', { q: '合成' });
+  const n2 = await mateQ('devDevLeft02', 'nearby', { cat: 'parking', lat: 25, lng: 121.5 });
+  yes(s2.status === 429 && s2.j.reason === 'search-share' && n2.status === 200, 'M31 search 到八成、這支手機只剩 1 次：被擋的 search 不吃那 1 次，nearby 照常',
+    [s2.status, s2.j.reason, n2.status, n2.j.reason || ''].join(' '));
 }
 
 // ===== M12 過期：還沒 cron 也不給用；cron 刪過期列、不刪沒過期的 =====

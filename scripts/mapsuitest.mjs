@@ -432,6 +432,30 @@ try {
   yes(addG && madeG && madeG.gp === 'ChIJuiStar00002' && madeG.pid === '(沒有)',
     'U16 旅伴從 Google 的列加入：存 googlePlaceId、placeId 不寫', J({ addG, madeG }));
 
+  // U19 旅伴從 Google 的列加入一個景點庫也有的地方（小樽運河）：名字對到景點庫 → 存成景點庫那一筆（placeId＝景點庫編號、有任務），
+  // Google 的 ID 另存 googlePlaceId——v1.103 以前這一步會把景點庫編號蓋成 Google 的 ID
+  const fO = await findOn(Cp, '小樽運河');
+  const addO = await Cp.evaluate(() => {
+    const row = [...document.querySelectorAll('.fs-results .fs-grow')].find((r) => r.querySelector('.fs-name')?.textContent === '小樽運河');
+    const b = row && row.querySelector('.fs-add');
+    if (!b) return false;
+    b.click();
+    const go = [...row.querySelectorAll('.fs-panel .btn')].find((x) => x.textContent.includes('加入'));
+    if (!go) return false;
+    go.click(); return true;
+  });
+  let madeO = null;
+  for (const t0 = Date.now(); Date.now() - t0 < 10000;) {
+    madeO = await Cp.evaluate(async (tid) => {
+      const s = await import('./js/store.js');
+      const sp = s.spotsOf(tid).find((x) => x.name === '小樽運河');
+      return sp ? { src: sp.source || '', pid: sp.placeId, gp: sp.googlePlaceId || null, q: s.questsOf(sp.id).length } : null;
+    }, TRIP);
+    if (madeO && madeO.q > 0) break; await sleep(200);
+  }
+  yes(fO.ghead && addO && madeO && madeO.src === 'curated' && madeO.pid === 'sap-otaru' && madeO.gp === 'ChIJuiTest00001' && madeO.q > 0,
+    'U19 Google 的列加入景點庫也有的地方：placeId 留景點庫編號、googlePlaceId 存 Google 的、有拍照任務', J({ ghead: fO.ghead, addO, madeO }));
+
   // U17 旅伴今天 20 次用完（Worker 回 429 mate）：退回免費地圖、講出是「你今天的 20 次」；這次畫面之後的搜尋不再先問 Google
   // （直接在假 D1 預置這支手機的旅伴計數：連按 21 次會先撞到每分鐘 20 次那一層）
   const devC = cq[0] && cq[0].deviceId;
@@ -447,7 +471,8 @@ try {
   const sC2 = countMaps('C', (r) => r.op === 'search');
   yes(!!devC && sC1 - sC0 === 1 && fM.note.includes('旅伴每人每天 20 次') && fM.names.includes('合成北野OSM') && !fM.ghead,
     'U17 旅伴 20 次用完：送了一次、被擋，退回免費地圖並講明是旅伴每人每天 20 次', J({ fM, sent: sC1 - sC0, devC: !!devC }));
-  yes(sC2 === sC1, 'U17 被旅伴上限擋下之後，這次畫面再搜尋不再先問 Google（不白送注定被擋的請求）', J({ sC1, sC2 }));
+  const note2 = await Cp.evaluate(() => document.querySelector('.fs-results .fs-gnote')?.textContent || '');
+  yes(sC2 === sC1 && note2.includes('旅伴每人每天 20 次'), 'U17 被旅伴上限擋下之後，再搜尋不再送 search（零請求），照樣講明原因', J({ sC1, sC2, note2 }));
 
 
   // ================= 2026-12-09 Yolin 實機回報 #1：貼上金鑰按一次就讀剪貼簿 =================

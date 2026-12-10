@@ -155,12 +155,50 @@
     "cmd": "node scripts/mapsuitest.mjs"
   },
   {
-    "name": "1210 找景點：旅伴上限擋下後照樣先問 Google",
-    "why": "（事前寫：2026-12-10，跑之前）SEARCH_ONLY_STOP 清空：被 mate 擋下後 gOk 仍是 true。預期只紅 U17「這次畫面再搜尋不再先問 Google」。",
+    "name": "1210 客戶端：今天已知會被擋的 search 照樣送",
+    "why": "（事前寫：2026-12-10，跑之前；取代原本「找景點：旅伴上限擋下後照樣先問 Google」——那一道從 findspot 搬進 mapsproxy，重開找景點也記得）拿掉 searchStop 的提早回傳。預期紅 C14「今天已知會被擋：再搜一次…零請求」「八成：再搜一次零請求」「舊 Worker：再搜一次零請求」。",
+    "expect": ["C14 今天已知會被擋", "C14 八成：再搜一次零請求", "C14 舊 Worker：再搜一次零請求"],
+    "file": "js/mapsproxy.js",
+    "find": "        if (st && st.day === utcDay()) return { ok: false, reason: st.reason };",
+    "replace": "        /* 突變：照樣送 */",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "1210 找景點：旅伴上限擋下後照樣送 search",
+    "why": "（事前寫：2026-12-10，跑之前）同上一條、從畫面量。預期只紅 U17「被旅伴上限擋下之後，再搜尋不再送 search」。",
     "expect": ["U17 被旅伴上限擋下之後"],
+    "file": "js/mapsproxy.js",
+    "find": "        if (st && st.day === utcDay()) return { ok: false, reason: st.reason };",
+    "replace": "        /* 突變：照樣送 */",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1210 客戶端：隔天也不再送 search",
+    "why": "（事前寫：2026-12-10，跑之前）不比日期。預期只紅 C14「隔天（UTC）重新送 search」。",
+    "expect": ["C14 隔天（UTC）重新送 search"],
+    "file": "js/mapsproxy.js",
+    "find": "        if (st && st.day === utcDay()) return { ok: false, reason: st.reason };",
+    "replace": "        if (st) return { ok: false, reason: st.reason };",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "1210 Worker：旅伴上限與八成排在每裝置 50 之後（被擋的 search 吃掉 SOS 的次數）",
+    "why": "（事前寫：2026-12-10，跑之前）把 search 那一段搬回 mapsdev 之後。預期只紅 M31 兩條。",
+    "expect": ["M31 旅伴 20 次用完、這支手機每天 50 次只剩 1 次", "M31 search 到八成、這支手機只剩 1 次"],
+    "file": "workers/worker.mjs",
+    "edits": [
+      { "find": "    const l2 = await mapsBump(env, 'mapsdev', tk + '|' + dev, ca.units, LIMITS.mapsdev.limit);\n    if (l2) return l2;\n", "replace": "" },
+      { "find": "    const l1 = await mapsBump(env, 'mapsmin', tk, 1, LIMITS.mapsmin.limit);\n    if (l1) return l1;\n", "replace": "    const l1 = await mapsBump(env, 'mapsmin', tk, 1, LIMITS.mapsmin.limit);\n    if (l1) return l1;\n    const l2 = await mapsBump(env, 'mapsdev', tk + '|' + dev, ca.units, LIMITS.mapsdev.limit);\n    if (l2) return l2;\n" }
+    ],
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "1210 找景點：Google 的列對到景點庫時，景點庫編號被蓋掉",
+    "why": "（事前寫：2026-12-10，跑之前）加入時把 Google 的 ID 也寫進 placeId（v1.103 以前的寫法）。預期只紅 U19；U16 的名字不在景點庫、placeId 本來就沒有，不會紅。",
+    "expect": ["U19 Google 的列加入景點庫也有的地方"],
     "file": "js/views/findspot.js",
-    "find": "const SEARCH_ONLY_STOP = new Set(['mate', 'search-share', 'owner-only']);",
-    "replace": "const SEARCH_ONLY_STOP = new Set([]);",
+    "find": "      if (cand.googlePlaceId) sp.googlePlaceId = cand.googlePlaceId;",
+    "replace": "      if (cand.googlePlaceId) { sp.googlePlaceId = cand.googlePlaceId; sp.placeId = cand.googlePlaceId; }",
     "cmd": "node scripts/mapsuitest.mjs"
   },
   {

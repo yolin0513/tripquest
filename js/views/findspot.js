@@ -175,8 +175,8 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
           const { fallbackNotice } = await import('../mapsproxy.js');
           notice = fallbackNotice(r.reason) || 'Google 搜尋暫時不能用，先用免費的地圖資料。';
           // 關了、到期、額度用完：這次畫面不再先問 Google。旅伴自己的 20 次、這趟 search 的八成、伺服器還沒更新：
-          // 共用照樣開著（SOS 找附近照常），只是這次畫面的搜尋不再先問 Google
-          gOk = mp.shared(tripId) && !SEARCH_ONLY_STOP.has(r.reason);
+          // 共用照樣開著（SOS 找附近照常）；mapsproxy 今天不再送 search，之後按搜尋當下就回原因、零請求
+          gOk = mp.shared(tripId);
         }
       }
       // 不加城市字尾（2026-12-10 Yolin：行程會跨縣市甚至跨國；以前帶 trip.region 造成「星野 札幌」）；有行程座標就偏好附近
@@ -214,7 +214,6 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
   // 候選依評論數排序、評論數只在這張清單上顯示（不存）。挑中後存名稱與 place ID；
   // **座標不用 Google 的**（不准寫進記錄、不准畫上 OSM 地圖）：拿正式名稱與地址去問 Nominatim，問不到就是沒座標的景點。
   const G_HINT = '輸入名稱後按「搜尋」。這趟開了 Google 地圖共用，會先用 Google 找（依評論數排序，方便分辨同名的地方）；每搜一次算一次全行程共用的次數（旅伴每人每天最多 20 次）。';
-  const SEARCH_ONLY_STOP = new Set(['mate', 'search-share', 'owner-only']);
   let gOk = false;
   let mp = null;
   let gWhy = '';                       // 為什麼這次不用 Google（只有連著雲端同步時才講；單機、LAN 沒有代理，不提 Google）
