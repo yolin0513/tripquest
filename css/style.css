@@ -2909,8 +2909,9 @@ body.in-wizard #tabbar { display: none; }
 
 /* ==================== design-1211（設計感小改；細節與理由見 docs/design-1211/README.md） ====================
    全部是覆寫、集中在這一段，方便跟同時在改 stays／findspot／plan／create／trip 的分支合併。
-   只動框線、影子、間距、底色走既有變數；不碰字色變數（palettetest 照舊算得到）。深色主題不動（都帶 washi 前綴），
-   只有 D7 觸控底線兩個主題都改。 */
+   只動框線、影子、間距、底色（走既有變數）；不改字色。注意：palettetest 跳過 html[data-…] 開頭的規則，
+   這一段（D3 按下的底色、D5 白底）它算不到——D1 的顏色因此改在上面「設定精靈」本體規則裡（兩個主題都變）。
+   這一段都帶 washi 前綴，深色主題不動。D8 只限行程海報那一頁（.itin-poster），回憶海報那一頁的 .poster-frame 不動。 */
 
 /* D1 設定精靈的步驟膠囊：直接改在上面「設定精靈」那幾條本體規則（不加 washi 前綴）——
    palettetest 跳過 html[data-…] 開頭的規則，顏色寫在這裡的覆寫它算不到。未到的步驟：米色底＋本文色（原本墨底灰字）。 */
@@ -2944,16 +2945,16 @@ html[data-theme="washi"] .fs-row { background: var(--bg-elev); border: 2px solid
 /* D6 旅程設定裡「值」的按鈕（名稱、日期、國家）：影子 3px → 2px，看起來是可改的值，不是主要動作。 */
 html[data-theme="washi"] .setting-row > .btn { box-shadow: 2px 2px 0 var(--line); }
 html[data-theme="washi"] .setting-row > .btn:active { transform: translate(2px, 2px); box-shadow: none; }
+html[data-theme="washi"].reduce-motion .setting-row > .btn:active { transform: none; }   /* 減少動態效果：照既有 .btn 的規矩不位移 */
 
-/* D7 任務頁「全部展開／全部收合」：40px 高低於觸控底線 44px。按鈕補到 44、上方間距 20 → 16 抵掉，任務頁總高不變。 */
-.day-tools { margin-top: 16px; }
-.day-tool-btn { min-height: 44px; }
+/* D7（退回）：Codex 說「全部展開／全部收合」只有 40px 高，照 CSS 的 min-height 看是這樣；實量（390 寬、標準字級）已經 45px，
+   不用補。第一輪改的 min-height 44／上方 20 → 16 都拿掉（後者會讓任務頁上移 4px，不是要的效果）。 */
 
 /* D8 行程海報那一頁：說明字縮小、靠左（原本跟標題一樣大、置中占兩行）；預覽框的大片模糊陰影 → 墨框＋2px 硬影（跟卡片同一套）。 */
 html[data-theme="washi"] .itin-poster > p.muted.center:first-child { font-size: 0.92rem; text-align: left; line-height: 1.5; }
-html[data-theme="washi"] .poster-frame { border: 2px solid var(--line); box-shadow: 2px 2px 0 var(--line); }
-html[data-theme="washi"] .poster-frame.paged { box-shadow: 2px 2px 0 var(--line); }
-html[data-theme="washi"] .poster-frame.paged .poster-canvas { box-shadow: none; }   /* 第二輪（Codex r2-a 第 2 條）：外框硬影、裡面不再混一層模糊影 */
+html[data-theme="washi"] .itin-poster .poster-frame { border: 2px solid var(--line); box-shadow: 2px 2px 0 var(--line); }
+html[data-theme="washi"] .itin-poster .poster-frame.paged { box-shadow: 2px 2px 0 var(--line); }
+html[data-theme="washi"] .itin-poster .poster-frame.paged .poster-canvas { box-shadow: none; }   /* 第二輪（Codex r2-a 第 2 條）：外框硬影、裡面不再混一層模糊影 */
 
 /* D9 空狀態（主頁「這個旅程還沒有景點」等）上下 44px → 28px：吉祥物探頭＋按鈕跟上面的倒數卡靠近一點，不像畫面中間掉了一塊。 */
 html[data-theme="washi"] .empty.th-empty { padding-top: 28px; padding-bottom: 28px; }
