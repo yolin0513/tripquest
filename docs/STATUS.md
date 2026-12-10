@@ -7780,3 +7780,48 @@ Yolin 確認只有這一組是真的，其餘 17 組已刪、刪前備份在 `.l
 - 慣例：架構/資料結構/部署/付費/授權級決策先由統籌者開 **3 個代理**獨立評估投票（照共用慣例 §1.4）；Windows 下 python heredoc 帶中文會 cp950 走樣——**含中文的 patch 腳本一律寫進 scratchpad 檔案再執行**。
 - **`scripts/lf.py` 遇到 emoji 會壞**（v1.73.6 交接時實測）：它的 `save()` 用 `str.encode('utf-8')` 寫檔，字串裡有 surrogate（🎁 U+1F381、🎬、📸 之類）會噴 `UnicodeEncodeError: surrogates not allowed`，而且**留下 `<檔名>.tmp` 殘留**。教訓：**改含 emoji 的檔（STATUS.md 就是）用 Edit 工具最穩，別走 lf.py**；lf.py 只適合純中文＋要保 CRLF 的檔（如 `js/merge.js`）。
 - **換版實測基建**（重現「使用者手機上的舊版」用）：puppeteer + 持久化 `userDataDir` 設定檔＝那支手機的 SW／快取；在 scratchpad 跑 puppeteer 要把專案 `node_modules` 用 junction 連進去（`cmd //c mklink //J`），**用完 `rmdir` 移除 junction**，否則清 scratchpad 會穿透刪到專案 `node_modules`。模擬 GitHub Pages 換版＝本機靜態伺服器（`sw.js` 回 `no-cache`、其餘 `max-age`），把 served 目錄從舊版樹換成新版樹。探針一定要**真滑鼠點擊**（觸發 `pointerdown`），用 `location.hash` 導頁會讓 `interacted` 永遠 false、量到沒人走的路。
+
+## 守夜 2026-12-11（分支 `night-1211`）交接——最後一節，接手只讀這一節就能接
+
+> Yolin 2026-12-11 00:23 直接下的：舊資料遷移選**甲**（不搬）；今晚自行優化「讓使用者簡單用」，Codex 討論海報與各頁設計感、吉祥物；不用等他決定；推不上就等他早上推。
+> 分支 `night-1211` 從 `companion-1210b`（v1.104.0，e2734f5）開，在 `<TripQuest-hints>`。推送資料夾 `<TripQuest>` 是 main 69927da（v1.103.7，線上），保持乾淨。
+> v1.104 改了 `workers/` 和 `merge.js`：**推之前要全套、要先部署 Worker 再推前端**。
+
+### 做完的（commit）
+- `eec9e0f`＋`bf3fbfe` **1211a 自動開 Google 共用的 404**：
+  - 根因（測試裡實測一種成因）：同一 IP 一分鐘內建第 4 個新群組，`POST /push` 被 Worker `LIMITS.newgroup` 擋（429）→ 這趟不在 D1 → `PUT /maps/key` 回 404（沒有 reason）→ 畫面「沒有開成（404）」。Yolin 手機上是不是這個成因是**推論**（也可能只是推送還沒完成）。
+  - 修：`mapsproxy.enableSynced()` 先 `drain({force:true})` 再開，404 就等 1.2 s／2.4 s 重推重開，最多 3 次；別的錯不重試。404 訊息改人話「這趟還沒同步到伺服器，等一下到找景點會自動再開。」沒開成記 `mapsAutoPending`（只存本機 tripSecrets），進找景點自動再開一次（每次開 App 每趟一次）；沒記號的舊行程照舊要按鈕（SPEC §13-1）。
+  - Claude／Google 金鑰：`getDeviceKey()` 先 `recallDeviceKeys()`——這支手機預設缺哪把，就從本機其他行程最近存的那一把補（只在本機 tripSecrets 之間搬）。使用者清過的那把記雜湊前 16 碼（`keyForgot`／`mapsForgot`），不會從別趟冒回來。
+  - 測試：mapsuitest U25（預設空、以前行程有金鑰→兩把都帶入、AI 開、共用開）、U26（第一次 404→自動重開成功、沒有「404」字樣）、U27（推送 429→建好時講人話、進找景點自動開成）；mapsclienttest C16（重試次數、只 404 重試、人話）。U21 對照組改成連其他行程的金鑰都清。
+- `2c47f7f` **1211b 住宿月曆**：`pickDateRange({busy})`／`datePickField({busy})`；住宿頁傳這趟其他住宿（修改時不算自己）。住的晚上（入住～退房前一天）灰色斜線底，說明「灰底＝已有住宿」；選到重疊就講「⚠️ 和「X」的日期重疊」（不擋）。pickertest W06。
+
+### 突變
+- `tools/mutations/mut_night1211.json`：1211a 8 條在 eec9e0f 上跑過 **8/8 紅**（3 條 expect 寫錯——跑的測試檔不含那些 U 項——已校正）。1211b 4 條**還沒跑**。
+- 突變另開 worktree `<TripQuest-mut>`（detached，node_modules junction），跑完可移除。
+
+### 測過的（不是全套）
+- mapsuitest 48/48、mapsclienttest 77/77、pickertest 43/43、secret-leak-test 通過（bf3fbfe 前後）。
+- `run-affected --dry --base e2734f5` 列 88 支——等於全套，最後一起跑。
+
+### 進行中／下一步
+1. 自動出任務：先量各加景點路徑（找景點景點庫列、Google 列對上景點庫、plan.js、匯入）加完後的任務數 vs「補齊」會補幾個；有缺口才補。**不擴大**到非景點庫景點、不加新的 AI 觸發（要花 Yolin 的額度、推翻 v1.74 規則）→ 列成早上提案。
+2. 自動排順序與時間（v1.105 規劃）：重用 plan.js 的「✨ 排順序」。
+3. 設計子代理（worktree `<TripQuest-design>`，分支 `design-1211`）跑中：Codex 討論海報、各頁設計感、吉祥物；只改 CSS／畫面層；新美術只當提案。回來後核模型、核宣稱，再合進 night-1211。
+4. 住宿月曆兩個主題的截圖還沒看（斜線夠不夠明顯）。
+5. 最後：sw.js 升版 → 全套 `node scripts/run-affected.mjs --all --approved` → 全綠且新 Worker 相容舊 App 才試 `npx wrangler deploy`，再照推送步驟。被擋就停在那一步、留給 Yolin 早上。
+
+### 幫 Yolin 做的決定
+- 404 時重試 3 次、之後交給找景點自動再開（不讓使用者按鈕）。
+- 只有「建行程時就要開」的行程會自動上傳金鑰；以前的行程不自動上傳。
+- 住宿重疊只提醒、不擋（可能真的訂兩間）。
+
+### 待推送指令（還沒推）
+```
+cd <TripQuest>
+git switch main
+git merge --ff-only refs/heads/night-1211
+npm run f8verify
+（Worker 先）cd workers; npx wrangler deploy; cd ..
+bash scripts/safe-push.sh
+curl -s https://<站台>/sw.js | head -3   # 看到新版本號
+```
