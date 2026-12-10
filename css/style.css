@@ -1775,7 +1775,7 @@ textarea.field { resize: vertical; line-height: 1.6; }
 .cal-cell:active { transform: scale(0.92); }
 .cal-today { box-shadow: inset 0 0 0 2px var(--line); }
 /* 2026-12-11：已有住宿的晚上（灰底、斜線），跟選取（主色）、行程日期（底線）分得開；選到時主色蓋過去 */
-.cal-busy:not(.cal-start):not(.cal-end):not(.cal-single) { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--text) 10%, transparent) 0 4px, color-mix(in srgb, var(--text) 4%, transparent) 4px 8px); color: var(--muted); }
+.cal-busy:not(.cal-start):not(.cal-end):not(.cal-single) { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--text) 22%, transparent) 0 4px, color-mix(in srgb, var(--text) 8%, transparent) 4px 8px); color: var(--muted); }
 .cal-mid.cal-busy { background: color-mix(in srgb, #d9534f 28%, transparent); color: inherit; }
 .cal-busy-warn { margin-top: 4px; color: var(--danger-text); font-weight: 600; }
 .cal-mid { background: color-mix(in srgb, var(--primary) 22%, transparent); border-radius: 0; }
