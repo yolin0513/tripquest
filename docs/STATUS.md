@@ -592,8 +592,8 @@
 - 國家下方說明縮成一行。
 - 「住宿用 Google 找」（原排小版二的 F）在 v1.103.4 已做好、留著；它現在帶入名稱、地址、placeId，**還沒帶座標**（search 結果不含座標，要另做 resolve，算小版二）。
 - **小版二還沒做**：設定精靈（航班→住宿→景點、進度條、可略過、航班日預設）、日期工具統一（住宿區間月曆、找景點時分下拉改掉）、住宿座標。
-- 測試（上班模式）：pickertest 28、mapsuitest 37、secret-leak-test 通過；plannertest／routetest／motiontest／itinviewtest／legviewtest／posetest／formgrouptest／hometest／importtest／layouttest 見 .logs/v11035-subset.log。
-  突變 mut_fix1210f 4 條全紅（「沒金鑰也去開共用」那條沒紅：沒金鑰時 enable 直接回 nokey、不送請求，等同無害，不收）；改寫錨點的舊突變見下。
+- 測試（上班模式）：pickertest 28、mapsuitest 37、secret-leak-test 通過；plannertest 63、routetest 68、motiontest 30、itinviewtest 64、legviewtest 39、posetest 37、formgrouptest 12、hometest 55、importtest 83、layouttest 11 全綠（.logs/v11035-subset.log，786 秒）。
+  突變 mut_fix1210f 4 條全紅（「沒金鑰也去開共用」那條沒紅：沒金鑰時 enable 直接回 nokey、不送請求，等同無害，不收）；改寫錨點的 4 條舊突變（1210c 複製、1210d 列天數、1210e 按鈕換行、1210e 自動開共用）重跑都紅。**沒跑**：全套。
 
 ### 📌 2026-12-10 中午 Yolin 11:34 實機回報：v1.103.3＋v1.103.4（分支 `fix-1210c`、本機 commit、**沒推**；推送由 Yolin 另派的工作做）
 - **v1.103.3**（605b542）：行程分頁也畫「沒有景點、但有航班或住宿」的那幾天（顯示「還沒排景點」），補掉上一版的已知限制。C06。
