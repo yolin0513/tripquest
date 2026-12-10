@@ -30,10 +30,16 @@ const J = (x) => JSON.stringify(x);
 
 // ---------- 合成 Nominatim ----------
 const geoHits = [];
+const geoReq = [];
 const geoSrv = createServer((req, res) => {
-  const q = new URL(req.url, 'http://x').searchParams.get('q') || '';
+  const sp = new URL(req.url, 'http://x').searchParams;
+  const q = sp.get('q') || '';
   geoHits.push(q);
-  const body = q.includes('星野')
+  geoReq.push({ q, bounded: sp.get('bounded') === '1', viewbox: !!sp.get('viewbox') });
+  // S03：「合成度假村」只在全世界查得到（行程周圍沒有）——bounded=1 回空、不帶 bounded 回一筆新加坡的
+  const body = q.includes('合成度假村')
+    ? (sp.get('bounded') === '1' ? [] : [{ lat: '1.29', lon: '103.85', display_name: '合成度假村, 新加坡', category: 'tourism', type: 'hotel', address: { country: '新加坡' } }])
+    : q.includes('星野')
     ? [{ lat: '43.0', lon: '142.6', display_name: '合成星野, 北海道, 日本', category: 'tourism', type: 'hotel',
       address: { country: '日本', state: '北海道' } }]
     : [];
@@ -177,6 +183,18 @@ try {
   const sent = geoHits.slice(g0);
   yes(sent.length >= 1 && sent.every((q) => !q.includes('札幌')) && sent[0] === '星野',
     'S01 舊行程存著地區「札幌」：搜「星野」送去免費地圖的就是「星野」，不加城市字尾', J(sent));
+  // S03（2026-12-10 Yolin 實機）：行程有座標時先只查周圍（bounded=1）；周圍一筆都沒有才查全世界，那些結果標「離行程很遠」
+  const r0 = geoReq.length;
+  await page.evaluate(() => { const i = document.querySelector('.fs-bar input'); i.value = '合成度假村'; });
+  await page.evaluate(() => document.querySelector('.fs-bar button').click());
+  await page.waitForFunction(() => [...document.querySelectorAll('.fs-results .fs-name')].some((x) => x.textContent.includes('合成度假村')) || document.querySelector('.fs-results .empty'), { timeout: 15000 }).catch(() => {});
+  const reqs3 = geoReq.slice(r0).filter((x) => x.q === '合成度假村');
+  const far3 = await page.evaluate(() => [...document.querySelectorAll('.fs-results .fs-row')].filter((r) => r.querySelector('.fs-name')?.textContent.includes('合成度假村')).map((r) => r.querySelector('.fs-meta')?.textContent || ''));
+  yes(reqs3.length === 2 && reqs3[0].bounded && reqs3[0].viewbox && !reqs3[1].bounded && far3.length === 1 && far3[0].includes('離行程很遠'),
+    'S03 周圍查不到：先送 bounded=1（只查行程周圍），沒有才查全世界，那一筆標「離行程很遠」', J({ reqs3, far3 }));
+  const s1req = geoReq.filter((x) => x.q === '星野');
+  yes(s1req.length === 1 && s1req[0].bounded, 'S03 周圍查得到（星野）：只送一次 bounded=1、不再查全世界', J(s1req));
+
   // S02（2026-12-10 Yolin 實機）：免費地圖時輸入框下面那段說明拿掉；查不到時不再叫人「換個寫法（去掉分店名）」
   const hintNow = await page.evaluate(() => { const e = document.querySelector('.fs-hint'); return e ? { t: e.textContent, shown: !!e.offsetParent } : null; });
   await page.evaluate(() => { const i = document.querySelector('.fs-bar input'); i.value = '合成查不到的小店'; });

@@ -1,0 +1,47 @@
+[
+  {
+    "name": "1210c 金鑰：貼 Google 金鑰不記成這支手機的預設",
+    "why": "（事前寫：2026-12-10，跑之前）拿掉 rememberDeviceMapsKey 的呼叫。預期紅 U20「貼過 Google 金鑰的手機建新行程」；推論清除那條會因為 other 不是 KEY2 一起紅。",
+    "expect": ["U20 貼過 Google 金鑰的手機建新行程"],
+    "file": "js/views/ai-config.js",
+    "find": "  if (isMaps) { try { await (await import('../aikeys.js')).rememberDeviceMapsKey(val); } catch { /* 記不住只是下一趟要再貼 */ } }",
+    "replace": "  /* 突變：不記預設 */",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1210c 金鑰：建新行程不複製預設金鑰",
+    "why": "（事前寫：2026-12-10，跑之前）預期紅 U20「貼過 Google 金鑰的手機建新行程」與清除那條（other 沒有金鑰）。",
+    "expect": ["U20 貼過 Google 金鑰的手機建新行程", "U20 清掉這趟的 Google 金鑰"],
+    "file": "js/views/create.js",
+    "find": "      try { const { adoptDeviceMapsKey } = await import('../aikeys.js'); await adoptDeviceMapsKey(tripId); } catch { /* 沒有就算了 */ }",
+    "replace": "      /* 突變：不複製 */",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1210c 金鑰：清掉這趟的金鑰，預設留著",
+    "why": "（事前寫：2026-12-10，跑之前）預期只紅 U20「清掉這趟的 Google 金鑰」。",
+    "expect": ["U20 清掉這趟的 Google 金鑰"],
+    "file": "js/views/ai-config.js",
+    "find": "  if (ok && old && old.mapsKey) { try { await (await import('../aikeys.js')).forgetDeviceMapsKey(old.mapsKey); } catch { /* noop */ } }",
+    "replace": "  /* 突變：預設留著 */",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1210c 免費地圖：不先查周圍",
+    "why": "（事前寫：2026-12-10，跑之前）bounded 永遠不加。預期紅 S03 兩條。",
+    "expect": ["S03 周圍查不到", "S03 周圍查得到"],
+    "file": "js/geocode.js",
+    "find": "    if (near && bounded) u += '&bounded=1';",
+    "replace": "    /* 突變：不限周圍 */",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "1210c 免費地圖：全世界查來的不標很遠",
+    "why": "（事前寫：2026-12-10，跑之前）預期只紅 S03「周圍查不到」。",
+    "expect": ["S03 周圍查不到"],
+    "file": "js/geocode.js",
+    "find": "  return Array.isArray(w) ? w.map((x) => ({ ...x, outside: true })) : w;",
+    "replace": "  return w;",
+    "cmd": "node scripts/pickertest.mjs"
+  }
+]

@@ -130,10 +130,11 @@ function rankHits(hits, q, near) {
   return out;
 }
 
-async function nominatimRaw(query, { limit, near }) {
+async function nominatimRaw(query, { limit, near, bounded = false }) {
   return throttled(async () => {
     let u = `${BASE}?format=jsonv2&limit=${limit}&accept-language=zh-TW&addressdetails=1&dedupe=1&q=${encodeURIComponent(query)}`;
     if (near) u += `&viewbox=${(near.lng - 1.5).toFixed(3)},${(near.lat + 1.5).toFixed(3)},${(near.lng + 1.5).toFixed(3)},${(near.lat - 1.5).toFixed(3)}`;
+    if (near && bounded) u += '&bounded=1';
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 10000);
     try {
@@ -160,6 +161,18 @@ async function nominatimRaw(query, { limit, near }) {
     } catch { return undefined; }
     finally { clearTimeout(timer); }
   });
+}
+
+// 2026-12-10 Yolin 實機：北海道行程查「星野度假村」，結果全是山東、澳門、新加坡。viewbox 只是「偏好」——
+// Nominatim 只回名字對得上的，北海道那間在 OSM 多半是日文名，對不到；App 只能在它回的幾筆裡排序，救不了。
+// 所以有行程座標時先只查行程周圍（viewbox ±1.5 度、bounded=1）；周圍一筆都沒有才查全世界，那些標 outside（畫面寫「離行程很遠」）。
+// 網路失敗（undefined）照樣回 undefined，不去查全世界假裝查過。
+async function nearFirst(query, { limit, near }) {
+  if (!near) return nominatimRaw(query, { limit, near });
+  const b = await nominatimRaw(query, { limit, near, bounded: true });
+  if (b === undefined || b.length) return b;
+  const w = await nominatimRaw(query, { limit, near });
+  return Array.isArray(w) ? w.map((x) => ({ ...x, outside: true })) : w;
 }
 
 // zh.wikipedia：查詢詞 → 正式條目名 + 座標（免金鑰、CORS 開放）。查不到就回 null。
@@ -203,10 +216,10 @@ export async function geocodeSearch(q, { limit = 5, region = '', near = null } =
   const query = [cleanName(q) || String(q).trim(), region].filter(Boolean).join(' ');
   if (!query.trim()) return [];
   const nearKey = near ? `${near.lat.toFixed(0)},${near.lng.toFixed(0)}` : '';   // 行程中心粗到 1 度，中心稍微漂移不重查
-  const key = 'geo:s3:' + limit + ':' + query + ':' + nearKey;
+  const key = 'geo:s4:' + limit + ':' + query + ':' + nearKey;      // s4：改成先查周圍（s3 的快取可能是全世界的結果）
   const cached = await db.metaGet(key);
   if (cached && Date.now() - cached.ts < 30 * 86400000) return cached.list || [];
-  const raw = await nominatimRaw(query, { limit, near });
+  const raw = await nearFirst(query, { limit, near });
   if (raw === undefined) return null;               // 網路失敗（跟「查無結果」分開，UI 要講不同的話）
   let list = rankHits(raw, q, near);
   // 結果太弱（空、或全是被降權的站點）→ 問維基百科這個詞到底是什麼
@@ -216,7 +229,7 @@ export async function geocodeSearch(q, { limit = 5, region = '', near = null } =
     if (w && w.title) {
       const extra = [];
       if (w.title !== String(q).trim()) {
-        const raw2 = await nominatimRaw([w.title, region].filter(Boolean).join(' '), { limit, near });
+        const raw2 = await nearFirst([w.title, region].filter(Boolean).join(' '), { limit, near });
         if (Array.isArray(raw2)) extra.push(...rankHits(raw2, w.title, near));
       }
       if (w.lat != null) extra.push({ name: w.title, fullName: w.desc || '維基百科', lat: w.lat, lng: w.lng, cls: 'wiki', type: 'wiki', wiki: true, _score: 0.5 });

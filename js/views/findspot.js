@@ -370,7 +370,8 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     const c = centroid();
     into.replaceChildren(...list.map((cand) => {
       const dist = c ? haversine(c, cand) : null;
-      const meta = [cand.tag, cand.fullName, dist != null ? `離行程約 ${fmtDist(dist)}` : '']
+      // outside：行程周圍查不到、從全世界找來的（js/geocode.js 的 nearFirst）——講明很遠，免得以為是附近那間
+      const meta = [cand.tag, cand.fullName, dist != null ? `${cand.outside ? '⚠️ 離行程很遠，' : ''}離行程約 ${fmtDist(dist)}` : (cand.outside ? '⚠️ 離行程很遠' : '')]
         .filter(Boolean).join('｜');
       const row = h('div', { class: 'fs-row' });
       const addBtn = h('button', { class: 'btn btn-primary fs-add', onclick: () => togglePanel() }, '＋ 加入');
