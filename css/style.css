@@ -2897,3 +2897,8 @@ body.in-wizard #tabbar { display: none; }
 .adv-keys { margin: 22px 0 0; }
 .adv-keys-sum { cursor: pointer; margin: 0 2px 8px; list-style-position: inside; }
 .adv-keys-state { font-weight: 400; opacity: .75; margin-left: 4px; }
+/* 灰色說明一行＋ⓘ（hintMore，定案順序 8）。ⓘ 的點按範圍 44×44（densitytest 門檻），用負邊距不把那一行撐高 */
+.hint-i { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: -12px -8px -12px -4px;
+  padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 1.05em; cursor: pointer; vertical-align: middle; opacity: .85; }
+.hint-more { display: block; margin-top: 4px; }
+.hint-more[hidden] { display: none; }

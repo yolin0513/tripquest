@@ -11,7 +11,7 @@
 //   · v1.71 移除語音（TTS）：Google 金鑰從兩把（語音／地圖）合併成唯一一把。
 
 import * as store from '../store.js';
-import { h, toast, modal, confirmDialog } from '../ui.js';
+import { h, toast, modal, confirmDialog, hintMore } from '../ui.js';
 import { myDeviceId } from '../identity.js';
 import { getTripKey, setTripKey, clearTripKey, usageOf, looksLikeAnthropicKey, looksLikeGoogleKey, maskKey, MAPS_CAP_DEFAULT } from '../aikeys.js';
 import { aiTestKey } from '../ai.js';
@@ -72,8 +72,8 @@ export function isTripCreator(trip) {
 // 2026-12-09 地圖代理：開啟「Google 地圖全行程共用」時，Google 金鑰會加密存一份在同步伺服器——
 // 原本那句「只存在這支手機」從那時起不是實話了（規格 §5），所以分開講。
 export function keyNotice() {
-  return h('p', { class: 'form-hint' },
-    '🔑 金鑰存在這支手機，不會同步給旅伴、不會進備份、不會出現在邀請連結。換手機要重新貼。'
+  // 一行＋ⓘ（2026-12-10 定案順序 8）：補充收進 ⓘ，字跟原本一樣
+  return hintMore('🔑 金鑰只存在這支手機。', '不會同步給旅伴、不會進備份、不會出現在邀請連結。換手機要重新貼。'
     + '例外：開啟「Google 地圖全行程共用」時，Google 金鑰會加密存一份在同步伺服器，關閉就刪掉。');
 }
 
@@ -116,10 +116,9 @@ export function aiConfigCard(tripId, refresh) {
     const on = !!t.aiEnabled;
     const kids = [];
 
-    kids.push(h('p', { class: 'sm muted' },
-      creator
-        ? '幫沒有內建資料的景點補一句介紹、幫回憶影片寫文案。要自己的 Claude 金鑰。'
-        : '這趟的 AI 由建立者提供，你會直接看到成果。'));
+    kids.push(creator
+      ? hintMore('補景點介紹、寫回憶影片文案。', '幫沒有內建資料的景點補一句介紹、幫回憶影片寫文案。要自己的 Claude 金鑰。', { cls: 'sm muted' })
+      : h('p', { class: 'sm muted' }, '這趟的 AI 由建立者提供，你會直接看到成果。'));
 
     if (creator) {
       kids.push(h('label', { class: 'switch-row' },
@@ -185,12 +184,11 @@ export function mapsConfigCard(tripId) {
     const t = store.get(tripId) || {};
     const canShare = mp.available(tripId);              // 只有雲端同步有代理（單機、自架 LAN 不出現）
     const shared = t.mapsShared === true;
-    kids.push(h('p', { class: 'sm muted' },
-      creator
-        ? (canShare
-          ? '開了之後，全行程的人在「找附近」「緊急求助」都先用 Google 的結果，你也能查大眾運輸班次。'
-          : '開了會多兩個功能：行程頁的「🚆 大眾運輸」查實際班次，找附近的停車場可以用 Google 再查一次。')
-        : '這趟由建立者提供。'));
+    kids.push(creator
+      ? hintMore('可用 Google 找地點、查班次。', canShare
+        ? '開了之後，全行程的人在「找附近」「緊急求助」都先用 Google 的結果，你也能查大眾運輸班次。'
+        : '開了會多兩個功能：行程頁的「🚆 大眾運輸」查實際班次，找附近的停車場可以用 Google 再查一次。', { cls: 'sm muted' })
+      : h('p', { class: 'sm muted' }, '這趟由建立者提供。'));
     if (!creator) {
       // 旅伴零設定（Yolin 2026-12-09 14:41）：不顯示金鑰、上限、開關，只講現在是什麼狀態
       if (canShare && shared) kids.push(h('p', { class: 'sm muted mp-mate' }, '✅ 建立者已為這趟開啟 Google 地圖：找附近、緊急求助會先用 Google 的結果。'));
@@ -199,10 +197,10 @@ export function mapsConfigCard(tripId) {
     // v1.73.2：以前完全沒有講這件事。「分享位置給家人」有一整頁同意畫面，
     // 送給 Google 反而不提 —— 對象一致性上說不過去。
     // 2026-12-09：全行程共用之後旅伴查的也會送（規格 §5；旅伴那邊不另外顯示告知，Yolin 定）
-    kids.push(h('p', { class: 'sub-label', style: 'margin:-4px 0 0' },
-      'ℹ️ 開了之後，你查的地點與景點座標會送到 Google（用你自己的金鑰）'
+    // 一行講重點（會送到 Google），其餘收進 ⓘ（定案順序 8）
+    kids.push(hintMore('ℹ️ 查的地點會送到 Google。', '你查的地點與景點座標會送到 Google（用你自己的金鑰）'
       + (canShare ? '；為這趟開啟全行程共用時，旅伴查的也會。' : '。')
-      + '不開就完全不會送，現有功能都照舊。'));
+      + '不開就完全不會送，現有功能都照舊。', { cls: 'sub-label' }));
 
     const k = await getTripKey(tripId);
     const u = await usageOf(tripId);
@@ -265,7 +263,7 @@ export function mapsConfigCard(tripId) {
     } else {
       kids.push(h('button', { class: 'btn btn-primary btn-block', onclick: (e) => pasteKey(tripId, 'maps', draw, e.currentTarget) },
         '＋ 貼上 Google 金鑰'));
-      kids.push(h('p', { class: 'form-hint' }, '沒有也照常用，只是沒有大眾運輸班次。先複製金鑰再按，' + PASTE_HINT_IOS));
+      kids.push(hintMore('先複製金鑰再按。', '沒有也照常用，只是沒有大眾運輸班次。先複製金鑰再按，' + PASTE_HINT_IOS));
       if (canShare && shared) kids.push(h('p', { class: 'sm muted' }, '這趟的 Google 地圖共用是在另一台手機開的，要從那台關閉。'));
     }
     card.replaceChildren(...kids.filter(Boolean));

@@ -207,7 +207,7 @@ export default async function create({ drawPage, setTop }) {
     h('label', { class: 'form-field' },
       h('span', { class: 'form-label' }, '去哪個國家？（選填）'),
       countrySel,
-      h('span', { class: 'form-hint' }, '用來定記帳幣別、時區和緊急電話；跨國可不選。')),
+      h('span', { class: 'form-hint' }, '定幣別、時區、緊急電話；跨國可不選。')),
     keyHint,
     submitBtn,
     importLink,

@@ -134,8 +134,8 @@ try {
 
   await waitEmpty();
   const e0 = await emptyState();
-  yes(e0.none.includes('有拍照任務') && e0.rows.length === 0 && e0.chips.length === 0,
-    'E0 沒選國家、還沒加景點：還沒打字時只講一句「標有拍照任務的會自動出題」，不猜要去哪、一列都不列', J(e0));
+  yes(e0.none.includes('📸 有任務') && e0.none.includes('拍照任務') && e0.rows.length === 0 && e0.chips.length === 0,
+    'E0 沒選國家、還沒加景點：還沒打字時只講一句「標📸 有任務的會自動出拍照任務」，不猜要去哪、一列都不列', J(e0));
 
   // C03 選國家（日本）→ 存成 JP；找景點空白時列日本的城市
   await page.goto(ORIGIN + '/#/new', { waitUntil: 'networkidle0' });
@@ -574,6 +574,36 @@ try {
   }, t5);
   yes(rn1.a.pid === "gp-合成甲" && rn1.a.lat === 43.1 && rn1.a.note === "只改備註" && !rn1.b.pid && rn1.b.lat == null && rn1.b.name === "合成乙改",
     "R01 住宿只改備註：Google 的 placeId、座標留著；改了名稱：一起清掉", J(rn1));
+  // H01～H03（2026-12-10 定案順序 8「灰色說明只留一行或收進 ⓘ」）：390px 寬、中字級——旅程設定（含打開的進階）、航班頁的灰色說明每段一行；
+  // ⓘ 點了才展開補充、再點收起；開關列裡點 ⓘ 不會順便切開關
+  await page.setViewport({ width: 390, height: 844 });   // 上面 N0～R01 在 320px；H 段量 390px
+  const hl = await page.evaluate(async (tid) => {
+    const lines = (el) => { const cs = getComputedStyle(el); const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.4; return Math.round(el.getBoundingClientRect().height / lh); };
+    const grab = () => [...document.querySelectorAll('#view .hint1')].filter((x) => x.offsetParent).map((x) => ({ t: x.querySelector('.hint1-t')?.textContent || '', n: lines(x) }));
+    location.hash = `#/trip/${tid}/settings`; await new Promise((r) => setTimeout(r, 1200));
+    document.querySelectorAll('details.adv-keys').forEach((d) => { d.open = true; });
+    await new Promise((r) => setTimeout(r, 300));
+    const set = grab();
+    // 地點分享那一列在 label 開關裡：點 ⓘ 展開、開關不變
+    const row = [...document.querySelectorAll('.switch-row, .setting-row, #view div')].find((r) => r.querySelector('.hint-i') && r.querySelector('input[type=checkbox]'));
+    const cb = row && row.querySelector('input[type=checkbox]'); const ib = row && row.querySelector('.hint-i');
+    const before = cb ? cb.checked : null;
+    ib?.click(); await new Promise((r) => setTimeout(r, 100));
+    const more = ib?.parentElement.querySelector('.hint-more');
+    const open1 = more ? !more.hidden && more.offsetHeight > 0 : null, aria1 = ib?.getAttribute('aria-expanded');
+    ib?.click(); await new Promise((r) => setTimeout(r, 100));
+    const sw = { found: !!row, toggled: cb ? cb.checked !== before : null, open1, aria1, closed: more ? more.hidden : null, aria2: ib?.getAttribute('aria-expanded') };
+    document.querySelectorAll('details.adv-keys').forEach((d) => { d.open = false; });
+    location.hash = `#/trip/${tid}/flights`; await new Promise((r) => setTimeout(r, 1200));
+    const fl = grab();
+    return { set, sw, fl };
+  }, t5);
+  yes(hl.set.length >= 6 && hl.set.every((x) => x.n === 1),
+    'H01 旅程設定的灰色說明（含打開的進階）每段都只佔一行（390px）', J(hl.set));
+  yes(hl.sw.found && hl.sw.toggled === false && hl.sw.open1 === true && hl.sw.aria1 === 'true' && hl.sw.closed === true && hl.sw.aria2 === 'false',
+    'H02 點 ⓘ 展開補充、再點收起；開關列裡點 ⓘ 不會順便切開關', J(hl.sw));
+  yes(hl.fl.length === 1 && hl.fl[0].n === 1 && hl.fl[0].t.includes('當地時間'),
+    'H03 航班頁底下的說明只留一行「時間填機票上的當地時間。」，其餘收進 ⓘ', J(hl.fl));
   await page.setViewport({ width: 390, height: 844 });
   yes(l2 && l2.text === '12/13–22・10\u00a0天' && l2.sw <= l2.cw + 1 && l2.right <= l2.vw,
     'L02 旅程設定的日期按鈕：短格式「12/13–22・10 天」（數字和「天」不拆開），整段看得到、不超出畫面', J(l2));

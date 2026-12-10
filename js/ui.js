@@ -29,6 +29,20 @@ export function h(tag, props = {}, ...children) {
 // h() 不再支援 `html:` prop —— 動態字串一律走 textNode。
 // 需要內嵌標記的地方（只有進度環的靜態 SVG）用下面 svgEl()，且輸入必須是本檔案內的常數字串。
 
+// 灰色說明只留一行，其餘收進 ⓘ（2026-12-10 12:16 定案順序 8）：點 ⓘ 才在下面展開補充，再點收起。
+// tag 用 p 或 div（開關列裡要 div）；more 留空就只是一行說明、不放 ⓘ
+export function hintMore(short, more = '', { tag = 'p', cls = 'form-hint' } = {}) {
+  const box = h(tag, { class: cls + ' hint1' }, h('span', { class: 'hint1-t' }, short));
+  if (!more) return box;
+  const extra = h('span', { class: 'hint-more', hidden: true }, more);
+  const btn = h('button', { class: 'hint-i', type: 'button', 'aria-label': '更多說明', 'aria-expanded': 'false', onclick: (e) => {
+    e.preventDefault(); e.stopPropagation();                // 開關列（label）裡點 ⓘ 不要順便切開關
+    extra.hidden = !extra.hidden; btn.setAttribute('aria-expanded', String(!extra.hidden));
+  } }, 'ⓘ');
+  box.append(btn, extra);
+  return box;
+}
+
 export function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
 export function mount(node, ...children) { clear(node); node.append(...children.flat().filter(Boolean)); }
 

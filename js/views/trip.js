@@ -1,5 +1,5 @@
 import * as store from '../store.js';
-import { h, toast, mount, confirmDialog, promptDialog, modal, fmtDate, avatar, smoothScrollTo, KIND_META, qty, mountPeek, mountPose, unmountPeek } from '../ui.js';
+import { h, toast, mount, confirmDialog, promptDialog, modal, fmtDate, avatar, smoothScrollTo, KIND_META, qty, mountPeek, mountPose, unmountPeek, hintMore } from '../ui.js';
 import { navigate, back, navRestoredScroll, refreshPage } from '../router.js';
 import { getPrefs } from '../prefs.js';
 import { uuid, hashHue, deviceId } from '../ids.js';
@@ -1859,7 +1859,7 @@ function posShareRow(tripId, t) {
           ? (pos.shareEnded(t)
             ? '這趟旅行已經結束，不會再傳出你的位置。'   // 開關還開著，但分享期過了、已經不送（跟行程頁橫幅同一條判斷）
             : '分享中：家人在「緊急求助」頁看得到你最後的位置。隨時可以關。')
-          : '預設關閉。走失時家人可以看到你最後一次打開 App 的位置，只在這趟旅行期間。')),
+          : hintMore('開了家人看得到你在哪。', '預設關閉。走失時家人可以在「緊急求助」頁看到你最後一次打開 App 的位置，只在這趟旅行期間。', { tag: 'span', cls: '' }))),
       cb);
   };
   draw();
@@ -2190,12 +2190,12 @@ export async function settings(tripId, { drawPage, setTop }) {
 
     h('label', { class: 'switch-row' },
       h('div', {}, h('div', { style: 'font-weight:700' }, '景點示意圖'),
-        h('div', { class: 'form-hint' }, '從維基百科抓一張「要拍的東西長怎樣」的參考圖（只送景點名稱、抓回後可離線看）。')),
+        hintMore('抓維基百科的參考圖。', '只送景點名稱、抓回後可離線看。', { tag: 'div' })),
       wikiToggle),
 
     h('label', { class: 'switch-row' },
       h('div', {}, h('div', { style: 'font-weight:700' }, '記錄照片位置'),
-        h('div', { class: 'form-hint' }, '預設關閉。開啟後之後匯入的照片會保留 GPS（只存本機，用於相簿地圖）。照片一律不會上傳。')),
+        hintMore('預設關閉；開了照片保留 GPS。', '開啟後，之後匯入的照片會保留 GPS（只存本機，用於相簿地圖）。照片一律不會上傳。', { tag: 'div' })),
       geoToggle),
 
     settingRow('重新產生任務', h('button', { class: 'btn btn-soft', onclick: () => regenerate(tripId) }, '補齊')),
@@ -2250,7 +2250,7 @@ function memberEditor(tripId, groupId) {
           h('div', { style: 'font-weight:700' }, m.displayName),
           byId.has(m.id) ? h('div', { class: 'member-joined' + (byId.get(m.id).joined ? ' ok' : '') },
             byId.get(m.id).joined ? '✓ 已加入' : '⏳ 還沒加入') : null,
-          h('div', { class: 'muted sm' }, m.phone ? '📞 ' + m.phone : '未填電話（緊急求助會用到）'),
+          h('div', { class: 'muted sm' }, m.phone ? '📞 ' + m.phone : '未填電話'),
         ),
         h('button', { class: 'btn btn-soft sm-btn', onclick: async () => {
           const name = await promptDialog('名字', { value: m.displayName });

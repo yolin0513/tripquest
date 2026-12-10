@@ -3,7 +3,7 @@
 // 時間是機票上印的當地時間，卡片上寫明「當地時間」；倒數旁寫「依這支手機的日期」。
 
 import * as store from '../store.js';
-import { h, mount, toast, confirmDialog } from '../ui.js';
+import { h, mount, toast, confirmDialog, hintMore } from '../ui.js';
 import { flightsOf, flightCountdown, checkFlight, saveFlight, removeFlight } from '../flights.js';
 import { datePickField } from '../daterange.js';
 import { wizardBar, wizardNav } from '../wizard.js';
@@ -26,7 +26,7 @@ export default async function flightsView(tripId, { drawPage, setTop, query = {}
   const formBox = h('div', { class: 'fl-formbox' });
   const addBtn = h('button', { class: 'btn btn-primary btn-block fl-addbtn', type: 'button', onclick: () => openForm(null) }, '＋ 加一段航班');
   page.append(listBox, addBtn, formBox,
-    h('p', { class: 'sm muted fl-foot' }, '時間照機票上寫的當地時間填。倒數只算天數、依這支手機的日期。航班跟旅伴同步。'));
+    hintMore('時間填機票上的當地時間。', '倒數只算天數、依這支手機的日期。航班跟旅伴同步。', { cls: 'sm muted fl-foot' }));
   // 建好行程的設定精靈（js/wizard.js）：① 航班 → ② 住宿 → ③ 景點，頁首進度條、底下「下一步」與「略過，之後再設定」
   if (query && query.setup) { page.prepend(wizardBar(1)); page.append(wizardNav(tripId, 1)); }
   drawPage(page);

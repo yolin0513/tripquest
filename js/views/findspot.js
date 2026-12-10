@@ -14,7 +14,7 @@
 // 這一頁是規劃用（年輕人操作），密度可以高；產出給長輩看的行程頁維持既有原則。
 
 import * as store from '../store.js';
-import { h, toast, modal } from '../ui.js';
+import { h, toast, modal, hintMore } from '../ui.js';
 import { navigate } from '../router.js';
 import { geocodeSearch, geoTypeLabel } from '../geocode.js';
 import { searchPlaces, generateForTrip, placeHierarchy, placesOfCity, loadPlaceLookup } from '../quests/generate.js';
@@ -162,7 +162,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
         .filter((p) => p.lat != null && p.lng != null)
         .slice(0, 3)
         .map((p) => ({ name: p.name, fullName: [p.cityName, p.district].filter(Boolean).join(' '),
-          lat: p.lat, lng: p.lng, tag: '📖 景點資料庫・有拍照任務', curated: p }));
+          lat: p.lat, lng: p.lng, tag: '📖 景點資料庫', curated: p }));
       if (gOk) {
         const r = await mp.search(tripId, q, centroid());
         if (r.ok && r.results.length) {
@@ -279,7 +279,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     const box = h('div', { class: 'fs-cur-empty' });
     if (!cities.length) {
       box.append(h('p', { class: 'form-hint fs-cur-none' },
-        '搜尋結果裡標「有拍照任務」的是景點資料庫收的景點，加進來會自動出拍照任務。'));
+        '標「📸 有任務」的是景點資料庫收的，加進來會自動出拍照任務。'));
       results.replaceChildren(box);
       return;
     }
@@ -297,9 +297,9 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       const places = (await placesOfCity(cityId)).filter((p) => !have.has(p.id) && p.lat != null && p.lng != null);
       if (!places.length) { list.replaceChildren(h('p', { class: 'form-hint' }, '這個城市景點資料庫收的都已經在行程裡了。')); return; }
       drawResults(places.map((p) => ({ name: p.name, fullName: [p.cityName, p.district].filter(Boolean).join(' '),
-        lat: p.lat, lng: p.lng, tag: '📖 景點資料庫・有拍照任務', curated: p })), list);
+        lat: p.lat, lng: p.lng, tag: '📖 景點資料庫', curated: p })), list);
     }
-    box.append(h('p', { class: 'form-hint fs-ghead fs-curhead' }, '還沒想法？景點資料庫收的（加進來會自動出拍照任務）：'), chips, list);
+    box.append(h('p', { class: 'form-hint fs-ghead fs-curhead' }, '還沒想法？景點資料庫（會自動出拍照任務）：'), chips, list);
     results.replaceChildren(box);
     await show(cur);
   }
@@ -340,7 +340,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     const top = h('div', {});
     if (same.length) {
       const list = h('div', {});
-      top.append(h('p', { class: 'form-hint fs-ghead fs-curhead fs-curtop' }, '景點資料庫也有這個地方（加這筆會自動出拍照任務）：'), list);
+      top.append(h('p', { class: 'form-hint fs-ghead fs-curhead fs-curtop' }, '景點資料庫也有（會自動出拍照任務）：'), list);
       drawResults(same, list);
       curated = curated.filter((c) => !same.includes(c));
     }
@@ -349,12 +349,12 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       // 2026-12-10（簡化排行程投票 §0-11）：講明加這一筆才會出拍照任務——預設走 Google 之後，使用者多半點 Google 那一列（不出題）
       // 標題放在清單外面：drawResults 會 replaceChildren 整個容器（v1.102 以前標題放在同一個容器裡，一畫清單就被清掉、從沒顯示過）
       const list = h('div', {});
-      cur.append(h('p', { class: 'form-hint fs-ghead fs-curhead' }, '景點資料庫也有（加這裡的會自動出拍照任務）：'), list);
+      cur.append(h('p', { class: 'form-hint fs-ghead fs-curhead' }, '景點資料庫也有（會自動出拍照任務）：'), list);
       drawResults(curated, list);
     }
   }
   function googleRows(list) {
-    const head = h('p', { class: 'form-hint fs-ghead' }, 'Google 的結果（依評論數排序；評論數只在這裡顯示、不會存下來）：');
+    const head = hintMore('Google 的結果（依評論數排序）：', '評論數只在這裡顯示、不會存下來。', { cls: 'form-hint fs-ghead' });
     const rows = list.map((g) => {
       const row = h('div', { class: 'fs-row fs-grow' });
       const addBtn = h('button', { class: 'btn btn-primary fs-add', onclick: () => toggle() }, '＋ 加入');
