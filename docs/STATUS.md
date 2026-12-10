@@ -682,6 +682,31 @@
   突變 mut_fix1210b（4 條：紅 3、1 條崩潰不算）、mut_fix1210c（5 條全紅）、mut_fix1210d（4 條全紅）。**沒跑**：layouttest、test:affected（css／app.js 改了→放大成全套 108 支、約 54 分）、全套突變。
 - v1.104（旅伴也能用，分支 `companion-1210`，471192c）暫停中；最後補的 5 條突變還沒跑。
 
+### 📌 2026-12-10 上午 v1.104.0「旅伴也能用＋place ID 分欄」（分支 `companion-1210`、本機 commit、**不推、不合併 main、Worker 沒部署、正式 D1 沒動**）
+- 範圍照 `docs/SPEC_簡化排行程.md` §0-2、§0-3、§0-8、§0-9、§13-2（統籌 01:47Z 交辦；重負載 01:56Z 放行，之後同性質不必每場申請，超過 30 分鐘的先說）。
+- **Worker**（`workers/worker.mjs`、`maps-upstream.mjs`）：
+  - `OWNER_OPS` 只剩 `resolve`、`status`；管理碼對得上＝開行程者，其餘（沒帶、帶錯）＝旅伴。resolve／status 的 403 仍在所有計數之前。
+  - 新計數 `mapsmate`：旅伴的 search，每支裝置每天 20 次（key＝群組|行程|裝置）；開行程者不算。
+  - 新計數 `mapssearch`：這趟的 search（開行程者＋旅伴）每天最多 `floor(cap_day × 0.8)`（cap 10 → 8、100 → 80）。**「八成」取的讀法**：search 自己的累計不超過八成（不是「全行程用到八成就擋 search」）；因為 `mapsBump` 是先加再比，用一格比兩個門檻做不到，所以另開一格。
+  - 順序：每分鐘 → 每裝置 50 → 〔search 才有：旅伴 20 → 八成〕→ 這趟每天。被旅伴上限或八成擋下的 search **不加 mapsday**，留給 SOS 的兩成不會被吃掉；nearby 照樣能用到 100%。
+  - 兩種都進 `LIMITS`（`sweepRateLimits` 清得到）、`MAPS_429`、`MAPS_429_REASON`（`mate`、`search-share`）。**沒有改 `schema.sql`**（沿用 `rl` 表）。
+  - search 的 FieldMask 補 `places.rating`（跟 `userRatingCount` 同一個 Enterprise 級別）；回 `rating`（一位小數，沒有或超出 0～5 回 null）。
+- **place ID 分欄**（`js/merge.js` 新組 `gpid: ['googlePlaceId']`，`gplace` 組名不改不刪）：
+  - `placeId` 回到只放景點庫編號（theme／placeicon／generate 不用動）；Google 的寫 `googlePlaceId`（找景點加入、P1 配對）。
+  - 讀 Google ID 一律經 `js/maps.js` 的 `googlePlaceIdOf`：先看 `googlePlaceId`；舊資料讀的時候相容——`placeId` 像 place ID、又不像景點庫編號（全小寫英數與連字號）才當成 Google 的。**不回寫**。順手修掉「景點庫編號 135 筆裡 113 筆符合 place ID 樣式、導航連結帶錯」（mapsclienttest C15 逐筆核對）。
+  - **行為改變（照實）**：P1「幫景點配 Google 地點」的待配清單從「沒有 placeId」改成「沒有 Google 地點」，景點庫的景點現在也會列進來（以前從來不會）。
+- **客戶端**：findspot 共用開著就用 Google（旅伴也是），旅伴那句「只有開啟的那支手機能用」拿掉；開行程者的 search 帶管理碼（不吃旅伴的 20 次）；`mate`／`search-share`／`owner-only`（舊 Worker）只停這次畫面的 search、照實講原因，不把整趟標成不能用（SOS 找附近照常）；Google 的列顯示 ★（只顯示不存）。
+- `js/invite.js` 同號比建立時間（v1.103 說留到這次 Worker 部署；ordertest O5）。
+- **測試（實測）**：mapsworkertest 112、mapsclienttest 70、mapsuitest 36（新 U16 旅伴加入存 googlePlaceId、U17 旅伴 20 次用完退回免費地圖、U18 P1 存 googlePlaceId 不動景點庫編號）、ordertest 12。M28／M29 直接在假 D1 預置 `rl` 計數，比對 `reason`（連打會先撞到每分鐘 20、每裝置 50）。
+- **突變（實測）**：新 `mut_companion1210` 23 條全紅（一條第一次把測試弄崩——測試在計數那一格不存在時丟例外，改用 SUM 後重跑紅了）；改目標 7 條（mut_mapsproxy 4、mut_mapsclient 3）＋mut_fix1209「旅伴看不到為什麼」改 expect 到 U15，全紅。非預期的紅逐行看過，都是同一道擋或後面接著量的連帶，事後寫進各條 why。
+- 受影響測試（實測，在 `8cfe5c3` 上）：`run-affected --only` 20 支全綠（workertest、mergetest、synctest、livesynctest、likesynctest、jointest、photosynctest、nearbytest、maplinktest、plannertest、routetest、guesstruthtest、themetrusttest、placeicontest、maps 三支、pickertest、ordertest、mutlint；366 秒，預估 334）——**這不是全綠**。全套 108 支預估 3224 秒（約 54 分鐘），超過 30 分鐘，等統籌點頭再跑。
+- **舊資料遷移：沒做，等 Yolin 決定。** 做法與風險：
+  - 現況（讀程式推論，**沒查正式 D1**）：v1.101～v1.103 有兩種舊資料把 Google ID 寫在 `placeId`——①找景點用 Google 加的；②P1 配對的（只會配到非景點庫景點）。另有一種③：**Google 候選靠名字對到景點庫時，`placeId` 原本的景點庫編號被 Google ID 蓋掉**（findspot 舊碼 `sp.placeId = cand.placeId`）；這種景點記錄裡**已經沒有景點庫編號**，主題、圖示的「可信類別」因此對不回景點庫（拍照任務當時已經產生、不受影響）。
+  - 甲（建議，這一版就是這樣）：**不遷移**，讀的時候相容。不改任何記錄、零風險；代價是③那幾站的景點庫連結回不來，導航照樣帶對的 Google ID。
+  - 乙：客戶端一次性搬移——把像 Google ID 的 `placeId` 搬到 `googlePlaceId`、清掉 `placeId`，經 `store.patch` 同步。風險：改到家人正在用的行程；還沒更新的舊 App 只讀 `placeId`，清掉後它的導航會少帶 place ID（直到更新）；兩台同時改有欄位組競爭。③的景點庫編號仍然補不回來（只能靠名字猜＝違反 v1.74 原則，不建議）。
+  - 丙：直接改正式 D1 的 records JSON。動到真實資料、繞過同步的欄位組時間戳，風險最高，不建議。
+  - 若要先知道受影響的有幾站：可以對正式 D1 下一個**唯讀**的計數查詢（不改資料），這也要 Yolin 同意才做。
+- **上線順序（之後推的時候）**：動到 `workers/` 與 `js/merge.js` → **Worker 先部署、客戶端後推**。新客戶端碰到舊 Worker：旅伴的 search 回 `owner-only` → 退回免費地圖並說「同步伺服器還沒更新」（C14 實測）。舊客戶端碰到新 Worker：舊 App 的旅伴本來就不送 search；舊 App 不認得 `googlePlaceId`，但新 Worker 的合併照 `gpid` 組保留伺服器那份（「有 _f 卻缺這一組＝沒有意見」）——這一句是讀 merge.js 註解的推論，沒有專門的測試。
 
 ### 📌 2026-12-10 凌晨 簡化排行程：方案＋3 代理投票（分支 `simplify-1210`、本機 commit、不推、不合併 main）
 - 方案 `docs/SPEC_簡化排行程.md`（§0 是投票後的修正，以它為準；§12 分版；§13 要 Yolin 決定的 9 件）；投票 `docs/VOTE_20261210_簡化排行程.md`：3 票都是整體 GO-有條件，實際模型讀子代理 transcript 驗過（全部回應都是 `claude-opus-5-5`）。
