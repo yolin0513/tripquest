@@ -578,6 +578,16 @@
 
 ## 目前進行中／交接（給下一個接手的 Session）
 
+### 📌 2026-12-10 晚上 v1.104.0 接到最新之上（分支 `companion-1210b`、本機 commit、**沒推、沒部署**）
+- 照統籌：原分支 `companion-1210`（471192c，從 v1.103.0 之後開的）3 個 commit 重放到 `hints-1210`（v1.103.8）之上，原分支留著沒動。
+  衝突 4 處：sw.js 版號取 v1.104.0；findspot Google 標題取一行＋ⓘ版、補充字用 v1.104 的「評分與評論數只在這裡顯示、不會存下來」；STATUS 兩段都留；test-times 取新的。
+  Google 列的加入同時保留 v1.103.7 的底部面板與 v1.104 的 `googlePlaceId`（重放時自動合起來，測試驗過）。
+- 測試（上班模式，直接相關）：mapsclienttest 74、mapsworkertest 114、mapsuitest 45、ordertest 12、mergetest 55、pickertest 42、guesstruthtest 21、transittest 48、nearbytest 67、secret-leak-test 全綠。
+  突變 mut_companion1210：暫停前沒跑的 5 條＋找景點重放後重驗 4 條，9 條全紅；其中 3 條另紅 U16／U19／U17（都是同一條路的下游：
+  旅伴不能用 Google 就加不到 Google 的列、placeId 寫錯 U16 與 U19 一起錯），expect 沒改。其餘 18 條暫停前已紅、目標碼重放後沒變，沒重跑。
+- **動到 `workers/` 與 `js/merge.js`**：run-affected 要求放大到全套（108 支）——**推之前要跑全套**（守夜）；上線順序 **Worker 先部署、客戶端後推**。
+- 還等 Yolin：舊資料遷移（甲不遷移〔建議、這版就是〕／乙客戶端搬移／丙改正式 D1），細節在下面 v1.104.0 那段。
+
 ### 📌 2026-12-10 晚上 v1.103.8 灰色說明一行＋ⓘ（定案順序 8 最後一項；分支 `hints-1210`、另開工作資料夾、本機 commit、**沒推**）
 - **v1.103.7 已上線**：Yolin 16:08「推 v1.103.7」（經統籌轉述）→ 我把 main 快轉到 69927da、f8verify 全擋（234 秒，`.logs/f8verify-v11037.log`）；
   safe-push 兩次被自動權限審核擋下（推論：放行是轉述的，不是 Yolin 直接傳來），沒繞過。**推送是 Yolin 另派的工作做的**（Yolin 16:31「推好了」）；
@@ -680,7 +690,7 @@
   - 已知限制：行程分頁只畫「有景點的那幾天」，一個景點都沒有的那天不會出現「今晚住」。
 - 測試（上班模式，只跑有改的）：pickertest 23、mapsuitest 32、geotest 22、curatedtest 48、secret-leak-test、plannertest、routetest、motiontest、itinviewtest、legviewtest、recordstest 全綠；
   突變 mut_fix1210b（4 條：紅 3、1 條崩潰不算）、mut_fix1210c（5 條全紅）、mut_fix1210d（4 條全紅）。**沒跑**：layouttest、test:affected（css／app.js 改了→放大成全套 108 支、約 54 分）、全套突變。
-- v1.104（旅伴也能用，分支 `companion-1210`，471192c）暫停中；最後補的 5 條突變還沒跑。
+- v1.104 已接到最新之上（分支 `companion-1210b`，見上面那段）。
 
 ### 📌 2026-12-10 上午 v1.104.0「旅伴也能用＋place ID 分欄」（分支 `companion-1210`、本機 commit、**不推、不合併 main、Worker 沒部署、正式 D1 沒動**）
 - 範圍照 `docs/SPEC_簡化排行程.md` §0-2、§0-3、§0-8、§0-9、§13-2（統籌 01:47Z 交辦；重負載 01:56Z 放行，之後同性質不必每場申請，超過 30 分鐘的先說）。
