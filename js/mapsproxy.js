@@ -18,7 +18,7 @@
 // 5. **Google 的結果不存**：這裡不寫任何快取；只有 place ID 可以被呼叫端寫進記錄（條款）。
 
 export const PROXY_CATS = ['parking', 'convenience', 'fuel', 'hospital', 'pharmacy', 'police'];  // 對 workers/maps-upstream.mjs 的 NEARBY_TYPES
-export const OWNER_OPS = new Set(['resolve', 'status', 'search']);       // 對 worker.mjs 的 OWNER_OPS；nearby 任何成員可用
+export const OWNER_OPS = new Set(['resolve', 'status']);                 // 對 worker.mjs 的 OWNER_OPS；nearby、search（v1.104 起）任何成員可用
 
 // 退回免費資料時要講出是哪一種（規格 §5「沒開、額度用完、到期、離線」＋其他錯誤）。
 // 'off'（這趟根本沒開）刻意沒有文字：沒開時畫面完全照舊，不提 Google。
@@ -28,6 +28,11 @@ export const FALLBACK_TEXT = {
   expired: '這趟的 Google 地圖共用已經到期，先用免費的地圖資料。',
   offline: '現在沒有網路，先用存在手機裡的地圖資料。',
   error: 'Google 查詢暫時不能用，先用免費的地圖資料。',
+  // v1.104（旅伴也能用 Google 找景點）：這兩種只擋 search，SOS 找附近照常——所以不把整趟標成不能用
+  mate: '你今天用 Google 找景點的次數用完了（旅伴每人每天 20 次），先用免費的地圖資料（明天會恢復）。',
+  'search-share': '這趟今天用 Google 找景點的次數到了（留兩成給緊急求助找附近），先用免費的地圖資料（明天會恢復）。',
+  // 新的 App 碰到還沒更新的同步伺服器（Worker 先部署、客戶端後推；兩邊不會同時換）
+  'owner-only': '同步伺服器還沒更新，旅伴暫時不能用 Google 找景點，先用免費的地圖資料。',
 };
 export function fallbackNotice(reason) { return FALLBACK_TEXT[reason] || null; }
 
@@ -172,16 +177,15 @@ export function createMapsClient(deps) {
       return r.ok ? { ok: true, ...r.j } : { ok: false, reason: r.reason || (r.status ? 'error' : 'offline') };
     },
 
-    // 查詢。回 { ok:true, results, src:'google' } 或 { ok:false, reason }，reason ∈ off | closed | expired | quota | offline | error | owner-only
+    // 查詢。回 { ok:true, results, src:'google' } 或 { ok:false, reason }，reason ∈ off | closed | expired | quota | mate | search-share | offline | error | owner-only
     async query(tripId, op, args, { timeoutMs = 10000 } = {}) {
       if (!api.shared(tripId)) return { ok: false, reason: off.get(tripId) || 'off' };   // 1. 零請求
       const c = ctx(tripId);
       const body = { op, args, deviceId: deps.deviceId() };
-      if (OWNER_OPS.has(op)) {
-        const s = await deps.secrets.get(tripId);
-        if (!s || !s.mapsOwner) return { ok: false, reason: 'owner-only' };          // 旅伴那台不送注定被擋的請求
-        body.owner = s.mapsOwner;
-      }
+      const s = await deps.secrets.get(tripId);
+      if (OWNER_OPS.has(op) && (!s || !s.mapsOwner)) return { ok: false, reason: 'owner-only' };   // 旅伴那台不送注定被擋的請求
+      // 開行程者這台的 search 也帶管理碼：Worker 才知道不算旅伴的每人 20 次
+      if (s && s.mapsOwner && (OWNER_OPS.has(op) || op === 'search')) body.owner = s.mapsOwner;
       const r = await call(c, 'POST', '/maps/q', tripId, body, timeoutMs);
       if (r.ok) return { ok: true, src: 'google', results: Array.isArray(r.j.results) ? r.j.results : [] };
       return { ok: false, reason: await classify(tripId, r), message: r.message };
@@ -216,6 +220,8 @@ export function createMapsClient(deps) {
     if (r.status === 404 && r.reason === 'off') { await markGone(tripId, 'closed'); return 'closed'; }
     if (r.status === 410 && r.reason === 'expired') { await markGone(tripId, 'expired'); return 'expired'; }
     if (r.status === 410 && r.reason === 'invalid') { await markGone(tripId, 'closed'); return 'closed'; }
+    // 只擋 search 的兩種（旅伴自己的 20 次、這趟 search 的八成）：這次畫面不把整趟標成不能用，SOS 找附近照常送
+    if (r.status === 429 && (r.reason === 'mate' || r.reason === 'search-share')) return r.reason;
     if (r.status === 429) { off.set(tripId, 'quota'); return 'quota'; }
     if (r.status === 403 && r.reason === 'owner-only') return 'owner-only';
     return 'error';                                                       // 502／503／504／其他：第五種，不冒充上面四種

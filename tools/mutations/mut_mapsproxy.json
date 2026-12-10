@@ -210,29 +210,29 @@
   },
   {
     "name": "地圖：resolve／status／search 不檢查管理碼",
-    "why": "（事前寫：2026-12-09）預期紅 M25「沒有（或錯的）管理碼…都 403」與「被擋的請求不打上游、不吃額度」。",
+    "why": "（事前寫：2026-12-09）預期紅 M25「沒有（或錯的）管理碼…都 403」與「被擋的請求不打上游、不吃額度」。（2026-12-10 v1.104 事後：另紅 M25 nearby 與 M27 search——兩條都用「上游請求數＝前面加一」量，前面的 resolve／status 沒被擋、多打了上游，數字跟著錯，連帶。）",
     "expect": ["M25 沒有（或錯的）管理碼", "M25 被擋的請求不打上游"],
     "file": "workers/worker.mjs",
-    "find": "    if (OWNER_OPS.has(op)) {",
+    "find": "    if (OWNER_OPS.has(op) && !isOwner) {",
     "replace": "    if (false) {",
     "cmd": "node scripts/mapsworkertest.mjs"
   },
   {
-    "name": "地圖：search 漏列在要管理碼的操作",
-    "why": "（事前寫：2026-12-09）預期紅 M25 前兩條（search 不帶管理碼也放行、打了上游）。",
-    "expect": ["M25 沒有（或錯的）管理碼", "M25 被擋的請求不打上游"],
+    "name": "地圖：search 又變成要管理碼（回到 v1.103 以前）",
+    "why": "（2026-12-10 改目標：v1.104 Yolin 決定旅伴也能用 search，原本「search 漏列在要管理碼的操作」的方向反過來了——原本的突變現在就是正式程式。事前寫：把 search 放回要管理碼的操作，預期紅 M27「旅伴可以 search」；推論：M28 用旅伴 search 造情境的幾條也會紅。）（事後：另紅 M27 計數、M28 三條、M29 旅伴那條、M30——都是用旅伴 search 造情境，推論內；另紅 M21「今天的地圖計數沒被清掉」——那一天的計數都來自旅伴 search，被擋在計數之前，連帶。）",
+    "expect": ["M27 旅伴（沒帶或帶錯管理碼）可以 search"],
     "file": "workers/worker.mjs",
-    "find": "const OWNER_OPS = new Set(['resolve', 'status', 'search']);",
-    "replace": "const OWNER_OPS = new Set(['resolve', 'status']);",
+    "find": "const OWNER_OPS = new Set(['resolve', 'status']);",
+    "replace": "const OWNER_OPS = new Set(['resolve', 'status', 'search']);",
     "cmd": "node scripts/mapsworkertest.mjs"
   },
   {
     "name": "地圖：nearby 也要管理碼",
-    "why": "（事前寫：2026-12-09）預期紅 M25「旅伴不帶管理碼照樣能用 nearby」。推論：M10 每分鐘／每天兩條用不帶管理碼的 nearby 造情境，也會紅。",
+    "why": "（事前寫：2026-12-09）預期紅 M25「旅伴不帶管理碼照樣能用 nearby」。推論：M10 每分鐘／每天兩條用不帶管理碼的 nearby 造情境，也會紅。（2026-12-10 v1.104 事後：另紅 M27、M28「nearby 照常」、M29 文字那條——都是後面接著量上游次數或 nearby 的，連帶。）",
     "expect": ["M25 旅伴不帶管理碼照樣能用 nearby"],
     "file": "workers/worker.mjs",
-    "find": "const OWNER_OPS = new Set(['resolve', 'status', 'search']);",
-    "replace": "const OWNER_OPS = new Set(['resolve', 'status', 'search', 'nearby']);",
+    "find": "const OWNER_OPS = new Set(['resolve', 'status']);",
+    "replace": "const OWNER_OPS = new Set(['resolve', 'status', 'nearby']);",
     "cmd": "node scripts/mapsworkertest.mjs"
   },
   {
@@ -249,8 +249,8 @@
     "why": "（事前寫：2026-12-09）預期只紅 M26「search 的 FieldMask：沒有座標」。",
     "expect": ["M26 search 的 FieldMask"],
     "file": "workers/maps-upstream.mjs",
-    "find": "const F_SEARCH = 'places.id,places.displayName,places.formattedAddress,places.types,places.userRatingCount';",
-    "replace": "const F_SEARCH = 'places.id,places.displayName,places.formattedAddress,places.types,places.userRatingCount,places.location';",
+    "find": "const F_SEARCH = 'places.id,places.displayName,places.formattedAddress,places.types,places.userRatingCount,places.rating';",
+    "replace": "const F_SEARCH = 'places.id,places.displayName,places.formattedAddress,places.types,places.userRatingCount,places.rating,places.location';",
     "cmd": "node scripts/mapsworkertest.mjs"
   },
   {

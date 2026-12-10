@@ -303,20 +303,26 @@ let putRes;
   yes(s.j.results?.[0]?.closed === 'permanent' && s.j.results[0].regular?.weekday?.length === 1, 'M09 status 回是否歇業與營業時間');
 }
 
-// ===== M25 依角色：旅伴（沒有管理碼）只能 nearby =====
+// ===== M25 依角色：旅伴（沒有管理碼）不能 resolve／status；v1.104 起 search 可以 =====
 {
   nextMinute();
   const c0 = calls.length, rl0 = count(d1, "SELECT COALESCE(SUM(n),0) FROM rl WHERE k LIKE 'maps%'");
   const asMember = (op, args, owner) => call('POST', '/maps/q', { body: { op, args, deviceId: DEV, ...(owner ? { owner } : {}) } });
   const a = await asMember('resolve', { names: [{ q: '合成' }] });
   const b = await asMember('status', { ids: ['ChIJsyntheticId001'] });
-  const c = await asMember('search', { q: '合成' });
-  const d = await asMember('search', { q: '合成' }, OTHER_OWNER);
-  yes([a, b, c, d].every((r) => r.status === 403 && r.j.reason === 'owner-only'), 'M25 沒有（或錯的）管理碼：resolve／status／search 都 403 owner-only',
-    [a, b, c, d].map((r) => r.status + ':' + r.j.reason).join(','));
+  const b2 = await asMember('resolve', { names: [{ q: '合成' }] }, OTHER_OWNER);
+  yes([a, b, b2].every((r) => r.status === 403 && r.j.reason === 'owner-only'), 'M25 沒有（或錯的）管理碼：resolve／status 都 403 owner-only',
+    [a, b, b2].map((r) => r.status + ':' + r.j.reason).join(','));
   yes(calls.length === c0 && count(d1, "SELECT COALESCE(SUM(n),0) FROM rl WHERE k LIKE 'maps%'") === rl0, 'M25 被擋的請求不打上游、不吃額度');
   const n = await asMember('nearby', { cat: 'pharmacy', lat: 25, lng: 121.5 });
   yes(n.status === 200 && calls.length === c0 + 1, 'M25 旅伴不帶管理碼照樣能用 nearby', n.status + ' ' + n.text.slice(0, 120));
+  const mate0 = count(d1, "SELECT COUNT(*) FROM rl WHERE k LIKE 'mapsmate:%'");
+  const c = await asMember('search', { q: '合成' });
+  const d = await asMember('search', { q: '合成' }, OTHER_OWNER);
+  yes(c.status === 200 && d.status === 200 && calls.length === c0 + 3, 'M27 旅伴（沒帶或帶錯管理碼）可以 search（v1.104）',
+    [c, d].map((r) => r.status + ':' + (r.j.reason || '')).join(','));
+  yes(mate0 === 0 && count(d1, 'SELECT COALESCE(SUM(n), 0) FROM rl WHERE k = ?', 'mapsmate:' + G + '|' + TRIP + '|' + DEV) === 2,
+    'M27 旅伴的 search 記在自己這支裝置的旅伴計數（帶錯管理碼也算旅伴）', String(mate0));
 }
 
 // ===== M26 search（P4，只有開行程者）=====
@@ -324,8 +330,8 @@ let putRes;
   nextMinute();
   upstream = (url, init) => (url.endsWith('/places:searchText') ? ok({ places: [
     { id: 'ChIJsearchLow0001', displayName: { text: '同名小吃店' }, formattedAddress: '合成市甲路', types: ['restaurant'], userRatingCount: 3 },
-    { id: 'ChIJsearchHigh001', displayName: { text: '同名景點' }, formattedAddress: '合成市乙路', types: ['tourist_attraction', 'park'], userRatingCount: 4200 },
-    { id: 'ChIJsearchMid0001', displayName: { text: '同名公車站' }, formattedAddress: '合成市丙路', types: ['bus_station'] },
+    { id: 'ChIJsearchHigh001', displayName: { text: '同名景點' }, formattedAddress: '合成市乙路', types: ['tourist_attraction', 'park'], userRatingCount: 4200, rating: 4.46 },
+    { id: 'ChIJsearchMid0001', displayName: { text: '同名公車站' }, formattedAddress: '合成市丙路', types: ['bus_station'], rating: 9 },
   ] }) : defaultUpstream(url, init));
   const c0 = calls.length;
   const r = await q('search', { q: '  同名' + 'y'.repeat(200), lat: 25, lng: 121.5 });
@@ -333,13 +339,15 @@ let putRes;
   const up = calls[c0];
   const ub = up ? JSON.parse(up.body) : {};
   yes(r.status === 200 && calls.length === c0 + 1, 'M26 search 一次查詢只打上游一次', r.status + ' 上游 ' + (calls.length - c0));
-  yes(up && up.headers['x-goog-fieldmask'] === 'places.id,places.displayName,places.formattedAddress,places.types,places.userRatingCount',
-    'M26 search 的 FieldMask：沒有座標（places.location 不要），有類型與評論數', up && up.headers['x-goog-fieldmask']);
+  yes(up && up.headers['x-goog-fieldmask'] === 'places.id,places.displayName,places.formattedAddress,places.types,places.userRatingCount,places.rating',
+    'M26 search 的 FieldMask：沒有座標（places.location 不要），有類型、評論數與評分', up && up.headers['x-goog-fieldmask']);
   yes(ub.textQuery && ub.textQuery.length <= 80 && ub.textQuery.startsWith('同名') && ub.pageSize === 10, 'M26 search 關鍵字夾到 80 字、最多 10 筆', JSON.stringify(ub).slice(0, 160));
   const ids = (r.j.results || []).map((x) => x.placeId);
   yes(ids.join(',') === 'ChIJsearchHigh001,ChIJsearchLow0001,ChIJsearchMid0001', 'M26 search 依評論數排序（沒有評論數的當 0、排最後）', ids.join(','));
   yes(r.j.results?.[0]?.types?.includes('tourist_attraction') && r.j.results[0].reviews === 4200 && r.j.results.every((x) => x.lat === undefined && x.lng === undefined),
     'M26 search 回類型與評論數、不回座標', JSON.stringify(r.j.results?.[0]));
+  const rs = (r.j.results || []).map((x) => x.rating);
+  yes(rs[0] === 4.5 && rs[1] === null && rs[2] === null, 'M26 search 回評分（取到一位小數；沒有或超出 0～5 的回 null，不冒充 0）', JSON.stringify(rs));
   const e = await q('search', { q: '   ' });
   yes(e.status === 400 && e.j.reason === 'query', 'M26 search 空關鍵字：400', e.text);
 }
@@ -528,6 +536,84 @@ const msgs = {};
   yes(back.status === 200 && keyRows() === 1, 'M20 清掉之後原本的行程又存得進去（給 M12 用）', back.text);
 }
 
+// ===== M28 旅伴每人每天 20 次（v1.104，SPEC_簡化排行程 §0-3、§13-2）=====
+// 直接在 rl 預置計數：連打 21 次會先撞到每分鐘 20（mapsmin）或每支裝置 50（mapsdev），擋下的就不是這一層
+const dayWin = () => Math.floor(now / DAY);
+const preset = (k, n) => d1.raw.prepare('INSERT INTO rl (k, n, win) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET n = excluded.n, win = excluded.win').run(k, n, dayWin());
+const rlN = (k) => { const r = d1.raw.prepare('SELECT n, win FROM rl WHERE k = ?').get(k); return r && Number(r.win) === dayWin() ? Number(r.n) : 0; };
+const mateQ = (dev, op, args, owner) => call('POST', '/maps/q', { body: { op, args, deviceId: dev, ...(owner ? { owner } : {}) } });
+{
+  nextDay();
+  const tk = G + '|' + TRIP;
+  preset('mapsmate:' + tk + '|devMateFull01', 20);
+  const day0 = rlN('mapsday:' + tk), c0 = calls.length;
+  const blocked = await mateQ('devMateFull01', 'search', { q: '合成' });
+  yes(blocked.status === 429 && blocked.j.reason === 'mate' && blocked.j.message.includes('旅伴每人每天 20 次') && blocked.j.message.includes('早上 8 點'),
+    'M28 旅伴這支裝置今天第 21 次 search：429 reason mate', blocked.text);
+  yes(calls.length === c0 && rlN('mapsday:' + tk) === day0, 'M28 被旅伴上限擋下：不打上游、不吃這趟每天的額度', JSON.stringify({ up: calls.length - c0, day0, day: rlN('mapsday:' + tk) }));
+  const near = await mateQ('devMateFull01', 'nearby', { cat: 'parking', lat: 25, lng: 121.5 });
+  yes(near.status === 200, 'M28 對照：同一支旅伴裝置用完 20 次 search，nearby 照常', near.status + ' ' + near.text.slice(0, 100));
+  const own = await mateQ('devMateFull01', 'search', { q: '合成' }, OWNER);
+  yes(own.status === 200, 'M28 對照：開行程者（帶對管理碼）不算旅伴的 20 次', own.status + ' ' + own.text.slice(0, 100));
+  const other = await mateQ('devMateOther1', 'search', { q: '合成' });
+  yes(other.status === 200 && rlN('mapsmate:' + tk + '|devMateOther1') === 1, 'M28 對照：另一支旅伴裝置有自己的 20 次', other.status + ' ' + other.text.slice(0, 100));
+  preset('mapsmate:' + tk + '|devMateEdge01', 19);
+  const edge = await mateQ('devMateEdge01', 'search', { q: '合成' });
+  yes(edge.status === 200, 'M28 邊界：旅伴第 20 次照常', edge.status + ' ' + edge.text.slice(0, 100));
+  msgs.mate = blocked.j && blocked.j.message;
+}
+
+// ===== M29 search 最多用到這趟每天上限的八成（留兩成給 SOS 找附近）=====
+{
+  nextDay();
+  const tk = G + '|' + TRIP;
+  await call('PATCH', '/maps/key', { body: { owner: OWNER, capDay: 10 } });
+  preset('mapssearch:' + tk, 7);
+  const s8 = await q('search', { q: '合成' });
+  yes(s8.status === 200, 'M29 邊界：capDay 10 時第 8 次 search 照常', s8.status + ' ' + s8.text.slice(0, 100));
+  nextMinute();
+  const day0 = rlN('mapsday:' + tk), c0 = calls.length;
+  const s9 = await q('search', { q: '合成' });
+  yes(s9.status === 429 && s9.j.reason === 'search-share' && s9.j.message.includes('每天 8 次'),
+    'M29 capDay 10 時第 9 次 search（開行程者也算）：429 reason search-share', s9.text);
+  yes(calls.length === c0 && rlN('mapsday:' + tk) === day0, 'M29 被八成擋下：不打上游、不吃這趟每天的額度（留給 SOS）', JSON.stringify({ day0, day: rlN('mapsday:' + tk) }));
+  const sm = await mateQ('devShareMate1', 'search', { q: '合成' });
+  yes(sm.status === 429 && sm.j.reason === 'search-share', 'M29 旅伴也被同一個八成擋下', sm.text);
+  const near = await q('nearby', { cat: 'parking', lat: 25, lng: 121.5 });
+  yes(near.status === 200, 'M29 對照：search 到了八成，nearby 照常', near.status + ' ' + near.text.slice(0, 100));
+  // 直接把這趟每天預置成已用 9 → nearby 還能用第 10 次
+  preset('mapsday:' + tk, 9);
+  nextMinute();
+  const n10 = await q('nearby', { cat: 'parking', lat: 25, lng: 121.5 });
+  const n11 = await q('nearby', { cat: 'parking', lat: 25, lng: 121.5 });
+  yes(n10.status === 200 && n11.status === 429 && n11.j.reason === 'day', 'M29 對照：nearby 能用到這趟上限的 100%（第 10 次照常、第 11 次才擋）',
+    [n10.status, n11.status, n11.j.reason].join(' '));
+  msgs.share = s9.j && s9.j.message;
+  yes(msgs.mate && msgs.share && new Set([msgs.minute, msgs.device, msgs.day, msgs.mate, msgs.share]).size === 5,
+    'M29 旅伴上限與八成的 429 文字各自不同（也跟另外三層不同）', JSON.stringify({ mate: msgs.mate, share: msgs.share }));
+  await call('PATCH', '/maps/key', { body: { owner: OWNER, capDay: 100 } });
+  preset('mapssearch:' + tk, 79);
+  nextMinute();
+  const h80 = await q('search', { q: '合成' });
+  const h81 = await q('search', { q: '合成' });
+  yes(h80.status === 200 && h81.status === 429 && h81.j.reason === 'search-share' && h81.j.message.includes('每天 80 次'),
+    'M29 capDay 100 時 search 能用到 80 次', [h80.status, h81.status, h81.text].join(' '));
+  await call('PATCH', '/maps/key', { body: { owner: OWNER, capDay: 1000 } });
+}
+
+// ===== M30 新計數出錯時擋下（旅伴計數）=====
+{
+  nextDay();
+  nextMinute();
+  const c0 = calls.length;
+  // 第 1 筆 mapsmin、第 2 筆 mapsdev、第 3 筆才是 mapsmate：只讓第 3 筆壞
+  let k = 0;
+  d1.fail = (sql) => (sql.includes('INSERT INTO rl') && ++k === 3 ? new Error('synthetic D1 failure') : null);
+  const r = await mateQ('devMateFail01', 'search', { q: '合成' });
+  d1.fail = null;
+  yes(k >= 3 && r.status === 503 && r.j.reason === 'counter' && calls.length === c0, 'M30 旅伴計數出錯：503 counter、不打上游', k + ' ' + r.status + ' ' + r.text);
+}
+
 // ===== M12 過期：還沒 cron 也不給用；cron 刪過期列、不刪沒過期的 =====
 {
   nextDay();
@@ -542,12 +628,15 @@ const msgs = {};
   // 舊的地圖計數也要讓 sweepRateLimits 清得到
   d1.raw.prepare('INSERT INTO rl (k, n, win) VALUES (?, 1, ?)').run('mapsday:old', Math.floor((now - 3 * DAY) / DAY));
   d1.raw.prepare('INSERT INTO rl (k, n, win) VALUES (?, 1, ?)').run('mapsmin:old', Math.floor((now - 3 * DAY) / MIN));
+  d1.raw.prepare('INSERT INTO rl (k, n, win) VALUES (?, 1, ?)').run('mapsmate:old', Math.floor((now - 3 * DAY) / DAY));
+  d1.raw.prepare('INSERT INTO rl (k, n, win) VALUES (?, 1, ?)').run('mapssearch:old', Math.floor((now - 3 * DAY) / DAY));
   const waits = [];
   await worker.scheduled({}, env, { waitUntil: (p) => waits.push(p) });
   await Promise.all(waits);
   yes(count(d1, 'SELECT COUNT(*) FROM maps_keys WHERE group_id = ? AND trip_id = ?', G, TRIP) === 0, 'M12 cron（sweepMapsKeys）刪掉過期列');
   yes(count(d1, 'SELECT COUNT(*) FROM maps_keys WHERE group_id = ? AND trip_id = ?', G2, TRIP_OTHER) === 1, 'M12 cron 不刪沒過期的列');
   yes(count(d1, "SELECT COUNT(*) FROM rl WHERE k IN ('mapsday:old','mapsmin:old')") === 0, 'M21 sweepRateLimits 清得到地圖的計數種類');
+  yes(count(d1, "SELECT COUNT(*) FROM rl WHERE k IN ('mapsmate:old','mapssearch:old')") === 0, 'M21 sweepRateLimits 也清得到旅伴計數與 search 八成的計數');
   yes(count(d1, "SELECT COUNT(*) FROM rl WHERE k LIKE 'maps%'") > 0, 'M21 對照：今天的地圖計數沒被清掉');
 }
 

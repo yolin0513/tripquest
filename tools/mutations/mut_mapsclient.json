@@ -123,13 +123,11 @@
   },
   {
     "name": "地圖客戶端：旅伴也送 owner 專用的查詢",
-    "why": "（事前寫：2026-12-09）Worker 仍會擋（403 owner-only），但客戶端多送了注定被擋的請求。預期只紅 C05 resolve／status／search 不送請求那條。",
-    "expect": ["C05 旅伴：resolve／status／search 回 owner-only、不送請求"],
+    "why": "（事前寫：2026-12-09）Worker 仍會擋（403 owner-only），但客戶端多送了注定被擋的請求。預期只紅 C05 resolve／status 不送請求那條。（2026-12-10 v1.104 改目標：search 開給旅伴，客戶端那一段改寫成一行；行為不變。）（事後：另紅 C13 旅伴 search——多送的兩個請求讓「請求數＝前面加一」對不上，連帶。）",
+    "expect": ["C05 旅伴：resolve／status 回 owner-only、不送請求"],
     "file": "js/mapsproxy.js",
-    "edits": [
-      { "find": "body.owner = s.mapsOwner;", "replace": "if (s) body.owner = s.mapsOwner;" },
-      { "find": "if (!s || !s.mapsOwner) return { ok: false, reason: 'owner-only' };", "replace": "/* 突變：不先擋 */" }
-    ],
+    "find": "if (OWNER_OPS.has(op) && (!s || !s.mapsOwner)) return { ok: false, reason: 'owner-only' };",
+    "replace": "/* 突變：不先擋 */",
     "cmd": "node scripts/mapsclienttest.mjs"
   },
   {
@@ -215,20 +213,20 @@
   },
   {
     "name": "地圖客戶端：導航連結不帶 place ID",
-    "why": "（事前寫：2026-12-09）預期只紅 C12 有 place ID 那條。",
+    "why": "（事前寫：2026-12-09）預期只紅 C12 有 place ID 那條。（2026-12-10 v1.104 改目標：連結改由 googlePlaceIdOf 決定，find 改成 pid() 的 return；事後另紅 C15 兩條 googlePlaceId——同一個 return，連帶、合理。）",
     "expect": ["C12 連結：有 place ID 就帶"],
     "file": "js/maps.js",
-    "find": "return spot && typeof spot.placeId === 'string' && PID_RE.test(spot.placeId)",
-    "replace": "return false && spot && typeof spot.placeId === 'string' && PID_RE.test(spot.placeId)",
+    "find": "return g ? `&${param}=${encodeURIComponent(g)}` : '';",
+    "replace": "return '';",
     "cmd": "node scripts/mapsclienttest.mjs"
   },
   {
     "name": "地圖客戶端：place ID 不驗格式",
-    "why": "（事前寫：2026-12-09）預期只紅 C12 格式不對那條（有 place ID、沒有 place ID 兩條照綠）。",
+    "why": "（事前寫：2026-12-09）預期只紅 C12 格式不對那條（有 place ID、沒有 place ID 兩條照綠）。（2026-12-10 v1.104 改目標：格式檢查搬進 googlePlaceIdOf 讀舊 placeId 那一行；事後照樣只紅 C12 格式不對。）",
     "expect": ["C12 連結：格式不對的 place ID 不帶"],
     "file": "js/maps.js",
-    "find": "return spot && typeof spot.placeId === 'string' && PID_RE.test(spot.placeId)",
-    "replace": "return spot && typeof spot.placeId === 'string' && spot.placeId",
+    "find": "if (typeof p === 'string' && PID_RE.test(p) && !CURATED_ID_RE.test(p)) return p;",
+    "replace": "if (typeof p === 'string' && p && !CURATED_ID_RE.test(p)) return p;",
     "cmd": "node scripts/mapsclienttest.mjs"
   },
   {

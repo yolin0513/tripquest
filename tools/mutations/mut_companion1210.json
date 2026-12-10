@@ -1,0 +1,211 @@
+[
+  {
+    "name": "1210 旅伴：每人每天 20 次不擋",
+    "why": "（事前寫：2026-12-10，跑之前）旅伴計數照加、但超過不回 429。預期只紅 M28「第 21 次 search：429 reason mate」與「被旅伴上限擋下：不打上游、不吃這趟每天的額度」。（事後：另紅 M29「429 文字各自不同」——它比的是 M28 拿到的那句，M28 沒被擋就沒有那句，連帶；另紅 M30「旅伴計數出錯：503」——同一行 if (lm) return lm 也是計數出錯時回 503 的那條路，拿掉它兩件一起漏，是同一道擋、照實記。）",
+    "expect": ["M28 旅伴這支裝置今天第 21 次 search", "M28 被旅伴上限擋下"],
+    "file": "workers/worker.mjs",
+    "find": "        if (lm) return lm;",
+    "replace": "        /* 突變：不擋 */",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "1210 旅伴：開行程者也算進旅伴的 20 次",
+    "why": "（事前寫：2026-12-10，跑之前）不分角色都算 mapsmate。預期只紅 M28「開行程者（帶對管理碼）不算旅伴的 20 次」。",
+    "expect": ["M28 對照：開行程者"],
+    "file": "workers/worker.mjs",
+    "find": "      if (!isOwner) {",
+    "replace": "      if (true) {",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "1210 旅伴：20 次算整趟、不分裝置",
+    "why": "（事前寫：2026-12-10，跑之前）旅伴計數的 key 拿掉 deviceId。預期紅 M27「記在自己這支裝置的旅伴計數」（找不到帶裝置的那一格）與 M28「另一支旅伴裝置有自己的 20 次」（預置的是帶裝置的那格，整趟那格從 0 起算，可能不會被擋——所以只寫這兩條）。（事後：兩條都紅；另紅 M28「第 21 次」「被旅伴上限擋下」——整趟那格從 0 起算、果然沒被擋；另紅 M29 文字那條，連帶。）",
+    "expect": ["M27 旅伴的 search 記在自己這支裝置", "M28 對照：另一支旅伴裝置"],
+    "file": "workers/worker.mjs",
+    "find": "'mapsmate', tk + '|' + dev, ca.units",
+    "replace": "'mapsmate', tk, ca.units",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "1210 八成：search 不受八成限制",
+    "why": "（事前寫：2026-12-10，跑之前）search 八成照加、不擋。預期紅 M29「capDay 10 時第 9 次 search」「旅伴也被同一個八成擋下」「capDay 100 時 search 能用到 80 次」。（事後：另紅 M29「被八成擋下：不打上游」——沒擋就打了上游，事前漏寫；另紅「429 文字各自不同」——沒有八成那句，連帶。）",
+    "expect": ["M29 capDay 10 時第 9 次 search", "M29 旅伴也被同一個八成擋下", "M29 capDay 100 時 search 能用到 80 次"],
+    "file": "workers/worker.mjs",
+    "find": "      if (ls) return ls;",
+    "replace": "      /* 突變：不擋 */",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "1210 八成：先算這趟每天、再算八成（被擋的 search 吃掉留給 SOS 的額度）",
+    "why": "（事前寫：2026-12-10，跑之前）把八成那一格搬到 mapsday 之後。被八成擋下的那一次已經加進 mapsday。預期只紅 M29「被八成擋下：不打上游、不吃這趟每天的額度」。",
+    "expect": ["M29 被八成擋下"],
+    "file": "workers/worker.mjs",
+    "edits": [
+      { "find": "      const ls = await mapsBump(env, 'mapssearch', tk, ca.units, searchShare(cur.cap_day));\n      if (ls) return ls;\n", "replace": "" },
+      { "find": "    if (l3) return l3;\n", "replace": "    if (l3) return l3;\n    if (op === 'search') { const ls = await mapsBump(env, 'mapssearch', tk, ca.units, searchShare(cur.cap_day)); if (ls) return ls; }\n" }
+    ],
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "1210 八成：取整改成四捨五入以上（cap 10 給 9 次）",
+    "why": "（事前寫：2026-12-10，跑之前）Math.floor 改 Math.ceil(x+0.5)：cap 10 → 9、cap 100 → 81。預期紅 M29「capDay 10 時第 9 次 search」與「capDay 100 時 search 能用到 80 次」；「旅伴也被同一個八成擋下」那條在第 9 次照常之後才送，這時是第 10 次、仍會被擋，不寫。（事後：另紅 M29「被八成擋下：不打上游」——第 9 次沒擋就打了上游；另紅「429 文字各自不同」——第 9 次沒拿到八成那句，連帶。）",
+    "expect": ["M29 capDay 10 時第 9 次 search", "M29 capDay 100 時 search 能用到 80 次"],
+    "file": "workers/worker.mjs",
+    "find": "const searchShare = (cap) => Math.floor(Number(cap) * 0.8);",
+    "replace": "const searchShare = (cap) => Math.ceil(Number(cap) * 0.8 + 0.5);",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "1210 計數清理：sweepRateLimits 漏掉旅伴與八成兩種",
+    "why": "（事前寫：2026-12-10，跑之前）清理迴圈跳過 mapsmate 與 mapssearch（等同「新計數沒登記進 LIMITS、清不到」，但不讓 mapsBump 讀不到設定而整個 500）。預期只紅 M21「也清得到旅伴計數與 search 八成的計數」。",
+    "expect": ["M21 sweepRateLimits 也清得到旅伴計數"],
+    "file": "workers/worker.mjs",
+    "find": "  for (const [kind, cfg] of Object.entries(LIMITS)) {",
+    "replace": "  for (const [kind, cfg] of Object.entries(LIMITS).filter(([k]) => k !== 'mapsmate' && k !== 'mapssearch')) {",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "1210 評分：不檢查範圍",
+    "why": "（事前寫：2026-12-10，跑之前）評分超出 0～5 也照回。預期只紅 M26「search 回評分」（假上游有一筆 rating 9）。",
+    "expect": ["M26 search 回評分"],
+    "file": "workers/maps-upstream.mjs",
+    "find": "Number.isFinite(p.rating) && p.rating >= 0 && p.rating <= 5 ?",
+    "replace": "Number.isFinite(p.rating) ?",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "1210 評分：FieldMask 沒要 rating",
+    "why": "（事前寫：2026-12-10，跑之前）拿掉 places.rating。假上游不看 FieldMask 照樣回評分，所以預期只紅 M26「search 的 FieldMask」。",
+    "expect": ["M26 search 的 FieldMask"],
+    "file": "workers/maps-upstream.mjs",
+    "find": ",places.userRatingCount,places.rating';",
+    "replace": ",places.userRatingCount';",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "1210 客戶端：開行程者的 search 不帶管理碼",
+    "why": "（事前寫：2026-12-10，跑之前）只有 resolve／status 帶管理碼。開行程者的 search 會被 Worker 當成旅伴、算進 20 次。預期只紅 C13「開行程者的 search 帶管理碼」。",
+    "expect": ["C13 開行程者的 search 帶管理碼"],
+    "file": "js/mapsproxy.js",
+    "find": "(OWNER_OPS.has(op) || op === 'search')",
+    "replace": "OWNER_OPS.has(op)",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "1210 客戶端：旅伴上限與八成當成整趟額度用完",
+    "why": "（事前寫：2026-12-10，跑之前）拿掉 mate／search-share 那一行，429 一律記成 quota、這次畫面整趟不再送。預期紅 C14 三條（回 mate、nearby 照常、八成那條）。",
+    "expect": ["C14 旅伴今天 20 次用完：search 回 mate", "C14 旅伴用完 search", "C14 這趟 search 到八成"],
+    "file": "js/mapsproxy.js",
+    "find": "    if (r.status === 429 && (r.reason === 'mate' || r.reason === 'search-share')) return r.reason;\n",
+    "replace": "",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "1210 客戶端：search 仍當成開行程者專用",
+    "why": "（事前寫：2026-12-10，跑之前）客戶端 OWNER_OPS 放回 search：旅伴那台在客戶端就回 owner-only、不送。預期紅 C13「旅伴：search 經 Worker 拿到 Google 結果」；推論：C14 用旅伴 search 造情境的三條也會紅。",
+    "expect": ["C13 旅伴：search 經 Worker"],
+    "file": "js/mapsproxy.js",
+    "find": "export const OWNER_OPS = new Set(['resolve', 'status']);",
+    "replace": "export const OWNER_OPS = new Set(['resolve', 'status', 'search']);",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "1210 place ID：景點庫編號也當成 Google 的",
+    "why": "（事前寫：2026-12-10，跑之前）拿掉「不像景點庫編號」那個條件。預期紅 C15「景點庫編號不當成 Google place ID」與「景點庫 N 筆編號沒有一筆被當成 Google place ID」。",
+    "expect": ["C15 連結：景點庫編號不當成", "C15 景點庫"],
+    "file": "js/maps.js",
+    "find": "if (typeof p === 'string' && PID_RE.test(p) && !CURATED_ID_RE.test(p)) return p;",
+    "replace": "if (typeof p === 'string' && PID_RE.test(p)) return p;",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "1210 place ID：不讀 googlePlaceId",
+    "why": "（事前寫：2026-12-10，跑之前）只看舊的 placeId。預期紅 C15「googlePlaceId 帶進導航」與「景點庫景點配了 Google 地點」。",
+    "expect": ["C15 連結：googlePlaceId 帶進導航", "C15 景點庫景點配了"],
+    "file": "js/maps.js",
+    "find": "  if (typeof g === 'string' && PID_RE.test(g)) return g;\n",
+    "replace": "",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "1210 place ID：舊資料不相容（只認 googlePlaceId）",
+    "why": "（事前寫：2026-12-10，跑之前）不再從 placeId 讀 Google 的 ID。v1.101～v1.103 存的那些景點導航會失去 place ID。預期紅 C15「舊資料相容」與 C12「有 place ID 就帶」（C12 用的是舊欄位）。",
+    "expect": ["C15 舊資料相容", "C12 連結：有 place ID 就帶"],
+    "file": "js/maps.js",
+    "find": "  const p = spot.placeId;",
+    "replace": "  const p = null;",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "1210 找景點：旅伴仍不能用 Google 搜尋",
+    "why": "（事前寫：2026-12-10，跑之前）gOk 回到「共用＋開行程者」。預期紅 U12（旅伴沒送 search、沒有 Google 的列）；推論：U16、U17 靠 U12 的 Google 結果造情境，也會紅。",
+    "expect": ["U12 旅伴搜尋景點"],
+    "file": "js/views/findspot.js",
+    "find": "    gOk = mp.shared(tripId);\n    if (!gOk && mp.available(tripId)) {",
+    "replace": "    gOk = mp.shared(tripId) && await mp.isOwner(tripId);\n    if (!gOk && mp.available(tripId)) {",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1210 找景點：Google 加入的寫回 placeId",
+    "why": "（事前寫：2026-12-10，跑之前）回到 v1.103 的存法。預期只紅 U16「存 googlePlaceId、placeId 不寫」。",
+    "expect": ["U16 旅伴從 Google 的列加入"],
+    "file": "js/views/findspot.js",
+    "find": "      if (cand.googlePlaceId) sp.googlePlaceId = cand.googlePlaceId;",
+    "replace": "      if (cand.googlePlaceId) sp.placeId = cand.googlePlaceId;",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1210 找景點：旅伴上限擋下後照樣先問 Google",
+    "why": "（事前寫：2026-12-10，跑之前）SEARCH_ONLY_STOP 清空：被 mate 擋下後 gOk 仍是 true。預期只紅 U17「這次畫面再搜尋不再先問 Google」。",
+    "expect": ["U17 被旅伴上限擋下之後"],
+    "file": "js/views/findspot.js",
+    "find": "const SEARCH_ONLY_STOP = new Set(['mate', 'search-share', 'owner-only']);",
+    "replace": "const SEARCH_ONLY_STOP = new Set([]);",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1210 找景點：不顯示評分",
+    "why": "（事前寫：2026-12-10，跑之前）★ 那一格一律空字串。預期只紅 U10「Google 的列顯示 ★ 評分」。",
+    "expect": ["U10 Google 的列顯示 ★ 評分"],
+    "file": "js/views/findspot.js",
+    "find": "Number.isFinite(g.rating) ? `★${g.rating.toFixed(1)}` : ''",
+    "replace": "''",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1210 找景點：沒有評分也顯示 ★0.0",
+    "why": "（事前寫：2026-12-10，跑之前）沒評分當 0。預期只紅 U10「Google 的列顯示 ★ 評分…沒有評分的那列不寫 ★」。",
+    "expect": ["U10 Google 的列顯示 ★ 評分"],
+    "file": "js/views/findspot.js",
+    "find": "Number.isFinite(g.rating) ? `★${g.rating.toFixed(1)}` : ''",
+    "replace": "`★${Number(g.rating || 0).toFixed(1)}`",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1210 P1：待配清單還是看 placeId",
+    "why": "（事前寫：2026-12-10，跑之前）回到「沒有 placeId 才列」：景點庫的景點不會列進來。預期紅 U18「待配清單列出景點庫的景點」與「存進 googlePlaceId」（小樽運河沒被列、就沒被配）。",
+    "expect": ["U18 P1 待配清單列出景點庫的景點", "U18 P1 存進 googlePlaceId"],
+    "file": "js/views/ai-config.js",
+    "find": "const todo = store.spotsOf(tripId).filter((s) => !googlePlaceIdOf(s) &&",
+    "replace": "const todo = store.spotsOf(tripId).filter((s) => !s.placeId &&",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1210 P1：配好的寫回 placeId",
+    "why": "（事前寫：2026-12-10，跑之前）P1 存進舊欄位：景點庫景點的景點庫編號被蓋掉。預期只紅 U18「存進 googlePlaceId、景點庫編號 placeId 不動」。",
+    "expect": ["U18 P1 存進 googlePlaceId"],
+    "file": "js/views/ai-config.js",
+    "find": "await store.patch(s.id, { googlePlaceId: sel.value });",
+    "replace": "await store.patch(s.id, { placeId: sel.value });",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "1210 invite：同號不比建立時間",
+    "why": "（事前寫：2026-12-10，跑之前）邀請摘要的景點排序拿掉建立時間。預期只紅 ordertest 新加的 O5「邀請摘要：同一天同號」。",
+    "expect": ["O5 邀請摘要"],
+    "file": "js/invite.js",
+    "find": " || (a.createdAt || 0) - (b.createdAt || 0));   // 同號比建立時間",
+    "replace": " /* 突變：不比建立時間 */);   // 同號比建立時間",
+    "cmd": "node scripts/ordertest.mjs"
+  }
+]

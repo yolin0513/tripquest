@@ -46,8 +46,24 @@ export function mapsSearchUrl(spot) {
 // 有 Google place ID（2026-12-09 地圖代理 P1／P4 寫進景點的）就一起帶上：Google 地圖會直接開那一個地點，
 // 不靠名稱猜（同名分店）。沒有就一個字都不加——既有連結完全不變。
 const PID_RE = /^[A-Za-z0-9_-]{10,300}$/;
+// 景點庫編號的樣子：全小寫英數與連字號（data/places 135 筆都是；scripts/mapsclienttest.mjs 的 C12 逐筆核對、有新的不合就紅）。
+const CURATED_ID_RE = /^[a-z0-9-]+$/;
+// 這一站的 Google place ID（v1.104 起存在 googlePlaceId；SPEC_簡化排行程 §0-9）。
+// 舊資料（v1.101～v1.103）把 Google 的 ID 寫在 placeId——讀的時候相容、**不回寫**（改寫既有資料要 Yolin 決定）：
+//   placeId 長得像 place ID、又不像景點庫編號（Google 的 ID 有大寫，景點庫的是全小寫）才當成 Google 的。
+//   這也接得住 v1.103 以前「Google 候選靠名字對到景點庫、placeId 被 Google ID 蓋掉」的那種景點。
+// 景點庫編號一律不當成 place ID：以前 135 筆裡有 113 筆符合 PID_RE，導航連結會帶一個 Google 不認得的 ID。
+export function googlePlaceIdOf(spot) {
+  if (!spot) return null;
+  const g = spot.googlePlaceId;
+  if (typeof g === 'string' && PID_RE.test(g)) return g;
+  const p = spot.placeId;
+  if (typeof p === 'string' && PID_RE.test(p) && !CURATED_ID_RE.test(p)) return p;
+  return null;
+}
 function pid(spot, param) {
-  return spot && typeof spot.placeId === 'string' && PID_RE.test(spot.placeId) ? `&${param}=${encodeURIComponent(spot.placeId)}` : '';
+  const g = googlePlaceIdOf(spot);
+  return g ? `&${param}=${encodeURIComponent(g)}` : '';
 }
 
 // 「導航到」這個景點

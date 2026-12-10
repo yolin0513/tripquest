@@ -174,7 +174,9 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
         else {
           const { fallbackNotice } = await import('../mapsproxy.js');
           notice = fallbackNotice(r.reason) || 'Google 搜尋暫時不能用，先用免費的地圖資料。';
-          gOk = mp.shared(tripId);                                         // 關了、到期、額度用完：這次畫面不再先問 Google
+          // 關了、到期、額度用完：這次畫面不再先問 Google。旅伴自己的 20 次、這趟 search 的八成、伺服器還沒更新：
+          // 共用照樣開著（SOS 找附近照常），只是這次畫面的搜尋不再先問 Google
+          gOk = mp.shared(tripId) && !SEARCH_ONLY_STOP.has(r.reason);
         }
       }
       // 不加城市字尾（2026-12-10 Yolin：行程會跨縣市甚至跨國；以前帶 trip.region 造成「星野 札幌」）；有行程座標就偏好附近
@@ -208,20 +210,20 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     }
   }
 
-  // ---------- P4：用 Google 找（只有開行程者、這趟開了全行程共用；Yolin 2026-12-09 14:41 加）----------
+  // ---------- P4：用 Google 找（這趟開了全行程共用就能用；v1.104 起旅伴也能用，Yolin 2026-12-10）----------
   // 候選依評論數排序、評論數只在這張清單上顯示（不存）。挑中後存名稱與 place ID；
   // **座標不用 Google 的**（不准寫進記錄、不准畫上 OSM 地圖）：拿正式名稱與地址去問 Nominatim，問不到就是沒座標的景點。
-  const G_HINT = '輸入名稱後按「搜尋」。這趟開了 Google 地圖共用，會先用 Google 找（依評論數排序，方便分辨同名的地方）；每搜一次算一次全行程共用的次數。';
+  const G_HINT = '輸入名稱後按「搜尋」。這趟開了 Google 地圖共用，會先用 Google 找（依評論數排序，方便分辨同名的地方）；每搜一次算一次全行程共用的次數（旅伴每人每天最多 20 次）。';
+  const SEARCH_ONLY_STOP = new Set(['mate', 'search-share', 'owner-only']);
   let gOk = false;
   let mp = null;
   let gWhy = '';                       // 為什麼這次不用 Google（只有連著雲端同步時才講；單機、LAN 沒有代理，不提 Google）
   try {
     mp = await (await import('../mapsproxy.js')).live();
-    gOk = mp.shared(tripId) && await mp.isOwner(tripId);
+    // v1.104：共用開著就用 Google（旅伴也是；Worker 那邊算旅伴每人每天 20 次）
+    gOk = mp.shared(tripId);
     if (!gOk && mp.available(tripId)) {
-      gWhy = mp.shared(tripId)
-        ? '這趟有開 Google 地圖共用，但 Google 搜尋只有開啟的那支手機能用；這裡用的是免費地圖。'
-        : '這趟沒有開 Google 地圖共用，用的是免費地圖（開啟：旅程設定 → 地圖加值）。';
+      gWhy = '這趟沒有開 Google 地圖共用，用的是免費地圖（開行程的人開啟：旅程設定 → 地圖加值）。';
     }
   } catch { gOk = false; }
   const whyEl = gWhy ? h('p', { class: 'form-hint fs-gwhy' }, gWhy) : null;
@@ -247,7 +249,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
             return;
           }
           if (r.capDay) await ak.setTripSecretFields(tripId, { mapsCapDay: r.capDay });
-          gOk = mp.shared(tripId) && await mp.isOwner(tripId);
+          gOk = mp.shared(tripId);
           openBtn.remove(); whyEl?.remove();
           if (gOk) hint.textContent = G_HINT;
           toast(`已開啟：全行程共用 Google 地圖（每天最多 ${r.capDay || '—'} 次，全部人合計）`);
@@ -354,14 +356,15 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     }
   }
   function googleRows(list) {
-    const head = hintMore('Google 的結果（依評論數排序）：', '評論數只在這裡顯示、不會存下來。', { cls: 'form-hint fs-ghead' });
+    const head = hintMore('Google 的結果（依評論數排序）：', '評分與評論數只在這裡顯示、不會存下來。', { cls: 'form-hint fs-ghead' });
     const rows = list.map((g) => {
       const row = h('div', { class: 'fs-row fs-grow' });
       const addBtn = h('button', { class: 'btn btn-primary fs-add', onclick: () => toggle() }, '＋ 加入');
       row.append(h('div', { class: 'fs-head' },
         h('div', { class: 'fs-main' },
           h('div', { class: 'fs-name' }, g.name),
-          h('div', { class: 'fs-meta' }, ['Google', g.addr, `${g.reviews} 則評論`].filter(Boolean).join('｜'))),
+          // ★ 評分（v1.104，§0-8）：跟評論數一樣只在這裡顯示、不存；沒有評分就不寫（不顯示 0）
+          h('div', { class: 'fs-meta' }, ['Google', g.addr, Number.isFinite(g.rating) ? `★${g.rating.toFixed(1)}` : '', `${g.reviews} 則評論`].filter(Boolean).join('｜'))),
         addBtn));
       let panel = null;
       function toggle() {
@@ -369,7 +372,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
         addBtn.textContent = '收合';
         panel = settingsPanel(async (d, startMin, stayMin) => {
           const pos = await nominatimFor(g);
-          await addSpot({ name: g.name, placeId: g.placeId, lat: pos ? pos.lat : null, lng: pos ? pos.lng : null,
+          await addSpot({ name: g.name, googlePlaceId: g.placeId, lat: pos ? pos.lat : null, lng: pos ? pos.lng : null,
             manual: !pos }, d, startMin, stayMin, row);
         }, () => `加入「${g.name}」`, { title: g.name, onClose: () => toggle() });
         openSheet(row, panel, () => toggle());
@@ -448,8 +451,9 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       if ((sp.lat == null || sp.lng == null) && cand.lat != null) {
         sp.lat = cand.lat; sp.lng = cand.lng; sp.geoSrc = cand.curated ? 'db' : (cand.wiki ? 'wiki' : 'osm');
       }
-      // P4：Google 挑的只存 place ID（條款准許長期存的只有它）；座標上面那行只會是 Nominatim 的
-      if (cand.placeId) sp.placeId = cand.placeId;
+      // P4：Google 挑的只存 place ID（條款准許長期存的只有它）；座標上面那行只會是 Nominatim 的。
+      // v1.104 起寫 googlePlaceId：以前寫 placeId，名字對到景點庫時會把景點庫編號蓋掉（那一站就不算景點庫、拍照任務的類型也跟著錯）
+      if (cand.googlePlaceId) sp.googlePlaceId = cand.googlePlaceId;
       await store.put(sp);
     }
     for (const q of gq) await store.put(q);

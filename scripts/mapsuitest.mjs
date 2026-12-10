@@ -80,7 +80,7 @@ globalThis.fetch = async (url, init = {}) => {
       if (searchMode === 'fail') return new Response('{"error":{"code":500,"status":"INTERNAL"}}', { status: 500, headers: { 'content-type': 'application/json' } });
       return gOk({ places: [
         { id: 'ChIJuiStar00001', displayName: { text: '合成北野學校' }, formattedAddress: '合成市 1 號', types: ['school'], userRatingCount: 3 },
-        { id: 'ChIJuiStar00002', displayName: { text: '合成星野度假村' }, formattedAddress: '合成市 2 號', types: ['lodging'], userRatingCount: 900 },
+        { id: 'ChIJuiStar00002', displayName: { text: '合成星野度假村' }, formattedAddress: '合成市 2 號', types: ['lodging'], userRatingCount: 900, rating: 4.36 },
       ] });
     }
     return gOk({ places: [{ id: 'ChIJuiTest00001', displayName: { text: body.textQuery || 'x' } }] });
@@ -356,6 +356,7 @@ try {
       gBtn: !!document.querySelector('.fs-results .fs-google'),
       osmBtn: !!document.querySelector('.fs-results .fs-osm'),
       why: document.querySelector('.fs-gwhy')?.textContent || '',
+      meta: [...document.querySelectorAll('.fs-results .fs-grow .fs-meta')].map((x) => x.textContent),
     }));
   };
   searchMode = 'ok';
@@ -365,6 +366,8 @@ try {
   const sq1 = upCalls.filter((c) => c.url.endsWith('/places:searchText') && String(c.body.textQuery).includes('合成星野')).length;
   yes(fA.ghead && fA.names[0] === '合成星野度假村' && fA.names[1] === '合成北野學校' && sq1 - sq0 === 1,
     'U10 共用開著、開行程者：按搜尋就先問 Google、結果在最上面、評論多的排第一', J({ fA, up: sq1 - sq0 }));
+  yes(fA.meta[0] && fA.meta[0].includes('★4.4') && fA.meta[1] && !fA.meta[1].includes('★'),
+    'U10 Google 的列顯示 ★ 評分（取一位小數）；沒有評分的那列不寫 ★（不顯示 0）', J(fA.meta));
   yes(!fA.gBtn && fA.osmBtn && geoHits.length === geo0,
     'U10 預設走 Google 時不再有「用 Google 找」那顆鈕、改成「改用免費地圖找」；這一次沒有問免費地圖', J({ fA, geo: geoHits.length - geo0 }));
 
@@ -399,13 +402,53 @@ try {
     'U11 Google 搜尋失敗：退回免費地圖的結果、上面一句講原因、可以再按「用 Google 找」', J({ fF, geo: geoHits.length - geo0 }));
   searchMode = 'ok';
 
-  // U12 旅伴（共用開著、但沒有管理碼）：搜尋不送 /maps（search 只准開行程者）、講明為什麼用免費地圖
+  // U12 旅伴（共用開著、沒有管理碼）：v1.104 起（Yolin 2026-12-10）按搜尋也先問 Google——送一次 search、不帶管理碼
   // 用一支新的旅伴手機（C）：B 在 U07 被回過「沒開」，這次畫面已記住「關了」，不是這裡要驗的情境
   const Cp = await phone('C', { mapsShared: true, createdByDevice: 'devOtherSynth' });
   const bq0 = countMaps('C');
   const fB = await findOn(Cp, '合成星野');
-  yes(countMaps('C') === bq0 && fB.why.includes('只有開啟的那支手機') && fB.names.includes('合成北野OSM') && !fB.ghead,
-    'U12 旅伴搜尋景點：/maps 請求 0 個、用免費地圖、畫面講明 Google 搜尋只有開啟的那支手機能用', J({ fB, maps: countMaps('C') - bq0 }));
+  const cq = mapsReqs.filter((r) => r.who === 'C' && r.op === 'search').map((r) => { try { return JSON.parse(r.body); } catch { return {}; } });
+  yes(cq.length === 1 && !('owner' in cq[0]) && fB.ghead && fB.names[0] === '合成星野度假村' && !fB.why,
+    'U12 旅伴搜尋景點：先問 Google（一次 search、不帶管理碼）、Google 的在最上面、沒有「為什麼用免費地圖」那句', J({ fB, cq, maps: countMaps('C') - bq0 }));
+  // U16 旅伴從 Google 的列加入：存 googlePlaceId（Google 的 ID），placeId 不寫（placeId 只放景點庫編號，§0-9）
+  const addG = await Cp.evaluate(() => {
+    const row = [...document.querySelectorAll('.fs-results .fs-grow')].find((r) => r.querySelector('.fs-name')?.textContent === '合成星野度假村');
+    const b = row && row.querySelector('.fs-add');
+    if (!b) return false;
+    b.click();
+    const go = [...row.querySelectorAll('.fs-panel .btn')].find((x) => x.textContent.includes('加入'));
+    if (!go) return false;
+    go.click(); return true;
+  });
+  let madeG = null;
+  for (const t0 = Date.now(); Date.now() - t0 < 10000;) {
+    madeG = await Cp.evaluate(async (tid) => {
+      const s = await import('./js/store.js');
+      const sp = s.spotsOf(tid).find((x) => x.name === '合成星野度假村');
+      return sp ? { gp: sp.googlePlaceId, pid: sp.placeId === undefined ? '(沒有)' : sp.placeId, src: sp.source || '' } : null;
+    }, TRIP);
+    if (madeG) break; await sleep(200);
+  }
+  yes(addG && madeG && madeG.gp === 'ChIJuiStar00002' && madeG.pid === '(沒有)',
+    'U16 旅伴從 Google 的列加入：存 googlePlaceId、placeId 不寫', J({ addG, madeG }));
+
+  // U17 旅伴今天 20 次用完（Worker 回 429 mate）：退回免費地圖、講出是「你今天的 20 次」；這次畫面之後的搜尋不再先問 Google
+  // （直接在假 D1 預置這支手機的旅伴計數：連按 21 次會先撞到每分鐘 20 次那一層）
+  const devC = cq[0] && cq[0].deviceId;
+  db.prepare('INSERT INTO rl (k, n, win) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET n = excluded.n, win = excluded.win')
+    .run('mapsmate:' + G + '|' + TRIP + '|' + devC, 20, Math.floor(Date.now() / 86400000));
+  const sC0 = countMaps('C', (r) => r.op === 'search');
+  const fM = await findOn(Cp, '合成星野');
+  const sC1 = countMaps('C', (r) => r.op === 'search');
+  // 同一個畫面再搜一次（findOn 會重開頁面＝新的一次畫面，所以這裡直接在同一頁按）
+  await Cp.evaluate(() => { const i = document.querySelector('.fs-bar input'); i.value = '合成星野二'; });
+  await tap(Cp, '.fs-bar button');
+  await sleep(1200);
+  const sC2 = countMaps('C', (r) => r.op === 'search');
+  yes(!!devC && sC1 - sC0 === 1 && fM.note.includes('旅伴每人每天 20 次') && fM.names.includes('合成北野OSM') && !fM.ghead,
+    'U17 旅伴 20 次用完：送了一次、被擋，退回免費地圖並講明是旅伴每人每天 20 次', J({ fM, sent: sC1 - sC0, devC: !!devC }));
+  yes(sC2 === sC1, 'U17 被旅伴上限擋下之後，這次畫面再搜尋不再先問 Google（不白送注定被擋的請求）', J({ sC1, sC2 }));
+
 
   // ================= 2026-12-09 Yolin 實機回報 #1：貼上金鑰按一次就讀剪貼簿 =================
   // U13（2026-12-10 Yolin 實機改）：剪貼簿是金鑰 → 按「更換」（沒金鑰時是「＋ 貼上」，同一支 pasteKey）、點系統「貼上」就直接測試並存好，
@@ -485,6 +528,25 @@ try {
     'U14 從景點資料庫那一塊加入小樽運河：存成景點庫那一筆（placeId sap-otaru）、有拍照任務', J({ addC, madeC }));
   // 帶景點庫 id 進去＝跟階層選擇同一條路，沒有拿名字再比一次 → matchInput 是 null（名字比對才會留下送去比對的那串字）
   yes(madeC && madeC.mi === null, 'U14 這一筆不是靠名字比對來的（matchInput＝null，跟階層選擇一樣）', J(madeC));
+
+  // U18 P1「幫景點配 Google 地點」：景點庫的景點也列進來配；存進 googlePlaceId，景點庫編號 placeId 原樣不動（§0-9）
+  await go(A, 'home'); await go(A, 'settings');
+  const hasResolve = await wait(A, '.mp-resolve', 10000);
+  await tap(A, '.mp-resolve');
+  const dlg = await wait(A, '.modal-card .mp-pick', 10000);
+  const rows = await A.evaluate(() => [...document.querySelectorAll('.modal-card .mp-row .form-label')].map((x) => x.textContent));
+  await A.evaluate(() => [...document.querySelectorAll('.modal-actions .btn')].find((b) => b.textContent.includes('存起來'))?.click());
+  let otaru = null;
+  for (const t0 = Date.now(); Date.now() - t0 < 8000;) {
+    otaru = await A.evaluate(async (tid) => {
+      const st = await import('./js/store.js');
+      const sp = st.spotsOf(tid).find((x) => x.name === '小樽運河');
+      return sp ? { pid: sp.placeId, gp: sp.googlePlaceId || null } : null;
+    }, TRIP);
+    if (otaru && otaru.gp) break; await sleep(200);
+  }
+  yes(hasResolve && dlg && rows.some((x) => x.includes('小樽運河')), 'U18 P1 待配清單列出景點庫的景點（以前看 placeId 有沒有值，景點庫的從來不會列進來）', J({ hasResolve, dlg, rows }));
+  yes(otaru && otaru.gp === 'ChIJuiTest00001' && otaru.pid === 'sap-otaru', 'U18 P1 存進 googlePlaceId、景點庫編號 placeId 不動', J(otaru));
 
   // U15（v1.103，SPEC_簡化排行程 §13-1）：開這趟的手機有 Google 金鑰（裝置金鑰）、這趟還沒開共用 →
   // 找景點有一顆「用這支手機的 Google 金鑰為這趟開啟」；**不按就不上傳**，按了才 PUT /maps/key、共用開起來、之後搜尋先問 Google。

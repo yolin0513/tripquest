@@ -70,6 +70,9 @@ const LIMITS = {
   mapsmin: { limit: 20, period: 60 },      // 這趟每分鐘 20 次查詢
   mapsdev: { limit: 50, period: 86400 },   // 每支裝置每天 50 次上游請求（deviceId 可偽造，真的上限是下面那層）
   mapsday: { limit: 200, period: 86400 },  // 這趟每天：上限是那一列的 cap_day（10～1000，預設 100），這裡的 200 只是 LIMITS 表的佔位（實際上限照那一列）
+  // v1.104「旅伴也能用」（SPEC_簡化排行程 §0-3、§13-2）：
+  mapsmate: { limit: 20, period: 86400 },  // 旅伴（沒帶對管理碼）的 search，每支裝置每天 20 次；開行程者不算這一層
+  mapssearch: { limit: 80, period: 86400 }, // 這趟的 search（開行程者＋旅伴）每天最多用到 cap_day 的八成（無條件捨去），留兩成給 SOS 找附近；80 只是佔位
 };
 
 async function limited(env, kind, who) {
@@ -686,8 +689,12 @@ const MAPS_429 = {
   mapsmin: () => '這趟行程查地圖太頻繁（每分鐘最多 20 次），等一分鐘再試。',
   mapsdev: () => '這支手機今天查地圖的次數用完了（每天 50 次，台灣時間早上 8 點歸零）。',
   mapsday: (cap) => `這趟行程今天的地圖額度用完了（每天 ${cap} 次，台灣時間早上 8 點歸零）。`,
+  mapsmate: (n) => `你今天用 Google 找景點的次數用完了（旅伴每人每天 ${n} 次，台灣時間早上 8 點歸零）。`,
+  mapssearch: (n) => `這趟今天用 Google 找景點的次數到了（每天 ${n} 次；額度留兩成給緊急求助找附近，台灣時間早上 8 點歸零）。`,
 };
-const MAPS_429_REASON = { mapsput: 'put', mapsmin: 'minute', mapsdev: 'device', mapsday: 'day' };
+const MAPS_429_REASON = { mapsput: 'put', mapsmin: 'minute', mapsdev: 'device', mapsday: 'day', mapsmate: 'mate', mapssearch: 'search-share' };
+// search 能用到這趟每天上限的幾成（Yolin 2026-12-10 §13-2：留給 SOS 找附近）。無條件捨去：cap 10 → 8、cap 100 → 80。
+const searchShare = (cap) => Math.floor(Number(cap) * 0.8);
 
 // 計數：**出錯就擋下、不放行**（現有 limited() 的 catch { return null } 是同步用的取捨，花錢的路不能沿用）。
 // by＝這次要加幾（每日兩層照上游請求數累加：一次 resolve 帶 20 個名稱＝20 次 Google 計費）。
@@ -792,8 +799,10 @@ function clampCap(x) {
 const okLat = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 90;
 const okLng = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 180;
 const PLACE_ID_RE = /^[A-Za-z0-9_-]{10,300}$/;
-// 要管理碼才放行的操作（Yolin 2026-12-09 14:41：旅伴只會用到查附近與導航）
-const OWNER_OPS = new Set(['resolve', 'status', 'search']);
+// 要管理碼才放行的操作（Yolin 2026-12-09 14:41：旅伴只會用到查附近與導航）。
+// v1.104（Yolin 2026-12-10：旅伴也能自由用 Google 找景點）：search 開給旅伴，另有旅伴每人每天 20 次（mapsmate）；
+// resolve（一次 20 個名稱＝20 次計費）、status 照舊只給開行程者（SPEC_簡化排行程 §0-2）。
+const OWNER_OPS = new Set(['resolve', 'status']);
 
 // 參數夾限。回 { args, units } 或 { error }。units＝這次會對上游發幾個計費請求（每日計數照它加）。
 function clampArgs(op, a) {
@@ -963,13 +972,12 @@ async function handleMaps(request, env, url, path, groupId) {
     const cur = await getMapsRow(env, groupId, tripId);
     if (!cur) return mapsJson({ error: 'not on', reason: 'off' }, 404);
     if (Number(cur.expires_at) <= now) return mapsJson({ error: 'expired', reason: 'expired' }, 410);
-    // 依角色（Yolin 14:41）：沒有管理碼的旅伴只能 nearby；resolve／status／search 要帶對的管理碼。
+    // 依角色（Yolin 14:41；v1.104 起 search 開給旅伴）：resolve／status 要帶對的管理碼。
     // 在這裡（Worker）擋，不是只靠畫面藏按鈕；擋在計數之前，旅伴亂按不會吃掉額度。
-    if (OWNER_OPS.has(op)) {
-      const owner = typeof body.owner === 'string' ? body.owner : '';
-      if (!timingSafeEqual(cur.owner_hash, await sha256hex('maps-owner:' + owner))) {
-        return mapsJson({ error: 'owner only', reason: 'owner-only', message: '這個功能只有開行程者能用。' }, 403);
-      }
+    const ownerCode = typeof body.owner === 'string' ? body.owner : '';
+    const isOwner = !!ownerCode && timingSafeEqual(cur.owner_hash, await sha256hex('maps-owner:' + ownerCode));
+    if (OWNER_OPS.has(op) && !isOwner) {
+      return mapsJson({ error: 'owner only', reason: 'owner-only', message: '這個功能只有開行程者能用。' }, 403);
     }
     const key = await openKey(env, cur);
     if (!key) return mapsJson({ error: 'server not configured', reason: 'kek' }, 503);
@@ -978,6 +986,16 @@ async function handleMaps(request, env, url, path, groupId) {
     if (l1) return l1;
     const l2 = await mapsBump(env, 'mapsdev', tk + '|' + dev, ca.units, LIMITS.mapsdev.limit);
     if (l2) return l2;
+    if (op === 'search') {
+      // 旅伴先算自己的 20 次（擋下時只多算到他自己那一格），再算這趟 search 的八成；兩格都跟 mapsday 分開，
+      // 被擋下的 search 不會吃掉留給 SOS 找附近的那兩成（mapsBump 是先加再比，被擋的那一次也會加到它自己那一格）。
+      if (!isOwner) {
+        const lm = await mapsBump(env, 'mapsmate', tk + '|' + dev, ca.units, LIMITS.mapsmate.limit);
+        if (lm) return lm;
+      }
+      const ls = await mapsBump(env, 'mapssearch', tk, ca.units, searchShare(cur.cap_day));
+      if (ls) return ls;
+    }
     const l3 = await mapsBump(env, 'mapsday', tk, ca.units, Number(cur.cap_day));
     if (l3) return l3;
     const r = await UPSTREAM[op](key, ca.args);

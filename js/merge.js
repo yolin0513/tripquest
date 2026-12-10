@@ -41,6 +41,10 @@ export const TRACKED = {
     // Google 的 place ID（2026-12-09 地圖代理，docs/SPEC_Google地圖代理.md）。**全新欄位**、自成一組。
     // Places 條款只准長期存 place ID —— 名稱、評論數、座標都不准跟著寫進來。
     gplace: ['placeId'],
+    // v1.104（SPEC_簡化排行程 §0-9、§12-2）：Google place ID 跟景點庫編號分開存。placeId 回到只放景點庫編號
+    // （theme／placeicon／generate 都靠它），Google 的寫這裡。**全新欄位**、自成一組；gplace 組名不改不刪（舊記錄的 _f 裡有它）。
+    // 舊資料不改寫：讀 Google ID 一律經 js/maps.js 的 googlePlaceIdOf（讀的時候相容）。⚠ Worker 先部署。
+    gpid: ['googlePlaceId'],
   },
   trip: {
     title: ['title'],

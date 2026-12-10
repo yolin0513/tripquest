@@ -148,6 +148,17 @@ try {
     return digestFrom({ title: 't' }, list).days[0].spots;
   });
   yes(dg.join('、') === '先建、後建', `O4 傳進來的順序是 後建、先建（同號）→ 輸出 先建、後建（實得 ${dg.join('、')}）`);
+  // O5 邀請摘要（js/invite.js，Worker 與 LAN server 共用；v1.104 跟著 Worker 一起部署才收掉）：同號比建立時間
+  const iv = await page.evaluate(async () => {
+    const { inviteSummary } = await import('./js/invite.js');
+    const recs = [
+      { id: 'tO5', type: 'trip', title: 't' },
+      { id: 'b', type: 'spot', tripId: 'tO5', name: '後建', day: 1, order: 0, createdAt: 2000 },
+      { id: 'a', type: 'spot', tripId: 'tO5', name: '先建', day: 1, order: 0, createdAt: 1000 },
+    ];
+    return inviteSummary(recs).preview.map((x) => x.n);
+  });
+  yes(iv.join('、') === '先建、後建', `O5 邀請摘要：同一天同號 → 先建的排前面（實得 ${iv.join('、')}）`);
   console.log(`  （擋掉的對外請求 ${outside.length} 個：${[...new Set(outside)].join('、') || '無'}）`);
 } catch (e) {
   fail('測試本身出錯', e && e.stack);

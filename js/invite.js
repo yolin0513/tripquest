@@ -10,7 +10,7 @@ export function inviteSummary(records, tripPrefix = '') {
   const trip = (pfx && trips.find((t) => String(t.id).startsWith(pfx)))
     || trips.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
   const spots = live.filter((r) => r.type === 'spot' && r.tripId === trip.id)
-    .sort((a, b) => (a.day || 1) - (b.day || 1) || (a.order || 0) - (b.order || 0));
+    .sort((a, b) => (a.day || 1) - (b.day || 1) || (a.order || 0) - (b.order || 0) || (a.createdAt || 0) - (b.createdAt || 0));   // 同號比建立時間（v1.104，跟 store.spotsOf 一致）
   const quests = live.filter((r) => r.type === 'quest' && r.tripId === trip.id);
   const members = live.filter((r) => r.type === 'member');
   const grp = live.find((r) => r.type === 'group');

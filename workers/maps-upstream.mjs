@@ -44,7 +44,8 @@ export const NEARBY_TYPES = {
 
 const F_TEST = 'places.id';
 const F_RESOLVE = 'places.id,places.displayName,places.formattedAddress,places.userRatingCount';
-const F_SEARCH = 'places.id,places.displayName,places.formattedAddress,places.types,places.userRatingCount';
+// places.rating：v1.104（SPEC_簡化排行程 §0-8）顯示 ★；跟 userRatingCount 同一個計費級別（Text Search Enterprise）。只顯示、不存。
+const F_SEARCH = 'places.id,places.displayName,places.formattedAddress,places.types,places.userRatingCount,places.rating';
 const F_STATUS ='id,businessStatus,googleMapsUri,regularOpeningHours,currentOpeningHours';
 const F_NEARBY = 'places.id,places.displayName,places.shortFormattedAddress,places.location,places.googleMapsUri,places.currentOpeningHours.openNow';
 
@@ -150,6 +151,7 @@ async function search(key, { q, lat, lng }) {
       addr: typeof p.formattedAddress === 'string' ? p.formattedAddress : '',
       types: (Array.isArray(p.types) ? p.types : []).filter((t) => typeof t === 'string').slice(0, 6),
       reviews: Number.isFinite(p.userRatingCount) ? p.userRatingCount : 0,
+      rating: Number.isFinite(p.rating) && p.rating >= 0 && p.rating <= 5 ? Math.round(p.rating * 10) / 10 : null,
     });
   }
   out.sort((a, b) => b.reviews - a.reviews);

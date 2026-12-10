@@ -199,7 +199,7 @@ const owner = device('O', { trips: new Map([[TRIP, tripRec(TRIP)], [TRIP_B, trip
   yes(r2.ok === true && puts.length === 2 && puts[0] === code1 && puts[1] === code1, 'C04 重試：沿用同一個管理碼、第二次開成', J({ r2, same: puts[0] === puts[1] }));
 }
 
-// ===== C05 旅伴：只能 nearby；resolve／status／search 在客戶端就不送 =====
+// ===== C05 旅伴：nearby 與 search（v1.104 起）會送；resolve／status 在客戶端就不送 =====
 const mate = device('M', { trips: new Map([[TRIP, tripRec(TRIP, { mapsShared: true })]]) });
 {
   const r = await mate.client.nearby(TRIP, 'parking', 25, 121.5);
@@ -207,12 +207,17 @@ const mate = device('M', { trips: new Map([[TRIP, tripRec(TRIP, { mapsShared: tr
   const qb = JSON.parse(mate.reqs[0].body);
   yes(qb.op === 'nearby' && qb.args.cat === 'parking' && !('owner' in qb) && qb.deviceId === 'devSynthM', 'C05 契約：旅伴的 q body 不帶 owner、帶 deviceId', J(qb));
   const n0 = mate.reqs.length;
-  const rr = [await mate.client.resolve(TRIP, [{ q: 'x' }]), await mate.client.status(TRIP, ['ChIJnear0000001']), await mate.client.search(TRIP, 'x')];
-  yes(rr.every((x) => !x.ok && x.reason === 'owner-only') && mate.reqs.length === n0, 'C05 旅伴：resolve／status／search 回 owner-only、不送請求', J(rr));
+  const rr = [await mate.client.resolve(TRIP, [{ q: 'x' }]), await mate.client.status(TRIP, ['ChIJnear0000001'])];
+  yes(rr.every((x) => !x.ok && x.reason === 'owner-only') && mate.reqs.length === n0, 'C05 旅伴：resolve／status 回 owner-only、不送請求', J(rr));
+  const ms = await mate.client.search(TRIP, '合成景點', { lat: 25, lng: 121.5 });
+  const sb = JSON.parse(mate.reqs[mate.reqs.length - 1].body);
+  yes(ms.ok === true && ms.results[0].placeId === 'ChIJsynthHigh001' && mate.reqs.length === n0 + 1 && sb.op === 'search' && !('owner' in sb),
+    'C13 旅伴：search 經 Worker 拿到 Google 結果（body 不帶管理碼）', J({ ms: J(ms).slice(0, 160), sb }));
+  const n1 = mate.reqs.length;
   const d = await mate.client.disable(TRIP);
-  yes(!d.ok && d.reason === 'not-owner' && mate.reqs.length === n0, 'C05 旅伴：關閉回 not-owner、不送請求');
+  yes(!d.ok && d.reason === 'not-owner' && mate.reqs.length === n1, 'C05 旅伴：關閉回 not-owner、不送請求');
   const t = await mate.client.nearby(TRIP, 'toilets', 25, 121.5);
-  yes(!t.ok && mate.reqs.length === n0 && !PROXY_CATS.includes('toilets'), 'C05 廁所不在代理類別：零請求');
+  yes(!t.ok && mate.reqs.length === n1 && !PROXY_CATS.includes('toilets'), 'C05 廁所不在代理類別：零請求');
 }
 
 // ===== C06 開行程者的 resolve／search／status：帶管理碼、結果照 Worker 的形狀 =====
@@ -222,8 +227,10 @@ const mate = device('M', { trips: new Map([[TRIP, tripRec(TRIP, { mapsShared: tr
   yes(a.ok && last.owner === owner.secretsStore.get(TRIP).mapsOwner, 'C06 開行程者：resolve 帶管理碼、成功', J(a).slice(0, 200));
   yes(a.ok && a.results[0].candidates.some((c) => c.placeId === 'ChIJsynthHigh001' && c.reviews === 900), 'C06 resolve：候選有 place ID 與評論數');
   const s = await owner.client.search(TRIP, '合成景點', { lat: 25, lng: 121.5 });
+  const sl = JSON.parse(owner.reqs[owner.reqs.length - 1].body);
   yes(s.ok && s.results[0].placeId === 'ChIJsynthHigh001' && s.results.every((x) => x.lat === undefined && x.lng === undefined),
     'C06 search：依評論數排序、結果沒有座標', J(s).slice(0, 200));
+  yes(sl.op === 'search' && sl.owner === owner.secretsStore.get(TRIP).mapsOwner, 'C13 開行程者的 search 帶管理碼（Worker 才不算旅伴的每人 20 次）', J(sl));
   const st = await owner.client.status(TRIP, ['ChIJsynthHigh001']);
   yes(st.ok && st.results[0].closed === 'temporary', 'C06 status：暫停營業回 temporary', J(st).slice(0, 200));
   const all = [...owner.reqs, ...mate.reqs].map((r) => r.url + r.body);
@@ -325,9 +332,10 @@ const mate = device('M', { trips: new Map([[TRIP, tripRec(TRIP, { mapsShared: tr
   now = saved;
   yes(x.reason === 'expired', 'C09 expired：410 expired → expired', J(x));
 
-  const texts = ['closed', 'quota', 'expired', 'offline', 'error'].map(fallbackNotice);
-  yes(texts.every((t) => typeof t === 'string' && t.length > 8) && new Set(texts).size === 5 && Object.keys(FALLBACK_TEXT).length === 5,
-    'C09 文字：五種原因各有自己的一句、互不相同', J(texts));
+  const kinds = ['closed', 'quota', 'expired', 'offline', 'error', 'mate', 'search-share', 'owner-only'];
+  const texts = kinds.map(fallbackNotice);
+  yes(texts.every((t) => typeof t === 'string' && t.length > 8) && new Set(texts).size === kinds.length && Object.keys(FALLBACK_TEXT).length === kinds.length,
+    'C09 文字：每種原因各有自己的一句、互不相同（v1.104 加旅伴上限、八成、伺服器還沒更新）', J(texts));
 }
 
 // ===== C10 金鑰失效：Worker 自動刪 → 開行程者那台清旗標 =====
@@ -356,9 +364,39 @@ const mate = device('M', { trips: new Map([[TRIP, tripRec(TRIP, { mapsShared: tr
   yes(d && d.placeId === 'b' && pickDefault([]) === null, 'C11 預選：評論數最多的那一個；沒有候選回 null');
 }
 
+// ===== C14 只擋 search 的三種（旅伴 20 次、八成、伺服器還沒更新）：照實回原因，SOS 找附近照常送 =====
+{
+  const win = Math.floor(now / DAY);
+  const preset = (k, n) => d1.raw.prepare('INSERT INTO rl (k, n, win) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET n = excluded.n, win = excluded.win').run(k, n, win);
+  owner.secretsStore.set(TRIP_C, { mapsKey: KEY });
+  const en = await owner.client.enable(TRIP_C);
+  yes(en.ok === true && !!keyRow(TRIP_C), 'C14 前置：開行程者為 TRIP_C 開啟共用', J(en));
+  const m6 = device('M6', { trips: new Map([[TRIP_C, tripRec(TRIP_C, { mapsShared: true })]]) });
+  preset('mapsmate:' + G + '|' + TRIP_C + '|devSynthM6', 20);
+  const a = await m6.client.search(TRIP_C, '合成景點');
+  const nb = await m6.client.nearby(TRIP_C, 'parking', 25, 121.5);
+  yes(a.ok === false && a.reason === 'mate' && fallbackNotice('mate').includes('20 次'), 'C14 旅伴今天 20 次用完：search 回 mate、有自己的一句', J(a));
+  yes(nb.ok === true && m6.client.shared(TRIP_C) === true, 'C14 旅伴用完 search：這次畫面不把整趟標成不能用，nearby 照常送', J(nb).slice(0, 120));
+  const m7 = device('M7', { trips: new Map([[TRIP_C, tripRec(TRIP_C, { mapsShared: true })]]) });
+  preset('mapssearch:' + G + '|' + TRIP_C, Math.floor(Number(keyRow(TRIP_C).cap_day) * 0.8));
+  const b = await m7.client.search(TRIP_C, '合成景點');
+  const nb2 = await m7.client.nearby(TRIP_C, 'parking', 25, 121.5);
+  yes(b.ok === false && b.reason === 'search-share' && nb2.ok === true && m7.client.shared(TRIP_C) === true,
+    'C14 這趟 search 到八成：回 search-share，nearby 照常送', J({ b, nb2: nb2.ok }));
+  // 還沒更新的 Worker（v1.103 以前）對旅伴的 search 回 403 owner-only：新 App 要照實講、退回免費地圖
+  const old = createMapsClient({
+    fetch: async () => new Response(JSON.stringify({ error: 'owner only', reason: 'owner-only' }), { status: 403 }),
+    config: () => ({ mode: 'cloud', url: 'https://worker.test' }), trip: () => tripRec(TRIP_C, { mapsShared: true }),
+    groupSecret: () => S, secrets: { get: async () => null, set: async () => {} }, patchTrip: async () => {},
+    deviceId: () => 'devSynthOld1', online: () => true, timeout: () => undefined,
+  });
+  const o = await old.search(TRIP_C, '合成景點');
+  yes(o.ok === false && o.reason === 'owner-only' && /同步伺服器還沒更新/.test(fallbackNotice('owner-only')), 'C14 舊 Worker 擋旅伴 search：回 owner-only、文字講明伺服器還沒更新', J(o));
+}
+
 // ===== C12 有 place ID 的景點：導航連結帶上它；沒有的連結一個字都不變（js/maps.js）=====
 {
-  const { mapsDirUrl, mapsSearchUrl } = await import('../js/maps.js');
+  const { mapsDirUrl, mapsSearchUrl, googlePlaceIdOf } = await import('../js/maps.js');
   const base = { name: '合成景點甲', lat: 25, lng: 121.5 };
   const withId = { ...base, placeId: 'ChIJsynthHigh001' };
   yes(mapsDirUrl(withId).endsWith('&destination_place_id=ChIJsynthHigh001') && mapsSearchUrl(withId).endsWith('&query_place_id=ChIJsynthHigh001'),
@@ -366,6 +404,23 @@ const mate = device('M', { trips: new Map([[TRIP, tripRec(TRIP, { mapsShared: tr
   yes(mapsDirUrl(base) === mapsDirUrl({ ...base, placeId: '' }) && !mapsDirUrl(base).includes('place_id') && !mapsSearchUrl(base).includes('place_id'),
     'C12 連結：沒有 place ID 的跟以前一樣');
   yes(!mapsDirUrl({ ...base, placeId: 'bad id&x=1' }).includes('place_id'), 'C12 連結：格式不對的 place ID 不帶');
+  // v1.104：Google 的 ID 存 googlePlaceId；placeId 只放景點庫編號。舊資料讀的時候相容、不回寫
+  const g2 = { ...base, googlePlaceId: 'ChIJsynthNew0001' };
+  yes(mapsDirUrl(g2).endsWith('&destination_place_id=ChIJsynthNew0001'), 'C15 連結：googlePlaceId 帶進導航', mapsDirUrl(g2));
+  const cur = { ...base, source: 'curated', placeId: 'jp-sapporo-tanuki-koji' };
+  yes(!mapsDirUrl(cur).includes('place_id') && googlePlaceIdOf(cur) === null, 'C15 連結：景點庫編號不當成 Google place ID（以前會帶錯）', mapsDirUrl(cur));
+  const both = { ...cur, googlePlaceId: 'ChIJsynthNew0002' };
+  yes(googlePlaceIdOf(both) === 'ChIJsynthNew0002' && mapsDirUrl(both).endsWith('=ChIJsynthNew0002'), 'C15 景點庫景點配了 Google 地點：兩個編號各自在、導航用 Google 那個');
+  const legacy = { ...base, source: 'curated', placeId: 'ChIJsynthOld0001' };
+  yes(googlePlaceIdOf(legacy) === 'ChIJsynthOld0001', 'C15 舊資料相容：placeId 裡是 Google 的 ID（含 v1.103 以前被蓋掉的景點庫景點）照樣認得', J(legacy));
+  // 景點庫全部編號逐筆核對：有一筆長得不像景點庫編號（例如帶大寫），就會被當成 Google 的 ID 帶進導航
+  const ids = [];
+  for (const f of fs.readdirSync(ROOT + 'data/places').filter((x) => /^[a-z]{2}-[a-z-]+\.json$/.test(x))) {
+    const d = JSON.parse(fs.readFileSync(ROOT + 'data/places/' + f, 'utf8'));
+    for (const pl of (d && d.places) || []) if (pl && pl.id) ids.push(pl.id);
+  }
+  const bad = ids.filter((id) => googlePlaceIdOf({ placeId: id }) !== null);
+  yes(ids.length >= 100 && bad.length === 0, `C15 景點庫 ${ids.length} 筆編號沒有一筆被當成 Google place ID`, J(bad.slice(0, 5)));
 }
 
 console.log(`${pass} 項通過、${fail} 項失敗（共 ${pass + fail} 項）`);
