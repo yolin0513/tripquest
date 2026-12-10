@@ -59,7 +59,7 @@ export default async function settings({ drawPage, setTop }) {
   const orig = await originalUsage();
   const origLine = orig.count
     ? `現在留著 ${orig.count} 張原始檔，佔 ${fmtBytes(orig.bytes)}。`
-    : (keepOriginals() ? '目前還沒有留下任何原始檔（只對打開之後拍的照片有效）。' : '目前沒有保留原始檔。');
+    : (keepOriginals() ? '目前還沒有留下任何原始檔（只對打開之後拍的照片有效）。' : '');
 
   const bundleInput = h('input', { type: 'file', accept: '.json,application/json', hidden: true });
   bundleInput.addEventListener('change', async () => {
@@ -86,22 +86,20 @@ export default async function settings({ drawPage, setTop }) {
       h('div', { class: 'seg theme-seg' }, ...Object.entries(THEME_LABELS).map(([k, label]) =>
         h('button', { class: (prefs.theme === 'washi' ? 'washi' : 'dark') === k ? 'on' : '', 'data-theme-pick': k,
           onclick: () => { setPref('theme', k); themeSwitched = true; refreshPage(); } }, label))),
-      h('div', { class: 'form-hint' }, '深色適合晚上、比較不刺眼；淺色像白紙，白天在戶外比較好看。'),
     ),
     // 「高對比模式」2026-11-12 拿掉（Yolin 放棄長輩路線）；以前打開過的人，prefs.js 會把那個設定丟掉。
 
     h('label', { class: 'switch-row' },
       h('div', {}, h('div', { style: 'font-weight:700' }, '減少動態效果'),
-        h('div', { class: 'form-hint' }, '完成任務時不撒彩帶、畫面不彈跳，展開收合與換頁直接切換。看了會暈或覺得眼花時打開。'),
+        h('div', { class: 'form-hint' }, '不撒彩帶、不彈跳、換頁直接切換。'),
         // 系統已經說要減少：這個開關關掉也不會恢復動畫。不講的話，他勾掉之後畫面照樣不動，會以為開關壞了。
         systemReducesMotion()
-          ? h('div', { class: 'form-hint' }, '手機系統已經設定「減少動態效果」，所以不管這裡開或關，App 都會照系統的設定減少動態。')
+          ? h('div', { class: 'form-hint' }, '系統已開「減少動態效果」，這裡關了也照系統。')
           : null),
       checkbox(prefs.reduceMotion === true, (on) => { setPref('reduceMotion', on); })),
 
     h('label', { class: 'switch-row' },
-      h('div', {}, h('div', { style: 'font-weight:700' }, '打開旅程時自動捲到今天'),
-        h('div', { class: 'form-hint' }, '旅行途中打開旅程，畫面會自動移到「今天」那一段。關掉的話畫面一律停在最上面，自己往下找。')),
+      h('div', {}, h('div', { style: 'font-weight:700' }, '打開旅程時自動捲到今天')),
       checkbox(prefs.autoScroll !== false, (on) => { setPref('autoScroll', on); })),
 
     // ---- 我 ----
@@ -114,14 +112,14 @@ export default async function settings({ drawPage, setTop }) {
       } }, myName())),
     h('div', { class: 'setting-row' },
       h('div', {}, h('span', { style: 'font-weight:700' }, '居住地'),
-        h('div', { class: 'form-hint' }, '天氣提醒會用它算「比家裡冷幾度」。')),
+        h('div', { class: 'form-hint' }, '用來算「比家裡冷幾度」。')),
       h('button', { class: 'btn btn-soft', onclick: () => pickHome(settings) },
         (getHome() && getHome().name) || '未設定')),
 
     // ---- 緊急聯絡人 ----
     h('div', { class: 'section-label' }, '緊急聯絡人'),
     h('div', { class: 'card about' },
-      h('p', { class: 'sm muted' }, '出門在外走失或需要幫忙時，右下角紅色「🆘」按鈕會用到這些聯絡人。只存這支手機，不會同步給旅伴。'),
+      h('p', { class: 'sm muted' }, '「🆘」會用到。只存這支手機，不同步。'),
       emergencyContactEditor(settings),
       h('button', { class: 'btn btn-danger btn-block', style: 'margin-top:10px', onclick: () => navigate('/sos') }, '🆘 打開緊急求助畫面'),
     ),
@@ -134,9 +132,9 @@ export default async function settings({ drawPage, setTop }) {
     h('label', { class: 'switch-row' },
       h('div', {}, h('div', { style: 'font-weight:700' }, '連原始檔一起留著'),
         h('div', { class: 'form-hint' },
-          '平常拍的照片會縮到長邊 1600px 再存（大約 300KB）。打開這個開關，之後拍的照片會多留一份沒有壓縮的原始檔，'
-          + '匯出時就能拿到原畫質。代價是佔用空間大約變成 10 倍（一張 3–5MB）。'
-          + '原始檔只留在這支手機裡，不會同步給旅伴、也不會進備份檔。'),
+          '照片平常壓到 1600px（約 300KB）。打開後新拍的會多留原始檔，'
+          + '匯出可拿原畫質，空間約變 10 倍。'
+          + '只留這支手機，不同步、不進備份。'),
         h('div', { class: 'form-hint' }, origLine)),
       checkbox(prefs.keepOriginal === true, (on) => { setPref('keepOriginal', on); refreshPage(); })),
     orig.count ? h('button', { class: 'btn btn-ghost btn-block', onclick: async () => {
@@ -156,7 +154,7 @@ export default async function settings({ drawPage, setTop }) {
       h('div', { class: 'sm muted' }, `已用 ${fmtBytes(est.usage)}${est.quota ? ` / 約 ${fmtBytes(est.quota)}` : ''}`),
       h('div', { class: 'form-hint' }, persisted
         ? '✓ 系統已答應保留資料，不會自動清除。'
-        : '⚠ iOS 上若長期沒開，資料可能約 7 天後被清掉——建議把 App 加到主畫面，並常常用「匯出備份」留一份。'),
+        : '⚠ iOS 久沒開，資料約 7 天後可能被清掉——請加到主畫面並常匯出備份。'),
       !persisted ? h('button', { class: 'btn btn-soft', onclick: async () => {
         const ok = await requestPersist();
         toast(ok ? '好了，資料會被保留' : '系統沒答應，請先把 App 加到主畫面');
@@ -169,7 +167,7 @@ export default async function settings({ drawPage, setTop }) {
     h('div', { class: 'card about' },
       syncEnabled()
         ? h('p', { class: 'sm' }, '✅ 已開啟。你和旅伴的行程、任務、照片、按讚留言會自動互相同步，不用做任何設定。')
-        : h('p', { class: 'sm' }, '⚠️ 目前是單機模式，照片不會自動同步給旅伴。可以用「分享連結」給旅伴任務清單、用「匯出 / 匯入備份」交換照片。'),
+        : h('p', { class: 'sm' }, '⚠️ 單機模式，照片不會同步給旅伴。可用「匯出 / 匯入備份」交換照片。'),
       syncEnabled() && pending.total
         ? h('p', { class: 'tag tag-todo', style: 'display:inline-block' }, `📤 還有 ${pending.blobs} 張照片正在上傳`)
         : null,
@@ -186,7 +184,7 @@ export default async function settings({ drawPage, setTop }) {
           refreshPage();
         } }, '🔄 立即同步一次') : null,
       ),
-      h('p', { class: 'form-hint' }, '平常不用管它，App 會自己在背景同步。照片只有你們這群人看得到。'),
+      h('p', { class: 'form-hint' }, '照片只有你們這群人看得到。'),
       // 進階：一般使用者不需要動，收在摺疊裡避免誤觸把正常運作的同步改壞
       advancedSyncRow(settings),
     ),
@@ -194,7 +192,7 @@ export default async function settings({ drawPage, setTop }) {
     // ---- 我的身分 ----
     h('div', { class: 'section-label' }, '我的身分'),
     h('div', { class: 'card about' },
-      h('p', { class: 'sm' }, `你是「${myName()}」。換手機時，用下面的備份卡就能把過去的照片認回來。`),
+      h('p', { class: 'sm' }, `你是「${myName()}」。換手機用下面的備份卡認回照片。`),
       h('button', { class: 'btn btn-soft btn-block', onclick: showIdentityCard }, '🪪 顯示 / 儲存我的身分備份卡'),
       h('button', { class: 'btn btn-ghost btn-block', onclick: () => restoreIdentityCard(settings) }, '從備份卡還原（換新手機時）'),
     ),
@@ -209,10 +207,10 @@ export default async function settings({ drawPage, setTop }) {
     // ---- AI（進階、可選）----
     h('div', { class: 'section-label' }, 'AI 加值功能'),
     h('div', { class: 'card about' },
-      h('p', { class: 'sm muted' }, 'AI 是每個行程各自決定要不要開、由建立者輸入自己的 API 金鑰（設定在「行程 → 旅程設定」裡）。金鑰只存在那台手機，不會傳給旅伴（例外：開啟「Google 地圖全行程共用」時，Google 金鑰會加密存一份在同步伺服器，關閉就刪掉）。開了之後，行程表、海報、回憶影片、最終回顧的文案會自動改用 AI 生成；沒開就用內建句型庫。'),
+      h('p', { class: 'sm muted' }, 'AI 由各行程建立者在「旅程設定」用自己的金鑰開。金鑰只存那台手機（開 Google 全行程共用時會加密存一份在伺服器）。'),
       aiSpendBox(),
       h('button', { class: 'btn btn-danger btn-block', onclick: async () => {
-        if (await confirmDialog('清除這台手機上「所有行程」的 AI 金鑰？\n\n提醒：本機刪除不等於停用金鑰，若擔心外流，還要到供應商網站把該金鑰停用。', { danger: true, okLabel: '全部清除' })) {
+        if (await confirmDialog('清除這台手機上「所有行程」的 AI 金鑰？\n\n本機刪除不等於停用，擔心外流請到供應商網站停用。', { danger: true, okLabel: '全部清除' })) {
           if (!(await closeAllMapsShares())) return;
           await wipeAllTripKeys(); toast('已清除所有 AI 金鑰');
         }
@@ -225,8 +223,8 @@ export default async function settings({ drawPage, setTop }) {
       // 2026-11-13 起「關於」卡最上面站設定頁那一隻吉祥物（見 js/glyphs.js 的 MASCOT_SPOT）；
       // 新姿勢起改坐在「畫面顏色」那一排上（見檔頭），這裡只在圖載不到時站
       pk ? null : h('div', { class: 'about-mascot' }, mascot(MASCOT_SPOT.settings, 96)),
-      h('p', { class: 'sm' }, 'TripQuest 旅圖任務 — 純前端 App，不需帳號密碼。單機可用；設定同步後照片會存一份到旅伴共用的伺服器。'),
-      h('p', { class: 'form-hint' }, '任務來源：內建景點資料庫 + 規則模板；景點示意圖來自 zh.wikipedia.org（只送景點名稱）。AI 加值功能預設關閉，開了也只用建立者自己的金鑰。'),
+      h('p', { class: 'sm' }, 'TripQuest 旅圖任務 — 不需帳號。同步時照片會存一份到共用伺服器。'),
+      h('p', { class: 'form-hint' }, '景點示意圖來自 zh.wikipedia.org（只送景點名稱）。'),
       // v1.92.0（Yolin 2026-11-16，功能研究的建議）：景點類型圖示是 ChatGPT 生的，照實寫
       h('p', { class: 'form-hint' }, '部分插圖以 ChatGPT 生成。'),
     ),
@@ -271,7 +269,7 @@ function advancedSyncRow(refresh) {
   const body = h('div', { hidden: true, style: 'margin-top:10px' },
     h('p', { class: 'form-hint' }, `目前使用：${modeLabel()}`),
     h('button', { class: 'btn btn-ghost btn-block', onclick: () => configureSync(refresh) }, '更改同步伺服器'),
-    h('p', { class: 'form-hint' }, '除非有人請你改，否則不用動這裡。改錯會讓和旅伴的同步停掉。'),
+    h('p', { class: 'form-hint' }, '不用動這裡，改錯會停止同步。'),
   );
   const toggle = h('button', {
     class: 'btn btn-ghost sm-btn', style: 'width:100%',
@@ -299,13 +297,13 @@ function aiSpendBox() {
       ));
     }
     if (!rows.length) {
-      box.replaceChildren(h('p', { class: 'form-hint' }, '目前這台手機沒有任何行程輸入 AI 金鑰。'));
+      box.replaceChildren(h('p', { class: 'form-hint' }, '這台手機沒有 AI 金鑰。'));
       return;
     }
     box.replaceChildren(
       h('div', { class: 'section-label', style: 'margin:4px 0' }, `這台手機的 AI 花費（合計約 $${total.toFixed(3)}）`),
       ...rows,
-      h('p', { class: 'form-hint' }, '費用直接向你的 API 供應商計，這裡是本機估算；真正的上限請在供應商 Billing 設定。'),
+      h('p', { class: 'form-hint' }, '費用由供應商計，這裡是估算；上限請到供應商 Billing 設。'),
     );
   })();
   return box;
@@ -420,13 +418,13 @@ export async function joinByText(raw) {
   try {
     const short = parseInviteText(s);
     if (s.includes('j=')) {
-      toast('加入中…（大行程最多約 1 分鐘，請稍候）', 4000);
+      toast('加入中…（最多約 1 分鐘）', 4000);
       const tripId = await joinInvite(s.split('j=')[1].trim().split(/[&\s]/)[0]);
       toast('已加入');
       navigate(`/trip/${tripId}`, { replace: true });
     } else if (short) {
       // v1.58 短連結——貼進來的可能是整段訊息文字，parseInviteText 會自己撈參數
-      toast('加入中…（大行程最多約 1 分鐘，請稍候）', 4000);
+      toast('加入中…（最多約 1 分鐘）', 4000);
       const tripId = await joinInvite(short);
       toast('已加入');
       navigate(`/trip/${tripId}`, { replace: true });
@@ -467,10 +465,10 @@ async function configureSync(refresh) {
   const res = await modal({
     title: '多人同步',
     body: h('div', {},
-      h('p', { class: 'sm muted', style: 'margin:0 0 10px' }, '選一種、貼上伺服器網址。設定完成後所有旅程自動同步。'),
+      h('p', { class: 'sm muted', style: 'margin:0 0 10px' }, '選一種、貼上伺服器網址。'),
       modeBtns,
       h('div', { style: 'margin-top:10px' }, urlField),
-      h('p', { class: 'form-hint' }, '正常情況下不用改這裡——App 已經內建設定好的伺服器了。'),
+      h('p', { class: 'form-hint' }, '平常不用改，已內建伺服器。'),
     ),
     actions: [{ label: '取消', value: null }, { label: '儲存', value: 'save', primary: true }],
   });
@@ -497,7 +495,7 @@ async function showIdentityCard() {
   await modal({
     title: '我的身分備份卡',
     body: h('div', {},
-      h('p', { class: 'sm muted' }, '換手機時，在新手機的「設定 → 從備份卡還原」貼上這串，過去所有照片就會認回來。建議截圖、或用 LINE 傳給自己。'),
+      h('p', { class: 'sm muted' }, '換手機時在新手機「設定 → 從備份卡還原」貼上這串。建議截圖存著。'),
       h('textarea', { class: 'field mono', rows: 5, readonly: true, onclick: (e) => e.target.select() }, code),
       h('button', {
         class: 'btn btn-primary btn-block', onclick: async () => {

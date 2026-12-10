@@ -205,7 +205,7 @@ export default async function spot(tripId, spotId, { drawPage, setTop }) {
       }, '清除'))),
     field('停留多久', stayField),
     h('div', { class: 'form-field' },
-      h('span', { class: 'form-label' }, '標籤（點一下就存）'),
+      h('span', { class: 'form-label' }, '標籤'),
       h('div', { class: 'tag-row' },
         tagToggle('important', '⭐ 重要', '☆ 標成重要'),
         tagToggle('booked', '✅ 訂好位', '訂好位了嗎？'))),
@@ -310,7 +310,7 @@ async function chooseHit(found, trip) {
     title: '是這個地方嗎？',
     expose: (fn) => { close = fn; },
     body: h('div', {},
-      h('p', { class: 'form-hint', style: 'margin:0 0 8px' }, '從連結的地址找到這幾個，請確認是哪一個：'),
+      h('p', { class: 'form-hint', style: 'margin:0 0 8px' }, '是哪一個？'),
       h('div', { class: 'stack' }, ...found.slice(0, 4).map((f) => h('button', {
         class: 'btn btn-soft btn-block', style: 'text-align:left',
         onclick: () => close && close(f.hit),

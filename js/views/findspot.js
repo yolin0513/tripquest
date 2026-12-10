@@ -197,7 +197,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       if (!list.length) {
         results.replaceChildren(h('div', { class: 'empty' },
           h('p', {}, `找不到「${q}」`),
-          h('p', { class: 'form-hint' }, '免費地圖查不到不代表店不存在，可以直接手動輸入。'),
+          h('p', { class: 'form-hint' }, '查不到可以直接手動輸入。'),
           h('button', { class: 'btn btn-primary', style: 'margin-top:8px', onclick: () => openManual(q) },
             `✍️ 手動輸入「${q}」`)));
         return;
@@ -301,11 +301,11 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       }, `${ci.emoji || ''} ${ci.name}`.trim())));
       const have = already();
       const places = (await placesOfCity(cityId)).filter((p) => !have.has(p.id) && p.lat != null && p.lng != null);
-      if (!places.length) { list.replaceChildren(h('p', { class: 'form-hint' }, '這個城市景點資料庫收的都已經在行程裡了。')); return; }
+      if (!places.length) { list.replaceChildren(h('p', { class: 'form-hint' }, '資料庫的景點都已在行程裡。')); return; }
       drawResults(places.map((p) => ({ name: p.name, fullName: [p.cityName, p.district].filter(Boolean).join(' '),
         lat: p.lat, lng: p.lng, tag: '📖 景點資料庫', curated: p })), list);
     }
-    box.append(h('p', { class: 'form-hint fs-ghead fs-curhead' }, '還沒想法？景點資料庫（會自動出拍照任務）：'), chips, list);
+    box.append(h('p', { class: 'form-hint fs-ghead fs-curhead' }, '推薦景點（有拍照任務）：'), chips, list);
     results.replaceChildren(box);
     await show(cur);
   }
@@ -334,7 +334,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
         const osm = await geocodeSearch(q, { near: centroid() });
         const box = h('div', {});
         osmBtn.replaceWith(box);
-        if (!osm || !osm.length) { box.append(h('p', { class: 'form-hint' }, osm === null ? '沒有網路，免費地圖搜尋需要連線' : `免費地圖也找不到「${q}」`)); return; }
+        if (!osm || !osm.length) { box.append(h('p', { class: 'form-hint' }, osm === null ? '沒有網路，連線後再試' : `免費地圖也找不到「${q}」`)); return; }
         drawResults(osm.map((o) => ({ ...o, tag: o.wiki ? '📚 維基百科' : geoTypeLabel(o.cls, o.type) })), box);
       } }, `🗺️ 改用免費地圖找「${q}」`);
     const cur = h('div', {});
@@ -346,7 +346,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     const top = h('div', {});
     if (same.length) {
       const list = h('div', {});
-      top.append(h('p', { class: 'form-hint fs-ghead fs-curhead fs-curtop' }, '景點資料庫也有（會自動出拍照任務）：'), list);
+      top.append(h('p', { class: 'form-hint fs-ghead fs-curhead fs-curtop' }, '資料庫也有（有拍照任務）：'), list);
       drawResults(same, list);
       curated = curated.filter((c) => !same.includes(c));
     }
@@ -355,12 +355,12 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       // 2026-12-10（簡化排行程投票 §0-11）：講明加這一筆才會出拍照任務——預設走 Google 之後，使用者多半點 Google 那一列（不出題）
       // 標題放在清單外面：drawResults 會 replaceChildren 整個容器（v1.102 以前標題放在同一個容器裡，一畫清單就被清掉、從沒顯示過）
       const list = h('div', {});
-      cur.append(h('p', { class: 'form-hint fs-ghead fs-curhead' }, '景點資料庫也有（會自動出拍照任務）：'), list);
+      cur.append(h('p', { class: 'form-hint fs-ghead fs-curhead' }, '資料庫也有（有拍照任務）：'), list);
       drawResults(curated, list);
     }
   }
   function googleRows(list) {
-    const head = hintMore('Google 的結果（依評論數排序）：', '評分與評論數只在這裡顯示、不會存下來。', { cls: 'form-hint fs-ghead' });
+    const head = hintMore('Google 的結果（依評論數排序）：', '', { cls: 'form-hint fs-ghead' });
     const rows = list.map((g) => {
       const row = h('div', { class: 'fs-row fs-grow' });
       const addBtn = h('button', { class: 'btn btn-primary fs-add', onclick: () => toggle() }, '＋ 加入');

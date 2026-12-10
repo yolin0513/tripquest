@@ -70,7 +70,8 @@ export default async function create({ drawPage, setTop }) {
     (dev0.key || dev0.mapsKey)
       ? `會自動帶入這支手機記住的${[dev0.key && 'Claude', dev0.mapsKey && 'Google'].filter(Boolean).join('、')}金鑰`
         + (dev0.mapsKey && syncOn() ? '，建好就能用 Google 找景點、找住宿。' : '。')
-      : 'AI、Google 可之後在「旅程設定」開啟。');
+      : '');
+  keyHint.hidden = !keyHint.textContent;
 
   // ---- 匯入行程表（照片 / PDF / 文字）：一行小連結 ----
   const importBar = h('div', { class: 'imp-bar', hidden: true });
@@ -169,7 +170,7 @@ export default async function create({ drawPage, setTop }) {
 
       // 這支手機有 Google 金鑰 → 自動開「全行程共用」：先把這趟推上同步伺服器（PUT /maps/key 要 D1 裡已經有這趟，不然 404），再開共用。
       // 沒開成照實講，找景點那顆「用這支手機的 Google 金鑰為這趟開啟」還在、可以再按，不擋建行程。
-      if (mapsOn && !syncEnabled()) toast('這支手機沒開雲端同步，Google 地圖沒辦法全行程共用（到「設定」開同步後，可在找景點開啟）');
+      if (mapsOn && !syncEnabled()) toast('沒開雲端同步，無法全行程共用 Google 地圖（設定開同步後可再開）');
       if (mapsOn && syncEnabled()) {
         submitLabel.textContent = '開啟 Google 共用中…';
         try {
@@ -180,7 +181,7 @@ export default async function create({ drawPage, setTop }) {
           // 只有這種行程會自動上傳；以前建的、使用者沒要開的行程照舊要按鈕（SPEC §13-1 按了才上傳）
           if (!r.ok) await ak.setTripSecretFields(tripId, { mapsAutoPending: true });
           toast(r.ok ? '已開啟：這趟全行程共用 Google 地圖' : `Google 共用還沒開：${r.message}`);
-        } catch (e) { console.error(e); toast('Google 共用沒開成，之後可在找景點或旅程設定再開'); }
+        } catch (e) { console.error(e); toast('Google 共用沒開成，可到旅程設定再開'); }
       }
 
       if (imported.length) {
@@ -208,7 +209,7 @@ export default async function create({ drawPage, setTop }) {
     h('label', { class: 'form-field' },
       h('span', { class: 'form-label' }, '去哪個國家？（選填）'),
       countrySel,
-      h('span', { class: 'form-hint' }, '定幣別、時區、緊急電話；跨國可不選。')),
+      h('span', { class: 'form-hint' }, '定幣別、時區、緊急電話，可不選。')),
     keyHint,
     submitBtn,
     importLink,

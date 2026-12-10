@@ -6,8 +6,8 @@
       "U14 Google 結果下面有「景點資料庫也有"
     ],
     "file": "js/views/findspot.js",
-    "find": "      cur.append(h('p', { class: 'form-hint fs-ghead fs-curhead' }, '景點資料庫也有（會自動出拍照任務）：'), list);\n      drawResults(curated, list);",
-    "replace": "      cur.append(h('p', { class: 'form-hint fs-ghead fs-curhead' }, '景點資料庫也有（會自動出拍照任務）：'), list);\n      drawResults(curated, cur);",
+    "find": "      cur.append(h('p', { class: 'form-hint fs-ghead fs-curhead' }, '資料庫也有（有拍照任務）：'), list);\n      drawResults(curated, list);",
+    "replace": "      cur.append(h('p', { class: 'form-hint fs-ghead fs-curhead' }, '資料庫也有（有拍照任務）：'), list);\n      drawResults(curated, cur);",
     "cmd": "node scripts/mapsuitest.mjs"
   },
   {

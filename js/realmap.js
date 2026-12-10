@@ -107,9 +107,8 @@ export function dayRealMap(daySpots, timeOf, opts = {}) {
   }, map.el, playKey);
 
   const hasGap = segs.some((s) => s.b.n - s.a.n > 1);
-  const hint = h('p', { class: 'rm-hint' }, '點下面的站名，地圖會移到那一站；點「全」看整天路線。');
-  const note = h('p', { class: 'dm-note' }, '線是兩站之間的直線，不是實際走的路線。' + (hasGap ? '淡色細線的兩站中間還有沒位置的站。' : ''));
-  wrap.append(map.el, strip, selNote, hint, player, note);
+  const note = h('p', { class: 'dm-note' }, '直線相連，不是實際路線。' + (hasGap ? '淡色線中間有沒位置的站。' : ''));
+  wrap.append(map.el, strip, selNote, player, note);
   const miss = missingNote(m);
   if (miss) wrap.append(miss);
 

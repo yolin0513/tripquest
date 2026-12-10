@@ -43,7 +43,7 @@ export default async function weather(tripId, { drawPage, setTop }) {
 
   if (!dc) {
     page.append(h('div', { class: 'empty' }, h('p', {}, '這個行程的景點沒有座標，無法查天氣。'),
-      h('p', { class: 'muted sm' }, '從內建清單選的景點才有座標；自己打字的景點可在景點頁補。')));
+      h('p', { class: 'muted sm' }, '可到景點頁補位置。')));
     return;
   }
 
@@ -80,8 +80,8 @@ export default async function weather(tripId, { drawPage, setTop }) {
       h('ul', { class: 'wx-advice-list' }, ...tips.map((t) =>
         h('li', { class: 'wx-tip wx-' + t.level }, t.text))),
       hereTemp != null
-        ? h('p', { class: 'form-hint' }, `對照基準：${hereName}目前約 ${hereTemp} 度。可在「設定 → 居住地」調整。`)
-        : h('p', { class: 'form-hint' }, '打開定位或設定居住地，就能算出「比家裡冷幾度」。'),
+        ? h('p', { class: 'form-hint' }, `對照基準：${hereName}目前約 ${hereTemp} 度。`)
+        : h('p', { class: 'form-hint' }, '開定位或設居住地，就能比家裡溫度。'),
     );
     // 提醒裡有下雪或下雨：吉祥物從提醒卡上緣探頭（下雪優先，跟 weather.js 的規則同一條；2026-11-13 第四段之二）。
     // 每一條提醒照舊是字＋前面的小圖，不另外放圖。

@@ -1,0 +1,422 @@
+id	file	line	kind	len	text
+H001	js/addphoto.js	57	toast	8	一張照片處理失敗
+H002	js/addphoto.js	60	toast	8	沒有成功加入照片
+H003	js/addphoto.js	95	toast	11	已加入 ${ok} 張
+H004	js/app.js	219	toast	30	這個畫面還沒更新好，先回到上一層。把 App 關掉重開就會好
+H005	js/claim.js	90	confirm	6	你的名字 ／ 加入
+H006	js/claim.js	97	hint	25	點自己的名字，過去拍的照片就會認回來。選一次就好。
+H007	js/overmap.js	34	hint	59	${x.total} 站 ／ ${x.total} 站，${x.total - x.placed.length} 站沒有位置
+H008	js/overmap.js	36	hint	43	這趟行程的景點都還沒有位置，總覽地圖畫不出來。到景點設定裡補上位置，就會出現在地圖上。
+H009	js/overmap.js	67	hint	37	每一天一個顏色，圖釘上的數字是第幾天。點下面的一天，或點圖釘，就看那一天。
+H010	js/overmap.js	68	hint	31	同一天的站用直線連起來，不是實際走的路線；天與天之間沒有連線。
+H011	js/phototag.js	59	toast	8	都標好了，謝謝！
+H012	js/phototag.js	103	toast	10	存不起來，請再試一次
+H013	js/phototag.js	147	hint	12	可以複選，點一下就存好了
+H014	js/phototag.js	161	confirm	9	照片說明（可留空）
+H015	js/phototag.js	164	toast	3	已更新
+H016	js/phototag.js	167	confirm	9	刪除這張照片？ ／ 刪除
+H017	js/phototag.js	171	toast	3	已刪除
+H018	js/phototag.js	173	toast	3	已刪除
+H019	js/realmap.js	110	hint	26	點下面的站名，地圖會移到那一站；點「全」看整天路線。
+H020	js/realmap.js	111	hint	36	線是兩站之間的直線，不是實際走的路線。 ／ 淡色細線的兩站中間還有沒位置的站。
+H021	js/ui.js	38	hint	4	更多說明
+H022	js/ui.js	162	confirm	4	確定 ／ 取消
+H023	js/ui.js	173	confirm	2	確定
+H024	js/viewer.js	40	placeholder	9	留一句話給拍的人…
+H025	js/viewer.js	152	hint	10	還沒有留言，留一句吧
+H026	js/viewer.js	158	toast	7	先選一下你是誰
+H027	js/views/ai-config.js	76	hintMore	45	🔑 金鑰只存在這支手機。 ／ 不會同步給旅伴、不會進備份、不會出現在邀請連結。換手機要重新貼。
+H028	js/views/ai-config.js	120	hintMore	54	補景點介紹、寫回憶影片文案。 ／ 幫沒有內建資料的景點補一句介紹、幫回憶影片寫文案。要自己的 Claude 金鑰。
+H029	js/views/ai-config.js	121	hint	23	這趟的 AI 由建立者提供，你會直接看到成果。
+H030	js/views/ai-config.js	146	hint	76	已用 $${(u ? u.usedUsd : 0).toFixed(3)} / 上限 $${(u ? u.capUsd : 2).toFixed(2)}
+H031	js/views/ai-config.js	151	confirm	129	清除這台手機上的 Claude 金鑰？\n\n已產生的內容會留著。\n這趟的 Google 金鑰存在同一筆，會一起清掉；開了「Google 地圖全行程共用」的話也會一起關閉。\n本機刪除不等於停用 —— 擔心外流請到 Anthropic 網站 Delete。
+H032	js/views/ai-config.js	154	toast	3	已清除
+H033	js/views/ai-config.js	160	hint	55	console.anthropic.com 申請，建議建專用的一把並設 Billing 上限。先複製金鑰再按，
+H034	js/views/ai-config.js	188	hintMore	18	可用 Google 找地點、查班次。
+H035	js/views/ai-config.js	191	hint	9	這趟由建立者提供。
+H036	js/views/ai-config.js	194	hint	45	✅ 建立者已為這趟開啟 Google 地圖：找附近、緊急求助會先用 Google 的結果。
+H037	js/views/ai-config.js	201	hintMore	47	ℹ️ 查的地點會送到 Google。 ／ 你查的地點與景點座標會送到 Google（用你自己的金鑰）
+H038	js/views/ai-config.js	222	toast	14	已關閉，伺服器上那一份已刪除
+H039	js/views/ai-config.js	230	hint	32	這趟的 Google 地圖共用是在另一台手機開的，要從那台關閉。
+H040	js/views/ai-config.js	235	toast	19	已開啟：全行程共用 Google 地圖
+H041	js/views/ai-config.js	248	hint	43	這支手機直連（大眾運輸、停車場再查一次）：這個月 ${used} / ${cap} 次
+H042	js/views/ai-config.js	258	confirm	2	清除
+H043	js/views/ai-config.js	259	toast	3	已清除
+H044	js/views/ai-config.js	266	hintMore	34	先複製金鑰再按。 ／ 沒有也照常用，只是沒有大眾運輸班次。先複製金鑰再按，
+H045	js/views/ai-config.js	267	hint	32	這趟的 Google 地圖共用是在另一台手機開的，要從那台關閉。
+H046	js/views/ai-config.js	285	toast	10	每個景點都已經配好了
+H047	js/views/ai-config.js	286	toast	30	向 Google 查 ${todo.length} 個景點…
+H048	js/views/ai-config.js	288	toast	14	Google 查詢暫時不能用
+H049	js/views/ai-config.js	289	toast	26	Google 回來的筆數對不上，先不配（請再試一次）
+H050	js/views/ai-config.js	303	hint	56	每個景點預選評論最多的那一個。不對就改，或選「不配」。只會存 Google 的地點代號，讓導航直接開對的那一間。
+H051	js/views/ai-config.js	309	toast	11	配好 ${n} 個景點
+H052	js/views/ai-config.js	318	toast	37	還沒有配好 Google 地點的景點，先按「幫景點配 Google 地點」
+H053	js/views/ai-config.js	319	toast	23	檢查 ${spots.length} 個景點…
+H054	js/views/ai-config.js	321	toast	14	Google 查詢暫時不能用
+H055	js/views/ai-config.js	343	hint	35	資料來源 Google，以現場為準；結果不會存下來，要再看就再按一次。
+H056	js/views/ai-config.js	377	toast	4	測試中…
+H057	js/views/ai-config.js	437	toast	6	沒有貼上東西
+H058	js/views/ai-config.js	438	toast	24	看起來不像 Google 金鑰（AIza 開頭）
+H059	js/views/ai-config.js	439	toast	27	看起來不像 Claude 金鑰（sk-ant- 開頭）
+H060	js/views/ai-config.js	445	toast	4	測試中…
+H061	js/views/ai-config.js	463	toast	47	全行程共用也換成新金鑰了 ／ 新金鑰存在這支手機了，但伺服器上那一份沒換成：${r.message}
+H062	js/views/ai-config.js	467	toast	51	已開啟：全行程共用 Google 地圖 ／ 金鑰存在這支手機了，但全行程共用沒開成：${r.message}
+H063	js/views/ai-config.js	476	confirm	11	AI 每月上限（美金）
+H064	js/views/ai-config.js	480	toast	21	上限設為 $${n.toFixed(2)}
+H065	js/views/ai-config.js	491	hint	53	全行程共用的是同步伺服器上的每天上限（全部人合計）；直連的是這支手機查大眾運輸、停車場再查一次的每月上限。
+H066	js/views/ai-config.js	497	confirm	14	全行程共用：每天最多查幾次？
+H067	js/views/ai-config.js	506	toast	20	每天上限設為 ${r.capDay} 次
+H068	js/views/ai-config.js	507	toast	15	沒有改成（連不上同步伺服器？）
+H069	js/views/ai-config.js	512	confirm	8	每月最多查幾次？
+H070	js/views/ai-config.js	519	toast	11	上限設為 ${n} 次
+H071	js/views/album.js	38	hint	11	還沒有照片可以做成影片
+H072	js/views/album.js	82	toast	4	已選擇：
+H073	js/views/album.js	186	toast	26	試聽不了（可能沒網路）。合成音樂不用下載，離線也有。
+H074	js/views/album.js	195	toast	33	配樂下載不了（可能沒網路）。錄影時若還是不行，會自動改用合成音樂。
+H075	js/views/album.js	213	hint	62	小提醒：這些曲子（尤其古典名曲）分享到 YouTube 偶爾會遇到「誤判」的版權聲明 —— 音樂是合法授權的，可以放心申訴。
+H076	js/views/album.js	304	hint	51	拿到這個網址的人都看得到這些照片，不需要 App、不需要註冊。不想給了就按「收回連結」，網址馬上失效。
+H077	js/views/album.js	327	hint	52	平常不需要這兩個：家人打開分享網址後，長按照片就能存到手機。這裡是給沒有網路分享、或想拿原始檔的人用的。
+H078	js/views/album.js	356	hint	36	這支手機不支援直接存影片，請用下面的相片分享網址（一樣好看、一樣能傳）。
+H079	js/views/album.js	357	hint	16	影片在這支手機裡做好，不會上傳。
+H080	js/views/album.js	460	toast	18	網址已複製，貼到 LINE 傳給家人
+H081	js/views/album.js	461	toast	10	請長按上面的網址複製
+H082	js/views/album.js	481	toast	18	好了！${r.photos} 張照片
+H083	js/views/album.js	485	toast	5	產生失敗：
+H084	js/views/album.js	490	confirm	26	收回之後，之前傳出去的網址就打不開了。要收回嗎？ ／ 收回
+H085	js/views/album.js	494	toast	9	已收回，網址失效了
+H086	js/views/album.js	515	toast	29	已存檔（${fmtBytes(r.blob.size)}）
+H087	js/views/album.js	518	toast	5	製作失敗：
+H088	js/views/album.js	533	confirm	4	開始匯出
+H089	js/views/album.js	544	toast	9	沒有可以匯出的照片
+H090	js/views/album.js	555	toast	5	匯出失敗：
+H091	js/views/album.js	568	hint	46	影片是即時錄的，大約要 ${mmss(est.seconds)}。請讓畫面開著、不要鎖螢幕。
+H092	js/views/album.js	575	toast	21	配樂下載不了（沒網路），這支先用合成音樂。
+H093	js/views/album.js	595	toast	27	已存 .webm（有些相簿 App 需轉檔） ／ 已存成影片
+H094	js/views/album.js	599	toast	13	錄製失敗，請改用分享網址：
+H095	js/views/badges.js	17	hint	5	先加旅伴。
+H096	js/views/badges.js	61	hint	27	徽章依實際拍照、代拍、互動自動解鎖，達成時會跳出慶祝。
+H097	js/views/buy.js	14	hint	7	找不到這個旅程
+H098	js/views/buy.js	17	placeholder	5	要買什麼？
+H099	js/views/buy.js	26	hint	18	清單跟旅伴同步，大家看到的是同一份。
+H100	js/views/buy.js	76	confirm	7	改成什麼？ ／ 儲存
+H101	js/views/buy.js	79	toast	24	把「${it.text}」從清單刪掉？ ／ 刪除 ／ 已刪除
+H102	js/views/create.js	32	placeholder	8	例：京都家族旅行
+H103	js/views/create.js	36	placeholder	11	打名字後按 Enter
+H104	js/views/create.js	99	toast	26	讀到 ${res.items.length} 個景點
+H105	js/views/create.js	115	toast	10	先幫這趟旅程取個名字
+H106	js/views/create.js	172	toast	47	這支手機沒開雲端同步，Google 地圖沒辦法全行程共用（到「設定」開同步後，可在找景點開啟）
+H107	js/views/create.js	182	toast	46	已開啟：這趟全行程共用 Google 地圖 ／ Google 共用還沒開：${r.message}
+H108	js/views/create.js	183	toast	27	Google 共用沒開成，之後可在找景點或旅程設定再開
+H109	js/views/create.js	187	toast	54	建立了 ${made.spots.length} 個景點、${made.quests.length} 個任務
+H110	js/views/create.js	197	toast	5	建立失敗：
+H111	js/views/create.js	211	hint	18	定幣別、時區、緊急電話；跨國可不選。
+H112	js/views/expenses.js	80	hint	20	誰付了錢就記一筆，最後自動算出誰要還誰。
+H113	js/views/expenses.js	114	hint	55	每人平均 ${fmtMoney(s.totals.grand / members.length, base)}
+H114	js/views/expenses.js	117	hint	64	匯率更新：${fmtFxDate(rates.updatedAt)}${rates.stale ? '（離線快取）' : ''}
+H115	js/views/expenses.js	132	hint	12	第 ${d.day} 天
+H116	js/views/expenses.js	133	hint	41	${d.count} 筆 ／ ，另有 ${d.unconverted} 筆查不到匯率沒算
+H117	js/views/expenses.js	135	hint	29	另有 ${dt.noDay} 筆沒標日期，沒有分進哪一天。
+H118	js/views/expenses.js	160	hint	26	查到匯率之後才算得出每個人付了多少、該收或該付多少。
+H119	js/views/expenses.js	172	hint	26	付了 ${fmtMoney(paid, base)}
+H120	js/views/expenses.js	189	hint	60	第 ${normDay(e.day)} 天 ·  ／ ${nameOf(e.payerId)} 付 · ${partN} 人分
+H121	js/views/expenses.js	202	confirm	10	用哪個幣別顯示總帳？
+H122	js/views/expenses.js	203	toast	3	已切換
+H123	js/views/expenses.js	224	confirm	2	幣別
+H124	js/views/expenses.js	228	placeholder	14	這筆是什麼？例：晚餐、計程車
+H125	js/views/expenses.js	266	placeholder	1	份
+H126	js/views/expenses.js	317	toast	12	刪除這筆花費？ ／ 刪除 ／ 已刪除
+H127	js/views/expenses.js	322	toast	7	金額要大於 0
+H128	js/views/expenses.js	323	toast	7	至少選一個人分
+H129	js/views/expenses.js	325	toast	13	份數至少要有一個人大於 0
+H130	js/views/expenses.js	328	toast	3	已記錄
+H131	js/views/findspot.js	49	placeholder	15	例：清水寺、林場肉羹、羅東夜市
+H132	js/views/findspot.js	61	placeholder	4	地點名稱
+H133	js/views/findspot.js	65	toast	6	先填地點名稱
+H134	js/views/findspot.js	156	hint	4	搜尋中…
+H135	js/views/findspot.js	200	hint	24	免費地圖查不到不代表店不存在，可以直接手動輸入。
+H136	js/views/findspot.js	247	toast	14	Google 地圖共用沒開成
+H137	js/views/findspot.js	254	toast	52	已開啟：全行程共用 Google 地圖（每天最多 ${r.capDay || '—'} 次，全部人合計）
+H138	js/views/findspot.js	304	hint	20	這個城市景點資料庫收的都已經在行程裡了。
+H139	js/views/findspot.js	308	hint	21	還沒想法？景點資料庫（會自動出拍照任務）：
+H140	js/views/findspot.js	323	toast	14	Google 搜尋暫時不能用
+H141	js/views/findspot.js	337	hint	29	沒有網路，免費地圖搜尋需要連線 ／ 免費地圖也找不到「${q}」
+H142	js/views/findspot.js	349	hint	18	景點資料庫也有（會自動出拍照任務）：
+H143	js/views/findspot.js	358	hint	18	景點資料庫也有（會自動出拍照任務）：
+H144	js/views/findspot.js	363	hintMore	38	Google 的結果（依評論數排序）： ／ 評分與評論數只在這裡顯示、不會存下來。
+H145	js/views/findspot.js	448	toast	13	建立失敗，換個名字再試一次
+H146	js/views/flights.js	23	hint	7	找不到這個旅程
+H147	js/views/flights.js	29	hintMore	36	時間填機票上的當地時間。 ／ 倒數只算天數、依這支手機的日期。航班跟旅伴同步。
+H148	js/views/flights.js	38	hint	6	還沒加航班。
+H149	js/views/flights.js	50	hint	7	時間是當地時間
+H150	js/views/flights.js	80	toast	7	已更新 ／ 已加上去
+H151	js/views/flights.js	84	placeholder	11	班號 ／ 例如 BR 198
+H152	js/views/flights.js	87	placeholder	16	從哪裡（可不填） ／ 例如 桃園 T2
+H153	js/views/flights.js	90	placeholder	16	到哪裡（可不填） ／ 例如 成田 T1
+H154	js/views/flights.js	91	placeholder	20	備註（可不填） ／ 例如 訂位代號、行李幾公斤
+H155	js/views/flights.js	97	toast	41	把「${existing.flightNo || '這段航班'}」刪掉？ ／ 刪除 ／ 已刪除
+H156	js/views/home.js	16	toast	15	這個連結加入失敗，再貼一次看看
+H157	js/views/home.js	39	hint	9	一起完成、一起回味
+H158	js/views/home.js	44	hint	14	🔗 旅伴給你邀請連結了嗎？
+H159	js/views/home.js	45	hint	28	在瀏覽器裡加入的旅程不會跟著進來，在這裡貼一次連結就好。
+H160	js/views/home.js	56	hint	21	或按下面的按鈕自己開一個 ／ 按下面的按鈕開一個
+H161	js/views/import.js	43	confirm	40	沒讀到景點 ／ 我在裡面找不到看得懂的景點。可以改用「直接打字」，一行一個景點試試看。
+H162	js/views/import.js	66	hint	19	把旅行社或家人給的行程表變成拍照任務。
+H163	js/views/import.js	82	placeholder	79	一行一個，像這樣：\n\n第1天\n09:00 清水寺\n11:30 金閣寺\n14:00-16:30 錦市場\n\n第2天\n10:00 大阪城 停留2小時
+H164	js/views/import.js	94	toast	6	還沒貼上東西
+H165	js/views/import.js	129	confirm	45	檔案太大 ／ 這些檔案加起來超過 12MB，辨識會很慢。請只選行程表那幾頁，或改用「直接打字」。
+H166	js/views/import.js	144	hint	33	不想傳出去的話，可以用手機內建的文字辨識，複製後改用「直接打字」。
+H167	js/views/import.js	163	confirm	5	沒辨識成功
+H168	js/views/import.js	167	confirm	42	沒讀到景點 ／ AI 在這些檔案裡找不到行程。確認一下拍到的是行程表，或改用「直接打字」。
+H169	js/views/import.js	213	hint	44	② 貼一支你自己的 Claude API 金鑰，讓 App 幫你辨識（會把照片傳出去）。
+H170	js/views/import.js	232	toast	17	這看起來不像 Claude 的金鑰
+H171	js/views/import.js	237	confirm	5	金鑰不能用
+H172	js/views/import.js	239	toast	11	金鑰已存在這支手機 ✓
+H173	js/views/import.js	264	hint	18	目前一個都沒有。按下面的按鈕自己加。
+H174	js/views/import.js	329	placeholder	4	景點名稱
+H175	js/views/import.js	368	hint	27	不對的地方直接改。不想要的把左邊的勾勾拿掉就不會建立。
+H176	js/views/import.js	375	toast	7	一個景點都沒勾
+H177	js/views/installguide.js	88	toast	14	安裝好了，看一下主畫面 🎉
+H178	js/views/installguide.js	102	toast	6	好，不再提醒
+H179	js/views/installguide.js	113	hint	76	現在是用 ${p.label} 開的，要先換到${p.os === 'ios' ? ' Safari' : '瀏覽器'} ／ 下次一按就開，也比較不會弄丟資料
+H180	js/views/itinposter.js	98	toast	7	預覽畫不出來：
+H181	js/views/itinposter.js	120	toast	63	已存 PDF（${qty(pages.length, '頁')}） ／ 已存 ${qty(files.length, '張')}圖片
+H182	js/views/itinposter.js	124	toast	5	存不出來：
+H183	js/views/itinposter.js	129	hint	31	把排好的行程做成海報：存成圖片傳給家人，或存成 PDF 列印。
+H184	js/views/itinposter.js	140	hint	16	全部在這支手機上產生，不會上傳。
+H185	js/views/itinposter.js	141	hint	57	必吃清單只列景點資料庫整理過的；沒對上資料庫的地點只寫名字。天氣預報查得到的日子（大約兩週內）才會寫在「小提醒」。
+H186	js/views/join.js	75	hint	22	連線中… ／ 通常幾秒就好；大行程最多約 1 分鐘
+H187	js/views/join.js	144	hint	16	（會順便幫你把邀請連結複製起來）
+H188	js/views/join.js	152	hint	13	加入後大家的照片會自動同步
+H189	js/views/memories.js	55	toast	32	還有 ${prog.total - prog.done} 個任務
+H190	js/views/memories.js	61	toast	9	旅程結束後再回來看
+H191	js/views/nearby.js	50	hint	5	正在定位…
+H192	js/views/nearby.js	147	hint	32	這附近查不到${meta.label}——地圖資料可能還沒收錄。
+H193	js/views/nearby.js	177	toast	49	還沒設定地圖金鑰 ／ 這個月的查詢次數用完了（${budget.used}/${budget.cap}）
+H194	js/views/nearby.js	204	toast	18	Google 這附近也沒有停車場資料
+H195	js/views/nearby.js	213	hint	44	Google 找到 ${rows.length} 個${meta.label}（依距離）
+H196	js/views/people.js	94	hint	17	標一下照片裡有誰，統計和徽章會更準
+H197	js/views/people.js	176	hint	7	快去拍第一張！
+H198	js/views/people.js	341	placeholder	6	留一句鼓勵…
+H199	js/views/people.js	346	toast	7	先選一下你是誰
+H200	js/views/plan.js	29	confirm	17	要拍什麼？ ／ 例：找到那隻招財貓 ／ 下一步
+H201	js/views/plan.js	31	confirm	17	提示（可留空） ／ 拍成怎樣算完成？ ／ 新增
+H202	js/views/plan.js	37	toast	3	已新增
+H203	js/views/plan.js	95	hint	20	一秒查一個（地圖服務的規定），請稍等一下
+H204	js/views/plan.js	103	toast	39	找到 ${r.found} 個位置${r.still ?  ／ 這次沒有查到新的位置
+H205	js/views/plan.js	105	toast	5	查詢失敗：
+H206	js/views/plan.js	110	hint	29	按住 ☰ 拖曳可以換順序，同一天內換前後也可以用 ▲ ▼。
+H207	js/views/plan.js	152	hint	21	把景點拖來這裡，或按下面的「搜尋景點加入」
+H208	js/views/plan.js	253	hint	11	已有 ${n} 張照片
+H209	js/views/plan.js	257	confirm	4	任務名稱
+H210	js/views/plan.js	259	confirm	7	提示（可留空）
+H211	js/views/plan.js	261	toast	3	已更新
+H212	js/views/plan.js	265	confirm	2	刪除
+H213	js/views/plan.js	268	toast	3	已刪除
+H214	js/views/plan.js	272	hint	9	這個景點還沒有任務
+H215	js/views/plan.js	311	toast	20	現在共 ${totalDays()} 天
+H216	js/views/plan.js	314	toast	6	至少要有一天
+H217	js/views/plan.js	315	toast	15	最後一天還有景點，先把它們搬走
+H218	js/views/plan.js	319	toast	20	現在共 ${totalDays()} 天
+H219	js/views/plan.js	425	hint	25	↓ 移動約 ${fmtDur(c.travel)}
+H220	js/views/plan.js	520	confirm	15	第 ${d} 天大概幾點出發？
+H221	js/views/plan.js	523	toast	15	請填像 09:00 這樣的時間
+H222	js/views/plan.js	525	toast	4	時間不對
+H223	js/views/plan.js	527	toast	29	第 ${d} 天從 ${fmtMin(min)} 開始推算
+H224	js/views/plan.js	579	toast	3	已復原
+H225	js/views/plan.js	592	hint	43	還有 ${list.length - MAX_SHOWN} 項，處理完上面的會再顯示。
+H226	js/views/plan.js	595	hint	8	都處理好了 👍
+H227	js/views/plan.js	613	toast	16	旅伴剛剛改過這個景點，已重新檢查
+H228	js/views/plan.js	649	confirm	10	第 ${d} 天 ／ 關閉
+H229	js/views/plan.js	669	toast	26	這一天沒有可以查的路段（要有座標、而且不是跨區移動）
+H230	js/views/plan.js	671	toast	28	這趟還沒有日期 —— 大眾運輸要知道是哪一天才查得到班次
+H231	js/views/plan.js	675	toast	8	還沒設定地圖金鑰
+H232	js/views/plan.js	677	toast	55	這個月的查詢次數用完了（${budget.used}/${budget.cap}）—— 可以到旅程設定調高上限
+H233	js/views/plan.js	731	toast	12	這一天查不到大眾運輸班次
+H234	js/views/plan.js	732	toast	38	查到 ${entry.legs.size} 段；其餘：${firstErr}
+H235	js/views/plan.js	752	toast	42	還有 ${noCoord} 個景點沒有座標 —— 先按「📍 自動找出景點位置」再排
+H236	js/views/plan.js	757	toast	14	目前的順序已經很順了，不用改
+H237	js/views/plan.js	781	hint	24	📌 釘住的位置不會動。套用後還是可以拖拉調整。
+H238	js/views/plan.js	792	toast	14	已套用，時間有衝突的會標 ⚠
+H239	js/views/plan.js	802	toast	22	已複製行程文字，可以貼到 LINE 或備忘錄
+H240	js/views/plan.js	805	confirm	6	行程文字 ／ 關閉
+H241	js/views/poster.js	14	hint	9	這個行程還沒有景點
+H242	js/views/poster.js	87	toast	5	預覽失敗：
+H243	js/views/poster.js	93	hint	24	把行程做成一張海報，存下來傳 LINE 或列印。
+H244	js/views/poster.js	103	hint	38	照片用你們自己拍的；還沒拍的用該景點的維基百科公開圖片。全部在手機本機產生。
+H245	js/views/poster.js	104	hint	36	想在時間軸寫上幾點到？可到每個景點的「編輯」裡填時間；沒填的站只寫名字。
+H246	js/views/poster.js	136	toast	31	已存 ${results.length} 張（封面＋一天一張）
+H247	js/views/poster.js	140	toast	5	產生失敗：
+H248	js/views/quest.js	51	hint	24	加完照片後，可以到「照片」那一頁標記照片裡有誰。
+H249	js/views/quest.js	53	hint	21	照片只存在這支手機，會自動縮小、不會上傳。
+H250	js/views/quest.js	91	confirm	4	任務名稱
+H251	js/views/quest.js	93	confirm	2	提示
+H252	js/views/quest.js	95	toast	3	已更新
+H253	js/views/recap.js	302	toast	6	產生回顧卡…
+H254	js/views/recap.js	309	toast	5	已存成圖片
+H255	js/views/settings.js	68	toast	4	匯入中…
+H256	js/views/settings.js	71	toast	4	匯入完成
+H257	js/views/settings.js	73	toast	5	匯入失敗：
+H258	js/views/settings.js	89	hint	29	深色適合晚上、比較不刺眼；淺色像白紙，白天在戶外比較好看。
+H259	js/views/settings.js	95	hint	41	完成任務時不撒彩帶、畫面不彈跳，展開收合與換頁直接切換。看了會暈或覺得眼花時打開。
+H260	js/views/settings.js	98	hint	44	手機系統已經設定「減少動態效果」，所以不管這裡開或關，App 都會照系統的設定減少動態。
+H261	js/views/settings.js	104	hint	44	旅行途中打開旅程，畫面會自動移到「今天」那一段。關掉的話畫面一律停在最上面，自己往下找。
+H262	js/views/settings.js	112	confirm	4	你的名字
+H263	js/views/settings.js	113	toast	3	已更新
+H264	js/views/settings.js	117	hint	17	天氣提醒會用它算「比家裡冷幾度」。
+H265	js/views/settings.js	124	hint	48	出門在外走失或需要幫忙時，右下角紅色「🆘」按鈕會用到這些聯絡人。只存這支手機，不會同步給旅伴。
+H266	js/views/settings.js	148	toast	43	已刪掉 ${r.count} 張原始檔，空出 ${fmtBytes(r.freed)}
+H267	js/views/settings.js	156	hint	39	已用 ${fmtBytes(est.usage)}${est.quota ? 
+H268	js/views/settings.js	162	toast	28	好了，資料會被保留 ／ 系統沒答應，請先把 App 加到主畫面
+H269	js/views/settings.js	183	toast	4	同步中…
+H270	js/views/settings.js	184	toast	11	目前是單機模式 ／ 同步完成
+H271	js/views/settings.js	185	toast	5	同步失敗：
+H272	js/views/settings.js	189	hint	33	平常不用管它，App 會自己在背景同步。照片只有你們這群人看得到。
+H273	js/views/settings.js	212	hint	166	AI 是每個行程各自決定要不要開、由建立者輸入自己的 API 金鑰（設定在「行程 → 旅程設定」裡）。金鑰只存在那台手機，不會傳給旅伴（例外：開啟「Google 地圖全行程共用」時，Google 金鑰會加密存一份在同步伺服器，關閉就刪掉）。開了之後，行程表、海報、回憶影片、最終回顧的文案會自動改用 AI 生成；沒開就用內建句型庫。
+H274	js/views/settings.js	215	confirm	65	清除這台手機上「所有行程」的 AI 金鑰？\n\n提醒：本機刪除不等於停用金鑰，若擔心外流，還要到供應商網站把該金鑰停用。 ／ 全部清除
+H275	js/views/settings.js	217	toast	11	已清除所有 AI 金鑰
+H276	js/views/settings.js	229	hint	79	任務來源：內建景點資料庫 + 規則模板；景點示意圖來自 zh.wikipedia.org（只送景點名稱）。AI 加值功能預設關閉，開了也只用建立者自己的金鑰。
+H277	js/views/settings.js	231	hint	17	部分插圖以 ChatGPT 生成。
+H278	js/views/settings.js	236	confirm	27	清除所有旅程與照片？無法復原，建議先匯出備份。 ／ 全部清除
+H279	js/views/settings.js	272	hint	19	目前使用：${modeLabel()}
+H280	js/views/settings.js	274	hint	29	除非有人請你改，否則不用動這裡。改錯會讓和旅伴的同步停掉。
+H281	js/views/settings.js	302	hint	21	目前這台手機沒有任何行程輸入 AI 金鑰。
+H282	js/views/settings.js	308	hint	47	費用直接向你的 API 供應商計，這裡是本機估算；真正的上限請在供應商 Billing 設定。
+H283	js/views/settings.js	319	confirm	17	居住地 ／ 選一個離你家最近的城市就好。
+H284	js/views/settings.js	321	toast	3	已清除
+H285	js/views/settings.js	323	toast	4	定位中…
+H286	js/views/settings.js	326	toast	7	目前位置 ／ 已設定
+H287	js/views/settings.js	327	toast	13	拿不到位置，請開啟定位權限
+H288	js/views/settings.js	331	toast	5	已設定為 
+H289	js/views/settings.js	343	hint	4	未填電話
+H290	js/views/settings.js	346	confirm	2	名字
+H291	js/views/settings.js	348	confirm	2	電話
+H292	js/views/settings.js	349	confirm	15	關係（例：兒子、女兒，可留空）
+H293	js/views/settings.js	358	confirm	8	聯絡人名字 ／ 下一步
+H294	js/views/settings.js	360	confirm	5	電話 ／ 下一步
+H295	js/views/settings.js	361	confirm	9	關係（可留空） ／ 加入
+H296	js/views/settings.js	382	hint	12	從這台手機移除過的旅程：
+H297	js/views/settings.js	389	toast	5	加回來中…
+H298	js/views/settings.js	398	toast	4	已加回來
+H299	js/views/settings.js	400	toast	5	加不回來：
+H300	js/views/settings.js	405	confirm	47	要徹底忘掉「${it.title || '這趟旅程'}」嗎？之後只能請旅伴重新傳邀請連結。 ／ 忘掉
+H301	js/views/settings.js	423	toast	21	加入中…（大行程最多約 1 分鐘，請稍候）
+H302	js/views/settings.js	425	toast	3	已加入
+H303	js/views/settings.js	429	toast	21	加入中…（大行程最多約 1 分鐘，請稍候）
+H304	js/views/settings.js	431	toast	3	已加入
+H305	js/views/settings.js	436	toast	3	已加入
+H306	js/views/settings.js	441	toast	7	連結無法解析：
+H307	js/views/settings.js	447	confirm	8	貼上邀請連結 ／ 加入
+H308	js/views/settings.js	458	placeholder	34	https://tripquest.你的名字.workers.dev
+H309	js/views/settings.js	470	hint	26	選一種、貼上伺服器網址。設定完成後所有旅程自動同步。
+H310	js/views/settings.js	473	hint	29	正常情況下不用改這裡——App 已經內建設定好的伺服器了。
+H311	js/views/settings.js	478	toast	5	已改回單機
+H312	js/views/settings.js	480	toast	4	請填網址
+H313	js/views/settings.js	481	toast	6	測試連線中…
+H314	js/views/settings.js	483	toast	4	連不上：
+H315	js/views/settings.js	484	toast	5	連線成功！
+H316	js/views/settings.js	500	hint	58	換手機時，在新手機的「設定 → 從備份卡還原」貼上這串，過去所有照片就會認回來。建議截圖、或用 LINE 傳給自己。
+H317	js/views/settings.js	504	toast	12	已複製 ／ 請長按上面文字複製
+H318	js/views/settings.js	507	hint	33	包含 ${card.groups.length} 個已同步的群組。
+H319	js/views/settings.js	514	confirm	9	貼上身分備份卡 ／ 還原
+H320	js/views/settings.js	518	confirm	86	這會把這台裝置的身分改成「${card.name || '（未命名）'}」，並接手它已加入的 ${(card.groups || []).length} 個群組。要繼續嗎？
+H321	js/views/settings.js	520	toast	22	已還原，接手 ${r.groups} 個群組
+H322	js/views/settings.js	524	toast	5	還原失敗：
+H323	js/views/sos.js	34	hint	18	📡 正在定位…（最多約 10 秒）
+H324	js/views/sos.js	65	hint	46	找不到這個國家的確切號碼，先給你通用的 ${em.all}。${em.note || ''}
+H325	js/views/sos.js	67	hint	22	旅客專線：${em.touristNote}
+H326	js/views/sos.js	78	hint	12	正在定位、查詢附近設施…
+H327	js/views/sos.js	88	hint	19	拿不到位置。請開啟定位權限後重新整理。
+H328	js/views/sos.js	89	hint	12	需要定位才能查附近設施。
+H329	js/views/sos.js	135	hint	6	沒有分享位置
+H330	js/views/sos.js	143	hint	10	這趟還沒有其他旅伴。
+H331	js/views/sos.js	161	toast	16	已停止分享，並刪除伺服器上的位置
+H332	js/views/sos.js	165	toast	5	已開始分享
+H333	js/views/sos.js	191	toast	5	已複製位置
+H334	js/views/sos.js	192	toast	7	長按座標可複製
+H335	js/views/sos.js	247	hint	6	附近沒有資料
+H336	js/views/sos.js	264	hint	31	查不到附近設施（可能是離線或服務忙碌）。可先用上面的緊急電話。
+H337	js/views/sos.js	275	hint	6	附近沒有資料
+H338	js/views/sos.js	314	hint	6	附近沒有資料
+H339	js/views/sos.js	316	hint	44	資料來源 OpenStreetMap。${stale ? '（快取）' : '已更新'}
+H340	js/views/spot.js	29	placeholder	4	景點名稱
+H341	js/views/spot.js	56	toast	4	查詢中…
+H342	js/views/spot.js	61	toast	20	查不到這個名字的位置，可以改用「貼座標」
+H343	js/views/spot.js	63	toast	8	找到了，已存位置
+H344	js/views/spot.js	64	toast	5	查詢失敗：
+H345	js/views/spot.js	67	confirm	9	貼上地圖連結或座標
+H346	js/views/spot.js	77	confirm	24	要清掉這個景點的位置嗎？路線圖上會看不到它。 ／ 清除
+H347	js/views/spot.js	79	toast	5	已清除位置
+H348	js/views/spot.js	105	toast	6	名字不能空白
+H349	js/views/spot.js	126	toast	3	已儲存
+H350	js/views/spot.js	163	toast	10	已換上合適時段的任務
+H351	js/views/spot.js	194	toast	3	已刪除
+H352	js/views/spot.js	235	toast	4	已存位置
+H353	js/views/spot.js	245	toast	8	正在查這個連結…
+H354	js/views/spot.js	251	toast	4	已存位置
+H355	js/views/spot.js	262	toast	4	已存位置
+H356	js/views/spot.js	313	hint	20	從連結的地址找到這幾個，請確認是哪一個：
+H357	js/views/spot.js	325	confirm	11	要找的地方叫什麼？ ／ 搜尋
+H358	js/views/spot.js	330	toast	14	這個名字查不到，可以改貼座標
+H359	js/views/stays.js	17	hint	7	找不到這個旅程
+H360	js/views/stays.js	22	hint	18	住宿跟旅伴同步，大家看到的是同一份。
+H361	js/views/stays.js	30	hint	6	還沒加住宿。
+H362	js/views/stays.js	66	toast	10	先打飯店或民宿的名字
+H363	js/views/stays.js	73	hint	23	Google 搜尋暫時不能用，請直接手動輸入。
+H364	js/views/stays.js	74	hint	25	Google 找不到「${q}」，請直接手動輸入。
+H365	js/views/stays.js	79	hint	24	已填入 Google 上的「${g.name}」
+H366	js/views/stays.js	102	toast	7	已更新 ／ 已加上去
+H367	js/views/stays.js	106	placeholder	11	住哪裡 ／ 飯店或民宿的名字
+H368	js/views/stays.js	110	placeholder	23	選入住、退房日 ／ 入住日 ／ 退房日 ／ 點這裡選入住、退房日
+H369	js/views/stays.js	116	placeholder	20	備註（可不填） ／ 例如：訂房代號、幾點前入住
+H370	js/views/stays.js	122	toast	27	把「${existing.name}」刪掉？ ／ 刪除 ／ 已刪除
+H371	js/views/trip.js	82	confirm	19	目的地國家 ／ 用來顯示正確的當地緊急電話。
+H372	js/views/trip.js	83	toast	3	已設定
+H373	js/views/trip.js	159	hint	9	這個旅程還沒有景點
+H374	js/views/trip.js	559	toast	12	好了，旅伴現在看得到你了
+H375	js/views/trip.js	595	hint	9	這個旅程還沒有景點
+H376	js/views/trip.js	787	toast	7	改成自動照順序
+H377	js/views/trip.js	788	toast	35	現在這一站：${store.get(res)?.name || ''}
+H378	js/views/trip.js	856	hint	22	全部 ${dayNums.length} 天
+H379	js/views/trip.js	874	hint	30	今天 ／ ✓ 完成 ／ ${byDay.get(d).length} 站
+H380	js/views/trip.js	984	hint	13	天氣還算舒服，點看每天預報
+H381	js/views/trip.js	1742	hint	46	建議先按行程頁下面的「⬇️ 匯出完整備份（含照片）」，把照片留在手機或雲端硬碟，再回來移除。
+H382	js/views/trip.js	1752	hint	24	請連上網路，等行程頁的「正在傳照片」跑完再移除。
+H383	js/views/trip.js	1772	hint	19	建議先按上面的「匯出完整備份」再移除。
+H384	js/views/trip.js	1819	toast	11	已從這台手機移除 ／ 已刪除
+H385	js/views/trip.js	1849	toast	10	已開始分享位置給旅伴
+H386	js/views/trip.js	1852	toast	17	已停止分享，伺服器上的位置也刪掉了
+H387	js/views/trip.js	1864	hintMore	58	開了家人看得到你在哪。 ／ 預設關閉。走失時家人可以在「緊急求助」頁看到你最後一次打開 App 的位置，只在這趟旅行期間。
+H388	js/views/trip.js	1879	toast	5	已停止分享
+H389	js/views/trip.js	1886	toast	8	產生分享連結中…
+H390	js/views/trip.js	1899	hint	28	把連結傳給旅伴，他們打開就有一樣的任務清單。（不含照片）
+H391	js/views/trip.js	1903	toast	12	已複製 ／ 請長按上面文字複製
+H392	js/views/trip.js	1932	hint	54	${badgeTxt}・${allDone ? '回憶影片可以做了' : '影片與最終回顧旅程結束後開放'}
+H393	js/views/trip.js	1946	hint	10	大家的表現與全部回顧
+H394	js/views/trip.js	2158	toast	29	已停止記錄位置，並清除 ${n} 張既有座標 ／ 已停止記錄位置
+H395	js/views/trip.js	2160	toast	29	之後匯入的照片會記錄位置（只存本機、約 110 公尺精度）
+H396	js/views/trip.js	2167	toast	10	會抓景點示意圖 ／ 已關閉
+H397	js/views/trip.js	2177	confirm	4	旅程名稱
+H398	js/views/trip.js	2178	toast	3	已更新
+H399	js/views/trip.js	2183	toast	5	已更新日期
+H400	js/views/trip.js	2192	hint	18	旅伴點連結就能加入，照片會自動同步。
+H401	js/views/trip.js	2198	hintMore	25	抓維基百科的參考圖。 ／ 只送景點名稱、抓回後可離線看。
+H402	js/views/trip.js	2203	hintMore	58	開了照片會保留 GPS。 ／ 預設關閉。開啟後，之後匯入的照片會保留 GPS（只存本機，用於相簿地圖）。照片一律不會上傳。
+H403	js/views/trip.js	2217	hint	5	AI 加值
+H404	js/views/trip.js	2219	hint	4	地圖加值
+H405	js/views/trip.js	2225	toast	4	打包中…
+H406	js/views/trip.js	2258	hint	4	未填電話
+H407	js/views/trip.js	2261	confirm	2	名字
+H408	js/views/trip.js	2263	confirm	14	電話（可留空，用於緊急求助）
+H409	js/views/trip.js	2282	confirm	2	移除
+H410	js/views/trip.js	2289	confirm	7	旅伴名字 ／ 下一步
+H411	js/views/trip.js	2291	confirm	9	電話（可留空） ／ 加入
+H412	js/views/trip.js	2341	confirm	35	這台手機沒辦法重新產生：${w.t}。\n\n${w.a}。 ／ 知道了 ／ 關閉
+H413	js/views/trip.js	2348	toast	7	正在重新產生…
+H414	js/views/trip.js	2351	toast	7	文案已重新產生
+H415	js/views/trip.js	2358	confirm	89	會替「內建景點資料庫裡有的地點」補上任務。你改過或自訂的不會動，重複的不會重加。\n\n資料庫裡沒有的地點（餐廳、民宿、店家…）不會自動產生任務，請用景點卡上的「＋ 新增任務」。
+H416	js/views/trip.js	2370	toast	20	補了 ${added} 個任務 ／ 沒有可補的
+H417	js/views/weather.js	45	hint	18	這個行程的景點沒有座標，無法查天氣。
+H418	js/views/weather.js	46	hint	28	從內建清單選的景點才有座標；自己打字的景點可在景點頁補。
+H419	js/views/weather.js	54	hint	12	查不到天氣（可能離線）。
+H420	js/views/weather.js	83	hint	49	對照基準：${hereName}目前約 ${hereTemp} 度。可在「設定 → 居住地」調整。
+H421	js/views/weather.js	84	hint	24	打開定位或設定居住地，就能算出「比家裡冷幾度」。

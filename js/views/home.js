@@ -36,13 +36,12 @@ export default async function home({ fresh = false, drawPage, setTop }) {
   const page = h('div', { class: 'page' },
     h('div', { class: 'hero' },
       h('h2', {}, '把旅行變成拍照任務'),
-      h('p', { class: 'muted lg' }, '一起完成、一起回味'),
     ),
 
     justInstalledEmpty
       ? h('div', { class: 'join-hint' },
           h('div', { class: 'join-hint-t' }, '🔗 旅伴給你邀請連結了嗎？'),
-          h('p', { class: 'join-hint-p' }, '在瀏覽器裡加入的旅程不會跟著進來，在這裡貼一次連結就好。'),
+          h('p', { class: 'join-hint-p' }, '瀏覽器加入的旅程要在這裡再貼一次連結。'),
           h('button', { class: 'btn btn-primary btn-block btn-big', onclick: joinFromLink }, '貼上邀請連結'),
         )
       : null,
@@ -53,7 +52,6 @@ export default async function home({ fresh = false, drawPage, setTop }) {
           // 2026-11-13 起放空白頁那一隻吉祥物（原本是 🧳；見 js/glyphs.js 的 MASCOT_SPOT）；新姿勢起只在圖載不到時站這裡
           pk ? null : h('div', { class: 'empty-mascot' }, mascot(MASCOT_SPOT.empty, 120)),
           h('p', {}, '還沒有旅程'),
-          h('p', { class: 'muted sm' }, justInstalledEmpty ? '或按下面的按鈕自己開一個' : '按下面的按鈕開一個'),
         ),
 
     h('button', {

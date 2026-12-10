@@ -19,7 +19,7 @@ export default async function staysView(tripId, { drawPage, setTop, query = {} }
   const listBox = h('div', { class: 'stay-list' });
   const formBox = h('div', { class: 'stay-formbox' });
   const addBtn = h('button', { class: 'btn btn-primary btn-block stay-addbtn', type: 'button', onclick: () => openForm(null) }, '＋ 加一間住宿');
-  page.append(listBox, addBtn, formBox, h('p', { class: 'sm muted stay-foot' }, '住宿跟旅伴同步，大家看到的是同一份。'));
+  page.append(listBox, addBtn, formBox, h('p', { class: 'sm muted stay-foot' }, '住宿跟旅伴同步。'));
   if (query && query.setup) { page.prepend(wizardBar(2)); page.append(wizardNav(tripId, 2)); }
   drawPage(page);
   draw();
@@ -107,7 +107,7 @@ export default async function staysView(tripId, { drawPage, setTop, query = {} }
     gBox,
     // 入住→退房用同一個區間月曆、旅程日期標底線（2026-12-10 12:16 定案 2）
     h('div', { class: 'stay-field', role: 'group', 'aria-label': '入住 → 退房' }, h('span', { class: 'stay-label' }, '入住 → 退房'),
-      datePickField(v, 'checkIn', { kEnd: 'checkOut', title: '選入住、退房日', startWord: '入住日', endWord: '退房日', placeholder: '點這裡選入住、退房日',
+      datePickField(v, 'checkIn', { kEnd: 'checkOut', title: '選入住、退房日', startWord: '入住日', endWord: '退房日', placeholder: '選入住、退房日',
         // 這趟其他間住宿住的晚上換底色（修改時不算自己）
         busy: () => staysOf(tripId).filter((s) => !existing || s.id !== existing.id).filter((s) => nightsOf(s))
           .map((s) => ({ start: normDate(s.checkIn), end: normDate(s.checkOut), label: s.name || '' })),

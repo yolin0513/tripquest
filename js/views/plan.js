@@ -92,7 +92,7 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
       if (!go) return;
       const line = h('div', { class: 'record-pct' }, '查詢中…');
       const ov = h('div', { class: 'record-overlay' }, h('div', { class: 'spinner' }), line,
-        h('p', { class: 'form-hint' }, '一秒查一個（地圖服務的規定），請稍等一下'));
+        h('p', { class: 'form-hint' }, '一秒查一個，請稍等'));
       document.body.append(ov);
       try {
         const { fillTripCoords } = await import('../geocode.js');
@@ -107,7 +107,7 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
   }, `📍 自動找出景點位置（還有 ${missingGeo} 個沒有）`) : null;
 
   drawPage(h('div', { class: 'page' },
-    h('p', { class: 'plan-tip' }, '按住 ☰ 拖曳可以換順序，同一天內換前後也可以用 ▲ ▼。'),
+    h('p', { class: 'plan-tip' }, '按住 ☰ 拖曳換順序。'),
     // v1.102 的「📖 從景點清單挑」（views/pickspot.js）在 v1.103 拿掉：景點庫的清單併進找景點頁還沒打字時（SPEC_簡化排行程 §3.3）
     geoBtn,
     list,
@@ -149,7 +149,7 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
         }, '🚆 大眾運輸') : null,
       ));
       if (!inDay.length) {
-        list.append(h('div', { class: 'plan-empty', dataset: { day: String(d) } }, '把景點拖來這裡，或按下面的「搜尋景點加入」'));
+        list.append(h('div', { class: 'plan-empty', dataset: { day: String(d) } }, '把景點拖來這裡'));
       }
       inDay.forEach((s, i) => list.append(rowEl(s, d, i, inDay.length)));
       // 手動輸入的入口收進搜尋頁（那裡有完整的名稱/天/時間/停留與「查不到」退路），
@@ -501,15 +501,15 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
     if (anyEst || anyOsrm) {
       list.append(h('p', { class: 'form-hint plan-src-note' },
         `移動時間是${anyEst && !anyOsrm ? '用直線距離' : '依開放路網（OSRM）'}粗略估計的，`
-        + '不含大眾運輸、等車與塞車時間，僅供排順序參考。'));
+        + '不含等車、塞車。'));
     }
     // v1.73.2：沒有座標的景點會讓時刻推算從那裡斷掉（那是正確的 —— 不知道在哪裡就
     // 算不出車程）。但以前畫面上完全不講，使用者只看到「後面幾站沒有時間」而不知道
     // 為什麼、也不知道怎麼辦。dayMatrix 一直都算了 `full`，只是沒有人用。
     if (noCoordDays.length) {
       list.append(h('p', { class: 'form-hint plan-src-note' },
-        `第 ${noCoordDays.join('、')} 天有景點還沒有位置，時刻推算會從那裡斷掉 —— `
-        + '按上面的「📍 自動找出景點位置」補齊就會接回來。'));
+        `第 ${noCoordDays.join('、')} 天有景點沒位置，推算會斷掉 —— `
+        + '按「📍 自動找出景點位置」補齊。'));
     }
   }
 
@@ -589,7 +589,7 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
             h('button', { class: 'btn btn-ghost sm-btn', onclick: () => dismiss(it) }, '這樣沒關係'))));
       }
       if (list.length > MAX_SHOWN) {
-        kids.push(h('p', { class: 'sm muted' }, `還有 ${list.length - MAX_SHOWN} 項，處理完上面的會再顯示。`));
+        kids.push(h('p', { class: 'sm muted' }, `還有 ${list.length - MAX_SHOWN} 項待處理。`));
       }
       if (!list.length && !solved.length) kids.push(h('p', {}, '這一天看起來沒問題 👍'));
       else if (!list.length) kids.push(h('p', { class: 'sm muted' }, '都處理好了 👍'));
@@ -666,9 +666,9 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
       const a = inDay[i - 1], b = inDay[i];
       if (a.lat != null && b.lat != null && !longHaul(a, b)) pairs.push([a, b, i]);
     }
-    if (!pairs.length) { toast('這一天沒有可以查的路段（要有座標、而且不是跨區移動）'); return; }
+    if (!pairs.length) { toast('這一天沒有可查的路段（要有座標、非跨區）'); return; }
 
-    if (!t2.startDate) { toast('這趟還沒有日期 —— 大眾運輸要知道是哪一天才查得到班次'); return; }
+    if (!t2.startDate) { toast('先設旅程日期，才查得到班次'); return; }
     const date = toISO(new Date(parseISO(t2.startDate).getTime() + (d - 1) * dayMS));
 
     const budget = await mapsBudget(tripId);
@@ -778,7 +778,7 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
           '⚠ 這一天有跨區移動，可能安排得太滿 —— 交通方式與時間請自行確認。') : null,
         h('ol', { class: 'opt-list' }, ...seq.map((sp) => h('li', {},
           sp.pinned ? '📌 ' : '', spotMark(sp, placeLookupSync()), ' ', sp.name))),
-        h('p', { class: 'form-hint' }, '📌 釘住的位置不會動。套用後還是可以拖拉調整。'),
+        h('p', { class: 'form-hint' }, '📌 釘住的不會動。'),
       ),
       actions: [
         { label: '先不要', value: false },
@@ -799,7 +799,7 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
     const text = exportItineraryText(tripId);
     const { nativeShare } = await import('../share.js');
     if (await nativeShare({ title: t.title, text })) return;
-    try { await navigator.clipboard.writeText(text); toast('已複製行程文字，可以貼到 LINE 或備忘錄'); }
+    try { await navigator.clipboard.writeText(text); toast('已複製行程文字'); }
     catch {
       const { modal } = await import('../ui.js');
       modal({ title: '行程文字', body: h('textarea', { class: 'field', rows: 12 }, text), actions: [{ label: '關閉', value: true }] });

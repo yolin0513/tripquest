@@ -81,7 +81,7 @@ try {
   yes(arrows.includes('往前移') && arrows.includes('往後移'), '同一天內的 ▲▼ 保留（不擅長拖拉的人還有路可走）');
   const tip = await page.$eval('.plan-tip', (e) => e.textContent);
   yes(!tip.includes('換天'), '說明文字也不再提「換天」');
-  eq(tip.trim(), '按住 ☰ 拖曳可以換順序，同一天內換前後也可以用 ▲ ▼。', '提示只剩一句（拿掉邊緣捲動那段）');
+  eq(tip.trim(), '按住 ☰ 拖曳換順序。', '提示只剩一句（拿掉邊緣捲動那段；2026-12-11 提示字精簡再縮）');
   // 第 2 項：兩顆按鈕要等寬對齊
   const pair = await page.evaluate(() => {
     const row = document.querySelector('.plan-row-actions');
@@ -247,7 +247,7 @@ try {
     stay: document.querySelector('.spot-stay').selectedOptions[0].textContent,
   }));
   // 完整清單、逐欄比對，不要放寬。「標籤」欄：commit 44770ab 加的，Yolin 選 A，重要／訂好位從景點卡搬過來。
-  eq(sv.labels.join('／'), '景點名稱／幾點到／停留多久／標籤（點一下就存）／地圖位置', `欄位：${sv.labels.join('、')}（v1.48 起多了地圖位置；2026-11-09 多了標籤）`);
+  eq(sv.labels.join('／'), '景點名稱／幾點到／停留多久／標籤／地圖位置', `欄位：${sv.labels.join('、')}（v1.48 起多了地圖位置；2026-11-09 多了標籤）`);
   // 第 5 項：上方的「第幾天／幾個任務」與底下那段提示都拿掉
   const txt = await page.evaluate(() => document.querySelector('#view > .page').innerText);
   yes(!/第 d+ 天/.test(txt), '上方不再顯示「第幾天」');

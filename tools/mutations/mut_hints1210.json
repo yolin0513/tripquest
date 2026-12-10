@@ -17,7 +17,7 @@
       "H03 航班頁底下的說明"
     ],
     "file": "js/views/flights.js",
-    "find": "hintMore('時間填機票上的當地時間。', '倒數只算天數、依這支手機的日期。航班跟旅伴同步。', { cls: 'sm muted fl-foot' })",
+    "find": "hintMore('時間填機票上的當地時間。', '', { cls: 'sm muted fl-foot' })",
     "replace": "hintMore('時間照機票上寫的當地時間填。倒數只算天數、依這支手機的日期。航班跟旅伴同步。', '', { cls: 'sm muted fl-foot' })",
     "cmd": "node scripts/pickertest.mjs"
   },
@@ -28,7 +28,7 @@
       "H01 旅程設定的灰色說明"
     ],
     "file": "js/views/trip.js",
-    "find": "hintMore('抓維基百科的參考圖。', '只送景點名稱、抓回後可離線看。', { tag: 'div' })",
+    "find": "hintMore('抓維基百科的參考圖。', '', { tag: 'div' })",
     "replace": "hintMore('從維基百科抓一張「要拍的東西長怎樣」的參考圖（只送景點名稱、抓回後可離線看）。', '只送景點名稱、抓回後可離線看。', { tag: 'div' })",
     "cmd": "node scripts/pickertest.mjs"
   },

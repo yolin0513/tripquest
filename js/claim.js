@@ -94,7 +94,7 @@ function pick(members, { allowAdd = false, groupId } = {}) {
     );
     const card = h('div', { class: 'modal-card' },
       h('h2', { class: 'modal-title' }, '這是誰的手機？'),
-      h('p', { class: 'sm muted', style: 'margin:-6px 0 12px' }, '點自己的名字，過去拍的照片就會認回來。選一次就好。'),
+      h('p', { class: 'sm muted', style: 'margin:-6px 0 12px' }, '點自己的名字，認回過去的照片。'),
       list,
     );
     const overlay = h('div', { class: 'modal-overlay', onclick: (e) => { if (e.target === overlay) done(null); } }, card);

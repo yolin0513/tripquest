@@ -261,7 +261,7 @@ async function drawNearbyOsm(box, pos, spot, osmP, notice, tripId) {
   const groups = ['police', 'hospital', 'pharmacy'];
   const wrap = h('div', {});
   if (failed && !results.length) {
-    spot.replaceWith(h('p', { class: 'muted' }, (notice ? notice + ' ' : '') + '查不到附近設施（可能是離線或服務忙碌）。可先用上面的緊急電話。'));
+    spot.replaceWith(h('p', { class: 'muted' }, (notice ? notice + ' ' : '') + '查不到附近設施（可能離線）。可先打上面的緊急電話。'));
     return;
   }
   if (notice) wrap.append(h('p', { class: 'form-hint sos-pnote' }, notice));

@@ -45,12 +45,7 @@ export default async function quest(questId, { drawPage, setTop }) {
     // 這裡本來還有一組「拍照 / 從相簿選」，拿掉了 —— v1.41 之後上一層的任務列
     // 收合狀態就有那兩顆，同一個動作在兩層各放一次只是讓畫面更長。
     // 要補拍或換照片，回上一層那一列按就好。
-    h('p', { class: 'form-hint center' },
-      '要再拍或換照片，回上一頁在那個任務的那一列直接按 📷 就好。'),
-    members.length > 1
-      ? h('p', { class: 'form-hint center' }, '加完照片後，可以到「照片」那一頁標記照片裡有誰。')
-      : null,
-    h('p', { class: 'form-hint center' }, '照片只存在這支手機，會自動縮小、不會上傳。'),
+    h('p', { class: 'form-hint center' }, '照片只存這支手機，不上傳。'),
   ));
 
   await paintGrid(grid, questId, q.tripId);

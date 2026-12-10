@@ -183,7 +183,7 @@ export default async function album(tripId, { drawPage, setTop }) {
       await m.start();
     } catch {
       previewId = null; drawMusicPick();
-      toast('試聽不了（可能沒網路）。合成音樂不用下載，離線也有。', 4200);
+      toast('試聽不了（可能沒網路），合成音樂離線可用。', 4200);
     }
   }
 
@@ -192,7 +192,7 @@ export default async function album(tripId, { drawPage, setTop }) {
     drawMusicPick();
     saveMusic(music);
     try { await ensureTrackCached(tk.id); }               // 先下載進快取 → 之後離線也能錄
-    catch { toast('配樂下載不了（可能沒網路）。錄影時若還是不行，會自動改用合成音樂。', 4600); }
+    catch { toast('配樂下載不了（可能沒網路），錄影時會改用合成音樂。', 4600); }
   }
 
   function showMusicSources() {
@@ -210,7 +210,7 @@ export default async function album(tripId, { drawPage, setTop }) {
         )),
         h('p', {}, h('a', { href: TRACK_LICENSE_URL, target: '_blank', rel: 'noopener' }, 'CC BY 授權條款：creativecommons.org/licenses/by/4.0')),
         h('p', {}, '完整逐曲記錄（來源網址、下載日期、修改說明）在專案的 MUSIC_LICENSES.md。'),
-        h('p', { class: 'form-hint' }, '小提醒：這些曲子（尤其古典名曲）分享到 YouTube 偶爾會遇到「誤判」的版權聲明 —— 音樂是合法授權的，可以放心申訴。'),
+        h('p', { class: 'form-hint' }, '傳 YouTube 若被誤判版權，音樂是合法授權，可申訴。'),
       ),
       actions: [{ label: '知道了', value: true }],
     });
@@ -301,7 +301,7 @@ export default async function album(tripId, { drawPage, setTop }) {
           h('button', { class: 'btn btn-soft', onclick: doPublish }, '重新產生'),
           h('button', { class: 'btn btn-ghost', onclick: doUnpublish }, '收回連結'),
         ),
-        h('p', { class: 'form-hint' }, '拿到這個網址的人都看得到這些照片，不需要 App、不需要註冊。不想給了就按「收回連結」，網址馬上失效。'),
+        h('p', { class: 'form-hint' }, '有網址的人都看得到這些照片；按「收回連結」就失效。'),
       );
     } else {
       shareBox.replaceChildren(
@@ -324,7 +324,7 @@ export default async function album(tripId, { drawPage, setTop }) {
   const advBody = h('div', { class: 'stack', hidden: true },
     h('button', { class: 'btn btn-soft btn-block', onclick: doAlbumPage }, '📄 存成單一相簿檔（離線也能看）'),
     h('button', { class: 'btn btn-soft btn-block', onclick: doExportPhotos }, '📦 匯出全部照片（壓縮檔）'),
-    h('p', { class: 'form-hint' }, '平常不需要這兩個：家人打開分享網址後，長按照片就能存到手機。這裡是給沒有網路分享、或想拿原始檔的人用的。'),
+    h('p', { class: 'form-hint' }, '平常用分享網址就好；要原始檔才用這裡。'),
   );
   const advToggle = h('button', {
     class: 'btn btn-ghost btn-block',
@@ -353,7 +353,7 @@ export default async function album(tripId, { drawPage, setTop }) {
     exportRow,
     videoSupported()
       ? h('button', { class: 'btn btn-soft btn-block btn-big', style: 'margin-top:14px', onclick: doVideo }, '🎬 存成影片檔')
-      : h('p', { class: 'form-hint' }, '這支手機不支援直接存影片，請用下面的相片分享網址（一樣好看、一樣能傳）。'),
+      : h('p', { class: 'form-hint' }, '這支手機不能存影片，請改用下面的分享網址。'),
     h('p', { class: 'form-hint center' }, '影片在這支手機裡做好，不會上傳。'),
 
     h('div', { class: 'section-label', style: 'margin-top:26px' }, '相片'),
@@ -487,7 +487,7 @@ export default async function album(tripId, { drawPage, setTop }) {
   }
 
   async function doUnpublish() {
-    const ok = await confirmDialog('收回之後，之前傳出去的網址就打不開了。要收回嗎？', { danger: true, okLabel: '收回' });
+    const ok = await confirmDialog('收回後，傳出去的網址就打不開了。要收回嗎？', { danger: true, okLabel: '收回' });
     if (!ok) return;
     await unpublishAlbum(tripId);
     drawShare();
@@ -565,14 +565,14 @@ export default async function album(tripId, { drawPage, setTop }) {
     const overlay = h('div', { class: 'record-overlay' },
       h('div', { class: 'spinner' }),
       h('div', { class: 'record-pct' }, '準備中…'),
-      h('p', { class: 'form-hint' }, `影片是即時錄的，大約要 ${mmss(est.seconds)}。請讓畫面開著、不要鎖螢幕。`),
+      h('p', { class: 'form-hint' }, `即時錄製，約 ${mmss(est.seconds)}。別鎖螢幕。`),
     );
     document.body.append(overlay);
     const pct = overlay.querySelector('.record-pct');
     let recMusic = musicFile ? 'none' : music;
     if (!musicFile && isTrackStyle(recMusic)) {
       try { await ensureTrackCached(recMusic.slice(6)); }
-      catch { recMusic = isTr ? TRAILER_MUSIC : 'gentle'; toast('配樂下載不了（沒網路），這支先用合成音樂。', 4600); }
+      catch { recMusic = isTr ? TRAILER_MUSIC : 'gentle'; toast('沒網路，這支先用合成音樂。', 4600); }
     }
     try {
       const onProgress = (r) => { pct.textContent = Math.round(r * 100) + '%'; };

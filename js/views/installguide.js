@@ -110,7 +110,7 @@ export function installBanner({ onOpen, onClose }) {
     h('span', { class: 'ig-banner-ic' }, '📲'),
     h('span', { class: 'ig-banner-txt' },
       h('b', {}, '把 TripQuest 放到主畫面'),
-      h('span', { class: 'sm muted' }, !p.canInstall ? `現在是用 ${p.label} 開的，要先換到${p.os === 'ios' ? ' Safari' : '瀏覽器'}` : '下次一按就開，也比較不會弄丟資料')),
+      h('span', { class: 'sm muted' }, !p.canInstall ? `現在是用 ${p.label} 開的，要先換到${p.os === 'ios' ? ' Safari' : '瀏覽器'}` : '一按就開，資料也較不會丟')),
     h('button', { class: 'btn btn-sm btn-primary', onclick: onOpen }, '怎麼做'),
     h('button', { class: 'ig-banner-x', 'aria-label': '關閉', onclick: () => { dismissGuide(); onClose && onClose(); } }, '×'),
   );

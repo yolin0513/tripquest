@@ -40,7 +40,7 @@ export default async function openImport({ cityHint = '' } = {}) {
   }
 
   if (!parsed.items.length && !parsed.unparsed.length) {
-    await modal({ title: '沒讀到景點', body: h('p', {}, '我在裡面找不到看得懂的景點。可以改用「直接打字」，一行一個景點試試看。') });
+    await modal({ title: '沒讀到景點', body: h('p', {}, '找不到景點。改用「直接打字」，一行一個試試。') });
     return null;
   }
 
@@ -63,7 +63,7 @@ function pickSource() {
       h('div', { class: 'modal-card', role: 'dialog', 'aria-modal': 'true' },
         h('h2', { class: 'modal-title' }, '匯入行程表'),
         h('div', { class: 'modal-body' },
-          h('p', { class: 'sm muted', style: 'margin:0 0 14px' }, '把旅行社或家人給的行程表變成拍照任務。'),
+          h('p', { class: 'sm muted', style: 'margin:0 0 14px' }, '把行程表變成拍照任務。'),
           big('⌨️', '直接打字或貼上', '最單純，不用網路也能用', 'text'),
           big('📷', '拍照片或從相簿選', '需要 AI 辨識文字，會先問過你', 'photo'),
           big('📄', '選 PDF 檔', '需要 AI 辨識文字，會先問過你', 'pdf'),
@@ -126,7 +126,7 @@ async function runAi(files) {
 
   const total = files.reduce((s, f) => s + (f.size || 0), 0);
   if (total > 12 * 1024 * 1024) {
-    await modal({ title: '檔案太大', body: h('p', {}, '這些檔案加起來超過 12MB，辨識會很慢。請只選行程表那幾頁，或改用「直接打字」。') });
+    await modal({ title: '檔案太大', body: h('p', {}, '超過 12MB 會很慢。請只選行程表那幾頁，或改用「直接打字」。') });
     return null;
   }
 
@@ -141,7 +141,7 @@ async function runAi(files) {
         h('p', { style: 'margin:0 0 6px' }, '🖼️ 照片送出前會重新存一次，拍照地點等隱藏資訊不會跟著送。'),
         h('p', { style: 'margin:0 0 6px' }, '🗑️ 只傳這一次。辨識完 App 不會留下原始檔案。'),
         h('p', { style: 'margin:0' }, '💰 一張行程表大約 US$0.01～0.03，從你的金鑰額度扣。')),
-      h('p', { class: 'sm muted', style: 'margin:10px 0 0' }, '不想傳出去的話，可以用手機內建的文字辨識，複製後改用「直接打字」。')),
+      h('p', { class: 'sm muted', style: 'margin:10px 0 0' }, '不想上傳，可用手機文字辨識後改「直接打字」。')),
     actions: [{ label: '不要，改打字', value: false }, { label: '好，開始辨識', value: true, primary: true }],
   });
   if (!go) return null;
@@ -164,7 +164,7 @@ async function runAi(files) {
       return null;
     }
     if (!res.rows.length) {
-      await modal({ title: '沒讀到景點', body: h('p', {}, 'AI 在這些檔案裡找不到行程。確認一下拍到的是行程表，或改用「直接打字」。') });
+      await modal({ title: '沒讀到景點', body: h('p', {}, '找不到行程。確認拍的是行程表，或改用「直接打字」。') });
       return null;
     }
     return res;
@@ -210,7 +210,7 @@ async function noKeyHelp() {
         h('p', { class: 'sm', style: 'margin:0 0 4px' }, 'iPhone：打開「照片」→ 找那個像「文字框」的圖示（⧉）並點它 → 全選 → 拷貝'),
         h('p', { class: 'sm', style: 'margin:0' }, 'Android：打開「Google 相簿」→ 點「Lens」→ 選取文字 → 複製'),
         h('p', { class: 'sm', style: 'margin:6px 0 0' }, '複製好之後回來選「直接打字或貼上」。找不到就請家人幫忙一次。')),
-      h('p', { class: 'sm muted', style: 'margin:12px 0 0' }, '② 貼一支你自己的 Claude API 金鑰，讓 App 幫你辨識（會把照片傳出去）。')),
+      h('p', { class: 'sm muted', style: 'margin:12px 0 0' }, '② 貼自己的 Claude 金鑰辨識（照片會傳出去）。')),
     actions: [{ label: '我去複製文字', value: 'manual' }, { label: '貼金鑰', value: 'key', primary: true }],
   });
   if (which !== 'key') return false;
@@ -261,7 +261,7 @@ async function confirmItems(parsed, cityHint) {
       }, '＋ 這一天再加一個'));
     }
     if (!days.length) {
-      list.append(h('p', { class: 'muted sm', style: 'padding:12px 2px' }, '目前一個都沒有。按下面的按鈕自己加。'));
+      list.append(h('p', { class: 'muted sm', style: 'padding:12px 2px' }, '目前一個都沒有。'));
       list.append(h('button', { class: 'imp-add', type: 'button', onclick: () => { items.push(blank(1, nextId++)); draw(); } }, '＋ 加一個景點'));
     }
     if (parsed.unparsed.length) {
@@ -365,7 +365,7 @@ async function confirmItems(parsed, cityHint) {
       parsed.warnings.length
         ? h('div', { class: 'imp-note' }, ...parsed.warnings.map((w) => h('p', { style: 'margin:0 0 4px' }, '· ' + w)))
         : null,
-      h('p', { class: 'sm muted', style: 'margin:10px 0' }, '不對的地方直接改。不想要的把左邊的勾勾拿掉就不會建立。'),
+      h('p', { class: 'sm muted', style: 'margin:10px 0' }, '可直接改；取消勾選就不建立。'),
       summary, list),
     actions: [{ label: '取消', value: false }, { label: '就這樣建立', value: true, primary: true }],
   });

@@ -174,7 +174,7 @@ try {
   yes(D.days.length === 2 && D.days[0].startsWith('第 1 天') && D.days[0].includes('1 筆') && D.days[0].includes('80'),
     `第 1 天：1 筆、80（${D.days[0]}）`);
   yes(D.days[1]?.startsWith('第 2 天') && D.days[1].includes('2 筆') && D.days[1].includes('620'), `第 2 天：2 筆、620（${D.days[1]}）`);
-  yes(D.noday === '另有 1 筆沒標日期，沒有分進哪一天。', `舊的那筆照實寫「另有 1 筆沒標日期」（${D.noday}）`);
+  yes(D.noday === '另有 1 筆沒標日期。', `舊的那筆照實寫「另有 1 筆沒標日期」（${D.noday}）`);
   yes(!D.days.some((x) => x.startsWith('第 3 天')), '沒有花費的第 3 天不列（不顯示 0）');
   yes(D.items.filter((x) => x.includes('第 2 天')).length === 2 && D.items.filter((x) => x.includes('第 1 天')).length === 1, '明細每筆寫它標的那一天');
   await page.evaluate(() => document.querySelector('.exp-days')?.scrollIntoView({ block: 'center' }));

@@ -149,7 +149,7 @@ export function openViewer(tripId, subs, index = 0, { onTag = null } = {}) {
       sheetList.replaceChildren(...(cs.length ? cs.map((c) => {
         const w = c.actorId ? store.getRaw(c.actorId) : null;
         return h('div', { class: 'fi-comment' }, h('b', {}, (w?.displayName || '旅伴') + '：'), c.text);
-      }) : [h('p', { class: 'muted sm', style: 'margin:6px 0' }, '還沒有留言，留一句吧')]));
+      }) : [h('p', { class: 'muted sm', style: 'margin:6px 0' }, '還沒有留言')]));
     }
     async function sendComment() {
       const text = field.value.trim();

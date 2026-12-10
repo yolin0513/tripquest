@@ -23,7 +23,7 @@ export default async function buyView(tripId, { drawPage, setTop }) {
   page.append(
     h('div', { class: 'buy-addrow' }, input, addBtn),
     summary, listBox,
-    h('p', { class: 'sm muted buy-foot' }, '清單跟旅伴同步，大家看到的是同一份。'),
+    h('p', { class: 'sm muted buy-foot' }, '清單跟旅伴同步。'),
   );
   drawPage(page);
   draw();
@@ -49,7 +49,7 @@ export default async function buyView(tripId, { drawPage, setTop }) {
   function draw() {
     const items = buysOf(tripId);
     const left = items.filter((x) => !x.done).length;
-    summary.textContent = items.length === 0 ? '還沒有要買的東西，在上面打字加上去。'
+    summary.textContent = items.length === 0 ? '還沒有要買的東西。'
       : (left === 0 ? `全部買齊了（${items.length} 項）` : `還有 ${left} 項沒買（共 ${items.length} 項）`);
     mount(listBox, ...items.map((it) => {
       const who = it.done ? whoName(it.doneBy) : '';

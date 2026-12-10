@@ -809,7 +809,7 @@ async function washiRound() {
     const s5 = await strip(page);
     const w5 = await openWeather(page);
     const n5 = await page.evaluate(() => document.querySelectorAll('svg.gl-peek').length);
-    yes(o5 && s5.has && !s5.alert && s5.peeks === 0 && s5.txt === '天氣還算舒服，點看每天預報' && w5 && n5 === 0,
+    yes(o5 && s5.has && !s5.alert && s5.peeks === 0 && s5.txt === '天氣還算舒服' && w5 && n5 === 0,
       `P5 晴天：天氣條、天氣頁都沒有探頭圖，照舊那一句（天氣條的探頭圖 ${s5.peeks}、天氣頁 ${n5}；「${s5.txt}」）`);
     // 天氣條「不加高」：下雨那天（P1）跟晴天（這裡）天氣條上面的間距一樣——掛過探頭圖時下雨那天會多留圖的高度（約 60px）。
     // 比的是同一個行程、同一個上一個區塊（兩邊都印出來）；兩邊都量得到才算數。

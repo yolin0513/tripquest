@@ -72,7 +72,7 @@ export default async function join(query, { drawPage, setTop }) {
     const original = btn.textContent;
     btn.hidden = true;
     progress.hidden = false;
-    const line = h('div', {}, '連線中…'), sub = h('div', { class: 'jp-sub' }, '通常幾秒就好；大行程最多約 1 分鐘');
+    const line = h('div', {}, '連線中…'), sub = h('div', { class: 'jp-sub' }, '大行程最多約 1 分鐘');
     progress.replaceChildren(h('div', { class: 'spinner', style: 'margin:0 auto 8px' }), line, sub);
     try {
       const tripId = (syncCode || short)
@@ -141,7 +141,7 @@ export default async function join(query, { drawPage, setTop }) {
         });
       },
     }, '① 教我加到主畫面'),
-    h('p', { class: 'sm muted center', style: 'margin:10px 0 0' }, '（會順便幫你把邀請連結複製起來）'),
+    h('p', { class: 'sm muted center', style: 'margin:10px 0 0' }, '（會順便複製邀請連結）'),
   );
 
   const page = h('div', { class: 'page' },
@@ -149,7 +149,7 @@ export default async function join(query, { drawPage, setTop }) {
       h('h2', {}, '旅伴邀請你加入'),
       headingEl,
       countEl,
-      info.sync ? h('p', { class: 'sm muted' }, '加入後大家的照片會自動同步') : null,
+      info.sync ? h('p', { class: 'sm muted' }, '照片會自動同步') : null,
     ),
     pvWrap,
     progress,

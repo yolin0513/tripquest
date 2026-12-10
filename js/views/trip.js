@@ -981,7 +981,7 @@ async function fillWeather(slot, container, tripId, trip, { say = false, animate
         ? h('div', { class: 'wx-strip-tip', 'data-wx': alert.kind }, alert.text)
         : tips.length
           ? h('div', { class: 'wx-strip-tip' }, '🧳 ' + tips[0].text)
-          : h('div', { class: 'wx-strip-tip muted' }, '天氣還算舒服，點看每天預報'),
+          : h('div', { class: 'wx-strip-tip muted' }, '天氣還算舒服'),
     );
     // 天氣條跟吉祥物那一句同一次放上去（只動一次版面）。那一句不放進天氣條的按鈕裡：✕ 才不會被當成「點天氣條」
     // v1.87.1（Yolin 看 v1.87.0 實機）：講話的換成天氣頁那一張探頭圖——下雨＝鬍鬍撐傘、下雪＝山雀踩雪板——從對話框上緣探頭，
@@ -1739,7 +1739,7 @@ async function removeTrip(tripId, t) {
           ? `有 ${pending.deadBlobs} 張照片送不到旅伴那邊（${pending.deadWhy}），再等也不會成功。`
           : `這趟的資料送不到旅伴那邊（${pending.deadWhy}），再等也不會成功。`),
         h('p', {}, '這幾張只存在這台手機。現在移除的話就沒有了，而且救不回來。'),
-        h('p', { class: 'form-hint' }, '建議先按行程頁下面的「⬇️ 匯出完整備份（含照片）」，把照片留在手機或雲端硬碟，再回來移除。')),
+        h('p', { class: 'form-hint' }, '建議先「⬇️ 匯出完整備份（含照片）」再移除。')),
       actions: [{ label: '先去匯出', value: false }, { label: '我知道，還是移除', value: true, danger: true }],
     });
     if (!go) return;
@@ -1861,7 +1861,7 @@ function posShareRow(tripId, t) {
           ? (pos.shareEnded(t)
             ? '這趟旅行已經結束，不會再傳出你的位置。'   // 開關還開著，但分享期過了、已經不送（跟行程頁橫幅同一條判斷）
             : '分享中：家人在「緊急求助」頁看得到你最後的位置。隨時可以關。')
-          : hintMore('開了家人看得到你在哪。', '預設關閉。走失時家人可以在「緊急求助」頁看到你最後一次打開 App 的位置，只在這趟旅行期間。', { tag: 'span', cls: '' }))),
+          : hintMore('開了家人看得到你在哪。', '家人在「緊急求助」頁看得到你最後打開 App 的位置，只限這趟旅行。', { tag: 'span', cls: '' }))),
       cb);
   };
   draw();
@@ -1896,7 +1896,7 @@ async function doShare(tripId) {
   await modal({
     title: '分享給旅伴',
     body: h('div', {},
-      h('p', { class: 'sm muted' }, '把連結傳給旅伴，他們打開就有一樣的任務清單。（不含照片）'),
+      h('p', { class: 'sm muted' }, '旅伴打開就有一樣的任務清單（不含照片）。'),
       h('textarea', { class: 'field mono', rows: 4, readonly: true, onclick: (e) => e.target.select() }, url),
       h('button', {
         class: 'btn btn-primary btn-block', onclick: async () => {
@@ -2189,18 +2189,17 @@ export async function settings(tripId, { drawPage, setTop }) {
     h('div', { class: 'section-label', style: 'margin:22px 2px 8px' }, '旅伴與電話'),
     // 分享＝邀請旅伴加入，放在旅伴名單正上方（v1.59.1 從行程頁移來）
     shareBtn,
-    h('p', { class: 'form-hint', style: 'margin:4px 2px 10px' }, '旅伴點連結就能加入，照片會自動同步。'),
     posShareRow(tripId, t),
     memberEditor(tripId, t.groupId),
 
     h('label', { class: 'switch-row' },
       h('div', {}, h('div', { style: 'font-weight:700' }, '景點示意圖'),
-        hintMore('抓維基百科的參考圖。', '只送景點名稱、抓回後可離線看。', { tag: 'div' })),
+        hintMore('抓維基百科的參考圖。', '', { tag: 'div' })),
       wikiToggle),
 
     h('label', { class: 'switch-row' },
       h('div', {}, h('div', { style: 'font-weight:700' }, '記錄照片位置'),
-        hintMore('開了照片會保留 GPS。', '預設關閉。開啟後，之後匯入的照片會保留 GPS（只存本機，用於相簿地圖）。照片一律不會上傳。', { tag: 'div' })),
+        hintMore('開了照片會保留 GPS。', '只存本機，照片不會上傳。', { tag: 'div' })),
       geoToggle),
 
     settingRow('重新產生任務', h('button', { class: 'btn btn-soft', onclick: () => regenerate(tripId) }, '補齊')),
@@ -2355,7 +2354,7 @@ async function redoAiText(tripId, after) {
 async function regenerate(tripId) {
   // v1.74：只替對得上內建景點資料庫的地點補。其餘地點一律留白（自己新增），
   // 所以這裡照實講，不要讓使用者以為按了就會每個地點都長出任務。
-  if (!await confirmDialog('會替「內建景點資料庫裡有的地點」補上任務。你改過或自訂的不會動，重複的不會重加。\n\n資料庫裡沒有的地點（餐廳、民宿、店家…）不會自動產生任務，請用景點卡上的「＋ 新增任務」。')) return;
+  if (!await confirmDialog('替資料庫有的地點補任務，改過的不動、不重複。\n\n資料庫沒有的地點請用「＋ 新增任務」。')) return;
   let added = 0;
   for (const s of store.spotsOf(tripId)) {
     const existing = store.questsOf(s.id);

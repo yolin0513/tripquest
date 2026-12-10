@@ -33,7 +33,7 @@ export function tripOverviewMap(byDay, dayNums, { onPickDay = () => {}, label = 
       h('span', { class: 'om-day-t' }, label(x.d)),
       h('span', { class: 'om-day-sub' }, x.placed.length === x.total ? `${x.total} 站` : `${x.total} 站，${x.total - x.placed.length} 站沒有位置`))));
   if (!m.any) {
-    wrap.append(h('p', { class: 'om-empty' },'這趟行程的景點都還沒有位置，總覽地圖畫不出來。到景點設定裡補上位置，就會出現在地圖上。'), list);
+    wrap.append(h('p', { class: 'om-empty' },'景點都還沒有位置，畫不出地圖。到景點裡補上位置。'), list);
     return wrap;
   }
   const map = tileMap({ height: 300 });
@@ -64,8 +64,8 @@ export function tripOverviewMap(byDay, dayNums, { onPickDay = () => {}, label = 
       ln.setAttribute('x1', qa.x.toFixed(1)); ln.setAttribute('y1', qa.y.toFixed(1)); ln.setAttribute('x2', qb.x.toFixed(1)); ln.setAttribute('y2', qb.y.toFixed(1));
     }
   });
-  const hint = h('p', { class: 'rm-hint' }, '每一天一個顏色，圖釘上的數字是第幾天。點下面的一天，或點圖釘，就看那一天。');
-  const note = h('p', { class: 'dm-note' }, '同一天的站用直線連起來，不是實際走的路線；天與天之間沒有連線。');
+  const hint = h('p', { class: 'rm-hint' }, '一天一色，圖釘數字是第幾天。');
+  const note = h('p', { class: 'dm-note' }, '直線相連，不是實際路線。');
   wrap.append(map.el, list, hint, note);
   let fell = false;
   map.onStatus(({ failed, total }) => {

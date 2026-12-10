@@ -1,0 +1,285 @@
+file	old	votesABC	result	new	note	why
+js/app.js	這個畫面還沒更新好，先回到上一層。把 App 關掉重開就會好	縮縮縮	縮	畫面還沒更新，先回上一層；重開 App 就好		A:底線3，留下一步｜B:底線3｜C:底線3留下一步
+js/claim.js	點自己的名字，過去拍的照片就會認回來。選一次就好。	縮縮縮	縮	點自己的名字，認回過去的照片。		A:句子太長｜B:後句多餘｜C:太長
+js/overmap.js	 站沒有位置	留留留	留			A:資料狀態｜B:資料標示｜C:資料狀態
+js/overmap.js	這趟行程的景點都還沒有位置，總覽地圖畫不出來。到景點設定裡補上位置，就會出現在地圖上。	縮縮縮	縮	景點都還沒有位置，畫不出地圖。到景點裡補上位置。		A:底線3，縮短｜B:留下一步｜C:底線3留下一步
+js/overmap.js	每一天一個顏色，圖釘上的數字是第幾天。點下面的一天，或點圖釘，就看那一天。	縮縮縮	縮	一天一色，圖釘數字是第幾天。		A:操作一看就懂｜B:教學句｜C:教學型
+js/overmap.js	同一天的站用直線連起來，不是實際走的路線；天與天之間沒有連線。	縮縮縮	縮	直線相連，不是實際路線。		A:底線5｜B:底線5｜C:底線5
+js/phototag.js	可以複選，點一下就存好了	縮縮縮	縮	可複選，點了就存		A:縮短｜B:精簡｜C:太長
+js/realmap.js	點下面的站名，地圖會移到那一站；點「全」看整天路線。	刪刪刪	刪			A:操作一看就懂｜B:一看就懂｜C:一看就懂
+js/realmap.js	線是兩站之間的直線，不是實際走的路線。	縮縮縮	縮	直線相連，不是實際路線。		A:底線5｜B:底線5｜C:底線5
+js/realmap.js	淡色細線的兩站中間還有沒位置的站。	縮縮縮	縮	淡色線中間有沒位置的站。		A:縮短｜B:精簡｜C:底線5
+js/daymap.js	這幾站沒有位置，沒畫上去：	縮縮縮	縮	沒位置的站：		A:縮短｜B:精簡｜C:太長
+js/daymap.js	這天的景點都沒有位置，畫不出地圖：	縮留縮	縮	景點都沒位置，畫不出地圖：		A:縮短｜C:太長
+js/daymap.js	按「播放」，照當天的順序走一遍	刪縮縮	縮	按「播放」走一遍	old 在檔裡 2 處	A:按鈕自明｜A:按鈕自明｜B:精簡｜B:同上一致｜C:太長｜C:太長
+js/ui.js	更多說明	留留留	留			A:無障礙標籤｜B:無障礙標籤｜C:無障礙標籤
+js/viewer.js	留一句話給拍的人…	留留留	留			A:已夠短｜B:placeholder｜C:夠短
+js/viewer.js	還沒有留言，留一句吧	縮縮縮	縮	還沒有留言		A:多餘邀請｜B:精簡｜C:多餘
+js/views/ai-config.js	不會同步給旅伴、不會進備份、不會出現在邀請連結。換手機要重新貼。	縮縮縮	縮	不同步、不進備份；換手機要重貼。		A:底線6｜B:底線6留短句｜C:底線6
+js/views/ai-config.js	例外：開啟「Google 地圖全行程共用」時，Google 金鑰會加密存一份在同步伺服器，關閉就刪掉。	縮縮縮	縮	開全行程共用時，Google 金鑰會加密存一份在伺服器。		A:底線6｜B:底線6｜C:底線6
+js/views/ai-config.js	幫沒有內建資料的景點補一句介紹、幫回憶影片寫文案。要自己的 Claude 金鑰。	縮刪縮	縮	要自己的 Claude 金鑰。		A:底線2，去重複｜B:重複短句｜C:與短句重複
+js/views/ai-config.js	這趟的 AI 由建立者提供，你會直接看到成果。	縮縮縮	縮	這趟的 AI 由建立者提供。		A:後半多餘｜B:精簡｜C:太長
+js/views/ai-config.js	已用 $	留留留	留			A:底線2｜C:底線2
+js/views/ai-config.js	清除這台手機上的 Claude 金鑰？\n\n已產生的內容會留著。\n這趟的 Google 金鑰存在同一筆，會一起清掉；開了「Google 地圖全行程共用」的話也會一起關閉。\n本機刪除不等於停用 —— 擔心外流請到 Anthropic 網站 Delete。	縮縮縮	縮	清除這台手機上的 Claude 金鑰？\n\n已產生的內容會留著。\n這趟的 Google 金鑰也會一起清掉，全行程共用會關閉。\n本機刪除不等於停用，擔心外流請到 Anthropic 網站 Delete。		A:底線1｜B:底線1｜C:底線1
+js/views/ai-config.js	console.anthropic.com 申請，建議建專用的一把並設 Billing 上限。先複製金鑰再按，	縮縮縮	縮	到 console.anthropic.com 申請，記得設 Billing 上限。先複製金鑰再按，		A:底線2｜B:底線2｜C:底線2
+js/views/ai-config.js	iPhone 會跳出系統的「貼上」小框，點它一下就存好。	縮縮縮	縮	iPhone 會跳出「貼上」，點它就好。		A:縮短｜B:精簡｜C:太長
+js/views/ai-config.js	開了之後，全行程的人在「找附近」「緊急求助」都先用 Google 的結果，你也能查大眾運輸班次。	刪刪刪	刪			A:與短句重複｜B:重複短句｜C:ⓘ不必要
+js/views/ai-config.js	開了會多兩個功能：行程頁的「🚆 大眾運輸」查實際班次，找附近的停車場可以用 Google 再查一次。	刪刪刪	刪			A:與短句重複｜B:重複短句｜C:ⓘ不必要
+js/views/ai-config.js	這趟由建立者提供。	留留留	留			A:已夠短｜B:已夠短｜C:夠短
+js/views/ai-config.js	✅ 建立者已為這趟開啟 Google 地圖：找附近、緊急求助會先用 Google 的結果。	縮縮縮	縮	✅ 建立者已為這趟開啟 Google 地圖。		A:後半多餘｜B:精簡｜C:太長
+js/views/ai-config.js	你查的地點與景點座標會送到 Google（用你自己的金鑰）	縮刪刪	刪			A:底線6，去重複｜B:底線6短句已留｜C:與短句重複
+js/views/ai-config.js	不開就完全不會送，現有功能都照舊。	刪刪刪	刪			A:不用解釋｜B:底線6短句已留｜C:多餘
+js/views/ai-config.js	這趟的 Google 地圖共用是在另一台手機開的，要從那台關閉。	縮縮縮	縮	共用是在另一台手機開的，要從那台關。	old 在檔裡 2 處	A:縮短｜A:縮短｜B:精簡｜B:精簡｜C:太長｜C:太長
+js/views/ai-config.js	這支手機直連（大眾運輸、停車場再查一次）：這個月 	縮縮縮	縮	這支手機直連：這個月 		A:底線2，縮｜B:底線2｜C:底線2留次數
+js/views/ai-config.js	沒有也照常用，只是沒有大眾運輸班次。先複製金鑰再按，	縮縮刪	縮	沒有也照常用，只是查不到班次。		A:與短句重複｜B:重複短句｜C:與短句重複
+js/views/ai-config.js	向 Google 查 	留留留	留			A:底線2
+js/views/ai-config.js	Google 回來的筆數對不上，先不配（請再試一次）	縮留縮	縮	Google 回傳筆數不對，請再試一次		A:底線3｜C:底線3
+js/views/ai-config.js	每個景點預選評論最多的那一個。不對就改，或選「不配」。只會存 Google 的地點代號，讓導航直接開對的那一間。	縮縮縮	縮	預選評論最多的那間，不對就改或選「不配」。		A:縮短｜B:精簡｜C:太長
+js/views/ai-config.js	還沒有配好 Google 地點的景點，先按「幫景點配 Google 地點」	縮留縮	縮	先按「幫景點配 Google 地點」		A:底線3｜C:底線3留下一步
+js/views/ai-config.js	檢查 	留留留	留			A:已夠短
+js/views/ai-config.js	資料來源 Google，以現場為準；結果不會存下來，要再看就再按一次。	縮縮縮	縮	資料來源 Google，以現場為準。		A:底線4｜B:底線4｜C:底線4
+js/views/ai-config.js	看起來不像 Google 金鑰（AIza 開頭）	留留留	留			A:底線3｜C:錯誤需提示
+js/views/ai-config.js	看起來不像 Claude 金鑰（sk-ant- 開頭）	留留留	留			A:底線3｜C:錯誤需提示
+js/views/ai-config.js	新金鑰存在這支手機了，但伺服器上那一份沒換成：	縮留縮	縮	新金鑰已存，但伺服器那份沒換成：		A:縮短｜C:太長
+js/views/ai-config.js	金鑰存在這支手機了，但全行程共用沒開成：	縮留縮	縮	金鑰已存，但共用沒開成：		A:縮短｜C:太長
+js/views/ai-config.js	上限設為 $	留留留	留			A:底線2
+js/views/ai-config.js	全行程共用的是同步伺服器上的每天上限（全部人合計）；直連的是這支手機查大眾運輸、停車場再查一次的每月上限。	縮縮縮	縮	共用：伺服器每天上限（全部人合計）；直連：本機每月上限。		A:底線2｜B:底線2｜C:底線2
+js/views/album.js	還沒有照片可以做成影片	留留留	留			A:已夠短｜B:空狀態｜C:空狀態
+js/views/album.js	試聽不了（可能沒網路）。合成音樂不用下載，離線也有。	縮縮縮	縮	試聽不了（可能沒網路），合成音樂離線可用。		A:底線3｜B:精簡｜C:底線3
+js/views/album.js	配樂下載不了（可能沒網路）。錄影時若還是不行，會自動改用合成音樂。	縮縮縮	縮	配樂下載不了（可能沒網路），錄影時會改用合成音樂。		A:縮短｜B:精簡｜C:太長
+js/views/album.js	小提醒：這些曲子（尤其古典名曲）分享到 YouTube 偶爾會遇到「誤判」的版權聲明 —— 音樂是合法授權的，可以放心申訴。	縮縮刪	縮	傳 YouTube 若被誤判版權，音樂是合法授權，可申訴。		A:縮短｜B:精簡｜C:自己人用
+js/views/album.js	拿到這個網址的人都看得到這些照片，不需要 App、不需要註冊。不想給了就按「收回連結」，網址馬上失效。	縮縮縮	縮	有網址的人都看得到這些照片；按「收回連結」就失效。		A:底線6｜B:底線6｜C:底線6
+js/views/album.js	平常不需要這兩個：家人打開分享網址後，長按照片就能存到手機。這裡是給沒有網路分享、或想拿原始檔的人用的。	縮縮刪	縮	平常用分享網址就好；要原始檔才用這裡。		A:教學太長｜B:精簡｜C:教學型
+js/views/album.js	這支手機不支援直接存影片，請用下面的相片分享網址（一樣好看、一樣能傳）。	縮縮縮	縮	這支手機不能存影片，請改用下面的分享網址。		A:底線3｜B:底線3｜C:底線3留下一步
+js/views/album.js	影片在這支手機裡做好，不會上傳。	留留縮	留			A:底線6｜B:底線6｜C:底線6
+js/views/album.js	收回之後，之前傳出去的網址就打不開了。要收回嗎？	縮留縮	縮	收回後，傳出去的網址就打不開了。要收回嗎？		A:底線1｜C:底線1
+js/views/album.js	已存檔（	留留留	留			A:有檔案大小
+js/views/album.js	影片是即時錄的，大約要 	縮留縮	縮	即時錄製，約 		A:底線5｜C:底線5
+js/views/album.js	。請讓畫面開著、不要鎖螢幕。	縮留縮	縮	。別鎖螢幕。		A:縮短｜B:必要提醒｜C:太長
+js/views/album.js	配樂下載不了（沒網路），這支先用合成音樂。	縮留縮	縮	沒網路，這支先用合成音樂。		A:縮短｜C:太長
+js/views/album.js	已存 .webm（有些相簿 App 需轉檔）	留留留	留			A:已夠短｜C:有用資訊
+js/views/badges.js	先加旅伴。	留留留	留			A:已夠短｜B:空狀態｜C:夠短
+js/views/badges.js	徽章依實際拍照、代拍、互動自動解鎖，達成時會跳出慶祝。	刪刪刪	刪			A:一看就懂｜B:一看就懂｜C:一看就懂
+js/views/buy.js	找不到這個旅程	留留留	留			A:已夠短｜B:錯誤狀態｜C:錯誤
+js/views/buy.js	要買什麼？	留留留	留			A:已夠短｜B:placeholder｜C:夠短
+js/views/buy.js	清單跟旅伴同步，大家看到的是同一份。	縮刪縮	縮	清單跟旅伴同步。		A:後半重複｜B:多餘｜C:太長
+js/views/buy.js	還沒有要買的東西，在上面打字加上去。	縮縮縮	縮	還沒有要買的東西。		A:輸入框自明｜B:教學句｜C:教學型
+js/views/buy.js	」從清單刪掉？	留留留	留			A:底線1
+js/views/create.js	例：京都家族旅行	留留留	留			A:已夠短｜B:placeholder｜C:夠短
+js/views/create.js	打名字後按 Enter	留留留	留			A:已夠短｜B:placeholder｜C:操作必要
+js/views/create.js	AI、Google 可之後在「旅程設定」開啟。	刪刪縮	刪			A:非必要｜B:非必要｜C:太長
+js/views/create.js	讀到 	留留留	留			A:已夠短
+js/views/create.js	這支手機沒開雲端同步，Google 地圖沒辦法全行程共用（到「設定」開同步後，可在找景點開啟）	縮縮縮	縮	沒開雲端同步，無法全行程共用 Google 地圖（設定開同步後可再開）		A:底線3｜B:底線3｜C:底線3留下一步
+js/views/create.js	Google 共用還沒開：	留留留	留			A:底線3
+js/views/create.js	Google 共用沒開成，之後可在找景點或旅程設定再開	縮留縮	縮	Google 共用沒開成，可到旅程設定再開		A:底線3｜C:底線3留下一步
+js/views/create.js	建立了 	留留留	留			A:有數量資訊
+js/views/create.js	定幣別、時區、緊急電話；跨國可不選。	縮縮縮	縮	定幣別、時區、緊急電話，可不選。		A:縮短｜B:選項已說跨國｜C:太長
+js/views/expenses.js	誰付了錢就記一筆，最後自動算出誰要還誰。	縮縮縮	縮	記下誰付錢，自動算誰還誰。		A:縮短｜B:精簡｜C:太長
+js/views/expenses.js	每人平均 	留留留	留			A:資料｜B:資料｜C:資料
+js/views/expenses.js	匯率更新：	留留留	留			A:資料｜B:資料｜C:底線5快取標示
+js/views/expenses.js	第 	留留留	留			A:資料｜B:資料
+js/views/expenses.js	筆查不到匯率沒算	留留留	留			A:底線5｜B:誠實標示｜C:底線5
+js/views/expenses.js	筆沒標日期，沒有分進哪一天。	縮縮留	縮	筆沒標日期。		A:後半重複｜B:後半多餘｜C:資料｜C:重複
+js/views/expenses.js	查到匯率之後才算得出每個人付了多少、該收或該付多少。	縮縮縮	縮	查到匯率才算得出誰該收、該付。		A:縮短｜B:精簡｜C:太長
+js/views/expenses.js	付了 	留留留	留			A:資料｜B:資料｜C:資料
+js/views/expenses.js	人分	留留留	留			A:資料｜B:資料｜C:資料
+js/views/expenses.js	這筆是什麼？例：晚餐、計程車	縮留縮	縮	例：晚餐、計程車		A:縮短｜B:placeholder｜C:多餘
+js/views/expenses.js	份	留留留	留			A:已夠短｜B:placeholder｜C:夠短
+js/views/findspot.js	例：清水寺、林場肉羹、羅東夜市	留留縮	留			A:已夠短｜B:placeholder｜C:太長
+js/views/findspot.js	地點名稱	留留留	留			A:已夠短｜B:placeholder｜C:夠短
+js/views/findspot.js	搜尋中…	留留留	留			A:已夠短｜B:狀態｜C:狀態
+js/views/findspot.js	免費地圖查不到不代表店不存在，可以直接手動輸入。	縮縮縮	縮	查不到可以直接手動輸入。		A:底線3，縮短｜B:底線3｜C:底線3留下一步
+js/views/findspot.js	已開啟：全行程共用 Google 地圖（每天最多 	留留留	留			A:底線2｜C:底線2
+js/views/findspot.js	標「📸 有任務」的是景點資料庫收的，加進來會自動出拍照任務。	縮留留	留			A:縮短
+js/views/findspot.js	這個城市景點資料庫收的都已經在行程裡了。	縮縮縮	縮	資料庫的景點都已在行程裡。		A:縮短｜B:精簡｜C:太長
+js/views/findspot.js	還沒想法？景點資料庫（會自動出拍照任務）：	縮縮縮	縮	推薦景點（有拍照任務）：		A:有任務標記重複｜B:精簡｜C:列表已標有任務
+js/views/findspot.js	沒有網路，免費地圖搜尋需要連線	縮留縮	縮	沒有網路，連線後再試		A:底線3｜B:錯誤原因｜C:太長
+js/views/findspot.js	免費地圖也找不到「	留留留	留			A:已夠短
+js/views/findspot.js	景點資料庫也有（會自動出拍照任務）：	縮縮縮	縮	資料庫也有（有拍照任務）：	old 在檔裡 2 處	A:有任務標記重複｜A:有任務標記重複｜B:精簡｜B:精簡｜C:列表已標有任務｜C:列表已標有任務
+js/views/findspot.js	Google 的結果（依評論數排序）：	留留留	留			A:底線4｜B:底線4｜C:底線4
+js/views/findspot.js	評分與評論數只在這裡顯示、不會存下來。	刪刪刪	刪			A:不用解釋｜B:ⓘ拿掉｜C:ⓘ不必要
+js/views/flights.js	找不到這個旅程	留留留	留			A:已夠短｜B:錯誤狀態｜C:錯誤
+js/views/flights.js	時間填機票上的當地時間。	留留縮	留			A:必要說明｜B:必要｜C:太長
+js/views/flights.js	倒數只算天數、依這支手機的日期。航班跟旅伴同步。	刪刪刪	刪			A:不用解釋｜B:ⓘ拿掉｜C:ⓘ不必要
+js/views/flights.js	還沒加航班。	留留留	留			A:已夠短｜B:空狀態｜C:空狀態
+js/views/flights.js	時間是當地時間	刪刪刪	刪			A:與頁尾重複｜B:同頁重複｜C:同頁重複
+js/views/flights.js	例如 BR 198	留留留	留			A:已夠短｜B:placeholder｜C:夠短
+js/views/flights.js	例如 桃園 T2	留留留	留			A:已夠短｜B:placeholder｜C:夠短
+js/views/flights.js	例如 成田 T1	留留留	留			A:已夠短｜B:placeholder｜C:夠短
+js/views/flights.js	例如 訂位代號、行李幾公斤	留留縮	留			A:已夠短｜B:placeholder｜C:太長
+js/views/flights.js	」刪掉？	留留留	留			A:底線1
+js/views/home.js	一起完成、一起回味	刪刪留	刪			A:標語非必要｜B:標語多餘｜C:標語非說明
+js/views/home.js	🔗 旅伴給你邀請連結了嗎？	留留留	留			A:已夠短｜B:入口標題｜C:入口標題
+js/views/home.js	在瀏覽器裡加入的旅程不會跟著進來，在這裡貼一次連結就好。	縮縮縮	縮	瀏覽器加入的旅程要在這裡再貼一次連結。		A:縮短｜B:精簡｜C:太長
+js/views/home.js	或按下面的按鈕自己開一個	刪刪刪	刪			A:按鈕自明｜B:按鈕自明｜C:按鈕已說明
+js/views/home.js	按下面的按鈕開一個	刪刪刪	刪			A:按鈕自明｜B:按鈕自明｜C:按鈕已說明
+js/views/import.js	我在裡面找不到看得懂的景點。可以改用「直接打字」，一行一個景點試試看。	縮縮縮	縮	找不到景點。改用「直接打字」，一行一個試試。		A:底線3｜B:底線3｜C:底線3留下一步
+js/views/import.js	把旅行社或家人給的行程表變成拍照任務。	縮縮刪	縮	把行程表變成拍照任務。		A:縮短｜B:精簡｜C:一看就懂
+js/views/import.js	一行一個，像這樣：\n\n第1天\n09:00 清水寺\n11:30 金閣寺\n14:00-16:30 錦市場\n\n第2天\n10:00 大阪城 停留2小時	留留留	留			A:格式範例｜B:格式範例｜C:格式範例必要
+js/views/import.js	這些檔案加起來超過 12MB，辨識會很慢。請只選行程表那幾頁，或改用「直接打字」。	縮縮縮	縮	超過 12MB 會很慢。請只選行程表那幾頁，或改用「直接打字」。		A:底線3｜B:底線3｜C:底線3留下一步
+js/views/import.js	不想傳出去的話，可以用手機內建的文字辨識，複製後改用「直接打字」。	縮縮縮	縮	不想上傳，可用手機文字辨識後改「直接打字」。		A:底線6｜B:底線6｜C:底線6
+js/views/import.js	AI 在這些檔案裡找不到行程。確認一下拍到的是行程表，或改用「直接打字」。	縮留縮	縮	找不到行程。確認拍的是行程表，或改用「直接打字」。		A:底線3｜C:底線3留下一步
+js/views/import.js	② 貼一支你自己的 Claude API 金鑰，讓 App 幫你辨識（會把照片傳出去）。	縮縮縮	縮	② 貼自己的 Claude 金鑰辨識（照片會傳出去）。		A:底線6｜B:底線2、6｜C:底線6
+js/views/import.js	目前一個都沒有。按下面的按鈕自己加。	縮縮縮	縮	目前一個都沒有。		A:按鈕自明｜B:按鈕自明｜C:按鈕已說明
+js/views/import.js	景點名稱	留留留	留			A:已夠短｜B:placeholder｜C:夠短
+js/views/import.js	不對的地方直接改。不想要的把左邊的勾勾拿掉就不會建立。	縮縮縮	縮	可直接改；取消勾選就不建立。		A:縮短｜B:精簡｜C:太長
+js/views/installguide.js	下次一按就開，也比較不會弄丟資料	縮縮縮	縮	一按就開，資料也較不會丟		A:縮短｜B:精簡｜C:太長
+js/views/itinposter.js	已存 PDF（	留留留	留			A:已夠短
+js/views/itinposter.js	把排好的行程做成海報：存成圖片傳給家人，或存成 PDF 列印。	刪刪刪	刪			A:頁面自明｜B:按鈕自明｜C:按鈕已說明
+js/views/itinposter.js	全部在這支手機上產生，不會上傳。	縮留縮	縮	在手機上產生，不上傳。		A:底線6｜B:底線6｜C:底線6
+js/views/itinposter.js	必吃清單只列景點資料庫整理過的；沒對上資料庫的地點只寫名字。天氣預報查得到的日子（大約兩週內）才會寫在「小提醒」。	縮刪縮	縮	必吃只列資料庫有的；天氣只寫約兩週內查得到的。		A:縮短｜B:非必要說明｜C:底線5
+js/views/join.js	通常幾秒就好；大行程最多約 1 分鐘	縮縮縮	縮	大行程最多約 1 分鐘		A:縮短｜B:底線5｜C:太長
+js/views/join.js	（會順便幫你把邀請連結複製起來）	刪縮縮	縮	（會順便複製邀請連結）		A:非必要｜B:精簡｜C:太長
+js/views/join.js	加入後大家的照片會自動同步	縮刪縮	縮	照片會自動同步		A:縮短｜B:多餘｜C:底線6
+js/views/memories.js	 個任務	留留留	留			A:已夠短
+js/views/nearby.js	正在定位…	留留留	留			A:已夠短｜A:已夠短｜B:狀態｜B:底線5｜C:狀態｜C:夠短
+js/views/nearby.js	——地圖資料可能還沒收錄。	刪刪縮	刪			A:不用解釋｜B:多餘｜C:多餘
+js/views/nearby.js	這個月的查詢次數用完了（	留留留	留			A:底線2｜C:底線2
+js/views/nearby.js	（依距離）	留留留	留			A:底線4｜B:底線4
+js/views/people.js	標一下照片裡有誰，統計和徽章會更準	縮縮縮	縮	標一下照片裡有誰		A:縮短｜B:精簡｜C:太長
+js/views/people.js	快去拍第一張！	留留留	留			A:已夠短｜B:空狀態｜C:夠短
+js/views/people.js	留一句鼓勵…	留留留	留			A:已夠短｜B:placeholder｜C:夠短
+js/views/plan.js	一秒查一個（地圖服務的規定），請稍等一下	縮縮縮	縮	一秒查一個，請稍等		A:縮短｜B:精簡｜C:太長
+js/views/plan.js	這次沒有查到新的位置	留留留	留			A:已夠短
+js/views/plan.js	按住 ☰ 拖曳可以換順序，同一天內換前後也可以用 ▲ ▼。	縮縮縮	縮	按住 ☰ 拖曳換順序。		A:▲▼自明｜B:教學句｜C:教學型
+js/views/plan.js	把景點拖來這裡，或按下面的「搜尋景點加入」	縮縮縮	縮	把景點拖來這裡		A:按鈕自明｜B:按鈕自明｜C:按鈕已說明
+js/views/plan.js	 張照片	留留留	留			A:資料｜C:資料
+js/views/plan.js	這個景點還沒有任務	留留留	留			A:已夠短｜B:空狀態｜C:空狀態
+js/views/plan.js	↓ 移動約 	留留留	留			A:底線5｜B:底線5｜C:底線5
+js/views/plan.js	（停留未設，先用 	留留留	留			A:底線5｜B:底線5｜C:底線5
+js/views/plan.js	粗略估計的，	留留留	留			A:底線5｜B:底線5
+js/views/plan.js	不含大眾運輸、等車與塞車時間，僅供排順序參考。	縮縮縮	縮	不含等車、塞車。		A:底線5｜B:底線5留粗略｜C:底線5留粗估
+js/views/plan.js	天有景點還沒有位置，時刻推算會從那裡斷掉 —— 	縮縮縮	縮	天有景點沒位置，推算會斷掉 —— 		A:底線5｜B:底線5｜C:底線5
+js/views/plan.js	按上面的「📍 自動找出景點位置」補齊就會接回來。	縮縮縮	縮	按「📍 自動找出景點位置」補齊。		A:底線3｜B:留下一步｜C:底線3留下一步
+js/views/plan.js	 開始推算	留留留	留			A:底線5｜C:底線5
+js/views/plan.js	項，處理完上面的會再顯示。	縮縮縮	縮	項待處理。		A:縮短｜B:精簡｜C:多餘
+js/views/plan.js	都處理好了 👍	留留留	留			A:已夠短｜B:短｜C:夠短
+js/views/plan.js	這一天沒有可以查的路段（要有座標、而且不是跨區移動）	縮留縮	縮	這一天沒有可查的路段（要有座標、非跨區）		A:縮短｜C:太長
+js/views/plan.js	這趟還沒有日期 —— 大眾運輸要知道是哪一天才查得到班次	縮留縮	縮	先設旅程日期，才查得到班次		A:底線3｜C:太長
+js/views/plan.js	）—— 可以到旅程設定調高上限	縮留留	留			A:底線2｜C:底線2
+js/views/plan.js	段；其餘：	留留留	留			A:已夠短
+js/views/plan.js	 個景點沒有座標 —— 先按「📍 自動找出景點位置」再排	縮留留	留			A:底線3｜C:底線3
+js/views/plan.js	📌 釘住的位置不會動。套用後還是可以拖拉調整。	縮縮縮	縮	📌 釘住的不會動。		A:後半多餘｜B:精簡｜C:太長
+js/views/plan.js	已複製行程文字，可以貼到 LINE 或備忘錄	縮縮縮	縮	已複製行程文字		A:後半多餘｜B:精簡｜C:多餘
+js/views/poster.js	這個行程還沒有景點	留留留	留			A:已夠短｜B:空狀態｜C:空狀態
+js/views/poster.js	把行程做成一張海報，存下來傳 LINE 或列印。	刪刪刪	刪			A:頁面自明｜B:按鈕自明｜C:按鈕已說明
+js/views/poster.js	照片用你們自己拍的；還沒拍的用該景點的維基百科公開圖片。全部在手機本機產生。	縮縮縮	縮	沒拍的用維基百科公開圖片。		A:保留來源｜B:底線4來源｜C:底線4來源
+js/views/poster.js	想在時間軸寫上幾點到？可到每個景點的「編輯」裡填時間；沒填的站只寫名字。	縮刪縮	縮	沒填時間的站只寫名字。		A:教學太長｜B:教學句｜C:教學型
+js/views/poster.js	已存 	留留留	留			A:已夠短
+js/views/quest.js	要再拍或換照片，回上一頁在那個任務的那一列直接按 📷 就好。	刪縮刪	刪			A:教學長句｜B:精簡｜C:教學型
+js/views/quest.js	加完照片後，可以到「照片」那一頁標記照片裡有誰。	刪刪刪	刪			A:教學長句｜B:教學句｜C:教學型
+js/views/quest.js	照片只存在這支手機，會自動縮小、不會上傳。	縮縮縮	縮	照片只存這支手機，不上傳。		A:底線6｜B:底線6｜C:底線6
+js/views/settings.js	目前沒有保留原始檔。	留刪刪	刪			A:已夠短｜B:開關已表明｜C:開關已顯示
+js/views/settings.js	深色適合晚上、比較不刺眼；淺色像白紙，白天在戶外比較好看。	刪刪刪	刪			A:一看就懂｜B:一看就懂｜C:一看就懂
+js/views/settings.js	完成任務時不撒彩帶、畫面不彈跳，展開收合與換頁直接切換。看了會暈或覺得眼花時打開。	縮縮縮	縮	不撒彩帶、不彈跳、換頁直接切換。		A:縮短｜B:精簡｜C:太長
+js/views/settings.js	手機系統已經設定「減少動態效果」，所以不管這裡開或關，App 都會照系統的設定減少動態。	縮縮縮	縮	系統已開「減少動態效果」，這裡關了也照系統。		A:縮短｜B:精簡｜C:太長
+js/views/settings.js	旅行途中打開旅程，畫面會自動移到「今天」那一段。關掉的話畫面一律停在最上面，自己往下找。	刪刪刪	刪			A:標題已說清楚｜B:標題已說明｜C:標題已說明
+js/views/settings.js	天氣提醒會用它算「比家裡冷幾度」。	縮縮縮	縮	用來算「比家裡冷幾度」。		A:縮短｜B:精簡｜C:太長
+js/views/settings.js	出門在外走失或需要幫忙時，右下角紅色「🆘」按鈕會用到這些聯絡人。只存這支手機，不會同步給旅伴。	縮縮縮	縮	「🆘」會用到。只存這支手機，不同步。		A:底線6｜B:底線6｜C:底線6
+js/views/settings.js	平常拍的照片會縮到長邊 1600px 再存（大約 300KB）。打開這個開關，之後拍的照片會多留一份沒有壓縮的原始檔，	縮縮縮	縮	照片平常壓到 1600px（約 300KB）。打開後新拍的會多留原始檔，		A:縮短｜B:精簡｜C:太長
+js/views/settings.js	匯出時就能拿到原畫質。代價是佔用空間大約變成 10 倍（一張 3–5MB）。	縮縮縮	縮	匯出可拿原畫質，空間約變 10 倍。		A:縮短，留約｜B:精簡｜C:底線5
+js/views/settings.js	原始檔只留在這支手機裡，不會同步給旅伴、也不會進備份檔。	縮縮縮	縮	只留這支手機，不同步、不進備份。		A:底線6｜B:底線1不進備份｜C:底線1
+js/views/settings.js	已刪掉 	留留留	留			A:已夠短
+js/views/settings.js	已用 	留留留	留			A:底線5｜B:底線5
+js/views/settings.js	⚠ iOS 上若長期沒開，資料可能約 7 天後被清掉——建議把 App 加到主畫面，並常常用「匯出備份」留一份。	縮縮縮	縮	⚠ iOS 久沒開，資料約 7 天後可能被清掉——請加到主畫面並常匯出備份。		A:底線1｜B:底線1｜C:底線1
+js/views/settings.js	系統沒答應，請先把 App 加到主畫面	留留留	留			A:底線3｜C:底線3
+js/views/settings.js	⚠️ 目前是單機模式，照片不會自動同步給旅伴。可以用「分享連結」給旅伴任務清單、用「匯出 / 匯入備份」交換照片。	縮縮縮	縮	⚠️ 單機模式，照片不會同步給旅伴。可用「匯出 / 匯入備份」交換照片。		A:教學太長｜B:精簡｜C:太長
+js/views/settings.js	平常不用管它，App 會自己在背景同步。照片只有你們這群人看得到。	縮縮縮	縮	照片只有你們這群人看得到。		A:底線6｜B:底線6｜C:底線6
+js/views/settings.js	。換手機時，用下面的備份卡就能把過去的照片認回來。	縮縮縮	縮	。換手機用下面的備份卡認回照片。		A:按鈕已說明｜B:精簡｜C:與備份卡重複
+js/views/settings.js	AI 是每個行程各自決定要不要開、由建立者輸入自己的 API 金鑰（設定在「行程 → 旅程設定」裡）。金鑰只存在那台手機，不會傳給旅伴（例外：開啟「Google 地圖全行程共用」時，Google 金鑰會加密存一份在同步伺服器，關閉就刪掉）。開了之後，行程表、海報、回憶影片、最終回顧的文案會自動改用 AI 生成；沒開就用內建句型庫。	縮縮縮	縮	AI 由各行程建立者在「旅程設定」用自己的金鑰開。金鑰只存那台手機（開 Google 全行程共用時會加密存一份在伺服器）。		A:底線6｜B:底線6｜C:底線6
+js/views/settings.js	清除這台手機上「所有行程」的 AI 金鑰？\n\n提醒：本機刪除不等於停用金鑰，若擔心外流，還要到供應商網站把該金鑰停用。	縮留縮	縮	清除這台手機上「所有行程」的 AI 金鑰？\n\n本機刪除不等於停用，擔心外流請到供應商網站停用。		A:底線1｜C:底線1
+js/views/settings.js	TripQuest 旅圖任務 — 純前端 App，不需帳號密碼。單機可用；設定同步後照片會存一份到旅伴共用的伺服器。	縮縮縮	縮	TripQuest 旅圖任務 — 不需帳號。同步時照片會存一份到共用伺服器。		A:底線6｜B:底線6｜C:底線6
+js/views/settings.js	任務來源：內建景點資料庫 + 規則模板；景點示意圖來自 zh.wikipedia.org（只送景點名稱）。AI 加值功能預設關閉，開了也只用建立者自己的金鑰。	縮縮縮	縮	景點示意圖來自 zh.wikipedia.org（只送景點名稱）。		A:保留來源｜B:底線4｜C:底線4
+js/views/settings.js	部分插圖以 ChatGPT 生成。	留留留	留			A:誠實標示｜B:來源標示｜C:來源標示
+js/views/settings.js	清除所有旅程與照片？無法復原，建議先匯出備份。	留留留	留			A:底線1｜C:底線1
+js/views/settings.js	目前使用：	留留留	留			A:已夠短｜B:狀態｜C:狀態
+js/views/settings.js	除非有人請你改，否則不用動這裡。改錯會讓和旅伴的同步停掉。	縮縮縮	縮	不用動這裡，改錯會停止同步。		A:縮短｜B:精簡｜C:太長
+js/views/settings.js	目前這台手機沒有任何行程輸入 AI 金鑰。	縮縮縮	縮	這台手機沒有 AI 金鑰。		A:縮短｜B:精簡｜C:太長
+js/views/settings.js	費用直接向你的 API 供應商計，這裡是本機估算；真正的上限請在供應商 Billing 設定。	縮縮縮	縮	費用由供應商計，這裡是估算；上限請到供應商 Billing 設。		A:底線2、5｜B:底線2、5｜C:底線2底線5
+js/views/settings.js	未填電話	留留留	留			A:已夠短｜B:短｜C:底線5
+js/views/settings.js	從這台手機移除過的旅程：	留留留	留			A:已夠短｜B:標題｜C:標題
+js/views/settings.js	」嗎？之後只能請旅伴重新傳邀請連結。	留留留	留			A:底線1｜C:底線1
+js/views/settings.js	加入中…（大行程最多約 1 分鐘，請稍候）	縮縮縮	縮	加入中…（最多約 1 分鐘）	old 在檔裡 2 處	A:縮短｜A:縮短｜B:底線5｜B:底線5｜C:太長｜C:太長
+js/views/settings.js	https://tripquest.你的名字.workers.dev	留留留	留			A:格式範例｜B:placeholder｜C:格式範例
+js/views/settings.js	選一種、貼上伺服器網址。設定完成後所有旅程自動同步。	縮縮縮	縮	選一種、貼上伺服器網址。		A:後半多餘｜B:後句多餘｜C:太長
+js/views/settings.js	正常情況下不用改這裡——App 已經內建設定好的伺服器了。	刪縮縮	縮	平常不用改，已內建伺服器。		A:與外層重複｜B:精簡｜C:太長
+js/views/settings.js	換手機時，在新手機的「設定 → 從備份卡還原」貼上這串，過去所有照片就會認回來。建議截圖、或用 LINE 傳給自己。	縮縮縮	縮	換手機時在新手機「設定 → 從備份卡還原」貼上這串。建議截圖存著。		A:縮短｜B:精簡｜C:太長
+js/views/settings.js	 個已同步的群組。	留留留	留			A:已夠短｜B:資料｜C:資料
+js/views/settings.js	」，並接手它已加入的 	留留留	留			A:底線1
+js/views/settings.js	已還原，接手 	留留留	留			A:已夠短
+js/views/sos.js	📡 正在定位…（最多約 10 秒）	留留留	留			A:已夠短｜B:底線5｜C:夠短
+js/views/sos.js	我迷路了	留留留	留			A:求助內容
+js/views/sos.js	請幫我打電話給我的家人	留留留	留			A:求助內容
+js/views/sos.js	找不到這個國家的確切號碼，先給你通用的 	留留留	留			A:底線3｜B:底線3｜C:緊急用要清楚
+js/views/sos.js	旅客專線：	留留留	留			A:已夠短｜B:緊急資訊｜C:緊急資訊
+js/views/sos.js	正在定位、查詢附近設施…	留留留	留			A:已夠短｜B:狀態｜C:狀態
+js/views/sos.js	拿不到位置。請開啟定位權限後重新整理。	留留留	留			A:底線3｜B:底線3｜C:底線3
+js/views/sos.js	需要定位才能查附近設施。	刪留留	留			A:與上句重複｜B:底線3｜C:底線3
+js/views/sos.js	沒有分享位置	留留留	留			A:已夠短｜B:短｜C:底線6
+js/views/sos.js	這趟還沒有其他旅伴。	留留留	留			A:已夠短｜B:短｜C:空狀態
+js/views/sos.js	顯示的是對方「最後一次打開 App 時」的位置——手機沒開著就不會更新，不是即時追蹤。	縮留留	留			A:底線5、6
+js/views/sos.js	這個畫面每 20 秒自己更新一次；等不及就按下面的按鈕。	刪留留	留			A:按鈕自明
+js/views/sos.js	附近沒有資料	留留留	留			A:已夠短｜A:已夠短｜A:已夠短｜B:短｜B:短｜B:短｜C:空狀態｜C:空狀態｜C:空狀態
+js/views/sos.js	查不到附近設施（可能是離線或服務忙碌）。可先用上面的緊急電話。	縮縮縮	縮	查不到附近設施（可能離線）。可先打上面的緊急電話。		A:底線3｜B:底線3｜C:底線3留下一步
+js/views/sos.js	資料來源 OpenStreetMap。	留留留	留			A:底線4｜B:來源標示｜C:底線4
+js/views/spot.js	景點名稱	留留留	留			A:已夠短｜B:placeholder｜C:夠短
+js/views/spot.js	已有位置（	留留留	留			A:來源標示｜B:資料來源｜C:底線4來源
+js/views/spot.js	要清掉這個景點的位置嗎？路線圖上會看不到它。	留留留	留			A:底線1｜C:底線1
+js/views/spot.js	標籤（點一下就存）	留縮縮	縮	標籤		A:已夠短｜B:教學句｜C:多餘
+js/views/spot.js	從連結的地址找到這幾個，請確認是哪一個：	縮留縮	縮	是哪一個？		A:縮短｜B:必要｜C:太長
+js/views/stays.js	找不到這個旅程	留留留	留			A:已夠短｜B:錯誤狀態｜C:錯誤
+js/views/stays.js	住宿跟旅伴同步，大家看到的是同一份。	縮刪縮	縮	住宿跟旅伴同步。		A:後半重複｜B:多餘｜C:太長
+js/views/stays.js	還沒加住宿。	留留留	留			A:已夠短｜B:空狀態｜C:空狀態
+js/views/stays.js	Google 搜尋暫時不能用，請直接手動輸入。	留留縮	留			A:底線3｜A:底線3｜B:底線3｜B:底線3｜C:底線3｜C:底線3
+js/views/stays.js	已填入 Google 上的「	留留留	留			A:底線4｜B:底線4｜C:底線4
+js/views/stays.js	飯店或民宿的名字	留留留	留			A:已夠短｜B:placeholder｜C:夠短
+js/views/stays.js	點這裡選入住、退房日	縮縮縮	縮	選入住、退房日		A:縮短｜B:精簡｜C:多餘
+js/views/stays.js	例如：訂房代號、幾點前入住	留留縮	留			A:已夠短｜B:placeholder｜C:太長
+js/views/stays.js	」刪掉？	留留留	留			A:底線1
+js/views/trip.js	這個旅程還沒有景點	留留留	留			A:已夠短｜A:已夠短｜B:空狀態｜B:空狀態｜C:空狀態｜C:空狀態
+js/views/trip.js	現在這一站：	留留留	留			A:已夠短
+js/views/trip.js	 天	留留留	留			A:資料
+js/views/trip.js	✓ 完成	留留留	留			A:資料｜B:資料｜C:資料
+js/views/trip.js	天氣還算舒服，點看每天預報	縮縮縮	縮	天氣還算舒服		A:點擊自明｜B:教學句｜C:教學型
+js/views/trip.js	建議先按行程頁下面的「⬇️ 匯出完整備份（含照片）」，把照片留在手機或雲端硬碟，再回來移除。	縮縮縮	縮	建議先「⬇️ 匯出完整備份（含照片）」再移除。		A:底線1｜B:底線1｜C:底線1
+js/views/trip.js	請連上網路，等行程頁的「正在傳照片」跑完再移除。	留留留	留			A:底線1｜B:底線1｜C:底線1
+js/views/trip.js	建議先按上面的「匯出完整備份」再移除。	留留留	留			A:底線1｜B:底線1｜C:底線1
+js/views/trip.js	預設關閉。走失時家人可以在「緊急求助」頁看到你最後一次打開 App 的位置，只在這趟旅行期間。	縮縮縮	縮	家人在「緊急求助」頁看得到你最後打開 App 的位置，只限這趟旅行。		A:底線6｜B:底線6｜C:底線6
+js/views/trip.js	把連結傳給旅伴，他們打開就有一樣的任務清單。（不含照片）	縮縮縮	縮	旅伴打開就有一樣的任務清單（不含照片）。		A:縮短｜B:精簡｜C:太長
+js/views/trip.js	影片與最終回顧旅程結束後開放	留留留	留			A:已夠短｜B:狀態｜C:狀態
+js/views/trip.js	大家的表現與全部回顧	留留留	留			A:已夠短｜B:短｜C:夠短
+js/views/trip.js	已停止記錄位置，並清除 	留留留	留			A:已夠短｜C:底線6
+js/views/trip.js	之後匯入的照片會記錄位置（只存本機、約 110 公尺精度）	縮留留	留			A:底線6｜C:底線6
+js/views/trip.js	目的地國家（緊急電話用）	留留縮	留			A:已夠短｜C:多餘
+js/views/trip.js	旅伴點連結就能加入，照片會自動同步。	刪刪縮	刪			A:一看就懂｜B:多餘｜C:底線6
+js/views/trip.js	只送景點名稱、抓回後可離線看。	刪刪刪	刪			A:不用解釋｜B:ⓘ拿掉｜C:ⓘ不必要
+js/views/trip.js	預設關閉。開啟後，之後匯入的照片會保留 GPS（只存本機，用於相簿地圖）。照片一律不會上傳。	縮縮縮	縮	只存本機，照片不會上傳。		A:底線6｜B:底線6｜C:底線6
+js/views/trip.js	進階：自帶金鑰（可選）	留留縮	留			A:已夠短｜C:多餘
+js/views/trip.js	AI 加值	留留留	留			A:小標題｜B:標題｜C:標題
+js/views/trip.js	地圖加值	留留留	留			A:小標題｜B:標題｜C:標題
+js/views/trip.js	未填電話	留留留	留			A:已夠短｜B:短｜C:底線5
+js/views/trip.js	這台手機沒辦法重新產生：	留留留	留			A:底線3｜C:錯誤
+js/views/trip.js	會替「內建景點資料庫裡有的地點」補上任務。你改過或自訂的不會動，重複的不會重加。\n\n資料庫裡沒有的地點（餐廳、民宿、店家…）不會自動產生任務，請用景點卡上的「＋ 新增任務」。	縮縮縮	縮	替資料庫有的地點補任務，改過的不動、不重複。\n\n資料庫沒有的地點請用「＋ 新增任務」。		A:縮短｜B:精簡｜B:精簡｜C:太長
+js/views/weather.js	這個行程的景點沒有座標，無法查天氣。	留留留	留			A:已夠短｜B:錯誤原因｜C:錯誤
+js/views/weather.js	從內建清單選的景點才有座標；自己打字的景點可在景點頁補。	縮縮縮	縮	可到景點頁補位置。		A:底線3｜B:底線3｜C:底線3留下一步
+js/views/weather.js	查不到天氣（可能離線）。	留留留	留			A:有重試鈕｜B:短｜C:錯誤
+js/views/weather.js	度。可在「設定 → 居住地」調整。	縮縮縮	縮	度。		A:後半多餘｜B:底線5留約｜C:多餘
+js/views/weather.js	打開定位或設定居住地，就能算出「比家裡冷幾度」。	縮縮縮	縮	開定位或設居住地，就能比家裡溫度。		A:縮短｜B:精簡｜C:太長
+js/views/ai-config.js	 / 上限 $	留留留	留			B:底線2
+js/views/ai-config.js	；為這趟開啟全行程共用時，旅伴查的也會。	留刪縮	縮	開全行程共用時，旅伴查的也會送。		B:底線6短句已留｜C:底線6
+js/views/expenses.js	還沒有任何花費	留留留	留			B:空狀態｜C:空狀態
+js/views/home.js	還沒有旅程	留留留	留			B:空狀態
+js/views/installguide.js	要先換到	留留留	留			B:必要指示｜C:操作必要
+js/views/plan.js	已有 	留留留	留			B:資料
+js/views/trip.js	全部 	留留留	留			B:資料｜C:資料
+js/views/trip.js	開了家人看得到你在哪。	留留留	留			B:底線6｜C:底線6
+js/views/trip.js	抓維基百科的參考圖。	留留留	留			B:底線4｜C:底線4
+js/views/trip.js	開了照片會保留 GPS。	留留留	留			B:底線6｜C:底線6
+js/views/ai-config.js	可用 Google 找地點、查班次。	留留留	留			C:夠短
+js/views/ai-config.js	ℹ️ 查的地點會送到 Google。	留留留	留			C:底線6
+js/views/create.js	已開啟：這趟全行程共用 Google 地圖	留留留	留			C:夠短
+js/views/nearby.js	Google 找到 	留留留	留			C:底線4
+js/views/settings.js	目前還沒有留下任何原始檔（只對打開之後拍的照片有效）。	留留縮	留			C:太長
+js/views/settings.js	✓ 系統已答應保留資料，不會自動清除。	留留縮	留			C:太長
+js/views/settings.js	✅ 已開啟。你和旅伴的行程、任務、照片、按讚留言會自動互相同步，不用做任何設定。	留留縮	留			C:太長
+js/views/settings.js	個群組。要繼續嗎？	留留留	留			C:底線1

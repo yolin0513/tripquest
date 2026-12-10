@@ -138,7 +138,7 @@ const f1 = (v) => v.toFixed(1);
 export function missingNote(m) {
   return m.missing.length
     ? h('div', { class: 'dm-missing' },
-      h('span', { class: 'dm-missing-label' }, m.placed.length ? '這幾站沒有位置，沒畫上去：' : '這天的景點都沒有位置，畫不出地圖：'),
+      h('span', { class: 'dm-missing-label' }, m.placed.length ? '沒位置的站：' : '景點都沒位置，畫不出地圖：'),
       h('span', { class: 'dm-missing-list' }, m.missing.map((x) => `${x.n}. ${x.name}`).join('、')))
     : null;
 }
@@ -232,7 +232,7 @@ export function dayPlayer(m, ad, g, playKey) {
   const steps = [...byN.keys()].sort((a, b) => a - b).map((n) => byN.get(n));
   const total = steps.length;
   const clock = h('span', { class: 'dm-clock' });
-  const where = h('span', { class: 'dm-where' }, '按「播放」，照當天的順序走一遍');
+  const where = h('span', { class: 'dm-where' }, '按「播放」走一遍');
   const prog = h('span', { class: 'dm-prog' }, `共 ${total} 站`);
   const btn = h('button', { class: 'btn dm-play', type: 'button' }, '▶ 播放');
   // 進度條：**一格一站**（不是時間軸）——兩站之間的時刻是算出來的，拉到「兩站中間」就得編一個時間給他看。
@@ -321,7 +321,7 @@ export function dayPlayer(m, ad, g, playKey) {
   let wasPlaying = false, dragging = false;
   const jump = (k) => {
     gen += 1; clearTimeout(timer); timer = 0;
-    if (k <= 0) { i = -1; last = null; set('idle', 0, '', '按「播放」，照當天的順序走一遍'); step(null); return; }
+    if (k <= 0) { i = -1; last = null; set('idle', 0, '', '按「播放」走一遍'); step(null); return; }
     i = k - 1;
     last = steps.slice(0, i).reverse().find((s) => s.pin) || null;
     arrive();

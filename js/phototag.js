@@ -144,7 +144,7 @@ export function openTagger(tripId, startId, listIn) {
         saved,
 
         h('div', { class: 'tagger-label' }, '照片裡有誰？',
-          h('span', { class: 'tagger-sub' }, '可以複選，點一下就存好了')),
+          h('span', { class: 'tagger-sub' }, '可複選，點了就存')),
         subjRow,
 
         h('div', { class: 'tagger-label' }, '這張是誰拍的？'),

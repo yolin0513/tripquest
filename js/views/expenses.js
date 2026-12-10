@@ -77,7 +77,7 @@ export default async function expenses(tripId, { drawPage, setTop }) {
       h('div', { class: 'empty' },
         el ? null : h('div', { class: 'empty-emoji' }, '💰'),
         h('p', {}, '還沒有任何花費'),
-        h('p', { class: 'muted sm' }, '誰付了錢就記一筆，最後自動算出誰要還誰。')),
+        h('p', { class: 'muted sm' }, '記下誰付錢，自動算誰還誰。')),
       first,
     );
     return;
@@ -132,7 +132,7 @@ export default async function expenses(tripId, { drawPage, setTop }) {
       h('span', { class: 'exp-day-n' }, `第 ${d.day} 天`, dayDateText(trip, d.day) ? h('span', { class: 'muted sm' }, ' ' + dayDateText(trip, d.day)) : null),
       h('span', { class: 'exp-day-c muted sm' }, `${d.count} 筆` + (d.unconverted ? `，另有 ${d.unconverted} 筆查不到匯率沒算` : '')),
       h('span', { class: 'exp-day-amt' }, d.count ? fmtMoney(d.total, base) : '算不出來')))));
-    if (dt.noDay) page.append(h('p', { class: 'form-hint exp-noday' }, `另有 ${dt.noDay} 筆沒標日期，沒有分進哪一天。`));
+    if (dt.noDay) page.append(h('p', { class: 'form-hint exp-noday' }, `另有 ${dt.noDay} 筆沒標日期。`));
   }
 
   // ---- 結清方案 ----
@@ -157,7 +157,7 @@ export default async function expenses(tripId, { drawPage, setTop }) {
   page.append(h('div', { class: 'section-label' }, '每個人'));
   if (nothingCounted) {
     // 一筆都換算不了時，「付了 NT$0.00・打平」是用 0 冒充算不出來
-    page.append(h('p', { class: 'form-hint' }, '查到匯率之後才算得出每個人付了多少、該收或該付多少。'));
+    page.append(h('p', { class: 'form-hint' }, '查到匯率才算得出誰該收、該付。'));
   } else page.append(h('div', { class: 'stack' }, ...[
     ...members,
     // 已移除的旅伴只在這一趟有帳時才列（付過錢，或淨額不是 0），排在現在的旅伴後面
@@ -225,7 +225,7 @@ async function openEdit(tripId, existing) {
     if (pk) { st.currency = pk; curBtn.textContent = pk; }
   } }, st.currency);
 
-  const titleEl = h('input', { class: 'field', type: 'text', maxlength: 40, placeholder: '這筆是什麼？例：晚餐、計程車', value: st.title });
+  const titleEl = h('input', { class: 'field', type: 'text', maxlength: 40, placeholder: '例：晚餐、計程車', value: st.title });
 
   const catRow = h('div', { class: 'quick-pick' });
   const drawCat = () => catRow.replaceChildren(...CATEGORIES.map((c) =>

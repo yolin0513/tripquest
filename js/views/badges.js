@@ -58,7 +58,6 @@ export default async function badges(tripId, { drawPage, setTop }) {
         );
       })),
 
-      h('p', { class: 'form-hint' }, '徽章依實際拍照、代拍、互動自動解鎖，達成時會跳出慶祝。'),
     );
   };
   draw();

@@ -144,7 +144,7 @@ export default async function nearbyView(tripId, { drawPage, setTop }) {
           : `${meta.radius >= 1000 ? (meta.radius / 1000) + ' 公里' : meta.radius + ' 公尺'}內找到 ${results.length} 個${meta.label}`
             + (results.length > 15 ? '，先列最近 15 個' : '')
             + (stale ? `（離線，這是 ${fmtAge(at)}的結果）` : '')),
-      ...(rows.length ? rows : [h('div', { class: 'empty' }, h('p', {}, `這附近查不到${meta.label}——地圖資料可能還沒收錄。`))]),
+      ...(rows.length ? rows : [h('div', { class: 'empty' }, h('p', {}, `這附近查不到${meta.label}`))]),
       // Places 的條款不准把內容存下來，所以這份結果離線就沒有了 —— 要講明白，
       // 不然使用者會以為 App 壞掉
       useG ? h('p', { class: 'sm muted nl-gnote' },

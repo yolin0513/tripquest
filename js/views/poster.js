@@ -90,7 +90,6 @@ export default async function poster(tripId, { drawPage, setTop }) {
 
 
   drawPage(h('div', { class: 'page' },
-    h('p', { class: 'muted center', style: 'margin:0 0 10px' }, '把行程做成一張海報，存下來傳 LINE 或列印。'),
     pager,
     frame,
     busy,
@@ -100,8 +99,8 @@ export default async function poster(tripId, { drawPage, setTop }) {
     h('div', { class: 'section-label' }, '產生'),
     h('button', { class: 'btn btn-primary btn-block btn-big', onclick: () => doExport('share') }, '📤 存成圖片 / 傳給家人'),
     h('button', { class: 'btn btn-soft btn-block', onclick: () => doExport('print') }, '🖨️ 存高解析度（列印用）'),
-    h('p', { class: 'form-hint center' }, '照片用你們自己拍的；還沒拍的用該景點的維基百科公開圖片。全部在手機本機產生。'),
-    h('p', { class: 'form-hint center' }, '想在時間軸寫上幾點到？可到每個景點的「編輯」裡填時間；沒填的站只寫名字。'),
+    h('p', { class: 'form-hint center' }, '沒拍的用維基百科公開圖片。'),
+    h('p', { class: 'form-hint center' }, '沒填時間的站只寫名字。'),
   ));
 
   refresh();

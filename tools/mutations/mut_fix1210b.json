@@ -28,7 +28,7 @@
       "S02 查不到"
     ],
     "file": "js/views/findspot.js",
-    "find": "'免費地圖查不到不代表店不存在，可以直接手動輸入。'",
+    "find": "'查不到可以直接手動輸入。'",
     "replace": "'免費地圖查不到不代表店不存在 —— 換個寫法（去掉分店名）再試，或直接手動輸入。'",
     "cmd": "node scripts/pickertest.mjs"
   },

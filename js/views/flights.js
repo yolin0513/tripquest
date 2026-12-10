@@ -26,7 +26,7 @@ export default async function flightsView(tripId, { drawPage, setTop, query = {}
   const formBox = h('div', { class: 'fl-formbox' });
   const addBtn = h('button', { class: 'btn btn-primary btn-block fl-addbtn', type: 'button', onclick: () => openForm(null) }, '＋ 加一段航班');
   page.append(listBox, addBtn, formBox,
-    hintMore('時間填機票上的當地時間。', '倒數只算天數、依這支手機的日期。航班跟旅伴同步。', { cls: 'sm muted fl-foot' }));
+    hintMore('時間填機票上的當地時間。', '', { cls: 'sm muted fl-foot' }));
   // 建好行程的設定精靈（js/wizard.js）：① 航班 → ② 住宿 → ③ 景點，頁首進度條、底下「下一步」與「略過，之後再設定」
   if (query && query.setup) { page.prepend(wizardBar(1)); page.append(wizardNav(tripId, 1)); }
   drawPage(page);
@@ -47,7 +47,6 @@ export default async function flightsView(tripId, { drawPage, setTop, query = {}
         h('div', { class: 'fl-legs' },
           h('p', { class: 'fl-end' }, h('span', { class: 'fl-tag' }, '起飛'), end(f.depDate, f.depTime, f.depPlace)),
           h('p', { class: 'fl-end' }, h('span', { class: 'fl-tag' }, '抵達'), end(f.arrDate, f.arrTime, f.arrPlace))),
-        h('p', { class: 'fl-local sm muted' }, '時間是當地時間'),
         f.note ? h('p', { class: 'fl-note' }, f.note) : null);
     }));
   }

@@ -91,7 +91,7 @@ export default async function people(tripId, { drawPage, setTop }) {
     },
       h('span', { class: 'untag-cta-main' },
         h('span', { style: 'font-weight:800' }, `還有 ${untagged.length} 張沒標記`),
-        h('span', { class: 'muted sm' }, '標一下照片裡有誰，統計和徽章會更準'),
+        h('span', { class: 'muted sm' }, '標一下照片裡有誰'),
       ),
       h('span', {}, '›'),
     ));

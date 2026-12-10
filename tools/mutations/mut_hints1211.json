@@ -1,0 +1,25 @@
+[
+  {
+    "name": "1211 提示字精簡：排行程拖曳提示長句回來",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 hinttrimtest 的「新字都在」與「長句沒有回來」。",
+    "expect": [
+      "提示字精簡：縮過的新字都在畫面程式裡",
+      "提示字精簡：刪掉或縮掉的長句沒有回來"
+    ],
+    "file": "js/views/plan.js",
+    "find": "h('p', { class: 'plan-tip' }, '按住 ☰ 拖曳換順序。'),",
+    "replace": "h('p', { class: 'plan-tip' }, '按住 ☰ 拖曳可以換順序，同一天內換前後也可以用 ▲ ▼。'),",
+    "cmd": "node scripts/hinttrimtest.mjs"
+  },
+  {
+    "name": "1211 提示字精簡：刪掉的徽章說明回來",
+    "why": "（事前寫：2026-12-11，跑之前）只把刪掉的句子加回去。預期只紅「長句沒有回來」。",
+    "expect": [
+      "提示字精簡：刪掉或縮掉的長句沒有回來"
+    ],
+    "file": "js/views/badges.js",
+    "find": "import * as store from '../store.js';",
+    "replace": "const __back = '徽章依實際拍照、代拍、互動自動解鎖，達成時會跳出慶祝。';\nimport * as store from '../store.js';",
+    "cmd": "node scripts/hinttrimtest.mjs"
+  }
+]

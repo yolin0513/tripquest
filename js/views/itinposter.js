@@ -126,7 +126,6 @@ export default async function itinposter(tripId, { drawPage, setTop }) {
   }
 
   drawPage(h('div', { class: 'page itin-poster' },
-    h('p', { class: 'muted center', style: 'margin:0 0 10px' }, '把排好的行程做成海報：存成圖片傳給家人，或存成 PDF 列印。'),
     h('div', { class: 'section-label' }, '版型'),
     kindSeg,
     h('div', { class: 'section-label' }, '張數'),
@@ -137,8 +136,8 @@ export default async function itinposter(tripId, { drawPage, setTop }) {
     h('div', { class: 'section-label' }, '存下來'),
     h('button', { class: 'btn btn-primary btn-block btn-big ip-png', type: 'button', onclick: () => doExport('png') }, '🖼️ 存成圖片（PNG）'),
     h('button', { class: 'btn btn-soft btn-block ip-pdf', type: 'button', onclick: () => doExport('pdf') }, '📄 存成 PDF（列印用）'),
-    h('p', { class: 'form-hint center' }, '全部在這支手機上產生，不會上傳。'),
-    h('p', { class: 'form-hint center' }, '必吃清單只列景點資料庫整理過的；沒對上資料庫的地點只寫名字。天氣預報查得到的日子（大約兩週內）才會寫在「小提醒」。'),
+    h('p', { class: 'form-hint center' }, '在手機上產生，不上傳。'),
+    h('p', { class: 'form-hint center' }, '必吃只列資料庫有的；天氣只寫約兩週內查得到的。'),
   ));
 
   [art] = await Promise.all([headerArtReady().catch(() => false), rebuild()]);
