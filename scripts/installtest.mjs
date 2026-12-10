@@ -210,7 +210,7 @@ try {
     await pg.goto(`http://localhost:${WEB}/#/`, { waitUntil: 'networkidle0' });
     await pg.waitForSelector('.join-hint', { timeout: 10000 });
     yes(await has(pg, '旅伴給你邀請連結了嗎'), '空的主畫面 App：最上面就問他有沒有邀請連結');
-    yes(await has(pg, '在瀏覽器裡加入的旅程不會跟著進來'), '空的主畫面 App：解釋了為什麼是空的');
+    yes(await has(pg, '瀏覽器加入的旅程要在這裡再貼一次連結'), '空的主畫面 App：解釋了為什麼是空的');
     const btns = await pg.$$eval('button', (els) => els.map((e) => ({ t: e.textContent.trim(), c: e.className })));
     const paste = btns.find((b) => b.t === '貼上邀請連結');
     const create = btns.find((b) => b.t.includes('建立新旅程'));
