@@ -578,7 +578,10 @@
 
 ## 目前進行中／交接（給下一個接手的 Session）
 
-### 📌 2026-12-10 下午 小版一 v1.103.5（照 Yolin 12:16 介面審視定案；分支 `fix-1210c`、本機 commit、**沒推**）
+### 📌 2026-12-10 下午 小版一 v1.103.5（照 Yolin 12:16 介面審視定案）——**已上線（2026-12-10 13:5x，9b2314c）**
+- **上線紀錄（實測）**：Yolin 13:31「請你再嘗試推送 v1.103.5」→ 開發 Session 自己推：遠端 main 原本 30b6c77 → `git merge --ff-only refs/heads/fix-1210c`（main ＝ 9b2314c，7 個 commit）→
+  `npm run f8verify` 全部擋下、已登記（268 秒）→ 第一次 `safe-push` 結束碼 5（沒有 `.logs/pushgate.verified`）→ `npm run pushgatetest` 208 項通過 → `safe-push` 通過、遠端 main ＝ 9b2314c →
+  curl 線上 `sw.js` ＝ `tripquest-v1.103.5`。紀錄在 `.logs/`：`f8verify-v11035.log`、`pushgate-v11035.log`、`safepush-v11035.log`。只改 App，Worker 沒動。
 - **定案 1 金鑰移出建行程頁**（取代下面 v1.103.4 的「兩塊金鑰＋勾選框」）：建行程頁不放金鑰欄位，只留一行提示——
   手機記著金鑰時「會自動帶入這支手機記住的 Claude、Google 金鑰，建好就能用 Google 找景點、找住宿。」；沒記過時「AI、Google 可之後在「旅程設定」開啟。」。
   建立時：有 Claude 金鑰 → 自動 `aiEnabled` ＋ `adoptDeviceKey`；有 Google 金鑰 → `adoptDeviceMapsKey` ＋ **自動開全行程共用、不顯示勾選框**（先 `outbox.drain` 推上 D1 再 `enable`）。
