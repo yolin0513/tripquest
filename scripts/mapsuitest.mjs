@@ -713,8 +713,8 @@ try {
   await A.evaluate(async () => { const ak = await import('./js/aikeys.js'); await ak.wipeAllTripKeys(); });
   const u21b = await makeTrip('合成建行程沒金鑰');
   const putU3 = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
-  yes(u21b.tid && putU3 === putU2 && !u21b.st.shared && !u21b.st.ai && u21b.form.fields === 0 && u21b.form.hint.includes('旅程設定'),
-    'U21 對照：手機沒記金鑰 → 建行程頁只說「之後在旅程設定開啟」、建好不上傳（沒有 PUT）、AI 加值不開', J({ tid: !!u21b.tid, put: putU3 - putU2, hint: u21b.form.hint, ...u21b.st }));
+  yes(u21b.tid && putU3 === putU2 && !u21b.st.shared && !u21b.st.ai && u21b.form.fields === 0 && u21b.form.hint === '',
+    'U21 對照：手機沒記金鑰 → 建行程頁不多說（2026-12-11 提示字精簡拿掉「之後在旅程設定開啟」）、建好不上傳（沒有 PUT）、AI 加值不開', J({ tid: !!u21b.tid, put: putU3 - putU2, hint: u21b.form.hint, ...u21b.st }));
 
   // U25（2026-12-11 Yolin 實機「自動匯入過去行程的金鑰」）：這支手機的預設是空的（v1.103.5 以前貼的金鑰只存在那一趟），
   // 但以前某一趟存著 Claude 與 Google 金鑰 → 建新行程照樣兩把都帶入、AI 加值開、Google 共用開
