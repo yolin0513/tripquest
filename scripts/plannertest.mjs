@@ -212,12 +212,12 @@ try {
   await sleep(800);
   yes(hits.length === before2, '同關鍵字（同行程中心）第二次搜尋 0 個 API 請求（快取）');
 
-  // 策展庫優先：搜「羅東夜市」應出現 📖 資料庫來源
+  // 策展庫優先：搜「羅東夜市」第一列是景點庫那筆（2026-12-11 起那一列不再寫「📖 景點資料庫」，改看列的 fs-crow）
   await page.evaluate(() => { const i = document.querySelector('.fs-bar input'); i.value = '羅東夜市'; });
   await page.click('.fs-bar button');
   await page.waitForFunction(() => document.querySelectorAll('.fs-results .fs-row').length > 0, { timeout: 15000 });
-  const curated = await page.evaluate(() => [...document.querySelectorAll('.fs-meta')].map((x) => x.textContent));
-  yes(curated.some((m) => m.includes('資料庫')), '策展資料庫的結果排在前面（本機、零請求、有介紹）');
+  const curated = await page.evaluate(() => [...document.querySelectorAll('.fs-results .fs-row')].map((r) => r.classList.contains('fs-crow')));
+  yes(curated.length > 0 && curated[0] === true, '策展資料庫的結果排在前面（本機、零請求、有介紹）');
 
   // 底部只有一顆「✔ 完成」；「改用手動輸入」已合併移除
   const bottom = await page.evaluate(() => ({

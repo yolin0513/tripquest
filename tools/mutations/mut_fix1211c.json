@@ -55,5 +55,16 @@
     "find": "        h('div', { class: 'form-hint' }, '匯出可拿原畫質，空間約 10 倍。'),",
     "replace": "        h('div', { class: 'form-hint' }, '照片平常壓到 1600px（約 300KB）。匯出可拿原畫質，空間約 10 倍。'),",
     "cmd": "node scripts/hinttrimtest.mjs"
+  },
+  {
+    "name": "fix1211c 找景點：免費地圖那筆的類別又一起拿掉",
+    "why": "（事前寫：2026-12-11，跑之前）v1.107.0 把整個 cand.tag 拿掉、連「餐廳」這類類別也不見（全套的 plannertest 抓到）。改回那個寫法。預期只紅 plannertest 的「帶類別與地區」。",
+    "expect": [
+      "帶類別與地區"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "      const meta = [cand.curated ? '' : cand.tag, cand.fullName,",
+    "replace": "      const meta = [cand.fullName,",
+    "cmd": "node scripts/plannertest.mjs"
   }
 ]
