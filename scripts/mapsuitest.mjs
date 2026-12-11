@@ -654,11 +654,14 @@ try {
     }
     return { ok, sp };
   };
+  // v1.114（第 6 點）：有開 Google 的行程（這一趟開了共用），Google 加入的景點**不再**拿名字去免費地圖查座標（條款 3.2.3(a)(c)），
+  // 只存 place ID；畫面只說一句「已加入『某某』」。原本 U30 守的「挑對的市」那條路只剩沒開 Google 的行程會走（那種行程沒有 Google 的列）。
   const g30a = geoHits.length;
   const u30 = await addOne('合成神宮', '合成神宮');
   const q30 = geoHits.slice(g30a).map((x) => x.q);
-  yes(u30.ok && u30.sp && Math.abs(u30.sp.lat - (C.lat + 1)) < 1e-4 && Math.abs(u30.sp.lng - (C.lng + 1)) < 1e-4 && q30.some((q) => q.includes('合成神宮') && q.includes('合成札市')),
-    'U30 Google 加入的景點：免費地圖帶「名字＋Google 地址的市」去查，挑地址是那個市的那一筆（不挑比較近的別市那筆）', J({ ...u30, q30 }));
+  const t30 = await Cp.evaluate(() => document.getElementById('toast')?.textContent || '');
+  yes(u30.ok && u30.sp && u30.sp.lat == null && u30.sp.gp && !q30.some((q) => q.includes('合成神宮')) && t30 === '已加入「合成神宮」',
+    'U30 有開 Google 的行程：Google 加入的景點不拿名字去查免費地圖、只存 place ID，畫面只說「已加入『合成神宮』」', J({ ...u30, q30, t30 }));
   const u30b = await addOne('合成神宮二', '合成神宮二');
   yes(u30b.ok && u30b.sp && u30b.sp.lat == null && u30b.sp.gp === 'ChIJuiShrine002',
     'U30b Google 地址的市在免費地圖的候選裡都沒有：這站沒有座標（存 place ID），不拿別市那筆湊', J(u30b));

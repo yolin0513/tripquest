@@ -1,0 +1,65 @@
+[
+  {
+    "name": "single1114 Google 加入照樣查免費地圖",
+    "why": "（事前寫：2026-12-11 晚上 v1.114 第 6 點，測試寫好、突變跑之前）有開 Google 的行程照舊拿 Google 的名字去 Nominatim 查座標。預期紅 U30。",
+    "expect": [
+      "U30 "
+    ],
+    "file": "js/views/findspot.js",
+    "find": "          const pos = gTrip() ? null : await nominatimFor(g);",
+    "replace": "          const pos = await nominatimFor(g);",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "single1114 加入後照樣說沒有座標",
+    "why": "（事前寫：2026-12-11 晚上 v1.114 第 6 點，測試寫好、突變跑之前）「沒有座標」那句由兩道一起守（manual 旗標、提示的條件），單拿一道是等價突變（§5.12），這裡兩道一起拿掉（同一個檔）。預期紅 U30（這站沒有座標 → 提示多一句）。",
+    "expect": [
+      "U30 "
+    ],
+    "file": "js/views/findspot.js",
+    "edits": [
+      {
+        "find": "            manual: !pos && !gTrip() }, d, startMin, stayMin, row);",
+        "replace": "            manual: !pos }, d, startMin, stayMin, row);"
+      },
+      {
+        "find": "    toastDone(cand.manual && !gTrip()\n",
+        "replace": "    toastDone(cand.manual\n"
+      }
+    ],
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "single1114 規劃頁照樣有自動找出",
+    "why": "（事前寫：2026-12-11 晚上 v1.114 第 6 點，測試寫好、突變跑之前）拿掉按鈕的門。預期紅 GL09。",
+    "expect": [
+      "GL09 "
+    ],
+    "file": "js/views/plan.js",
+    "find": "  const geoBtn = missingGeo && !gTrip ? h('button', {",
+    "replace": "  const geoBtn = missingGeo ? h('button', {",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "single1114 規劃頁照樣叫人去補",
+    "why": "（事前寫：2026-12-11 晚上 v1.114 第 6 點，測試寫好、突變跑之前）「推算會斷掉—按自動找出」那句的門拿掉。預期紅 GL09。〔第一次實跑沒紅：GL09 只讀第一則 .plan-src-note（那則是「移動時間是粗略估計的」），測試沒分辨力；改成讀全部、先等畫完，重跑紅在預期。expect 不變。〕",
+    "expect": [
+      "GL09 "
+    ],
+    "file": "js/views/plan.js",
+    "find": "    if (noCoordDays.length && !gTrip) {",
+    "replace": "    if (noCoordDays.length) {",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "single1114 設定頁照樣有補齊",
+    "why": "（事前寫：2026-12-11 晚上 v1.114 第 6 點，測試寫好、突變跑之前）拿掉補齊那一列的門。預期紅 GL08。",
+    "expect": [
+      "GL08 "
+    ],
+    "file": "js/views/trip.js",
+    "find": "    isGoogleTrip(t, store.spotsOf(tripId)) ? null : settingRow('重新產生任務'",
+    "replace": "    false ? null : settingRow('重新產生任務'",
+    "cmd": "node scripts/gmaptest.mjs"
+  }
+]

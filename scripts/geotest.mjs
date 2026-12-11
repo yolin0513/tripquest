@@ -164,7 +164,15 @@ try {
   await page.goto('about:blank');
   await page.goto(`http://localhost:${WEB}/#/trip/${ids.tid}/plan`, { waitUntil: 'networkidle0' });
   await page.waitForSelector('.plan-list');
-  const planBtn = await page.evaluate(() => [...document.querySelectorAll('button')].map((b) => b.textContent).find((x) => x.includes('自動找出景點位置')));
+  // v1.114（第 6 點）：這趟有兩站帶 Google 地點＝有開 Google 的行程 → 不出現「📍 自動找出景點位置」；把那兩站的 place ID 拿掉（變成沒開 Google 的行程）→ 照舊出現
+  const findBtn = () => page.evaluate(() => [...document.querySelectorAll('button')].map((b) => b.textContent).find((x) => x.includes('自動找出景點位置')));
+  const planBtnG = await findBtn();
+  yes(!planBtnG, '有開 Google 的行程：調整行程頁沒有「自動找出景點位置」', String(planBtnG));
+  await page.evaluate(async (ids) => { const s = await import('./js/store.js'); for (const id of [ids.noCoord.gWrong, ids.noCoord.gRight]) await s.patch(id, { googlePlaceId: null }); }, ids);
+  await page.goto('about:blank');
+  await page.goto(`http://localhost:${WEB}/#/trip/${ids.tid}/plan`, { waitUntil: 'networkidle0' });
+  await page.waitForSelector('.plan-list');
+  const planBtn = await findBtn();
   yes(!!planBtn, `調整行程頁有入口：「${planBtn?.trim()}」`);
 
   await page.goto('about:blank');

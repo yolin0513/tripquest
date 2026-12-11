@@ -2331,7 +2331,8 @@ export async function settings(tripId, { drawPage, setTop }) {
         hintMore('開了照片會保留 GPS。', '只存本機，照片不會上傳。', { tag: 'div' })),
       geoToggle),
 
-    settingRow('重新產生任務', h('button', { class: 'btn btn-soft', onclick: () => regenerate(tripId) }, '補齊')),
+    // v1.114（第 6 點）：有開 Google 的行程任務在加入時就產生，不再要使用者來這裡補
+    isGoogleTrip(t, store.spotsOf(tripId)) ? null : settingRow('重新產生任務', h('button', { class: 'btn btn-soft', onclick: () => regenerate(tripId) }, '補齊')),
     // AI 的輸出沒辦法事先保證，總要有一條重來的路（v1.72）。
     // 只在有開 AI 的行程出現 —— 沒開的人看到這顆按鈕只會困惑。
     t.aiEnabled ? aiTextRow(tripId) : null,

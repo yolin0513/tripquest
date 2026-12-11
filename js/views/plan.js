@@ -19,6 +19,9 @@ import { enrichTrip } from '../enrich.js';
 import { transitLeg, tzOffsetFor, rfc3339, VEHICLE_EMOJI } from '../transit.js';
 import { dayIssues, MAX_SHOWN, issueSig } from '../plancheck.js';
 import { getMapsKey, mapsBudget, addMapsCalls } from '../aikeys.js';
+import { storedLegMin } from '../autolegs.js';
+import { legModeOf, LEG_LABEL } from '../legs.js';
+import { isGoogleTrip } from '../gtrip.js';
 
 const dayMS = 86400000;
 
@@ -78,7 +81,9 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
   // 先用照片 GPS（有開定位才有），再用 OpenStreetMap 查地名（App 的天氣/SOS
   // 本來就用它做反向查詢）。查到的存進景點並同步，全群組只要有人查過一次。
   const missingGeo = store.spotsOf(tripId).filter((x) => x.lat == null || x.lng == null).length;
-  const geoBtn = missingGeo ? h('button', {
+  // v1.114（第 6 點）：有開 Google 的行程不用免費地圖補座標（地圖用 place ID 在每台手機取），這顆與提到它的字都不出現
+  const gTrip = isGoogleTrip(store.get(tripId), store.spotsOf(tripId));
+  const geoBtn = missingGeo && !gTrip ? h('button', {
     class: 'btn btn-soft btn-block',
     style: 'margin-bottom:10px',
     onclick: async () => {
@@ -345,10 +350,11 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
   // 的可能不同（OSRM 或降級估算）。寫進去會讓機器算的東西偽裝成使用者的意圖，還會在
   // 同步管道裡製造永不停止的雜訊。使用者按「這樣改」時，寫的是他確認過的那一個值。
   function chainForDay(inDay, m, trip, d) {
-    const raw = chainTimes(inDay, m, dayMode());
+    const opt = { storedMin: storedLegMin };          // v1.114：存著的約略交通時間優先（有開 Google 的行程）
+    const raw = chainTimes(inDay, m, dayMode(), opt);
     if (raw.length && raw[0].arrive != null) return { chain: raw, assumedStart: false };
     const seed = inDay.map((x, i) => (i === 0 ? { ...x, startMin: dayStartOf(trip, d) } : x));
-    const out = chainTimes(seed, m, dayMode());
+    const out = chainTimes(seed, m, dayMode(), opt);
     // 第一站的時刻是我們塞進去的，不是使用者填的 —— 把 fixed 拿掉，
     // 畫面才會把它讀成「約 07:30」而不是一個確定的約定。
     if (out.length) out[0] = { ...out[0], fixed: false, seeded: true };
@@ -415,6 +421,10 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
             c.longHaul.crossSea
               ? `✈️ 跨海移動（直線約 ${c.longHaul.km} 公里）— 開車到不了，交通方式請自行安排`
               : `✈️ 跨區移動（直線約 ${c.longHaul.km} 公里）— 通常搭飛機或高鐵／新幹線，交通請自行安排`));
+        } else if (i > 0 && c.travel != null && c.stored) {
+          // v1.114：存著的約略時間（交通方式是使用者的或自動帶的），照行程分頁那一句講
+          const md = legModeOf(inDay[i - 1], inDay[i]);
+          row.prepend(h('div', { class: 'plan-travel-note stored' }, `↓ ${md ? LEG_LABEL[md] + ' ' : ''}約 ${fmtDur(c.travel)}`));
         } else if (i > 0 && c.travel != null) {
           const tr = (TRANSIT.get(tKey(tripId, d)) || { legs: new Map() }).legs.get(c.id);
           if (tr) {
@@ -518,7 +528,7 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
     // v1.73.2：沒有座標的景點會讓時刻推算從那裡斷掉（那是正確的 —— 不知道在哪裡就
     // 算不出車程）。但以前畫面上完全不講，使用者只看到「後面幾站沒有時間」而不知道
     // 為什麼、也不知道怎麼辦。dayMatrix 一直都算了 `full`，只是沒有人用。
-    if (noCoordDays.length) {
+    if (noCoordDays.length && !gTrip) {
       list.append(h('p', { class: 'form-hint plan-src-note' },
         `第 ${noCoordDays.join('、')} 天有景點沒位置，推算會斷掉 —— `
         + '按「📍 自動找出景點位置」補齊。'));
@@ -761,7 +771,7 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
     const inDay = store.spotsOf(tripId).filter((x) => (x.day || 1) === d).sort((a, b) => (a.order || 0) - (b.order || 0));
     const noCoord = inDay.filter((x) => x.lat == null || x.lng == null).length;
     if (noCoord) {
-      toast(`還有 ${noCoord} 個景點沒有座標 —— 先按「📍 自動找出景點位置」再排`, 4200);
+      toast(gTrip ? '這趟用 Google 地圖，自動排順序還不能用' : `還有 ${noCoord} 個景點沒有座標 —— 先按「📍 自動找出景點位置」再排`, 4200);
       return;
     }
     const m = await dayMatrix(inDay);

@@ -192,7 +192,9 @@ function alignDay(fixedMin, arrive) {
   return fixedMin + Math.round((arrive - fixedMin) / 1440) * 1440;
 }
 
-export function chainTimes(spots, matrix, mode = 'drive') {
+// opts.storedMin(a, b)：這一段存著的約略交通時間（分鐘，v1.114；有開 Google 的行程自動查一次或使用者手改，見 autolegs.js）。
+// 有值就用它推下一站幾點到（不需要座標、也不看跨區）；沒有才走原本的矩陣／直線估算。
+export function chainTimes(spots, matrix, mode = 'drive', opts = {}) {
   const out = [];
   const src = matrix ? matrix.src : 'est';
   let cur = null;                       // 目前時刻（分鐘）
@@ -201,10 +203,12 @@ export function chainTimes(spots, matrix, mode = 'drive') {
     const s = spots[i];
     const t = spotTimes(s);             // 舊記錄只有 startTime 字串時也讀得出來（③）
     const fixed = Number.isFinite(t.startMin);
-    let travel = null, far = null;
+    let travel = null, far = null, stored = false;
     if (i > 0) {
       const a = spots[i - 1], b = s;
-      if (a.lat != null && b.lat != null) {
+      const sm = opts.storedMin ? opts.storedMin(a, b) : null;
+      if (Number.isFinite(sm) && sm > 0) { travel = sm * 60; stored = true; }
+      else if (a.lat != null && b.lat != null) {
         travel = matrix ? matrix.sec[i - 1][i] : estimateSec(a, b, mode);
         far = longHaul(a, b, travel);
         if (far) travel = null;      // 跨區：開車數字沒有參考價值，不顯示、也不拿來推下一站
@@ -223,7 +227,7 @@ export function chainTimes(spots, matrix, mode = 'drive') {
     const hasStay = Number.isFinite(t.stayMin) && t.stayMin > 0;
     const stay = hasStay ? t.stayMin : (arrive != null ? stayForSpot(s) : null);
     const leave = arrive != null && stay != null ? arrive + stay : null;
-    out.push({ id: s.id, arrive, leave, fixed, late, lateSoft, travel, longHaul: far,
+    out.push({ id: s.id, arrive, leave, fixed, late, lateSoft, travel, longHaul: far, stored,
       stayAssumed: arrive != null && !hasStay, stayUsed: stay });
     if (!hasStay && arrive != null) soft = true;          // 這一站的停留是猜的 → 污染下游
     if (far) soft = true;

@@ -265,6 +265,22 @@ try {
     `只有 startTime 字串的舊記錄接得上時刻鏈（修前整條鏈全 null；現在首站 ${fix.legacy[0].a} 分、下一站 ${fix.legacy[1].a} 分）`);
 
   yes(fix.stays[1].stay === 90 && fix.stays[1].asm, `夜市沒填停留 → 用 90 分推算（不是一律 60）`);
+  // v1.114：存著的約略交通時間（opts.storedMin）優先——不需要座標；沒有就照舊
+  const st = await page.evaluate(async () => {
+    const r = await import('./js/route.js');
+    const sm = (a, b) => (a.id === 'a' && b.id === 'b' ? 25 : null);
+    const noc = r.chainTimes([{ id: 'a', name: 'A', startMin: 600, stayMin: 60 }, { id: 'b', name: 'B' }], null, 'drive', { storedMin: sm });
+    const withC = r.chainTimes([
+      { id: 'a', name: 'A', lat: 24.60, lng: 121.70, startMin: 600, stayMin: 60 },
+      { id: 'b', name: 'B', lat: 24.61, lng: 121.71, stayMin: 30 },
+      { id: 'c', name: 'C', lat: 24.62, lng: 121.72 },
+    ], { src: 'osrm', sec: [[0, 600, 900], [600, 0, 480], [900, 480, 0]] }, 'drive', { storedMin: sm });
+    return { noc: noc.map((c) => [c.arrive, c.travel, c.stored]), withC: withC.map((c) => [c.arrive, c.travel, c.stored]) };
+  });
+  yes(st.noc[1][0] === 685 && st.noc[1][1] === 1500 && st.noc[1][2] === true,
+    'RT-S1 存著的約略時間：兩站都沒座標也推得出下一站幾點到（10:00＋停 60＋25 分＝11:25）', JSON.stringify(st.noc));
+  yes(st.withC[1][0] === 685 && st.withC[2][0] === 685 + 30 + 8 && st.withC[2][2] === false,
+    'RT-S2 有存的那段用存的（蓋過路線服務的 10 分）；沒存的那段照舊用路線服務（8 分）', JSON.stringify(st.withC));
   yes(fix.stays[2].stay === 120, `機場 → 120 分（名稱覆寫贏過 transit 類別的 20 分）`);
   yes(fix.stays[3].stay === 240, `遊樂園 → 240 分`);
   yes(fix.stays[4].stay === 20, `車站 → 20 分（同屬 transit，靠名稱分開）`);

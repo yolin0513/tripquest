@@ -439,6 +439,17 @@ try {
     yes(r2.legFrom === L(1) && r2.legMode === 'bus' && r2.legMin === 20 && r2.legMinOf === L(1) + '>bus' && r2.legAutoFrom === L(1), 'GL01 存進到達站：方式＋四捨五入到 5 分的時間', J(r2));
     const lt = await B.evaluate(async (t, k) => { const m = await (await import('./js/itinposter/index.js')).legTimesOf((await import('./js/store.js')).spotsOf(t)); const v = m.get(k); return v ? v.text : ''; }, TRIP_LEG, L(1) + '>' + L(2));
     yes(r2.legMin === 20 && lt === '', 'GL01 行程海報／行程圖提示詞不放 Google 算的時間（存著的約略時間不帶出 App；投票定案）', J({ lt, legMin: r2.legMin }));
+    // v1.114：規劃頁的時刻鏈讀存著的約略時間（L1 10:00 到、停 60 → 11:00 出發＋公車 20 分 → 約 11:20 到）
+    await B.evaluate((h) => { location.hash = h; }, `#/trip/${TRIP_LEG}/plan`);
+    await B.waitForFunction((id) => { const r = document.querySelector(`.plan-row[data-id="${id}"] .plan-eta`); return r && /\d/.test(r.textContent); }, { timeout: 10000 }, L(2)).catch(() => {});
+    const pl = await B.evaluate((id) => {
+      const row = document.querySelector(`.plan-row[data-id="${id}"]`);
+      return row ? { eta: row.querySelector('.plan-eta')?.textContent || '', note: row.querySelector('.plan-travel-note')?.textContent || '' } : null;
+    }, L(2));
+    yes(pl && pl.eta.includes('11:20') && pl.note.includes('公車') && pl.note.includes('20 分'), 'GL07 規劃頁：下一站幾點到用存著的約略時間（約 11:20 到；移動那一句寫公車 約 20 分）', J(pl));
+    await B.evaluate((h) => { location.hash = h; }, `#/trip/${TRIP_LEG}/itinerary`);
+    await B.waitForSelector('.daycollapse', { timeout: 10000 });
+    await sleep(500);
     yes(legReq(TRIP_LEG) === 1 && routesN() - r0 === 3, 'GL02 只查了那一段（一次 legs、三個 computeRoutes）；已選鐵路的、沒有 Google 地點的不查', J({ legs: legReq(TRIP_LEG), routes: routesN() - r0 }));
     const dep = upCalls.filter((c) => c.routes && c.from === PL1).map((c) => c.mode + ':' + c.depart);
     const want = new Date(LEGD + 'T11:00:00').toISOString();   // 第一天 10:00 到、停 60 分 → 11:00 出發（瀏覽器跟這裡同一個時區）
@@ -475,6 +486,20 @@ try {
     await sleep(1500);
     const offRec = await B.evaluate(async (t) => (await import('./js/store.js')).spotsOf(t).map((s) => s.legAutoFrom || ''), TRIP_LEG + 'x');
     yes(offRec.length === 2 && legReq(TRIP_LEG + 'x') === 0 && offRec.every((v) => v === ''), 'GL06 沒開 Google 共用的行程（兩站都有 Google 地點）：一個交通時間請求都沒有、也不記查過', J({ n: legReq(TRIP_LEG + 'x'), offRec }));
+    // v1.114（第 6 點）：有開 Google 的行程加入之後只有一種狀態——設定頁沒有「補齊」、規劃頁沒有「自動找出景點位置」；沒開的照舊有（對照）
+    const btnTxt = async (t, pg, sel) => {
+      await B.evaluate((h) => { location.hash = h; }, `#/trip/${t}/${pg}`);
+      await B.waitForSelector(sel, { timeout: 10000 }).catch(() => {});
+      await sleep(400);
+      return B.evaluate(() => [...document.querySelectorAll('button')].map((b) => b.textContent.trim()));
+    };
+    const sG = await btnTxt(TRIP_LEG, 'settings', '.setting-row'), sF = await btnTxt(TRIP_FREE, 'settings', '.setting-row');
+    yes(!sG.includes('補齊') && sF.includes('補齊'), 'GL08 有開 Google 的行程：設定頁沒有「補齊」（沒開的照舊有）', J({ g: sG.includes('補齊'), f: sF.includes('補齊') }));
+    const pG = await btnTxt(TRIP_LEG, 'plan', '.plan-list');
+    // .plan-src-note 不只一則（第一則是「移動時間是粗略估計的」）：全部讀；先等時刻推算畫完（至少有一則）
+    await B.waitForSelector('.plan-src-note', { timeout: 10000 }).catch(() => {});
+    const pNote = await B.evaluate(() => [...document.querySelectorAll('.plan-src-note')].map((x) => x.textContent).join('｜'));
+    yes(!pG.some((x) => x.includes('自動找出景點位置')) && !pNote.includes('自動找出'), 'GL09 有開 Google 的行程：規劃頁沒有「📍 自動找出景點位置」、也沒有叫人去按它的字（這趟有站沒座標）', J({ pNote, nNote: pNote ? pNote.split('｜').length : 0 }));
   }
 
   // CSP：Maps JS 要的放寬（Yolin A 同意）

@@ -1,0 +1,47 @@
+[
+  {
+    "name": "plan1114 時刻鏈不讀存著的時間",
+    "why": "（事前寫：2026-12-11 晚上 v1.114，測試寫好、突變跑之前）chainTimes 不理 storedMin。預期紅 RT-S1、RT-S2。",
+    "expect": [
+      "RT-S1 ",
+      "RT-S2 "
+    ],
+    "file": "js/route.js",
+    "find": "      const sm = opts.storedMin ? opts.storedMin(a, b) : null;",
+    "replace": "      const sm = null;",
+    "cmd": "node scripts/routetest.mjs"
+  },
+  {
+    "name": "plan1114 路線服務蓋過存著的",
+    "why": "（事前寫：2026-12-11 晚上 v1.114，測試寫好、突變跑之前）有座標就用矩陣蓋掉存著的。預期紅 RT-S2。",
+    "expect": [
+      "RT-S2 "
+    ],
+    "file": "js/route.js",
+    "find": "      else if (a.lat != null && b.lat != null) {",
+    "replace": "      if (a.lat != null && b.lat != null) {",
+    "cmd": "node scripts/routetest.mjs"
+  },
+  {
+    "name": "plan1114 規劃頁沒傳存著的時間",
+    "why": "（事前寫：2026-12-11 晚上 v1.114，測試寫好、突變跑之前）plan.js 不傳 storedMin。預期紅 GL07。",
+    "expect": [
+      "GL07 "
+    ],
+    "file": "js/views/plan.js",
+    "find": "    const opt = { storedMin: storedLegMin };",
+    "replace": "    const opt = {};",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "plan1114 移動那一句不講交通方式",
+    "why": "（事前寫：2026-12-11 晚上 v1.114，測試寫好、突變跑之前）存著的那段照舊寫「移動約 N 分」。預期紅 GL07。",
+    "expect": [
+      "GL07 "
+    ],
+    "file": "js/views/plan.js",
+    "find": "        } else if (i > 0 && c.travel != null && c.stored) {",
+    "replace": "        } else if (i > 0 && c.travel != null && false) {",
+    "cmd": "node scripts/gmaptest.mjs"
+  }
+]

@@ -22,6 +22,7 @@ import { haversine, fmtDist } from '../geo.js';
 import { stayOptions } from '../spottime.js';
 import { enrichTrip } from '../enrich.js';
 import { mapsLookUrl } from '../maps.js';
+import { isGoogleTrip } from '../gtrip.js';
 
 export default async function findspot(tripId, query = {}, { drawPage, setTop }) {
   const t = store.get(tripId);
@@ -74,7 +75,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       closeX: true,
       expose: (c) => { closeFn = c; },
       body: h('div', { class: 'fs-manual' },
-        h('p', { class: 'fs-meta', style: 'margin:0 0 8px' }, '免費地圖查不到的店也能加。之後可以在「調整行程」按「自動找出景點位置」補座標。'),
+        h('p', { class: 'fs-meta', style: 'margin:0 0 8px' }, gTrip() ? '查不到的店也能加。' : '免費地圖查不到的店也能加。之後可以在「調整行程」按「自動找出景點位置」補座標。'),
         manualName,
         panel),
       actions: [{ label: '取消', value: null }],
@@ -488,9 +489,10 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
         if (panel) { closeSheet(row); panel = null; addBtn.textContent = '＋ 加入'; return; }
         addBtn.textContent = '收合';
         panel = settingsPanel(async (d, startMin, stayMin) => {
-          const pos = await nominatimFor(g);
+          // v1.114（第 6 點）：有開 Google 的行程不拿 Google 的名字去查免費地圖（條款 3.2.3(a)(c)；地圖用 place ID 在每台手機取座標）
+          const pos = gTrip() ? null : await nominatimFor(g);
           await addSpot({ name: g.name, googlePlaceId: g.placeId, lat: pos ? pos.lat : null, lng: pos ? pos.lng : null,
-            manual: !pos }, d, startMin, stayMin, row);
+            manual: !pos && !gTrip() }, d, startMin, stayMin, row);
         }, () => `加入「${g.name}」`, { title: g.name, onClose: () => toggle() });
         openSheet(row, panel, () => toggle());
       }
@@ -498,6 +500,8 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     });
     return [head, ...rows];
   }
+  // v1.114：有開 Google 的行程（js/gtrip.js isGoogleTrip）＝加入之後只有一種狀態，不提座標、不提補齊
+  function gTrip() { return isGoogleTrip(store.get(tripId), store.spotsOf(tripId)); }
   async function nominatimFor(g) {
     // 2026-12-11（北海道神宮被標到旭川，見 js/geocode.js 的 placeMatches）：名字＋Google 地址裡的市町村去查，
     // 候選裡挑「地址有同一個市町村」的那一筆（抽不出市町村就挑名字對得上的）；都沒有就沒有座標（導航改用 place ID）
@@ -595,7 +599,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       if (btn) { btn.textContent = `✔ 已加入第 ${d} 天`; btn.disabled = true; }
     }
     // 2026-12-11 (A) 完成時刻：加入一個景點 → 鬍鬍抱地圖（扣在提示上緣，js/ui.js 的 toastDone）
-    toastDone(cand.manual
+    toastDone(cand.manual && !gTrip()
       ? `已加入「${cand.name}」（沒有座標，之後可按「自動找出位置」補）`
       : `已加入「${cand.name}」`, 'spot');
   }
