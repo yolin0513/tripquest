@@ -501,7 +501,7 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
     if (anyEst || anyOsrm) {
       list.append(h('p', { class: 'form-hint plan-src-note' },
         `移動時間是${anyEst && !anyOsrm ? '用直線距離' : '依開放路網（OSRM）'}粗略估計的，`
-        + '不含等車、塞車。'));
+        + '不含大眾運輸、等車、塞車。'));
     }
     // v1.73.2：沒有座標的景點會讓時刻推算從那裡斷掉（那是正確的 —— 不知道在哪裡就
     // 算不出車程）。但以前畫面上完全不講，使用者只看到「後面幾站沒有時間」而不知道
