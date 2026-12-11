@@ -218,7 +218,7 @@ const waitPose = (page) => page.waitForFunction(() => document.querySelector('#t
   yes(s1.fold && !s1.foldOpen && s1.foldCard && s1.looseCard === 0 && J(onlyToday) === J(['2']),
     'DF01 旅途中：旅途資訊收成一列（預設收著）；只顯示今天（第 2 天），別天收著', J(s1));
   yes(s1.mf && s1.mfOpen && s1.mapBuilt && s1.mapShown, 'DF02 今天的「路線圖與播放」預設打開、地圖在', J(s1));
-  await page.evaluate(() => document.querySelector('.itin-day.open .itin-mapfold-sum').click());
+  await page.evaluate(() => document.querySelector('.itin-day.open .itin-mapfold-sum')?.click());
   await sleep(300);
   const s3 = await st();
   yes(!s3.mfOpen && !s3.mapShown && s3.key === '0' && s3.allMf.every((x) => !x), 'DF03 點一下收起：地圖藏起來、記成 0、別天跟著收', J(s3));
@@ -226,11 +226,11 @@ const waitPose = (page) => page.waitForFunction(() => document.querySelector('#t
   await goItin();
   const s4 = await st();
   yes(s4.mf && !s4.mfOpen && !s4.mapBuilt && s4.allMf.length >= 2 && s4.allMf.every((x) => !x), 'DF04 重新打開 App：照樣收著、收著不建地圖', J(s4));
-  await page.evaluate(() => document.querySelector('.itin-day.open .itin-mapfold-sum').click());
+  await page.evaluate(() => document.querySelector('.itin-day.open .itin-mapfold-sum')?.click());
   await sleep(400);
   const s5 = await st();
   yes(s5.mfOpen && s5.mapBuilt && s5.mapShown && s5.key === '1', 'DF05 再點打開：地圖這時才建、記成 1', J(s5));
-  await page.evaluate(() => document.querySelector('.info-fold-mid > summary').click());
+  await page.evaluate(() => document.querySelector('.info-fold-mid > summary')?.click());
   await sleep(200);
   await page.reload({ waitUntil: 'networkidle0' });
   await goItin();
