@@ -593,7 +593,9 @@
   - 重新錨定的 5 條舊突變（mapsproxy 4、mapsclient 1；只改 find 的錨點、內容不變，因為新程式讓原錨點出現兩次）：在 9965816 各單獨跑，5／5 紅、預期那一行都紅，`.logs/mut-reanchor.log`。多紅的行逐條看過，都是同一個缺陷連帶的：解密不帶 AAD → M05 對照與新的 M32 也解不開；D1 存明文 → 之後每次解密都失敗、60 行紅（M04 在內）；白名單拿掉 → 參數檢查那條也紅；零請求那道拿掉 → C01 畫面那條也紅。
   - v1.112.1（9965816）：artprompttest 15、gmaptest 30（多了 GM17 兩條）、itinpostertest 170，3 支綠 78 秒（`.logs/v1121-a.log`）；突變 `mut_art1112.json` 5 條（事前寫）紅 5／5、全部紅在預期（`.logs/mut-art1112.log`）。
   - **v1.112.2（`74b4579`）修正**（交件前自查抓到，advisor 也點了）：①四支新檔沒進 `sw.js` 離線清單——`shelltest` 會紅，我手挑測試時漏了它（離線打開行程頁會壞）；②新行程不存 `region`（create.js 12-10 起），提示詞的目的地改由畫面給國家名；③同一間住好幾晚只畫一景；④日期填了但不在行程裡的住宿照實列「不在行程日期內」；⑤交通時間讀行程海報同一份路線快取（`legTimesOf` 改成 export），有算過才寫「約 N 分」；⑥iPhone Safari 的剪貼簿要在點按當下呼叫，改成先同步交出 ClipboardItem（內容是 promise）。CSP 其餘幾條看過：`img-src`／`connect-src` 是 `https:`、`style-src` 有 `'unsafe-inline'` 與 fonts.googleapis.com、`font-src` 有 fonts.gstatic.com，推論夠用；`sw.js` 對跨網域請求不攔、不快取（第 202 行）。
-  - v1.112.2 的實測：見下一則 commit 的補記。
+  - **整段壓成一個 commit `84b707d`（v1.112.2）**：原本的 657ebb0／9965816／74b4579 單獨 checkout 會讓 palettetest 紅（`.tm.is-google` 淺底在深色主題下文字對比 1.13），照「每個推上去的 commit 都要綠」壓成一個。同一次也替 `.fs-rec-cats button.on` 寫明底色（v1.111.0 就有、線上也是；畫面上它吃 `.seg button.on` 的底色，實際對比沒問題＝推論，只是規則沒寫底色、檢查器算不出來）。
+  - **84b707d 上實測**：52 支綠、717 秒（`.logs/v1122-c.log`）＝測試鏈裡不開瀏覽器的 42 支全部（含 affectedtest、shelltest、palettetest、pushgatetest、mutlint）＋mapsuitest、gmaptest、playertest、overviewtest、legviewtest、secret-leak-test、exporttest、aitest、donemomenttest、itinpostertest。
+  - 突變 `mut_art1112.json` 8 條在 74b4579 上紅 8／8、全部紅在預期（`.logs/mut-art1122.log`）；`js/artprompt.js`、測試、突變檔到 84b707d 都沒再改。`mut_gmap1112` 15 條是在 529feea 上跑的，之後動到的是 sw.js、css、trip.js 的提示詞按鈕，沒碰它們改壞的那幾段。
   - **沒跑**：完整 `npm test`（挑選器因 CSS 改動放大成全套 112 支、3 支沒量過＝重負載）。**Worker 有改，照常設規則全套應在 Worker 上線前跑——列為要 Yolin 決定的事**。
 - **推論、沒驗到**：真的 Maps JS（`loading=async`、`gm_authFailure`、CSP 是否夠）只用假載入器測過；金鑰被 Google 拒的那條路測不到；iPhone 上的捲動（`gestureHandling: cooperative`）沒看過。
 - **還沒做（照協調者的順序）**：v1.113 自動帶交通時間（C5：Worker `legs` 操作、每段查一次、存方式＋5 分鐘取整、顯示「約」、可手改）；之後是加完景點的單一狀態；`plan.js` 的時刻鏈仍用 OSRM，跟 v1.113 一起換。
