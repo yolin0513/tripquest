@@ -579,6 +579,7 @@
 ## 目前進行中／交接（給下一個接手的 Session）
 
 ### 📌 2026-12-11 下午 v1.109.0（分支 `b4-1211`，接在 `b2c-1211`（v1.108.1）之上；本機 commit、**沒推**；🔴 **Worker 跟著 v1.108.1 要部署（這一批本身沒動 Worker）**）
+**上線紀錄**：Yolin 13:40 說 v1.109.0 已上線；唯讀確認線上 `sw.js` 是 `tripquest-v1.109.0`、推送資料夾 main 在 `953b642`（STATUS 那一筆跟本機 `63ac456` 不同：我把推送資料夾的本機絕對路徑寫進了 STATUS，推送前被換成 `<TripQuest>`——是我的錯，規則寫著本機路徑不進 repo；本機分支已改接到 `953b642`）（實測，curl＋git log）。
 Yolin 11:23（原話，經協調者轉）：「1.會填入現在時間，但我覺得不用改 2.沒有 3.不會 那兩項都做」——(A) 吉祥物出現在完成時刻、(B) 行程頁密度。
 - **(A) 完成時刻的吉祥物**（`js/ui.js` 的 `toastDone`、`DONE_POSE`）：扣在提示訊息（#toast）上緣、置中，跟提示一起出現、一起消失（約 2.6 秒）。用現有的新姿勢圖、固定縮放 `POSE_K`；圖不吃點擊（只寫在 CSS `#toast > .toast-pose`）。探上來一次（cheer soft），減少動態效果時不動。
   - 住宿存好（新增或修改）→ 行李箱鬍鬍（suitcase）；加入景點（找景點的每一種加入）→ 抱地圖（map）；設定精靈按「✔ 完成，去看行程」→ 星星（star），提示字「新旅程設定好了」。
@@ -591,7 +592,7 @@ Yolin 11:23（原話，經協調者轉）：「1.會填入現在時間，但我�
   - 理由：路線圖是行程頁上最佔高度的東西，但有人就是要看；預設收著會讓第一次用的人找不到。旅途資訊旅途中很少看，收成一列省一整張卡的高度。
 - **測試（實測）**：新增 `scripts/donemomenttest.mjs`（登記進 test:chain）DM01～DM09、DF01～DF07，全綠（`.logs/donemoment-*.log`，在 `TripQuest-full`）。DM 共 9 條、DF 7 條，最後一次 16 項全綠。受影響的我手挑 19 支（ui.js 在幾乎每支的閉包裡，挑選器要全套 65 支；上班模式只跑跟這批有關的）：donemomenttest、posetest、mascottest、peektest、saytest、playertest、overviewtest、itinviewtest、densitytest、collapsetest、legviewtest、tagdaytest、recordstest、pickertest、mapsuitest、plannertest、tabicontest、hinttrimtest、mutlint——全綠（`.logs/aff-b4-2.log` 前 10 支、`aff-b4-3.log` 其餘）。中途紅兩次都是測試跟著改：legviewtest「路線圖在最下面」改看收合是最後一塊；mutlint 抓到 `mut_v187` 那條錨點死掉，搬到 `mapFold(...)`、意思不變（搬完單獨跑，紅在預期）。**沒跑全套。**
 - **突變（實測）**：`tools/mutations/mut_done1211.json` 12 條（事前寫）全紅：11 條紅在預期；「提示收掉時圖沒跟著拿掉」紅在 DM03，另外連帶紅 DM04（推論：上一則留下的狀態影響下一則；沒細查，原樣 DM04 四次都綠）。「旅途中旅途資訊照舊攤開」第一次是測試找不到收合就丟例外（崩潰、不算數），改成記 ✗ 之後重跑，紅在預期。精靈沒有景點那一種的兩道擋互為備援、沒有合起來的突變（見上）。
-- **測試環境**：12:21 左右推送資料夾（`<TripQuest>`）的 `node_modules` 被清空（不是我動的；那時沒有 npm 在跑）；`TripQuest-full`、`TripQuest-design`、`TripQuest-hints` 原本都接到它。我在暫存區另裝 puppeteer 23（只有它），`TripQuest-full\node_modules` 改接到那裡；推送資料夾沒碰。
+- **測試環境**：12:21 左右推送資料夾（`<TripQuest>`）的 `node_modules` 被清空（不是我動的；那時沒有 npm 在跑）；`TripQuest-full`、`TripQuest-design`、`TripQuest-hints` 原本都接到它。我在暫存區另裝 puppeteer 23 與 sharp（peektest 要），`TripQuest-full\node_modules` 改接到那裡；推送資料夾沒碰。
 - 推送：接在 v1.108.1 的步驟之後（Worker 一樣要先部署）：`git switch main` → `git merge --ff-only refs/heads/b4-1211` → `cd workers && npx wrangler deploy && cd ..` → `/health` → `npm run f8verify` → `bash scripts/safe-push.sh`。
 
 ### 📌 2026-12-11 中午 v1.108.1（分支 `b2c-1211`＝v1.108.0＋v1.107.2 的修正；本機 commit、**沒推**；🔴 **Worker 有動（v1.108.0 的 recommend），先部署 Worker 再推**）
