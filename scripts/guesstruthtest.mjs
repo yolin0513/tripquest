@@ -210,7 +210,8 @@ try {
   });
   // 「📸 有任務」貼紙（2026-12-10 定案順序 6）是固定標籤、每筆景點庫都一樣，不是照名字猜的符號：一併扣掉，但要真的有
   // 2026-12-11 起那一列不再寫「📖 景點資料庫」（跟「📸 有任務」重複），改看列的 fs-crow
-  yes(fsRow.crow && !fsRow.text.includes('景點資料庫') && fsRow.text.includes('📸 有任務') && fsRow.imgs === 0 && !/[\u{1F300}-\u{1FAFF}]/u.test(fsRow.text.replace('📸 有任務', '')),
+  // v1.111.1 起每一列右邊有「🗺️ 地圖」鈕（開 Google 地圖）：固定的按鈕字、每列都一樣，不是照名字猜的符號——跟貼紙一樣扣掉，但要真的有
+  yes(fsRow.crow && !fsRow.text.includes('景點資料庫') && fsRow.text.includes('📸 有任務') && fsRow.text.includes('🗺️ 地圖') && fsRow.imgs === 0 && !/[\u{1F300}-\u{1FAFF}]/u.test(fsRow.text.replace('📸 有任務', '').replace('🗺️ 地圖', '')),
     `H4-5 找景點搜「梧棲」：梧棲漁港那一列是景點庫那筆（fs-crow）、有「📸 有任務」貼紙、不再多寫「景點資料庫」、沒有圖示、除了貼紙沒有任何符號（不會露出照名字猜的）`, JSON.stringify(fsRow));
 
   // ---------- H5（v1.94.0）：舊行程存著照名字配的符號——畫面上一律從景點庫重算（js/placeicon.js 的 spotMark／placeEmojiForSpot） ----------

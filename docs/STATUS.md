@@ -578,6 +578,26 @@
 
 ## 目前進行中／交接（給下一個接手的 Session）
 
+### 📌 2026-12-11 傍晚 v1.111.1 搜尋結果每一列加「🗺️ 地圖」（分支 `b8-1211`；本機 commit、**沒推**；Worker 沒動）
+Yolin 14:54 實測 v1.111.0 後親自提：「景點搜尋後請在每一個景點新增一個按鈕可以跳轉到Google map ，因為只看名字不知道是什麼，需要實際開啟Google map看照片和評論，按鈕大小及排版給你設計」。
+- **做法**：
+  - 搜尋結果（Google、景點庫、免費地圖的列）與推薦景點的每一列，右邊一欄直排兩顆：上面「＋ 加入」，下面「🗺️ 地圖」（`.fs-acts`、`.fs-gmap`，次要樣式、高 ≥44px）。
+  - 不並排的理由：320 寬時並排會把店名擠成兩三個字一行。
+  - 連結是官方免金鑰的 `https://www.google.com/maps/search/?api=1&query=…`（`js/maps.js` 的 `mapsLookUrl`），開新分頁（PWA 會跳 Google 地圖 App），不經代理、不花次數。
+    - Google 的列：`query`＝名稱、`query_place_id`＝那一家；
+    - 景點庫與免費地圖的列：沒有 place ID，用「名稱＋地區或地址」。
+- **測試**（mapsuitest）：
+  - U32：每一列都有、在加入下面、≥44px、開新分頁、Google 帶 place ID、景點庫用名稱＋地區；320 寬照樣直排不折行、店名欄 ≥120px；點下去新分頁的網址＝那顆的 href，回來清單原封不動、沒有再查 Google。
+    - 新分頁的 www.google.com 在測試裡解析到不存在的位址，不會真的連出去。
+  - U32b：推薦景點的每一列各帶自己的 place ID。
+  - guesstruthtest H4-5 扣掉固定的「🗺️ 地圖」字（跟「📸 有任務」貼紙一樣是固定字，不是照名字猜的符號），但要求它在。
+- **突變** `mut_gmap1211.json` 5 條（事前寫）全紅、紅在預期。
+  - 「不開新分頁」第一次「沒跑完」：沒有 target 時點了會把整頁換掉，後面的項目全跑不了。
+  - 改成沒有 target 就不點、直接紅之後，重跑紅在預期 4 行。
+- **實測（手挑，不是全套）**：mapsuitest 64、guesstruthtest 21、mapsclienttest 77、musictest 43、ordertest 12、pickertest 45、placeicontest 104、plannertest 63、posetest 38、layouttest 11、donemomenttest 17，全綠；mutlint 綠。`run-affected` 判成全套（動到 css），沒跑全套。
+- **推論、沒實測**：iPhone 上從 PWA 點下去是跳 Google 地圖 App 還是 Safari、回來時頁面還在不在（Chrome 裡量過新分頁不影響原分頁）。
+- 同一分支還有 `docs/SPEC_Google地圖全面化.md` 第二版與 `docs/VOTE_20261211_Google地圖全面化.md`：只有文件，沒有程式。
+
 ### 📌 2026-12-11 下午 v1.111.0 行程頁與推薦景點（`81d7add`，**已上線**：Yolin 14:47 說已上線，curl 線上 sw.js 是 v1.111.0；Worker 沒動）
 Yolin 13:58 實測後親自提的 1～4（5、6 另寫規格，見下一段）：
 1. **推薦景點的選擇區**：天數從一排膠囊改成下拉（`.fs-rec-day`，跟「以哪一站為中心」同一種、上下排）；四個類別改成設定頁那種分段鈕（`.seg`：等寬一列、選中的主色實心底、沒選的墨色字，不是連結藍）。

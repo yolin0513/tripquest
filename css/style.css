@@ -3004,3 +3004,5 @@ button, .btn, [role="tab"], #tabbar a, #tabbar button {
   transform: rotate(-45deg); transition: transform .15s ease-out; margin-right: 8px;
 }
 details[open] > .fold-arrow::after { transform: rotate(45deg); }
+.fs-acts { display: flex; flex-direction: column; gap: 6px; flex: none; }
+.fs-gmap { min-height: 44px; padding: 8px 12px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; text-decoration: none; font-size: .9rem; }

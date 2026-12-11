@@ -21,6 +21,7 @@ import { searchPlaces, generateForTrip, placeHierarchy, placesOfCity, loadPlaceL
 import { haversine, fmtDist } from '../geo.js';
 import { stayOptions } from '../spottime.js';
 import { enrichTrip } from '../enrich.js';
+import { mapsLookUrl } from '../maps.js';
 
 export default async function findspot(tripId, query = {}, { drawPage, setTop }) {
   const t = store.get(tripId);
@@ -463,6 +464,14 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       drawResults(curated, list);
     }
   }
+  // 每一列右邊兩顆直排：「＋ 加入」在上、「🗺️ 地圖」在下（2026-12-11 Yolin：要開 Google 地圖看照片和評論）。
+  // 直排不並排：320 寬時並排會把店名擠成兩三個字一行。連結開新分頁（PWA 裡會跳 Google 地圖 App），這一頁不動、搜尋結果還在、不重查。
+  function rowActs(addBtn, look) {
+    const url = mapsLookUrl(look);
+    return h('div', { class: 'fs-acts' }, addBtn,
+      url ? h('a', { class: 'btn btn-soft fs-gmap', href: url, target: '_blank', rel: 'noopener',
+        'aria-label': `在 Google 地圖看「${look.name}」的照片與評論` }, '🗺️ 地圖') : null);
+  }
   function googleRows(list, headText = 'Google 的結果（依評論數排序）：') {
     const head = hintMore(headText, '', { cls: 'form-hint fs-ghead' });
     const rows = list.map((g) => {
@@ -473,7 +482,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
           h('div', { class: 'fs-name' }, g.name),
           // ★ 評分（v1.104，§0-8）：跟評論數一樣只在這裡顯示、不存；沒有評分就不寫（不顯示 0）
           h('div', { class: 'fs-meta' }, ['Google', g.addr, Number.isFinite(g.rating) ? `★${g.rating.toFixed(1)}` : '', `${g.reviews} 則評論`].filter(Boolean).join('｜'))),
-        addBtn));
+        rowActs(addBtn, { name: g.name, addr: g.addr, placeId: g.placeId })));
       let panel = null;
       function toggle() {
         if (panel) { closeSheet(row); panel = null; addBtn.textContent = '＋ 加入'; return; }
@@ -527,7 +536,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
           cand.curated ? h('span', { class: 'fs-quest' }, '📸 有任務') : null,
           h('div', { class: 'fs-meta' }, meta || 'OpenStreetMap'),
         ),
-        addBtn);
+        rowActs(addBtn, { name: cand.name, addr: cand.fullName }));
       row.append(head);
 
       let panel = null;

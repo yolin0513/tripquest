@@ -1,0 +1,66 @@
+[
+  {
+    "name": "gmap1211 地圖鈕：不帶 place ID",
+    "why": "（事前寫：2026-12-11 下午，跑之前）mapsLookUrl 永遠不加 query_place_id。預期紅 U32（Google 的列沒有 place ID）與 U32b（推薦的列）。",
+    "expect": [
+      "U32 搜尋結果每一列",
+      "U32b "
+    ],
+    "file": "js/maps.js",
+    "find": "const p = typeof placeId === 'string' && PID_RE.test(placeId)",
+    "replace": "const p = false && typeof placeId === 'string' && PID_RE.test(placeId)",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "gmap1211 地圖鈕：不開新分頁",
+    "why": "（事前寫：2026-12-11 下午，跑之前）連結拿掉 target=_blank，點了會在原分頁換成 Google 地圖、搜尋結果不見。預期紅 U32（每列與 320 寬兩條看 target、點了那條沒有新分頁）與 U32b。",
+    "expect": [
+      "U32 搜尋結果每一列",
+      "U32 320 寬",
+      "U32 點「🗺️ 地圖」",
+      "U32b "
+    ],
+    "file": "js/views/findspot.js",
+    "find": "href: url, target: '_blank', rel: 'noopener',",
+    "replace": "href: url, rel: 'noopener',",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "gmap1211 地圖鈕：景點庫與免費地圖的列沒有",
+    "why": "（事前寫：2026-12-11 下午，跑之前）drawResults 那一列不放地圖鈕（只有 Google 的列有）。預期紅 U32（景點庫那列沒有）與 U32 320 寬。",
+    "expect": [
+      "U32 搜尋結果每一列",
+      "U32 320 寬"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "rowActs(addBtn, { name: cand.name, addr: cand.fullName })",
+    "replace": "rowActs(addBtn, { name: '', addr: '' })",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "gmap1211 地圖鈕：跟加入並排",
+    "why": "（事前寫：2026-12-11 下午，跑之前）兩顆改成並排（flex-direction row），地圖鈕不在加入下面、店名被擠窄。預期紅 U32 每列、U32 320 寬、U32b（under）。",
+    "expect": [
+      "U32 搜尋結果每一列",
+      "U32 320 寬",
+      "U32b "
+    ],
+    "file": "css/style.css",
+    "find": ".fs-acts { display: flex; flex-direction: column;",
+    "replace": ".fs-acts { display: flex; flex-direction: row;",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "gmap1211 地圖鈕：點擊區太小",
+    "why": "（事前寫：2026-12-11 下午，跑之前）地圖鈕 min-height 改 28px、內距歸零。預期紅 U32 每列、320 寬、U32b（≥44px）。",
+    "expect": [
+      "U32 搜尋結果每一列",
+      "U32 320 寬",
+      "U32b "
+    ],
+    "file": "css/style.css",
+    "find": ".fs-gmap { min-height: 44px;",
+    "replace": ".fs-gmap { min-height: 28px; padding: 0 !important; height: 28px;",
+    "cmd": "node scripts/mapsuitest.mjs"
+  }
+]

@@ -66,6 +66,17 @@ function pid(spot, param) {
   return g ? `&${param}=${encodeURIComponent(g)}` : '';
 }
 
+// 搜尋結果、推薦景點的每一列「🗺️ 地圖」（2026-12-11 Yolin：「只看名字不知道是什麼，需要實際開啟Google map看照片和評論」）。
+// 還沒加進行程的候選用：有 place ID（Google 的列）就帶 query_place_id，Google 地圖直接開那一家；
+// 沒有（景點庫、免費地圖的列）就用「名稱＋地址」當搜尋字（地址已經含名稱就只用地址）。官方免金鑰連結，不經代理、不花次數。
+export function mapsLookUrl({ name = '', addr = '', placeId = '' } = {}) {
+  const n = String(name || '').trim(), a = String(addr || '').trim();
+  const q = a && n && a.includes(n) ? a : [n, a].filter(Boolean).join(' ');
+  if (!q) return null;
+  const p = typeof placeId === 'string' && PID_RE.test(placeId) ? `&query_place_id=${encodeURIComponent(placeId)}` : '';
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p ? n || q : q)}${p}`;
+}
+
 // 「導航到」這個景點
 export function mapsDirUrl(spot) {
   const q = bestQuery(spot);

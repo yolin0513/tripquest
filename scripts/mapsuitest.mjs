@@ -197,7 +197,8 @@ async function wire(page, who) {
 
 const web = spawn('python', ['-m', 'http.server', String(WEB)], { cwd: ROOT, stdio: 'ignore' });
 await sleep(1500);
-const browser = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox'] });
+// www.google.com 解析到不存在的位址：U32 點「🗺️ 地圖」會開新分頁，不准真的連到 Google（打真網路的測試不進 npm test）
+const browser = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox', '--host-resolver-rules=MAP www.google.com ~NOTFOUND'] });
 
 async function phone(who, seed) {
   const ctx = await browser.createBrowserContext();
@@ -524,6 +525,16 @@ try {
   yes(u28.names[0] === '合成咖啡名店' && u28.names[1] === '合成咖啡小店' && u28.meta.includes('5200 則評論') && u28.meta.includes('★4.6')
       && u28.cats.join(',') === '景點,美食,咖啡,購物' && u28.head.includes('附近的咖啡'),
     'U28 推薦景點的清單：評論多的在前、顯示評分與評論數；類別只有景點、美食、咖啡、購物（沒有夜景）', J(u28));
+  // U32b 推薦景點的每一列也有「🗺️ 地圖」：帶那一家的 place ID、開新分頁、在加入下面
+  const u32b = await Cp.evaluate(() => [...document.querySelectorAll('.fs-rec-list .fs-grow')].map((r) => {
+    const a = r.querySelector('.fs-gmap'), add = r.querySelector('.fs-add');
+    let u = null; try { u = a ? new URL(a.href) : null; } catch { u = null; }
+    const ra = a && a.getBoundingClientRect(), rd = add && add.getBoundingClientRect();
+    return { name: r.querySelector('.fs-name')?.textContent || '', target: a?.getAttribute('target') || '', pid: u?.searchParams.get('query_place_id') || '', q: u?.searchParams.get('query') || '',
+      h: ra ? Math.round(ra.height) : 0, under: !!(ra && rd) && ra.top >= rd.bottom - 1 };
+  }));
+  yes(u32b.length >= 2 && u32b.every((x) => x.target === '_blank' && x.pid.length >= 10 && x.q === x.name && x.h >= 44 && x.under) && new Set(u32b.map((x) => x.pid)).size === u32b.length,
+    'U32b 推薦景點的每一列也有「🗺️ 地圖」：各帶自己那一家的 place ID、開新分頁、在加入下面', J(u32b));
   // U31 推薦景點的選擇區（2026-12-11 下午 Yolin「天數及分類太醜，天數多會很亂」）：天數是一個下拉（選項＝有座標景點的那幾天）、
   // 不再有一排天數膠囊；四個類別是一列等寬的分段鈕（同一列、寬度一樣、彼此不重疊、字不折行）；選中的只有「咖啡」一顆、
   // 底色跟沒選的不同，沒選的字是一般墨色（不是連結的藍）；天數、中心站、類別三塊上下不重疊。390 寬與 320 寬各量一次
@@ -725,6 +736,47 @@ try {
   });
   yes(u24.firstGoogle === false && u24.firstName === '小樽運河' && u24.tag && u24.top && u24.gAfter > 0,
     'U24 同名結果：景點庫的小樽運河（「📸 有任務」）排在 Google 結果前面', J(u24));
+  // U32（2026-12-11 Yolin「每一個景點新增一個按鈕可以跳轉到Google map…看照片和評論」）：搜尋結果的每一列都有「🗺️ 地圖」、
+  // 在「＋ 加入」下面（同一欄、不擠店名）、點擊區至少 44px、開新分頁；Google 的列帶 query_place_id＝那一家的 place ID，
+  // 景點庫的列沒有 place ID、用「名稱＋地區」當搜尋字。點下去：開出的新分頁就是那個網址、這一頁的清單原封不動、沒有再查 Google
+  const u32m = () => A.evaluate(() => [...document.querySelectorAll('.fs-results .fs-row')].map((r) => {
+    const a = r.querySelector('.fs-gmap'), add = r.querySelector('.fs-add'), nm = r.querySelector('.fs-name');
+    const ra = a && a.getBoundingClientRect(), rd = add && add.getBoundingClientRect(), rn = nm && nm.getBoundingClientRect();
+    let u = null; try { u = a ? new URL(a.href) : null; } catch { u = null; }
+    return { g: r.classList.contains('fs-grow'), name: nm?.textContent || '', has: !!a, tag: a?.tagName || '', target: a?.getAttribute('target') || '', rel: a?.getAttribute('rel') || '',
+      host: u ? u.host + u.pathname : '', api: u?.searchParams.get('api') || '', q: u?.searchParams.get('query') || '', pid: u?.searchParams.get('query_place_id'),
+      h: ra ? Math.round(ra.height) : 0, under: !!(ra && rd) && ra.top >= rd.bottom - 1 && Math.abs(ra.left - rd.left) < 2 && Math.abs(ra.width - rd.width) < 2,
+      apart: !!(ra && rn) && ra.left >= rn.right - 1, oneLine: !!a && a.getBoundingClientRect().height < 60 && a.scrollWidth <= a.clientWidth + 1 };
+  }));
+  const u32 = await u32m();
+  const gRows = u32.filter((x) => x.g), cRows = u32.filter((x) => !x.g);
+  const okRow = (x) => x.has && x.tag === 'A' && x.target === '_blank' && x.rel.includes('noopener') && x.host === 'www.google.com/maps/search/' && x.api === '1' && x.h >= 44 && x.under && x.apart && x.oneLine;
+  yes(u32.length >= 2 && gRows.length >= 1 && cRows.length >= 1 && u32.every(okRow)
+      && gRows.every((x) => typeof x.pid === 'string' && x.pid.length >= 10 && x.q === x.name)
+      && cRows.every((x) => x.pid === null && x.q.startsWith(x.name) && x.q.length > x.name.length),
+    'U32 搜尋結果每一列都有「🗺️ 地圖」：在加入下面、≥44px、開新分頁；Google 的帶 place ID、景點庫的用名稱＋地區', J(u32));
+  // 320 寬：兩顆照樣直排、店名沒被擠掉（店名那一欄至少 120px）、按鈕字不折行
+  await A.setViewport({ width: 320, height: 700 });
+  await sleep(300);
+  const u32n = await A.evaluate(() => [...document.querySelectorAll('.fs-results .fs-row')].map((r) => Math.round(r.querySelector('.fs-main').getBoundingClientRect().width)));
+  const u32s = await u32m();
+  await A.setViewport({ width: 390, height: 844 });
+  yes(u32s.length === u32.length && u32s.every(okRow) && u32n.every((w) => w >= 120),
+    'U32 320 寬：每列的「🗺️ 地圖」照樣在加入下面、≥44px、不折行，店名那欄 ≥120px', J({ u32n, u32s }));
+  // 點第一個 Google 列的「🗺️ 地圖」：新分頁的網址＝那顆的 href；原分頁清單還在（列數、店名一樣）、沒有多送一次 Google 搜尋
+  const u32up0 = upCalls.filter((c) => c.url.endsWith('/places:searchText')).length;
+  const u32href = await A.evaluate(() => document.querySelector('.fs-results .fs-grow .fs-gmap')?.href || '');
+  const newTab = new Promise((res) => { const f = (t) => { if (t.type() === 'page' && t.url().includes('google.com/maps')) { browser.off('targetcreated', f); res(t); } }; browser.on('targetcreated', f); setTimeout(() => res(null), 8000); });
+  // 沒有 target=_blank 就不點：點了會把這一頁換成 Google 地圖（測試裡解析不到、整頁壞掉，後面的項目全跑不了）——那時這一條直接紅
+  await A.evaluate(() => { const a = document.querySelector('.fs-results .fs-grow .fs-gmap'); if (a && a.getAttribute('target') === '_blank') a.click(); });
+  const tab = await newTab;
+  const tabUrl = tab ? tab.url() : '';
+  if (tab) { try { const tp = await tab.page(); await tp?.close(); } catch {} }
+  await A.bringToFront(); await sleep(400);
+  const u32after = await A.evaluate(() => ({ hash: location.hash, names: [...document.querySelectorAll('.fs-results .fs-name')].map((x) => x.textContent) }));
+  yes(!!u32href && tabUrl === u32href && u32after.names.join('|') === u32.map((x) => x.name).join('|') && u32after.hash.includes('findspot')
+      && upCalls.filter((c) => c.url.endsWith('/places:searchText')).length === u32up0,
+    'U32 點「🗺️ 地圖」：開出的新分頁就是那個 Google 地圖網址；回來清單原封不動、沒有再查 Google', J({ u32href, tabUrl, u32after, extra: upCalls.filter((c) => c.url.endsWith('/places:searchText')).length - u32up0 }));
   yes(fC.ghead && curHead.includes('拍照任務') && fC.names.filter((n) => n === '小樽運河').length >= 2,
     'U14 Google 結果下面有「景點資料庫也有（…會自動出拍照任務）」那一塊、裡面有小樽運河', J({ fC, curHead }));
   const addC = await A.evaluate(() => {
