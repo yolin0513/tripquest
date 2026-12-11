@@ -77,16 +77,9 @@ export default async function staysView(tripId, { drawPage, setTop, query = {} }
             const set = (k, val) => { const i = formBox.querySelector(`input[data-k="${k}"]`); if (i) i.value = val; };
             set('name', v.name); set('address', v.address);
             list.replaceChildren(h('p', { class: 'form-hint stay-gpicked' }, `已填入 Google 上的「${g.name}」`));
-            // 座標（定案 1「帶入名稱和座標」）：Google 的 search 結果不含座標，跟找景點一樣用免費地圖查「名稱＋地址」、再只查地址；查不到就沒座標（地圖連結照用地址）
-            // 先填好欄位再查（查座標要等網路，不讓畫面卡住）；查的期間又改了名稱就不寫回
-            const picked = v.placeId;
-            try {
-              const { geocodeSearch } = await import('../geocode.js');
-              for (const q of [`${g.name} ${g.addr || ''}`.trim(), g.addr].filter(Boolean)) {
-                const hits = await geocodeSearch(q, { limit: 1 }).catch(() => null);
-                if (hits && hits[0] && hits[0].lat != null) { if (v.placeId === picked) { v.lat = hits[0].lat; v.lng = hits[0].lng; } break; }
-              }
-            } catch { /* 沒座標就算了 */ }
+            // 2026-12-11 Yolin 定案「住宿的座標改用 Google」：不再拿免費地圖去查座標（v1.103.6～v1.106 的做法）。
+            // 位置交給存下的 place ID（js/stays.js stayMapUrl）；Google 的座標照條款不存。mapsuitest U22。
+            // （舊做法是：座標（定案 1「帶入名稱和座標」）：Google 的 search 結果不含座標，跟找景點一樣用免費地圖查「名稱＋地址」、再只查地址；查不到就沒座標（地圖連結照用地址））
           } }, h('div', { class: 'fs-name' }, g.name), g.addr ? h('div', { class: 'fs-meta' }, g.addr) : null)));
         } }, '🔎 用 Google 找');
         gBox.append(btn);

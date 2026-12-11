@@ -29,19 +29,13 @@ export default async function spot(tripId, spotId, { drawPage, setTop }) {
     class: 'field', type: 'text', value: s.name || '', maxlength: 40, placeholder: '景點名稱',
   });
 
-  // 「幾點到」跟搜尋頁同一套：時/分 雙下拉，預設「未設定」→ 沒動就存 null。
-  // iOS 的原生 time input 在空值時會把「當下時間」畫在欄位上（v1.51.5 修過搜尋頁，
-  // 這頁是同族問題）。匯入的時間可能是 13:05 這種不在固定選項裡的分鐘，補成選項。
-  const curH = Number.isFinite(tm.startMin) ? Math.floor(tm.startMin / 60) : null;
-  const curM = Number.isFinite(tm.startMin) ? tm.startMin % 60 : null;
-  const minOpts = [...new Set([0, 5, 10, 15, 20, 30, 40, 45, 50, ...(curM != null ? [curM] : [])])].sort((a, b) => a - b);
-  const hourSel = h('select', { class: 'field' },
-    h('option', { value: '', selected: curH == null }, '未設定'),
-    ...Array.from({ length: 24 }, (_, hh) => h('option', { value: hh, selected: hh === curH }, `${hh} 時`)));
-  const minSel = h('select', { class: 'field', disabled: curH == null },
-    ...minOpts.map((mm) => h('option', { value: mm, selected: mm === (curM ?? 0) }, `${String(mm).padStart(2, '0')} 分`)));
-  hourSel.addEventListener('change', () => { minSel.disabled = hourSel.value === ''; });
-  const pickedMin = () => (hourSel.value === '' ? null : (+hourSel.value) * 60 + (+minSel.value || 0));
+  // 「幾點到」：原生時間框（iPhone 是滾輪）＋「清除」，跟找景點的加入面板同一套（2026-12-11 Yolin 定案；
+  // v1.53.1～v1.106 是時／分雙下拉）。空著＝沒設定，存 null。不設 step：匯入的 13:05 這種分鐘照原樣帶進來。
+  // 推論、沒實機驗：iOS 原生框空著時點開按「完成」可能填入當下時間——旁邊的「清除」清得掉（找景點那邊同一個取捨）。
+  const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const timeIn = h('input', { class: 'field spot-tin', type: 'time', 'aria-label': '幾點到',
+    value: Number.isFinite(tm.startMin) ? hhmm(tm.startMin) : '' });
+  const pickedMin = () => { const m = /^(\d{1,2}):(\d{2})/.exec(timeIn.value || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; };
 
   // 位置：路線圖靠這個。查不到的店家可以手動貼 Google 地圖連結或座標。
   const posLine = h('div', { class: 'form-hint', style: 'margin:2px 0 8px' });
@@ -198,10 +192,10 @@ export default async function spot(tripId, spotId, { drawPage, setTop }) {
   drawPage(h('div', { class: 'page form compact' },
     field('景點名稱', nameField),
     fieldGroup('幾點到', h('div', { class: 'spot-time-row' },
-      h('div', { class: 'fs-hm spot-time' }, hourSel, minSel),
+      h('div', { class: 'spot-time' }, timeIn),
       h('button', {
         class: 'btn btn-sm', type: 'button',
-        onclick: () => { hourSel.value = ''; minSel.disabled = true; },
+        onclick: () => { timeIn.value = ''; },
       }, '清除'))),
     field('停留多久', stayField),
     h('div', { class: 'form-field' },

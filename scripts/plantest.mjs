@@ -239,11 +239,9 @@ try {
     hasMap: !!document.querySelector('a[href*="maps"]'),
     hasQuestList: !!document.querySelector('.qrow'),
     hasAddPhoto: !!document.querySelector('.addphoto-row, .addphoto-icons'),
-    time: (() => {
-      const [hh, mm] = document.querySelectorAll('.spot-time select');
-      return hh.value === '' ? '' : `${String(+hh.value).padStart(2, '0')}:${String(+mm.value).padStart(2, '0')}`;
-    })(),
+    time: document.querySelector('.spot-time-row input[type=time]')?.value ?? 'NA',
     nativeTime: !!document.querySelector('.spot-time-row input[type=time]'),
+    timeSelects: document.querySelectorAll('.spot-time select').length,
     stay: document.querySelector('.spot-stay').selectedOptions[0].textContent,
   }));
   // 完整清單、逐欄比對，不要放寬。「標籤」欄：commit 44770ab 加的，Yolin 選 A，重要／訂好位從景點卡搬過來。
@@ -262,7 +260,7 @@ try {
 
   // 時間與停留：非預設值不能變成「不設定」
   eq(sv.time, '11:23', `時間帶進來了（11:23 這種非標準分鐘也補成選項；實際 ${sv.time}）`);
-  yes(!sv.nativeTime, 'v1.53.1: 設定頁改時/分雙下拉，不再用原生 time input');
+  yes(sv.nativeTime && sv.timeSelects === 0, '2026-12-11：設定頁改回原生時間框（iPhone 滾輪），沒有時／分下拉');
   eq(sv.stay, '3.1 小時', `停留 187 分不是預設選項，但正確顯示成「${sv.stay}」（不是「不設定」）`);
 
   // 改名 + 改時間 → 行程頁要同步更新
@@ -270,11 +268,10 @@ try {
     const n = document.querySelector('.field[type=text]');
     n.value = '香草菲菲（改過）';
     n.dispatchEvent(new Event('input', { bubbles: true }));
-    const [hh, mm] = document.querySelectorAll('.spot-time select');
-    hh.value = '18';
-    hh.dispatchEvent(new Event('change', { bubbles: true }));
-    mm.value = '30';
-    mm.dispatchEvent(new Event('change', { bubbles: true }));
+    const tin = document.querySelector('.spot-time-row input[type=time]');
+    tin.value = '18:30';
+    tin.dispatchEvent(new Event('input', { bubbles: true }));
+    tin.dispatchEvent(new Event('change', { bubbles: true }));
     const s = document.querySelector('.spot-stay');
     s.value = '90';
     s.dispatchEvent(new Event('change', { bubbles: true }));

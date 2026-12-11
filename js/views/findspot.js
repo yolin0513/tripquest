@@ -14,7 +14,7 @@
 // 這一頁是規劃用（年輕人操作），密度可以高；產出給長輩看的行程頁維持既有原則。
 
 import * as store from '../store.js';
-import { h, toast, modal, hintMore } from '../ui.js';
+import { h, toast, modal, hintMore, mountPose } from '../ui.js';
 import { navigate } from '../router.js';
 import { geocodeSearch, geoTypeLabel } from '../geocode.js';
 import { searchPlaces, generateForTrip, placeHierarchy, placesOfCity, loadPlaceLookup } from '../quests/generate.js';
@@ -149,6 +149,12 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
   // 根因兩個：(1) 「用 Google 找」是排在結果最下面、要另外按的鈕；(2) 免費地圖的查詢會帶行程的 region（建行程時取第一個景點的城市＝札幌），
   // 變成「星野 札幌」，Nominatim 照字面湊出北野的學校。現在：開行程者、這趟開了全行程共用 → **預設先問 Google**
   // （候選依評論數排序），景點資料庫命中的並列在下面；Google 失敗或額度用完才退回免費地圖，並講出原因。
+  // 2026-12-11 Yolin 定案第 20 項：搜不到（或沒網路）時湯圓搔頭扣在「手動輸入」上緣——跟邀請讀不到同一張、同一條規矩
+  // （錯誤時不跳）。圖載不到就沒有吉祥物（字照舊）。posetest PS38。
+  async function scratchOn(btn) {
+    const pk = await import('../peeks.js').catch(() => null);
+    if (pk && btn.isConnected) mountPose(btn, pk.pose('puzzle', 'c'));
+  }
   async function doSearch() {
     const q = input.value.trim();
     if (!q) { input.focus(); return; }
@@ -182,10 +188,12 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       // 不加城市字尾（2026-12-10 Yolin：行程會跨縣市甚至跨國；以前帶 trip.region 造成「星野 札幌」）；有行程座標就偏好附近
       const osm = await geocodeSearch(q, { near: centroid() });
       if (osm === null && !curated.length) {
+        const manualBtn = h('button', { class: 'btn btn-primary fs-manual', onclick: () => openManual(q) },
+          `✍️ 手動輸入「${q}」`);
         results.replaceChildren(h('div', { class: 'empty' },
           h('p', {}, '沒有網路，搜尋需要連線'),
-          h('button', { class: 'btn btn-primary', style: 'margin-top:8px', onclick: () => openManual(q) },
-            `✍️ 手動輸入「${q}」`)));
+          manualBtn));
+        await scratchOn(manualBtn);
         return;
       }
       // 去重：同名且距離 <300m 視為同一個
@@ -195,11 +203,13 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
         if (!dup) list.push({ ...o, tag: o.wiki ? '📚 維基百科' : geoTypeLabel(o.cls, o.type) });
       }
       if (!list.length) {
+        const manualBtn = h('button', { class: 'btn btn-primary fs-manual', onclick: () => openManual(q) },
+          `✍️ 手動輸入「${q}」`);
         results.replaceChildren(h('div', { class: 'empty' },
           h('p', {}, `找不到「${q}」`),
           h('p', { class: 'form-hint' }, '查不到可以直接手動輸入。'),
-          h('button', { class: 'btn btn-primary', style: 'margin-top:8px', onclick: () => openManual(q) },
-            `✍️ 手動輸入「${q}」`)));
+          manualBtn));
+        await scratchOn(manualBtn);
         return;
       }
       drawResults(list);

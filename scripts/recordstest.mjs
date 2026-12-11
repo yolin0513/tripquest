@@ -167,6 +167,16 @@ async function barChecks(page, form, label, { vh = 844 } = {}) {
     const x = b.getBoundingClientRect(), t = document.getElementById('tabbar').getBoundingClientRect();
     return { top: x.top, bottom: x.bottom, tab: t.top };
   });
+  // 2026-12-11 Yolin 定案第 15 項：「儲存」是整寬主按鈕，取消／刪除在它下面
+  const w = await page.$eval(form, (f) => {
+    const bar = f.querySelector('.fl-actions, .stay-actions'); const cs = getComputedStyle(bar);
+    const inner = bar.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const sb = bar.querySelector('button[type="submit"]').getBoundingClientRect();
+    const o = [...bar.querySelectorAll('button:not([type="submit"])')].map((b) => b.getBoundingClientRect());
+    return { inner, sw: sb.width, n: o.length, below: o.every((b) => b.top >= sb.bottom - 0.5) };
+  });
+  yes(w.inner > 200 && Math.abs(w.sw - w.inner) <= 1 && w.n >= 1 && w.below,
+    `${label}B15「儲存」整寬（${Math.round(w.sw)}／${Math.round(w.inner)}px）、其他 ${w.n} 顆排在它下面`);
   const cov = await coveredBy(page, `${form} button[type="submit"]`);
   yes(r.top >= 0 && r.bottom <= r.tab + 0.5 && cov === '', `${label}捲到底：「存」完整露在分頁列上方（存 ${Math.round(r.top)}～${Math.round(r.bottom)}，分頁列從 ${Math.round(r.tab)} 起；${cov || '沒被蓋'}）`);
 }

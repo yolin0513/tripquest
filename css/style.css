@@ -2962,3 +2962,14 @@ html[data-theme="washi"] .itin-poster .poster-frame.paged .poster-canvas { box-s
 
 /* D9 空狀態（主頁「這個旅程還沒有景點」等）上下 44px → 28px：吉祥物探頭＋按鈕跟上面的倒數卡靠近一點，不像畫面中間掉了一塊。 */
 html[data-theme="washi"] .empty.th-empty { padding-top: 28px; padding-bottom: 28px; }
+
+/* 2026-12-11 Yolin 定案：按鈕與分頁標籤長按不跳出選字／「拷貝」選單（iPhone 長按按鈕會選到上面的字）。
+   只限按鈕類；說明文字、一般連結、輸入框照舊可以選、可以拷貝。 */
+button, .btn, [role="tab"], #tabbar a, #tabbar button {
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+/* 2026-12-11 Yolin 定案第 15 項：航班、住宿表單的「儲存」改成整寬主按鈕（跟景點頁一樣），取消／刪除排到下一行平分 */
+.fl-actions > button[type="submit"], .stay-actions > button[type="submit"] { flex: 1 0 100%; }
+.fl-actions > .btn:not([type="submit"]), .stay-actions > .btn:not([type="submit"]) { flex: 1 1 0; }
+/* 找景點搜不到時的「手動輸入」：上緣扣著湯圓（.has-peek.pose-host 的 margin-top 要蓋得過這一條，所以不寫在 inline style） */
+.fs-manual { margin-top: 8px; }

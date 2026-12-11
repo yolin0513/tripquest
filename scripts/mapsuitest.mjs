@@ -401,8 +401,17 @@ try {
   await sleep(800);
   const r22 = await A.evaluate(async (tid) => { const s = await import('./js/store.js'); return s.exportRecords().filter((r) => r.type === 'stay' && r.tripId === tid).map((r) => ({ name: r.name, address: r.address, placeId: r.placeId, lat: r.lat, lng: r.lng })); }, TRIP);
   yes(countMaps('A', (r) => r.op === 'search') === sq22 + 1 && g22.includes('合成星野度假村') && f22.name === '合成星野度假村' && f22.addr === '合成市 2 號'
-      && r22.some((x) => x.name === '合成星野度假村' && x.placeId === 'ChIJuiStar00002' && x.lat === C.lat && x.lng === C.lng),
-    'U22 住宿「用 Google 找」：一次 search、點一列填正式名稱與地址、存下的住宿帶 placeId 與座標（免費地圖查名稱＋地址）', J({ search: countMaps('A', (r) => r.op === 'search') - sq22, g22, f22, r22 }));
+      && r22.some((x) => x.name === '合成星野度假村' && x.placeId === 'ChIJuiStar00002' && x.lat == null && x.lng == null),
+    'U22 住宿「用 Google 找」：一次 search、點一列填正式名稱與地址、存下的住宿帶 placeId、不存座標（2026-12-11 起位置交給 Google 的 place ID，不再問免費地圖）', J({ search: countMaps('A', (r) => r.op === 'search') - sq22, g22, f22, r22 }));
+  // U22b（2026-12-11 Yolin 定案「住宿的座標改用 Google」）：這間住宿的導航連結帶著 Google 的 place ID（Google 地圖照它定位）
+  const u22b = await A.evaluate(async (tid) => {
+    const { staysOf, stayMapUrl } = await import('./js/stays.js');
+    const s = staysOf(tid).find((x) => x.name === '合成星野度假村');
+    return s ? { dir: stayMapUrl(s, 'dir'), search: stayMapUrl(s, 'search'), plain: stayMapUrl({ name: '合成無 ID 旅館' }, 'dir') } : null;
+  }, TRIP);
+  yes(!!u22b && u22b.dir.includes('destination_place_id=ChIJuiStar00002') && u22b.dir.includes('destination=') && u22b.search.includes('query_place_id=ChIJuiStar00002')
+      && !u22b.plain.includes('place_id'),
+    'U22b 住宿的 Google 地圖連結帶 place ID（導航、查詢兩種；沒有 place ID 的照名稱查）', J(u22b));
 
   // U11 Google 失敗（上游 500）：退回免費地圖、講出原因、留一顆「用 Google 找」可以重試
   searchMode = 'fail';

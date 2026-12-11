@@ -107,14 +107,27 @@ try {
   await page.waitForFunction(() => location.hash.includes('/spot/'), { timeout: 8000 });
   await page.waitForSelector('.spot-time-row');
   await sleep(200);
-  const hour = () => page.evaluate(() => document.querySelector('.spot-time select').value);
-  yes((await hour()) === '10', `前置：景點原本 10 點到（${await hour()}）`);
+  const hour = () => page.evaluate(() => document.querySelector('.spot-time input[type=time]').value);
+  yes((await hour()) === '10:00', `前置：景點原本 10 點到（${await hour()}）`);
   const sf = await fieldInfo('幾點到');
   yes(sf && sf.tag !== 'label' && sf.role === 'group' && sf.name === '幾點到',
-    '「幾點到」（兩個下拉＋清除）是一個唸得出名稱的群組、不是 <label>', JSON.stringify(sf));
+    '「幾點到」（時間框＋清除）是一個唸得出名稱的群組、不是 <label>', JSON.stringify(sf));
   const clr = await byText('.spot-time-row button', '清除');
   await clr.click(); await sleep(150);
   yes((await hour()) === '', '點「清除」→ 時間清掉（按鈕本身照常運作）', await hour());
+  // 2026-12-11 Yolin 定案：按鈕、分頁標籤長按不選字（不跳「拷貝」選單）；說明文字、輸入框照舊可選。
+  // headless 量得到的只有計算後的樣式；iPhone 上真的不跳選單是推論，要實機看。
+  const sel = await page.evaluate(() => {
+    const us = (e) => (e ? (getComputedStyle(e).userSelect || getComputedStyle(e).webkitUserSelect) : 'NA');
+    const btn = [...document.querySelectorAll('.spot-time-row button')].find((b) => b.textContent.includes('清除'));
+    const tab = document.querySelector('#tabbar a.tab, #tabbar a, #tabbar button');
+    const label = [...document.querySelectorAll('.form-label')].find((e) => e.textContent.includes('幾點到'));
+    const input = document.querySelector('.page input[type=text]');
+    return { btn: us(btn), tab: us(tab), label: us(label), input: us(input) };
+  });
+  yes(sel.btn === 'none' && sel.tab === 'none', `LP1 按鈕、分頁標籤長按不選字（清除 ${sel.btn}、分頁 ${sel.tab}）`);
+  yes(sel.label !== 'none' && sel.label !== 'NA' && sel.input !== 'none' && sel.input !== 'NA',
+    `LP2 對照：說明文字、輸入框照舊可選（標籤 ${sel.label}、輸入框 ${sel.input}）`);
   const nf = await fieldInfo('景點名稱');
   yes(nf && nf.tag === 'label', '對照：「景點名稱」（單一輸入框）仍是 <label>', JSON.stringify(nf));
 

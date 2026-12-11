@@ -27,7 +27,7 @@ import { dayRealMap } from '../realmap.js';
 import { tripOverviewMap } from '../overmap.js';
 import { LEG_MODES, LEG_LABEL, LEG_ICON, LEG_NO_DURATION, legModeOf } from '../legs.js';
 import { buyCounts } from '../buylist.js';
-import { staysOf } from '../stays.js';
+import { staysOf, stayMapUrl } from '../stays.js';
 import { flightsOf, nextFlight, flightCountdown } from '../flights.js';
 
 // v1.74：沒有任務的地點**不算未完成** —— 留白之後這種地點是常態（對不上策展資料庫的
@@ -685,7 +685,7 @@ export async function tripHome(tripId, { fresh = false, drawPage, setTop } = {})
     todayDay === 0 ? flightRow(tripId) : null,
     // 今晚住（旅程沒結束才有；今天落在某一間住宿的日期裡才有）
     ...(ended ? [] : tonightStays(tripId).map((s) => h('a', {
-      class: 'th-stay', href: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(s.address || s.name)}`,
+      class: 'th-stay', href: stayMapUrl(s, 'dir'),
       target: '_blank', rel: 'noopener',
     },
       h('span', { class: 'th-stay-t' }, `🛏️ 今晚住：${s.name}`),
@@ -821,7 +821,7 @@ function dayStays(tripId, iso) {
   if (!iso) return [];
   return staysOf(tripId).filter((s) => s.checkIn && (s.checkOut ? s.checkIn <= iso && iso < s.checkOut : s.checkIn === iso))
     .map((s) => h('a', { class: 'itin-extra itin-stay-night', target: '_blank', rel: 'noopener',
-      href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address || s.name)}` }, `🏨 今晚住 ${s.name}`));
+      href: stayMapUrl(s, 'search') }, `🏨 今晚住 ${s.name}`));
 }
 
 // 行程有幾天（開始到結束，含頭尾）；缺日期或倒過來就 0

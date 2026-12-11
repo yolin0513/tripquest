@@ -129,6 +129,10 @@ export async function metaGet(key) {
 export async function metaSet(key, value) {
   return wrap((await tx('meta', 'readwrite')).put({ key, value }));
 }
+// 刪掉某個前綴開頭的所有鍵（例：舊版留在手機裡的大眾運輸暫存 'transit:'）
+export async function metaDeletePrefix(prefix) {
+  return wrap((await tx('meta', 'readwrite')).delete(IDBKeyRange.bound(prefix, prefix + '\uffff')));
+}
 
 // ---- tripSecrets（每個行程的 AI 金鑰 + 用量；本機專屬，絕不同步 / 匯出）----
 export async function tripSecretGet(tripId) {

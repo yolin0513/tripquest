@@ -249,12 +249,27 @@ try {
   reqs = [];
   await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('大眾運輸')).click());
   await sleep(2500);
-  yes(reqs.length === 0, `同一段再查一次走 24 小時快取，零個新請求（實際 ${reqs.length}）`);
+  yes(reqs.length === 0, `同一段再查一次（App 還開著）走暫存，零個新請求（實際 ${reqs.length}）`);
+
+  // 2026-12-11 Yolin：只在這次開著 App 時暫存——重開 App 要重查，手機裡不留班次
+  const leftInPhone = await page.evaluate(() => new Promise((res) => {
+    const rq = indexedDB.open('tripquest');
+    rq.onsuccess = () => { const g = rq.result.transaction('meta').objectStore('meta').getAllKeys(); g.onsuccess = () => res(g.result.filter((k) => String(k).startsWith('transit:')).length); };
+    rq.onerror = () => res(-1);
+  }));
+  yes(leftInPhone === 0, `T-MEM1 查過的班次沒有寫進手機（IndexedDB 裡 transit: 開頭的 ${leftInPhone} 筆）`);
+  reqs = [];
+  await page.goto('about:blank');
+  await page.goto(`http://localhost:${WEB}/#/trip/${ids.tid}/plan`, { waitUntil: 'networkidle0' });
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent.includes('大眾運輸')), { timeout: 20000 });
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('大眾運輸')).click());
+  await page.waitForFunction(() => document.querySelectorAll('.plan-travel-note.transit').length >= 3, { timeout: 30000 });
+  yes(reqs.length === 3, `T-MEM2 重開 App 再按一次：重新向 Google 查 3 段（實際 ${reqs.length}）`);
 
   // ---------- 失敗路徑 ----------
   console.log('\n— 失敗路徑 —');
   mode = 'forbidden';
-  await page.evaluate(async () => { await (await import('./js/db.js')).metaClearPrefix?.('transit:'); });
+  await page.evaluate(async () => { (await import('./js/transit.js')).clearTransitCache(); });
   const forb = await page.evaluate(async () => {
     const t = await import('./js/transit.js');
     const r = await t.testMapsKey('AIzaBADBADBADBADBADBADBADBADBADBADBADBAD');
@@ -277,7 +292,7 @@ try {
   // App 說「可以用了」、存下去，之後每次按「🚆 大眾運輸」都失敗。
   for (const [m, what] of [['boom', 'Google 回 500'], ['html', 'Google 回 HTML 不是 JSON（被 proxy 攔截）']]) {
     mode = m;
-    await page.evaluate(async () => { await (await import('./js/db.js')).metaClearPrefix?.('transit:'); });
+    await page.evaluate(async () => { (await import('./js/transit.js')).clearTransitCache(); });
     const r = await page.evaluate(async () => {
       const t = await import('./js/transit.js');
       return t.testMapsKey('AIzaOKOKOKOKOKOKOKOKOKOKOKOKOKOKOKOKOKOK');

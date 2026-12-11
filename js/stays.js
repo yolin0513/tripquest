@@ -15,6 +15,18 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 export const normDate = (v) => (typeof v === 'string' && ISO.test(v) && !Number.isNaN(new Date(v + 'T00:00:00').getTime()) ? v : null);
 const dayNum = (iso) => Math.round(new Date(iso + 'T00:00:00').getTime() / 86400000);
 
+// 住宿的 Google 地圖連結（今晚住、行程分頁那一列）：有 Google 的 place ID 就帶上，Google 地圖照它定位。
+// 2026-12-11 Yolin 定案「住宿的座標改用 Google」：照 Google 條款（SPEC_Google地圖代理「只有 place ID 可以寫進記錄」），
+// Google 的座標不存、也不畫在免費地圖上——位置交給 place ID；沒有 place ID 才照地址／名稱查。
+// Google 的網址規格：帶 destination_place_id／query_place_id 時，destination／query 也要一起給（文字當備援）。
+export function stayMapUrl(s, mode = 'dir') {
+  const q = encodeURIComponent(s.address || s.name || '');
+  const pid = s.placeId ? encodeURIComponent(s.placeId) : '';
+  return mode === 'dir'
+    ? `https://www.google.com/maps/dir/?api=1&destination=${q}${pid ? '&destination_place_id=' + pid : ''}`
+    : `https://www.google.com/maps/search/?api=1&query=${q}${pid ? '&query_place_id=' + pid : ''}`;
+}
+
 export function staysOf(tripId) {
   return store.exportRecords()
     .filter((r) => r.type === 'stay' && r.tripId === tripId && !r.deleted)

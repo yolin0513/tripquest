@@ -88,10 +88,14 @@ export function rfc3339(date, min, offsetHours) {
     + `T${pad(hh)}:${pad(mm)}:00${sign}${pad(Math.floor(ao))}:${pad(Math.round((ao % 1) * 60))}`;
 }
 
-// ---- 快取 ----
+// ---- 暫存 ----
 // key 用「起訖座標＋星期幾＋出發的半小時區間」：同一段路在同一個星期幾的同一個
-// 時段，班次表是一樣的。TTL 24 小時 —— 班表會改，而且這也讓「同一天反覆開頁」
-// 不會重複燒額度。
+// 時段，班次表是一樣的。
+// 2026-12-11 Yolin 定案：只在這次開著 App 時暫存（記憶體），不寫進手機——關掉 App、重新整理就重查。
+// 以前（v1.70～v1.106.0）寫在 IndexedDB 的 meta 存 24 小時；第一次查的時候順手把那些舊的刪掉。
+const _mem = new Map();
+let _oldCleared = false;
+export function clearTransitCache() { _mem.clear(); }
 function cacheKey(a, b, iso, mode) {
   const d = new Date(iso);
   const slot = d.getHours() * 2 + (d.getMinutes() >= 30 ? 1 : 0);
@@ -141,8 +145,9 @@ export async function transitLeg(a, b, departAt, key, { signal } = {}) {
   const ep = (typeof window !== 'undefined' && window.__TQ_ROUTES_ENDPOINT) || ENDPOINT;
   const offsetHours = offsetOf(departAt);
   const ck = cacheKey(a, b, departAt, 'transit');
-  const cached = await db.metaGet(ck).catch(() => null);
-  if (cached && Date.now() - cached.ts < 86400000) return { ...cached.v, cached: true };
+  if (!_oldCleared) { _oldCleared = true; await db.metaDeletePrefix('transit:').catch(() => {}); }
+  const cached = _mem.get(ck);
+  if (cached) return { ...cached, cached: true };
 
   let res;
   try {
@@ -167,7 +172,7 @@ export async function transitLeg(a, b, departAt, key, { signal } = {}) {
   let j;
   try { j = await res.json(); } catch { return { ok: false, reason: 'parse' }; }
   const out = parseRoute(j, offsetHours);
-  if (out.ok) await db.metaSet(ck, { ts: Date.now(), v: out }).catch(() => {});
+  if (out.ok) _mem.set(ck, out);
   return out;
 }
 

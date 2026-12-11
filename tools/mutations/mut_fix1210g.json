@@ -89,16 +89,5 @@
     "find": "return m ? (+m[1]) * 60 + (+m[2]) : null; };",
     "replace": "return null; };",
     "cmd": "node scripts/plannertest.mjs"
-  },
-  {
-    "name": "1210g 住宿：Google 選的不存座標",
-    "why": "（事前寫：2026-12-10，跑之前）預期只紅 U22。",
-    "expect": [
-      "U22 住宿「用 Google 找」"
-    ],
-    "file": "js/stays.js",
-    "find": "  if (Number.isFinite(v.lat) && Number.isFinite(v.lng)) { rec.lat = v.lat; rec.lng = v.lng; }\n",
-    "replace": "\n",
-    "cmd": "node scripts/mapsuitest.mjs"
   }
 ]

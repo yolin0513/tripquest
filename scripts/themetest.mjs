@@ -173,18 +173,16 @@ try {
   await page.goto('about:blank');
   await page.goto(`http://localhost:${WEB}/#/trip/${ids.tid}/spot/${ids.sid}`, { waitUntil: 'networkidle0' });
   await page.waitForSelector('.spot-time');
-  // 景點設定頁也是 時/分 雙下拉（同族問題：iOS 原生 time input 空值畫成當下時間）
+  // 2026-12-11 Yolin 定案：景點設定頁改回原生時間框＋「清除」（跟找景點的加入面板同一套）；沒設定時框是空的
   const blank = await page.evaluate(() => {
-    const [hh, mm] = document.querySelectorAll('.spot-time select');
-    return { native: !!document.querySelector('.spot-time-row input[type=time]'),
-      shown: hh.options[hh.selectedIndex].textContent, minDisabled: mm.disabled };
+    const tin = document.querySelector('.spot-time-row input[type=time]');
+    return { native: !!tin, value: tin ? tin.value : null, selects: document.querySelectorAll('.spot-time select').length };
   });
-  yes(!blank.native && blank.shown === '未設定' && blank.minDisabled,
-    `設定頁沒有原生 time input，空值顯示「${blank.shown}」（分下拉先鎖住）`);
+  yes(blank.native && blank.value === '' && blank.selects === 0,
+    `設定頁是原生時間框、沒設定時是空的（值「${blank.value}」、下拉 ${blank.selects} 個）`);
   await page.evaluate(() => {
-    const [hh, mm] = document.querySelectorAll('.spot-time select');
-    hh.value = '7'; hh.dispatchEvent(new Event('change', { bubbles: true }));
-    mm.value = '30';
+    const tin = document.querySelector('.spot-time-row input[type=time]');
+    tin.value = '07:30'; tin.dispatchEvent(new Event('input', { bubbles: true })); tin.dispatchEvent(new Event('change', { bubbles: true }));
   });
   await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '儲存').click());
   await page.waitForSelector('.modal-card', { timeout: 8000 });

@@ -129,6 +129,11 @@ async function open(tz, wet) {
       if (state.hold) { state.held++; state.hold.then(go); } else go();
       return;
     }
+    // 免費地圖搜尋（找景點 PS38）：有網路、就是查不到
+    if (/^https:\/\/nominatim\.openstreetmap\.org\/search\?/.test(u)) {
+      req.respond({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body: '[]' }).catch(() => {});
+      return;
+    }
     req.respond({ status: 503, contentType: 'text/plain', body: '' }).catch(() => {});
   });
   await page.goto(`${ORIGIN}/`, { waitUntil: 'networkidle0' });
@@ -642,6 +647,27 @@ try {
     const bad = T.err ? [T.err] : Object.entries(T).filter(([k, v]) => (k === 'puzzle' ? (v.moved || v.cheer) : (!v.moved || v.parts.length))).map(([k, v]) => `${k}：動了 ${v.moved}、缺 ${v.parts.join(' ') || '無'}`);
     yes(!T.err && Object.keys(T).length === 12 && bad.length === 0,
       `PS30 補充（直接呼叫 peeks.js）：十二張新姿勢 cheer 之後零件都包到了、puzzle 不動（查了 ${T.err ? 0 : Object.keys(T).length} 張；不對的：${bad.join('；') || '沒有'}）`);
+    await ctx.close();
+  }
+
+  // ================= 找景點搜不到（2026-12-11 Yolin 定案第 20 項）=================
+  // 從找景點頁的搜尋框打一個一定查不到的字（免費地圖被攔成 503、景點庫沒有）→ 「找不到」那一塊的「手動輸入」上緣扣著湯圓搔頭、不跳
+  {
+    const tz = tzAt(10);
+    const { ctx, page } = await open(tz, {});
+    const T = await makeTrip(page, '搜不到', dateIn(tz, 3), dateIn(tz, 5), ITEMS);
+    await page.goto(`${ORIGIN}/#/trip/${T.t}/findspot`, { waitUntil: 'networkidle0' }).catch(() => {});
+    let ok = await soft(page.waitForSelector('.fs-bar input', { timeout: 15000 }));
+    if (ok) {
+      await page.type('.fs-bar input', '合成查無此地甲乙丙');
+      await page.evaluate(() => document.querySelector('.fs-bar button').click());
+      ok = await soft(page.waitForFunction(() => [...document.querySelectorAll('.fs-results .empty p')].some((p) => p.textContent.startsWith('找不到「')), { timeout: 20000 }));
+    }
+    await sleep(400);
+    const P = ok ? await poseOn(page, '.fs-results .empty .btn', '手動輸入') : NO;
+    const n = ok ? await page.evaluate(() => document.querySelectorAll('.page svg.gl-peek').length) : -1;
+    yes(ok && P.kind === 'puzzle' && placed(P) && !P.cheer && P.names.length === 0 && n === 1,
+      `PS38 找景點搜不到：「手動輸入」上緣扣著湯圓搔頭、不跳、整頁只有這一隻（整頁 ${n} 隻；${pb(P)}）`);
     await ctx.close();
   }
 } catch (e) {
