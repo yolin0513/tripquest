@@ -78,8 +78,8 @@
     "why": "（事前寫 2026-11-14 22:27，跑之前；規劃表第 10 條的版面那一半）點的顏色換成 #d0c2a8（跟紙的對比約 1.63、灰字壓在上面約 3.41）。B18：跟紙的對比超過 1.35、內文字色壓在點上不到 4.5 → 紅。預期只紅 B18。〔2026-11-18 12:3x 補 expect，**事後**：S2（帳本第 1632 次）多紅 B18d——之後才加的斷言（上一次第 1272 次 146 項時還沒有）。〕",
     "expect": ["B18 背景紋理", "B18d 真的圖檔"],
     "file": "js/itinposter/layout.js",
-    "find": "export const DOT = { step: 36, r: 3, color: '#ede2cc' };",
-    "replace": "export const DOT = { step: 36, r: 3, color: '#d0c2a8' };",
+    "find": "export const DOT = { step: 40, r: 3, color: '#ede2cc' };",
+    "replace": "export const DOT = { step: 40, r: 3, color: '#d0c2a8' };",
     "cmd": "node scripts/itinposterlayouttest.mjs"
   },
   {
@@ -96,8 +96,8 @@
     "why": "（事前寫 2026-11-14 22:27，跑之前；跑前新增）色帶全部一張的底改回 v1.89 的 tint（半透明 rgba）。直接寫在色帶上的字（必吃那一行、「其他」）底下會透出紋理點；B18 只承認不透明（#rrggbb）的底 → 那幾個字報「壓在紋理上」→ 紅。預期只紅 B18。",
     "expect": ["B18 背景紋理"],
     "file": "js/itinposter/layout.js",
-    "find": "  c.rect(M, y0, PW - 2 * M, h, { r: 26, fill: mix(col, 0.12), stroke: col, lw: 2.5 });",
-    "replace": "  c.rect(M, y0, PW - 2 * M, h, { r: 26, fill: tint(col, 0.12), stroke: col, lw: 2.5 });",
+    "find": "  c.rect(M, y0, PW - 2 * M, h, { r: 26, fill: mix(col, BAND_TINT), stroke: col, lw: 2.5 });",
+    "replace": "  c.rect(M, y0, PW - 2 * M, h, { r: 26, fill: tint(col, BAND_TINT), stroke: col, lw: 2.5 });",
     "cmd": "node scripts/itinposterlayouttest.mjs"
   },
   {

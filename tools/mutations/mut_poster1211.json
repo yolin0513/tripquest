@@ -1,0 +1,101 @@
+[
+  {
+    "name": "poster1211 每天一張：路線圖標題下面又加空白",
+    "why": "（事前寫：2026-12-11，跑之前）routeDay 的 top 改回 p.top + air（舊算法）。有空可分的頁面標題下面空出最多 120。預期紅 A17e；色帶那一支不變。",
+    "expect": [
+      "A17e "
+    ],
+    "file": "js/itinposter/layout.js",
+    "find": "const { pad, hs, G } = p, top = p.top;",
+    "replace": "const { pad, hs, G } = p, top = p.top + air;",
+    "cmd": "node scripts/itinposterlayouttest.mjs"
+  },
+  {
+    "name": "poster1211 每天一張：色帶標題下面又加空白",
+    "why": "（事前寫：2026-12-11，跑之前）bandDay 的吉祥物上緣改回 y += air + rise。預期紅 A17e。",
+    "expect": [
+      "A17e "
+    ],
+    "file": "js/itinposter/layout.js",
+    "find": "  y += Math.ceil(s.rise);   // 批三第 17 項",
+    "replace": "  y += air + Math.ceil(s.rise);   // 批三第 17 項",
+    "cmd": "node scripts/itinposterlayouttest.mjs"
+  },
+  {
+    "name": "poster1211 四色：第 5 天沒有循環（八色照舊）",
+    "why": "（事前寫：2026-12-11，跑之前）DAY_COLORS 補回後四色（青、藍、紫、粉）。十天那一趟第 5 天不是珊瑚紅、出現四色以外的顏色。預期紅 A19a；A19c 只認四色的色帶外框，其他色的色帶不算、照過。",
+    "expect": [
+      "A19a "
+    ],
+    "file": "js/itinposter/layout.js",
+    "find": "export const DAY_COLORS = ['#c9423c', '#b55c18', '#976e07', '#358448'];",
+    "replace": "export const DAY_COLORS = ['#c9423c', '#b55c18', '#976e07', '#358448', '#1b8282', '#3566b8', '#7350b8', '#b8467f'];",
+    "cmd": "node scripts/itinposterlayouttest.mjs"
+  },
+  {
+    "name": "poster1211 四色：相鄰兩天同色（每兩天換一色）",
+    "why": "（事前寫：2026-12-11，跑之前）colorOf 改成兩天一色（day 1、2 同色）。預期紅 A19a（相鄰同色）。",
+    "expect": [
+      "A19a "
+    ],
+    "file": "js/itinposter/layout.js",
+    "find": "export const colorOf = (day) => DAY_COLORS[(Math.max(1, day) - 1) % DAY_COLORS.length];",
+    "replace": "export const colorOf = (day) => DAY_COLORS[Math.floor((Math.max(1, day) - 1) / 2) % DAY_COLORS.length];",
+    "cmd": "node scripts/itinposterlayouttest.mjs"
+  },
+  {
+    "name": "poster1211 路寬回到 46",
+    "why": "（事前寫：2026-12-11，跑之前）ROAD_LW 改回 46。A19b 量到 46；測試的路改認 42 寬，找不到路 → B 系列的裝飾檢查報「找不到路」。預期紅 A19b 與裝飾那一條（B 開頭）。只寫 A19b。",
+    "expect": [
+      "A19b "
+    ],
+    "file": "js/itinposter/layout.js",
+    "find": "export const ROAD_LW = 42;",
+    "replace": "export const ROAD_LW = 46;",
+    "cmd": "node scripts/itinposterlayouttest.mjs"
+  },
+  {
+    "name": "poster1211 色帶的底回到 0.12",
+    "why": "（事前寫：2026-12-11，跑之前）BAND_TINT 改回 0.12。預期紅 A19c。",
+    "expect": [
+      "A19c "
+    ],
+    "file": "js/itinposter/layout.js",
+    "find": "export const BAND_TINT = 0.10;",
+    "replace": "export const BAND_TINT = 0.12;",
+    "cmd": "node scripts/itinposterlayouttest.mjs"
+  },
+  {
+    "name": "poster1211 站名回到 26",
+    "why": "（事前寫：2026-12-11，跑之前）路線圖全部一張的站名字級改回 26。預期紅 A19d。",
+    "expect": [
+      "A19d "
+    ],
+    "file": "js/itinposter/layout.js",
+    "find": "c.text(sp.name, tx, by, 28, { weight: 600,",
+    "replace": "c.text(sp.name, tx, by, 26, { weight: 600,",
+    "cmd": "node scripts/itinposterlayouttest.mjs"
+  },
+  {
+    "name": "poster1211 點紋步距回到 36（測試寫死 40）",
+    "why": "（事前寫：2026-12-11，跑之前）DOT.step 改回 36。B18 的 bgProblems 比 DOT_SPEC（40）→ 報不是規則的點格子。預期紅 B18。",
+    "expect": [
+      "B18 "
+    ],
+    "file": "js/itinposter/layout.js",
+    "find": "export const DOT = { step: 40, r: 3, color: '#ede2cc' };",
+    "replace": "export const DOT = { step: 36, r: 3, color: '#ede2cc' };",
+    "cmd": "node scripts/itinposterlayouttest.mjs"
+  },
+  {
+    "name": "poster1211 頁首高回到 620（圖檔已是 540）",
+    "why": "（事前寫：2026-12-11，跑之前）HEADER_ART.h 改回 620。A20 報不是 540；B18 的插圖像素比對圖檔高 540 ≠ 620 也紅。預期紅 A20。",
+    "expect": [
+      "A20 "
+    ],
+    "file": "js/itinposter/layout.js",
+    "find": "w: PW, h: 540, fade: 56, gap: 24 };",
+    "replace": "w: PW, h: 620, fade: 56, gap: 24 };",
+    "cmd": "node scripts/itinposterlayouttest.mjs"
+  }
+]

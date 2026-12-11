@@ -255,10 +255,11 @@ export function legIconProblems(pg, days, kind, split) {
   return bad;
 }
 // 路旁的裝飾：只有路線圖有（色帶不放）；只有星星、圓點、短線三種形狀、半徑不超過 12；不碰任何框、任何字、不出界；
-// 不壓在路上——路的中線從畫路的那一筆（46 寬的 path）照它的曲線另外算一次，裝飾離中線至少路寬一半＋半徑
+// 不壓在路上——路的中線從畫路的那一筆（42 寬的 path；2026-12-11 批三第 19 項以前是 46）照它的曲線另外算一次，裝飾離中線至少路寬一半＋半徑
+const ROAD_W = 42;
 export const DECO_SHAPES = ['star', 'dot', 'dash'];
 function roadLine(pg) {
-  const road = pg.ops.find((o) => o.op === 'path' && o.lw === 46);
+  const road = pg.ops.find((o) => o.op === 'path' && o.lw === ROAD_W);
   if (!road) return null;
   const n = road.d.trim().split(/[\s,]+/);
   if (n[0] !== 'M') return null;
@@ -280,7 +281,7 @@ export function decoProblems(pg, kind) {
   const ds = pg.ops.filter((o) => o.op === 'deco');
   if (kind === 'band') return ds.length ? [`色帶上有 ${ds.length} 個裝飾`] : [];
   const line = ds.length ? roadLine(pg) : [];
-  if (!line) return ['找不到路（46 寬的那一筆）、量不了裝飾離路多遠'];
+  if (!line) return ['找不到路（42 寬的那一筆）、量不了裝飾離路多遠'];
   for (const o of ds) {
     const q = { x: o.x - o.r, y: o.y - o.r, w: 2 * o.r, h: 2 * o.r }, tag = `裝飾 ${o.shape}（${Math.round(o.x)},${Math.round(o.y)}）`;
     if (!DECO_SHAPES.includes(o.shape) || !(o.r > 0 && o.r <= 12)) bad.push(`${tag} 形狀或大小不對（r ${o.r}）`);
@@ -298,7 +299,7 @@ export function decoProblems(pg, kind) {
 // 另外一道防護（假設哪天有字落在點上）：內文的字色 bodyColors（INK、SUB）以點的顏色當底，對比仍 ≥ 4.5。
 // 只算內文的兩種：標題區用天數色寫的那一行在不鋪點的地方，本來就碰不到點（v1.90 第一次跑時這道防護寫成「紙上每一個字」，
 // 把那一行算進來誤判，改成照版面檔頭寫的承諾——最淺的字色 SUB 壓在點上仍 ≥ 4.5）
-export const DOT_SPEC = { step: 36, r: 3 };
+export const DOT_SPEC = { step: 40, r: 3 };   // 2026-12-11 批三第 19 項：36 → 40（版面同一天改；這裡照樣寫死、不讀版面）
 const lin = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
 export function luminance(hex) { const n = parseInt(hex.slice(1), 16); return 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255); }
 export function contrast(a, b) { const x = luminance(a), y = luminance(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
@@ -595,11 +596,11 @@ export function layoutControls(ctl, { measure, foodEmoji, foodLabel, legEmoji, w
   ctl('交通圖示：色帶全部一張的放行（有圖的畫圖、「其他」寫字）', L3([ic({ x: 380, y: 119, s: 30 }), tx('其他', 560, 140, 18, { role: 'leg' })], [null, CAR, OTH]), []);
 
   // v1.90 B17 路旁的裝飾
-  const road = { op: 'path', d: 'M 620 100 C 620 200 620 300 620 400', stroke: '#e0d3ba', lw: 46 };
+  const road = { op: 'path', d: 'M 620 100 C 620 200 620 300 620 400', stroke: '#e0d3ba', lw: 42 };
   const dc = (extra = {}) => ({ op: 'deco', shape: 'star', x: 700, y: 250, r: 10, color: '#c9423c', a: 0, ...extra });
   const D = (ops, boxes = [], kind = 'route') => decoProblems(page(ops, boxes), kind);
   ctl('裝飾：色帶上放了裝飾', D([dc()], [], 'band'), ['色帶上有 1 個裝飾']);
-  ctl('裝飾：找不到路', D([dc()]), ['找不到路（46 寬的那一筆）、量不了裝飾離路多遠']);
+  ctl('裝飾：找不到路', D([dc()]), ['找不到路（42 寬的那一筆）、量不了裝飾離路多遠']);
   ctl('裝飾：形狀不在那三種裡', D([road, dc({ shape: 'heart' })]), ['裝飾 heart（700,250） 形狀或大小不對（r 10）']);
   ctl('裝飾：出界', D([road, dc({ x: 50 })]), ['裝飾 star（50,250） 出界']);
   ctl('裝飾：碰到框', D([road, dc()], [{ kind: 'frame', x: 690, y: 100, w: 440, h: 300, day: 1 }]), ['裝飾 star（700,250） 碰到 frame']);
@@ -608,7 +609,7 @@ export function layoutControls(ctl, { measure, foodEmoji, foodLabel, legEmoji, w
   ctl('裝飾：路旁、不碰框與字的放行', D([road, dc(), dc({ shape: 'dot', y: 330 }), dc({ shape: 'dash', x: 540 })]), []);
 
   // v1.90 B18 背景紋理
-  const BG = (extra = {}) => ({ kind: 'dots', step: 36, r: 3, color: '#ede2cc', clear: [{ x: 42, y: 0, w: 1156, h: 120 }], ...extra });
+  const BG = (extra = {}) => ({ kind: 'dots', step: 40, r: 3, color: '#ede2cc', clear: [{ x: 42, y: 0, w: 1156, h: 120 }], ...extra });
   const bgp = (bg, ops) => bgProblems({ w: PW, h: 600, ops, boxes: [], bg }, '#fbf6ec', ['#2f2c2a', '#6b6258']);
   const onPaper = tx('標題', 100, 60, 30, { color: '#6b6258' });
   const inWhite = [{ op: 'rect', x: 100, y: 200, w: 300, h: 100, r: 20, fill: '#ffffff' }, tx('站名', 120, 260, 30)];

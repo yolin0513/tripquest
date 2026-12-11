@@ -386,6 +386,46 @@ const over = dayAll.filter((p) => p.pg.h > L.A4H);
 const bigOver = over.filter((p) => riseOf(p.pg) > 200.6).map((p) => `${p.tag}：頁高 ${p.pg.h}、吉祥物 ${riseOf(p.pg)}`);
 yes(over.length > 0 && bigOver.length === 0,
   `A17d 每天一張超過 A4 的頁面，吉祥物都是下限 200（每天一張 ${dayAll.length} 張、超過 A4 的 ${over.length} 張）`, bigOver.slice(0, 6).join('\n   '));
+// ---- 批三（2026-12-11 Yolin「17做、18做、19做」）----
+// A17e 每天一張：標題區下面不再加空白——標題區底到這一張最上面那一樣東西（吉祥物的頭）不超過 50（路線圖照舊算法是離標題 24、
+//      色帶是 24）。前置：至少一張「有空可分」的（頁高剛好 A4、有面板），舊算法在這種頁面會在標題下面加最多 120
+const gapTop = (pg) => {
+  const hb = pg.boxes.find((b) => b.kind === 'header');
+  const rest = pg.boxes.filter((b) => b.kind !== 'header' && b.y > (hb ? hb.y : 0));
+  return hb && rest.length ? Math.round(Math.min(...rest.map((b) => b.y)) - (hb.y + hb.h)) : NaN;
+};
+const roomy = dayAll.filter((p) => p.pg.h === L.A4H && p.pg.boxes.some((b) => b.kind === 'panel'));
+const farTop = dayAll.filter((p) => !(gapTop(p.pg) <= 50)).map((p) => `${p.tag}：標題下面空 ${gapTop(p.pg)}`);
+yes(roomy.length > 0 && farTop.length === 0,
+  `A17e 每天一張：標題區下面不留大段白（每天一張 ${dayAll.length} 張、其中有空可分的 ${roomy.length} 張；最大 ${Math.max(...dayAll.map((p) => gapTop(p.pg)))}）`, farTop.slice(0, 6).join('\n   '));
+// A19a 天數色四色循環：十天那一趟的路線圖全部一張，每一天站點圓圈的顏色（圓圈後面緊接著寫天數的那一筆）——
+//      只用這四色（色碼寫在這裡、不讀版面）、相鄰兩天不同色、第 5 天跟第 1 天同色（真的在循環）。前置：天數 > 4
+const FOUR = ['#c9423c', '#b55c18', '#976e07', '#358448'];
+const tenAll = (SETS.find((x) => x.m === SCEN[2].m && x.kind === 'route' && x.split === 'one' && x.art) || { pages: [] }).pages[0];
+const dayCol = [];
+if (tenAll) tenAll.ops.forEach((o, i) => { const t = tenAll.ops[i + 1]; if (o.op === 'circle' && t && t.op === 'text' && t.role === 'daynum') dayCol[Number(t.text) - 1] = o.fill; });
+yes(dayCol.length === 10 && dayCol.every((c) => FOUR.includes(c)) && dayCol.every((c, i) => i === 0 || c !== dayCol[i - 1]) && dayCol[4] === dayCol[0],
+  `A19a 天數色四色循環、相鄰兩天不同色（十天：${dayCol.join(' ')}）`);
+// A19b 路寬 42、中間白虛線 4（每一張路線圖都量：路那一筆是 ROAD 色，不准還有 46 寬的）
+const routePages = SETS.filter((x) => x.kind === 'route').flatMap((x) => x.pages);
+const roads = routePages.map((pg) => pg.ops.filter((o) => o.op === 'path' && o.stroke === '#e0d3ba').map((o) => o.lw));
+const dashes = routePages.map((pg) => pg.ops.filter((o) => o.op === 'path' && o.stroke === '#ffffff' && o.dash && o.dash[0] === 18).map((o) => o.lw));
+yes(routePages.length > 0 && roads.every((r) => r.length === 1 && r[0] === 42) && dashes.every((r) => r.length === 1 && r[0] === 4),
+  `A19b 路寬 42、白虛線 4（路線圖 ${routePages.length} 張；路 ${[...new Set(roads.flat())].join('、')}；虛線 ${[...new Set(dashes.flat())].join('、')}）`);
+// A19c 色帶的底：天數色以 0.10 疊在紙色上（算法寫在這裡：每個通道 round(色×0.10＋紙×0.90)）
+const PAPER_HEX = '#fbf6ec';
+const mix10 = (hex) => '#' + [16, 8, 0].map((sh) => Math.round(((parseInt(hex.slice(1), 16) >> sh) & 255) * 0.1 + ((parseInt(PAPER_HEX.slice(1), 16) >> sh) & 255) * 0.9).toString(16).padStart(2, '0')).join('');
+const bandPages = SETS.filter((x) => x.kind === 'band').flatMap((x) => x.pages);
+const bandRects = bandPages.flatMap((pg) => pg.ops.filter((o) => o.op === 'rect' && o.r === 26 && o.lw === 2.5 && FOUR.includes(o.stroke)));
+const badTint = bandRects.filter((o) => o.fill !== mix10(o.stroke)).map((o) => `${o.stroke} 的底 ${o.fill}（應 ${mix10(o.stroke)}）`);
+yes(bandRects.length > 0 && badTint.length === 0, `A19c 色帶的底是天數色疊 0.10（色帶 ${bandRects.length} 條）`, badTint.slice(0, 6).join('\n   '));
+// A19d 路線圖全部一張：站牌框裡的站名 28
+const allRouteOne = SETS.filter((x) => x.kind === 'route' && x.split === 'one').flatMap((x) => x.pages);
+const stopSizes = [...new Set(allRouteOne.flatMap((pg) => texts(pg).filter((t) => t.role === 'stop').map((t) => t.size)))];
+yes(allRouteOne.length > 0 && stopSizes.length === 1 && stopSizes[0] === 28, `A19d 路線圖全部一張的站名 28（${allRouteOne.length} 張；字級 ${stopSizes.join('、')}）`);
+// A20 頁首插圖 1240×540：版面用的高跟圖檔的高一樣（B18 也比這兩個），而且是 540（重裁後的那一張；620 是舊的）
+yes(L.HEADER_ART.h === 540 && L.HEADER_ART.w === 1240, `A20 頁首插圖 ${L.HEADER_ART.w}×${L.HEADER_ART.h}（批三第 18 項重裁成 540 高）`);
+
 // 每一條檢查：跑全部組、每一張；說明裡印出查了幾組、幾張、幾個字
 const allPages = SETS.flatMap((x) => x.pages.map((pg, i) => ({ x, pg, i })));
 const nText = allPages.reduce((a, p) => a + texts(p.pg).length, 0);

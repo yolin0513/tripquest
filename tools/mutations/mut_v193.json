@@ -31,17 +31,17 @@
     "why": "（事前寫 2026-11-16 21:50，跑之前）manifest 裡 poster-header 那一筆的 sha256 第一個字改掉（圖被換了卻沒重新登記的樣子）。A3 報雜湊不同。預期只紅 A3。",
     "expect": ["A3 每一張的雜湊都跟登記一樣"],
     "file": "media/art/manifest.json",
-    "find": "\"sha256\": \"94924d1856f56640a5cca5f05558ad6d781c8c0cf0117f81607a61159944fbba\"",
-    "replace": "\"sha256\": \"04924d1856f56640a5cca5f05558ad6d781c8c0cf0117f81607a61159944fbba\"",
+    "find": "\"sha256\": \"50d32c67d1c64cde274273b3cef3438502ef702e6a4b43124890e302433d96b0\"",
+    "replace": "\"sha256\": \"00d32c67d1c64cde274273b3cef3438502ef702e6a4b43124890e302433d96b0\"",
     "cmd": "node scripts/placeicontest.mjs"
   },
   {
     "name": "v193 資產：程式畫的頁首大小跟圖檔不同",
-    "why": "（事前寫 2026-11-16 21:50，跑之前）layout.js 的 HEADER_ART 高改成 600（圖檔是 1240×620，畫上去會被壓扁）。A4 報圖檔是 1240×620、程式畫成 1240×600。三段的登記比對的是 src 那一段，不受影響。預期只紅 A4。",
+    "why": "（事前寫 2026-11-16 21:50，跑之前）layout.js 的 HEADER_ART 高改成 600（圖檔是 1240×620，畫上去會被壓扁）。A4 報圖檔是 1240×620、程式畫成 1240×600。〔2026-12-11 批三第 18 項重裁成 540 高，錨點跟著改成 540 → 520，用意不變〕三段的登記比對的是 src 那一段，不受影響。預期只紅 A4。",
     "expect": ["A4 組 A"],
     "file": "js/itinposter/layout.js",
-    "find": "export const HEADER_ART = { src: './media/art/d/poster-header.jpg', w: PW, h: 620,",
-    "replace": "export const HEADER_ART = { src: './media/art/d/poster-header.jpg', w: PW, h: 600,",
+    "find": "export const HEADER_ART = { src: './media/art/d/poster-header.jpg', w: PW, h: 540,",
+    "replace": "export const HEADER_ART = { src: './media/art/d/poster-header.jpg', w: PW, h: 520,",
     "cmd": "node scripts/placeicontest.mjs"
   },
   {

@@ -559,7 +559,7 @@ try {
   }), { seam: [[9, 10]], solid: [], onPaper: [] });
   // v1.90：P11、P12、P13 用的量法。合成的畫布由這裡自己畫（不用被測的 draw.js），規則的格子照 dotDiff 註解寫的那一種
   const ctl190 = await page.evaluate((step, r) => {
-    const P = '#fbf6ec', W = 360, H = 360;
+    const P = '#fbf6ec', W = step * 10, H = step * 10;   // 2026-12-11 批三：跟著步距放大（步距 40 時 360 見方只有 77 個格點、不到下面要的 80）
     const mk = (fn) => { const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.fillStyle = P; x.fillRect(0, 0, W, H); if (fn) fn(x); return c; };
     const dots = (x, color, jitter = 0) => {
       x.fillStyle = color;

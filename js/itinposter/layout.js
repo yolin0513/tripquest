@@ -46,13 +46,20 @@ export const TIP_MAX = 6;         // 小提醒最多幾天
 // 天數色：上面壓白字（天數圓圈、站號、DAY 膠囊），白字對每一個都要 ≥ 4.5（測試 B19 量的是實際畫出來的白字跟它底下那一層）。
 // v1.91 調深三個：橘 #d06a1c→#b55c18（白字 3.65→4.66）、芥末黃 #a87a08→#976e07（3.85→4.62）、綠 #36884a→#358448（4.40→4.62）；
 // 色相不變、RGB 等比例往黑拉，調到跟最淺的那一個（藍綠 4.60）差不多
-export const DAY_COLORS = ['#c9423c', '#b55c18', '#976e07', '#358448', '#1b8282', '#3566b8', '#7350b8', '#b8467f'];
+// 批三第 19 項（2026-12-11 Yolin 定做；design-1211 Codex 第一輪 c-5）：八色縮成四色循環（珊瑚紅、焦糖橘、橄欖黃、深青綠——原本的前四色，
+// 白字對比不變）。四天以內每天一色；五天以上第 5 天回到第 1 天的顏色——循環的週期是 4，所以**相鄰兩天一定不同色**；
+// 每一處用到天數色的地方旁邊都寫著第幾天（DAY N 膠囊、站點圓圈裡的數字、必吃的 DAYn 標籤），同色的兩天照樣分得出來。
+// 替代方案（五天以上改回八色）沒採用：八色同時出現正是 Codex 說「偏花」的情況
+export const DAY_COLORS = ['#c9423c', '#b55c18', '#976e07', '#358448'];
 export const INK = '#2f2c2a';
 export const SUB = '#6b6258';
 export const PAPER = '#fbf6ec';
 export const ROAD = '#e0d3ba';
+export const ROAD_LW = 42;
 // 頁首插圖（v1.93）：圖檔剛好 1240×620、1:1 畫；fade＝底邊淡出成紙色的高度；gap＝插圖底到頁首以下第一樣東西的距離
-export const HEADER_ART = { src: './media/art/d/poster-header.jpg', w: PW, h: 620, fade: 56, gap: 24 };
+// 批三第 18 項（2026-12-11）：同一張圖重裁成 1240×540（縮成 1240×620 之後從上面切掉 20、留 540（底下 60 被切，腳落在底邊淡出那一段裡）；頁首的字照原位，
+// 切 35 的話日期那一行壓到玄鳳的冠毛），頁首以下的行程早 80 出現。重裁流程與雜湊寫在 media/art/manifest.json
+export const HEADER_ART = { src: './media/art/d/poster-header.jpg', w: PW, h: 540, fade: 56, gap: 24 };
 // 探頭的吉祥物多大（px）：rise＝邊線以上最多多高、w＝最寬多寬（每一張圖的比例不同，同一個高度下烤串那張最寬，兩個上限取先碰到的）
 export const PEEK_ALL = { rise: 170, w: 250 };        // 全部一張：每天的站牌框、色帶上那一隻
 export const PEEK_DAY = { min: 200, max: 440 };      // 每天一張：放得進 A4 的最大那一個，介於 min 與 max 之間
@@ -89,7 +96,8 @@ export function mix(hex, a) {
 
 // 背景淡紋理（v1.90 ③）：錯位的小圓點格子——每 DOT_STEP 一顆、奇數列錯半格。點的顏色比紙底深一點點：
 // 跟紙的對比約 1.19（看得出來、不搶眼）；最淺的字色 SUB 壓在點上仍有 4.65（就算哪天有字落在點上，對比也不掉到 4.5 以下）
-export const DOT = { step: 36, r: 3, color: '#ede2cc' };
+// 批三第 19 項：步距 36 → 40（design-1211 Codex 第二輪 b-2：點紋稍密）；半徑、顏色不動
+export const DOT = { step: 40, r: 3, color: '#ede2cc' };
 // 不鋪點的地方：標題區（外擴 14）與頁尾那一條。其餘的字都在不透明的底上（白框、膠囊、色帶），點本來就被蓋住
 function background(boxes, h) {
   const clear = boxes.filter((b) => b.kind === 'header').map((b) => ({ x: b.x - 14, y: b.y - 14, w: b.w + 28, h: b.h + 28 }));
@@ -297,8 +305,9 @@ function roadPath(points) {
 }
 function drawRoad(c, points) {
   const d = roadPath(points);
-  c.path(d, { stroke: ROAD, lw: 46 });
-  c.path(d, { stroke: '#ffffff', lw: 5, dash: [18, 16] });
+  // 批三第 19 項：路寬 46 → 42、中間的白虛線 5 → 4（design-1211 Codex 第二輪 b-1：路稍微輕一點，站牌更突出）
+  c.path(d, { stroke: ROAD, lw: ROAD_LW });
+  c.path(d, { stroke: '#ffffff', lw: 4, dash: [18, 16] });
   // 方向：每一段中間一個往下的箭頭（三次曲線在 t＝0.5 剛好是兩端的中點）
   for (let i = 1; i < points.length; i++) {
     const mx = (points[i - 1].x + points[i].x) / 2, my = (points[i - 1].y + points[i].y) / 2;
@@ -390,7 +399,8 @@ function routeAll(model, measure, art) {
       c.circle(fx + 32, by - 9, 6, { fill: col });
       let tx = fx + 48;
       if (sp.time) tx += c.text(sp.time, tx, by, 24, { weight: 700, color: SUB, role: 'time', day: d.day }) + 10;
-      c.text(sp.name, tx, by, 26, { weight: 600, maxW: fx + FW - 20 - tx, role: 'stop', day: d.day });
+      // 批三第 19 項：站名 26 → 28（Codex 第一輪 c-2；框寬不動，放不下照舊截成「…」）
+      c.text(sp.name, tx, by, 28, { weight: 600, maxW: fx + FW - 20 - tx, role: 'stop', day: d.day });
     });
     const more = d.stops.length - rows.length;
     if (more > 0) c.text(`還有 ${more} 站`, fx + 48, fy + 124 + 30 + rows.length * 38, 24, { weight: 700, color: SUB, role: 'more', day: d.day, more });
@@ -453,8 +463,8 @@ function routeDay(model, d, idx, total, measure) {
     return { s, pad, hs, G, top, h: top + 118 + (n - 1) * G + 118 + 23 + after };
   };
   const p = fitPeek(plan);
-  const air = airOf(p.h, 1 + (d.foods.length ? 1 : 0) + (tip.length ? 1 : 0));
-  const { pad, hs, G } = p, top = p.top + air;
+  const air = airOf(p.h, (d.foods.length ? 1 : 0) + (tip.length ? 1 : 0));
+  const { pad, hs, G } = p, top = p.top;   // 批三第 17 項：標題下面不再加空白（第一張上方那一大段白），空出來的放到路與面板之間、其餘留在最下面
   const st = d.stops.map((sp, i) => ({ x: i % 2 === 0 ? SXL : SXR, y: top + 118 + i * G, left: i % 2 === 0, sp, i }));
   const goalY = st[n - 1].y + 118;
   drawRoad(c, [{ x: CX, y: top }, ...st, { x: CX, y: goalY }]);
@@ -487,12 +497,16 @@ function routeDay(model, d, idx, total, measure) {
   return { w: PW, h, ops: c.ops, boxes: c.boxes, bg: background(c.boxes, h) };
 }
 
-// 每天一張：吉祥物放到最大還不到 A4，剩下的高度平均加進 n 段之間的空白（標題與吉祥物之間、站與面板、面板與面板之間），
+// 每天一張：吉祥物放到最大還不到 A4，剩下的高度平均加進 n 段之間的空白（站與面板、面板與面板之間；2026-12-11 起不含標題與吉祥物之間），
 // 每段最多 AIR_MAX；再剩下的留在最下面（不把站距拉開——v1.88.0 那樣留下一大片空白）
 const AIR_MAX = 120;
-const airOf = (h, n) => (h < A4H ? Math.min(AIR_MAX, Math.floor((A4H - h) / n)) : 0);
+// 批三第 17 項（2026-12-11）：n 不再含「標題與吉祥物之間」那一段——那一段加上去，第一張上方就是一大段白（design-1211 README 提案 3）；
+// 沒有面板（n＝0）就全部留在最下面
+const airOf = (h, n) => (h < A4H && n > 0 ? Math.min(AIR_MAX, Math.floor((A4H - h) / n)) : 0);
 
 // ---------- 分天色帶 ----------
+// 批三第 19 項：色帶的底 0.12 → 0.10（Codex 第二輪 b-3：淡底退一階，站牌、字、外框分層更清楚；字都在白色站牌上，對比不受影響）
+export const BAND_TINT = 0.10;
 const BAND_IS = 30;   // 色帶裡交通圖示的邊長
 // 一條色帶：左邊標籤（tab＝true）＋帶子裡的站與虛線箭頭＋必吃那一行。回傳底部的 y
 function band(c, d, y0, { tab = true, nameSize = 28 } = {}) {
@@ -525,7 +539,7 @@ function band(c, d, y0, { tab = true, nameSize = 28 } = {}) {
   const foodLine = d.foods.length ? listFit(m, d.foods.map((f) => f.name), x1 - x0 - 90, 24, 600) : null;
   const h = Math.max(tab ? 190 : 0, 26 + rows * rowH + (foodLine ? 46 : 0) + 14);
   // 底與標籤
-  c.rect(M, y0, PW - 2 * M, h, { r: 26, fill: mix(col, 0.12), stroke: col, lw: 2.5 });   // design-1211：色帶外框 3 → 2.5（Codex 第二輪 b-4）
+  c.rect(M, y0, PW - 2 * M, h, { r: 26, fill: mix(col, BAND_TINT), stroke: col, lw: 2.5 });   // design-1211：色帶外框 3 → 2.5（Codex 第二輪 b-4）
   if (tab) {
     c.rect(M, y0, TAB, h, { r: 26, fill: col });
     c.text('DAY', M + TAB / 2, y0 + 50, 26, { weight: 800, color: '#ffffff', align: 'center', role: 'label' });
@@ -618,10 +632,10 @@ function bandDay(model, d, idx, total, measure) {
     return { s, padT, bandH, h: y + Math.ceil(s.rise) + bandH + after };
   };
   const p = fitPeek(plan);
-  const air = airOf(p.h, 1 + (d.foods.length ? 1 : 0) + (tip.length ? 1 : 0));
+  const air = airOf(p.h, (d.foods.length ? 1 : 0) + (tip.length ? 1 : 0));
   const { s, padT, bandH } = p;
-  y += air + Math.ceil(s.rise);
-  c.rect(M, y, PW - 2 * M, bandH, { r: 26, fill: mix(col, 0.12), stroke: col, lw: 2.5 });   // design-1211：同上
+  y += Math.ceil(s.rise);   // 批三第 17 項：同 routeDay，標題下面不加空白
+  c.rect(M, y, PW - 2 * M, bandH, { r: 26, fill: mix(col, BAND_TINT), stroke: col, lw: 2.5 });   // design-1211：同上
   c.peek(d.peek, PX, y, s.rise, PEEK_W, { align: 'right', day: d.day });
   bubble(c, line, PX - s.w - 16, y - Math.min(s.rise, BUBBLE_H + 80) / 2 - 10);
   const bx = M + 34, bw = PW - 2 * M - 68;
