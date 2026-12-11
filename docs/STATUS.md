@@ -596,7 +596,7 @@
   - **整段壓成一個 commit `84b707d`（v1.112.2）**：原本的 657ebb0／9965816／74b4579 單獨 checkout 會讓 palettetest 紅（`.tm.is-google` 淺底在深色主題下文字對比 1.13），照「每個推上去的 commit 都要綠」壓成一個。同一次也替 `.fs-rec-cats button.on` 寫明底色（v1.111.0 就有、線上也是；畫面上它吃 `.seg button.on` 的底色，實際對比沒問題＝推論，只是規則沒寫底色、檢查器算不出來）。
   - **84b707d 上實測**：52 支綠、717 秒（`.logs/v1122-c.log`）＝測試鏈裡不開瀏覽器的 42 支全部（含 affectedtest、shelltest、palettetest、pushgatetest、mutlint）＋mapsuitest、gmaptest、playertest、overviewtest、legviewtest、secret-leak-test、exporttest、aitest、donemomenttest、itinpostertest。
   - 突變 `mut_art1112.json` 8 條在 74b4579 上紅 8／8、全部紅在預期（`.logs/mut-art1122.log`）；`js/artprompt.js`、測試、突變檔到 84b707d 都沒再改。`mut_gmap1112` 15 條是在 529feea 上跑的，之後動到的是 sw.js、css、trip.js 的提示詞按鈕，沒碰它們改壞的那幾段。
-  - **沒跑**：完整 `npm test`（挑選器因 CSS 改動放大成全套 112 支、3 支沒量過＝重負載）。**Worker 有改，照常設規則全套應在 Worker 上線前跑——列為要 Yolin 決定的事**。
+  - **完整 `npm test` 全套（Yolin 2026-12-11 16:36 親自許可「全套可以跑」）**：在 `b60a735`（內容＝84b707d＋這份 STATUS）上跑 `node scripts/run-affected.mjs --all --approved`，**完整的鏈 112/112 支全綠，3439 秒**（實際 3452 秒；最慢 layouttest 538、scrolltest 240、pushgatetest 223、chunktest 198、screenshots 150），log `.logs/full-v1122.log`（TripQuest-full）。這是完整的鏈，不含突變整套；距上次全面檢測（v1.74.6，2026-09-23）60 版／79 天。〔原本這一行寫「沒跑：完整 npm test……列為要 Yolin 許可」，跑完改寫。〕
 - **推論、沒驗到**：真的 Maps JS（`loading=async`、`gm_authFailure`、CSP 是否夠）只用假載入器測過；金鑰被 Google 拒的那條路測不到；iPhone 上的捲動（`gestureHandling: cooperative`）沒看過。
 - **還沒做（照協調者的順序）**：v1.113 自動帶交通時間（C5：Worker `legs` 操作、每段查一次、存方式＋5 分鐘取整、顯示「約」、可手改）；之後是加完景點的單一狀態；`plan.js` 的時刻鏈仍用 OSRM，跟 v1.113 一起換。
 
