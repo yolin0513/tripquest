@@ -315,6 +315,9 @@ export async function locateSpot(spot, { region = '', centroid = null } = {}) {
     const r = await geocodeQuery(q);
     if (!r) continue;
     if (centroid && haversine(centroid, r) > MAX_DIST_M) continue;   // 離整趟太遠 → 查到同名的別家，丟掉
+    // 2026-12-11（北海道神宮被標到旭川美術館）：用 Google 加的景點，找到的那一筆名字要跟景點名字對得上（一個含另一個）——
+    // 免費地圖對中文名字會拆成單字去比，「北海道神宮」第一筆是 140 公里外的美術館；120 公里的距離防呆擋不住。對不上就不補（照樣沒有位置）
+    if (spot.googlePlaceId && !placeMatches({ name: String(r.label || '').split(',')[0].trim() }, name, '')) continue;
     return { lat: r.lat, lng: r.lng, src: 'osm' };
   }
   return null;

@@ -66,5 +66,16 @@
     "find": "      const meta = [cand.curated ? '' : cand.tag, cand.fullName,",
     "replace": "      const meta = [cand.fullName,",
     "cmd": "node scripts/plannertest.mjs"
+  },
+  {
+    "name": "fix1211c 自動找出景點位置：Google 加的景點又不核對名字",
+    "why": "（事前寫：2026-12-11，跑之前）拿掉 locateSpot 對 googlePlaceId 景點的名字核對。「合成神宮」被補成附近美術館的座標。預期只紅 G02。",
+    "expect": [
+      "G02 "
+    ],
+    "file": "js/geocode.js",
+    "find": "    if (spot.googlePlaceId && !placeMatches({ name: String(r.label || '').split(',')[0].trim() }, name, '')) continue;\n",
+    "replace": "",
+    "cmd": "node scripts/geotest.mjs"
   }
 ]

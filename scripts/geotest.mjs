@@ -22,6 +22,9 @@ const FIX = {
   '石頭鄉燜烤玉米-羅東總店': [24.677, 121.770],
   // 陷阱：同名的店在冰島（離中心 9000 公里）——防呆要把它丟掉
   '同名很遠的店': [64.14, -21.94],
+  // G02（2026-12-11 北海道神宮被標到旭川美術館）：第三個值＝回的名字。用 Google 加的「合成神宮」，免費地圖回的是附近的「合成美術館」
+  '合成神宮': [24.680, 121.770, '合成美術館, 合成市'],
+  '合成溫泉館': [24.676, 121.768, '合成溫泉館, 合成市'],
 };
 // v1.74 的 R9 用：改成回真正的 `format=jsonv2` 形狀（欄位是 category 不是 class）
 let geoMode = 'plain';
@@ -44,7 +47,7 @@ const geoSrv = createServer((req, res) => {
   res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
   if (geoMode === 'jsonv2') { res.end(JSON.stringify(JSONV2[q] || [])); return; }
   const hit = FIX[q];
-  res.end(JSON.stringify(hit ? [{ lat: String(hit[0]), lon: String(hit[1]), display_name: q }] : []));
+  res.end(JSON.stringify(hit ? [{ lat: String(hit[0]), lon: String(hit[1]), display_name: hit[2] || q }] : []));
 }).listen(GEO);
 await sleep(1400);
 
@@ -85,6 +88,8 @@ try {
       home: await mk('家'),
       far: await mk('同名很遠的店'),
       none: await mk('查不到的神祕小店'),
+      gWrong: await mk('合成神宮', { googlePlaceId: 'ChIJgeoTest0001' }),
+      gRight: await mk('合成溫泉館', { googlePlaceId: 'ChIJgeoTest0002' }),
     };
     return { tid, withCoord, noCoord };
   });
@@ -140,6 +145,9 @@ try {
   yes(after['查不到的神祕小店'].src === 'photo' && after['查不到的神祕小店'].lat === 24.702, '有照片 GPS 的優先用照片（中位數）');
   yes(after['家'].lat == null, '「家」這種名字不拿去查（清理後太短）');
   yes(after['同名很遠的店'].lat == null, '查到的座標離整趟 9000 公里 → 當查錯丟掉，不亂猜');
+  // G02：用 Google 加的景點，免費地圖回的名字對不上（附近的美術館）→ 不補；對得上的照補（對照，證明不是一律不補）
+  yes(after['合成神宮'].lat == null && after['合成溫泉館'].src === 'osm' && hits.some((h) => h.q === '合成神宮'),
+    'G02 用 Google 加的景點：免費地圖回的名字對不上（「合成神宮」回「合成美術館」）就不補；對得上的照補', JSON.stringify({ w: after['合成神宮'], r: after['合成溫泉館'] }));
 
   // 節流：相鄰請求至少隔 1 秒
   let minGap = Infinity;
