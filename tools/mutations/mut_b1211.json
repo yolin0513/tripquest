@@ -2,7 +2,9 @@
   {
     "name": "b1211 大眾運輸：班次又寫進手機",
     "why": "（事前寫：2026-12-11，跑之前）記憶體暫存之外又寫 IndexedDB。預期只紅 T-MEM1。",
-    "expect": ["T-MEM1"],
+    "expect": [
+      "T-MEM1"
+    ],
     "file": "js/transit.js",
     "find": "  if (out.ok) _mem.set(ck, out);",
     "replace": "  if (out.ok) { _mem.set(ck, out); await db.metaSet(ck, { ts: Date.now(), v: out }).catch(() => {}); }",
@@ -10,17 +12,22 @@
   },
   {
     "name": "b1211 大眾運輸：改回 24 小時存在手機（讀寫都回舊版）",
-    "why": "（事前寫：2026-12-11，跑之前）讀也從 IndexedDB 讀 → 重開 App 不重查。預期紅 T-MEM1、T-MEM2。",
-    "expect": ["T-MEM1", "T-MEM2"],
+    "why": "（事前寫：2026-12-11，跑之前）讀也從 IndexedDB 讀 → 重開 App 不重查。預期紅 T-MEM1、T-MEM2。（2026-12-11 第一次跑只紅 T-MEM1：突變寫錯——舊版讀之前「第一次查先刪舊的」那一行還在，重開後先把 IndexedDB 清掉了，等於沒改回舊版。find 改成連那一行一起換，expect 不變。）",
+    "expect": [
+      "T-MEM1",
+      "T-MEM2"
+    ],
     "file": "js/transit.js",
-    "find": "  const cached = _mem.get(ck);\n  if (cached) return { ...cached, cached: true };",
-    "replace": "  const old = await db.metaGet(ck).catch(() => null);\n  if (old && Date.now() - old.ts < 86400000) return { ...old.v, cached: true };\n  const cached = _mem.get(ck);\n  if (cached) { await db.metaSet(ck, { ts: Date.now(), v: cached }).catch(() => {}); return { ...cached, cached: true }; }\n  _oldCleared = true;",
+    "find": "  if (!_oldCleared) { _oldCleared = true; await db.metaDeletePrefix('transit:').catch(() => {}); }\n  const cached = _mem.get(ck);\n  if (cached) return { ...cached, cached: true };",
+    "replace": "  const old = await db.metaGet(ck).catch(() => null);\n  if (old && Date.now() - old.ts < 86400000) return { ...old.v, cached: true };\n  const cached = _mem.get(ck);\n  if (cached) { await db.metaSet(ck, { ts: Date.now(), v: cached }).catch(() => {}); return { ...cached, cached: true }; }",
     "cmd": "node scripts/transittest.mjs"
   },
   {
     "name": "b1211 景點設定頁：原本的時間沒帶進時間框",
     "why": "（事前寫：2026-12-11，跑之前）預期紅 plantest「時間帶進來了」。",
-    "expect": ["時間帶進來了"],
+    "expect": [
+      "時間帶進來了"
+    ],
     "file": "js/views/spot.js",
     "find": "    value: Number.isFinite(tm.startMin) ? hhmm(tm.startMin) : '' });",
     "replace": "    value: '' });",
@@ -29,7 +36,9 @@
   {
     "name": "b1211 長按：按鈕又可以選字",
     "why": "（事前寫：2026-12-11，跑之前）預期只紅 LP1。",
-    "expect": ["LP1"],
+    "expect": [
+      "LP1"
+    ],
     "file": "css/style.css",
     "find": "button, .btn, [role=\"tab\"], #tabbar a, #tabbar button {",
     "replace": ".x-none-b1211 {",
@@ -38,7 +47,10 @@
   {
     "name": "b1211 航班住宿：儲存不再整寬",
     "why": "（事前寫：2026-12-11，跑之前）預期紅 B15（住宿、航班兩條）。",
-    "expect": ["住宿表單：B15", "航班表單：B15"],
+    "expect": [
+      "住宿表單：B15",
+      "航班表單：B15"
+    ],
     "file": "css/style.css",
     "find": ".fl-actions > button[type=\"submit\"], .stay-actions > button[type=\"submit\"] { flex: 1 0 100%; }",
     "replace": "",
@@ -47,7 +59,9 @@
   {
     "name": "b1211 找景點搜不到：沒有吉祥物",
     "why": "（事前寫：2026-12-11，跑之前）預期只紅 PS38。",
-    "expect": ["PS38"],
+    "expect": [
+      "PS38"
+    ],
     "file": "js/views/findspot.js",
     "find": "    if (pk && btn.isConnected) mountPose(btn, pk.pose('puzzle', 'c'));",
     "replace": "",
@@ -56,7 +70,9 @@
   {
     "name": "b1211 住宿：Google 選的又存座標",
     "why": "（事前寫：2026-12-11，跑之前）預期只紅 U22。",
-    "expect": ["U22 住宿「用 Google 找」"],
+    "expect": [
+      "U22 住宿「用 Google 找」"
+    ],
     "file": "js/views/stays.js",
     "find": "v.placeId = g.placeId || ''; v.lat = null; v.lng = null;",
     "replace": "v.placeId = g.placeId || ''; v.lat = 35.1; v.lng = 139.1;",
@@ -65,7 +81,9 @@
   {
     "name": "b1211 住宿：導航連結不帶 place ID",
     "why": "（事前寫：2026-12-11，跑之前）預期只紅 U22b。",
-    "expect": ["U22b"],
+    "expect": [
+      "U22b"
+    ],
     "file": "js/stays.js",
     "find": "  const pid = s.placeId ? encodeURIComponent(s.placeId) : '';",
     "replace": "  const pid = '';",

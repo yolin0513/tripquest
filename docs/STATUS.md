@@ -578,6 +578,24 @@
 
 ## 目前進行中／交接（給下一個接手的 Session）
 
+### 📌 2026-12-11 上午 v1.107.0 批一（分支 `b1-1211`，接在線上 `702894d` 之上、本機 commit、**沒推**；Worker 沒動）
+Yolin 09:25 定案（原話）：「做:系統表情符號、吉祥物的出現方式、按鈕和分頁標籤禁止長按跳出「拷貝」選單、調整行程時間改原生時間框、推薦景點、住宿的座標改用 Google、大眾運輸的結果縮短成只在當次開著 App 時暫存(請說明會影響什麼)、刪MSI 上測試用的資料夾。12維持、13維持、14做、15做、16維持、17做、18做、19做、20做」
+（12～20 對到協調者那份清單：12 任務頁標題被擠＝維持、13 任務卡縮圖＝維持、14 手繪線稿圖示＝做、15 航班住宿整寬儲存＝做、16 表單欄位統一高度＝不做、17～19 海報＝做、20 吉祥物兩處空狀態＝做。）分四批：批一小改（這一節）、批二推薦景點、批三海報、批四手繪圖示草稿。
+- **找景點每列拿掉「📖 景點資料庫」**（協調者決定、Yolin 可推翻）：`fs-tag-1211` 那個 commit 揀過來；列改標 `fs-crow`。
+- **大眾運輸只在當次開著 App 時暫存**：`js/transit.js` 改成記憶體 `Map`（以前 IndexedDB 存 24 小時）；第一次查時刪掉手機裡舊的 `transit:` 暫存（`db.metaDeletePrefix`）。
+  影響：同一次開著 App 再按不重查；關掉 App、重新整理就要重查（每段再算一次 Google 額度）；沒網路時看不到上次查過的班次。transittest T-MEM1（手機裡不留）、T-MEM2（重開要重查）。
+- **按鈕、分頁標籤長按不選字**：`css/style.css` 檔尾 `button, .btn, [role=tab], #tabbar a` 設 `user-select: none`、`-webkit-touch-callout: none`；說明文字、輸入框照舊可選。formgrouptest LP1／LP2（headless 只量得到樣式；iPhone 真的不跳選單是推論）。
+- **景點設定頁「幾點到」改原生時間框＋清除**（跟找景點加入面板同一套；v1.53.1 起的時／分雙下拉拿掉）。plantest、themetest、formgrouptest 跟著改。
+- **航班、住宿表單「儲存」整寬主按鈕**，取消／刪除排下一行平分（只改 CSS）。recordstest B15。
+- **吉祥物（第 20 項）**：分帳空白頁**本來就有**棉棉抱錢包扣在「＋ 記第一筆」上（`expenses.js` 的 `putPose`，圖載不到才是 💰）——設計那份 README 寫「現在是 💰」是看錯，這項沒有要做的。找景點搜不到（含沒網路）時，湯圓搔頭（`puzzle`，跟邀請讀不到同一張、不跳）扣在「手動輸入」上緣。posetest PS38。
+- **住宿位置改用 Google**：選了 Google 那一列只存名稱、地址、place ID，**不再拿免費地圖查座標**；今晚住、行程分頁的住宿連結改用 `js/stays.js` 的 `stayMapUrl`，帶 `destination_place_id`／`query_place_id`。
+  取捨：照 Google 條款與既有投票（SPEC_Google地圖代理「只有 place ID 可以寫進記錄、座標不准畫到 OSM 地圖」），Google 的座標不存、不畫；住宿的座標在 App 裡本來就沒有別的用處（只用在導航連結，搜過全部 `js/`），所以位置交給 place ID 等於「用 Google 的位置」。要把 Google 座標存進記錄＝推翻那次投票，要 Yolin 另外決定。
+  mapsuitest U22 改驗「存 place ID、不存座標」、新 U22b 驗連結帶 place ID。`mut_fix1210g`「Google 選的不存座標」拿掉（新程式沒有任何路徑會寫座標，那條變成等價突變）；`mut_home1113`「今晚住：沒地址就不帶路」錨點搬到 `stayMapUrl`、重跑紅。
+- **刪 MSI 上測試用的資料夾**：`<TripQuest-mut>`（突變用 worktree）。刪前看過：只有 `tools/test-times.json` 沒 commit（耗時紀錄，已 commit 到 `fs-tag-1211`）、受影響測試與突變的 log 先搬到 `<TripQuest-hints>/.logs/from-mut/`；先拆 `node_modules` 連結（確認推送資料夾的 `node_modules` 還在）再 `git worktree remove`（第一次因為我的 shell 停在裡面被拒，留下空資料夾，再刪掉）。分支 `fs-tag-1211` 留著。其他 worktree（`<TripQuest-design>`、`.logs/ev-wt`、暫存區兩個）沒動。
+- 測試（上班模式，只測有改的）：formgrouptest 14、themetest 23、plantest 49、recordstest 66、posetest 38、mapsuitest 49、transittest 50、hometest、itinviewtest、pickertest 43、guesstruthtest、hinttrimtest、affectedtest、secret-leak-test 全綠。
+  pickertest 在連跑裡紅過一次 B01（面板「加入」鈕中心點被別的東西蓋住；單跑 43/43 綠——推論是 200ms 動畫還沒跑完的偶發，沒改）。**沒跑**：全套。
+  突變 `mut_b1211` 8 條全紅在預期（「改回 24 小時」第一次只紅 T-MEM1，是突變寫錯、改正後重跑兩條都紅，見那條的 why）；`mut_fstag1211` 3 條在 `7959bbe` 上全紅（跟揀過來的 `d6314eb` 只差 STATUS）。
+
 ### 📌 2026-12-11 早上 v1.104.0～v1.106.0 已上線（Worker 已部署）
 - **推送是 Yolin 另派的工作做的**（Yolin 09:25「v1.106.0已上線」）。我唯讀確認（實測）：遠端 main ＝ `702894d`；線上 `sw.js` ＝ `tripquest-v1.106.0`；
   `npx wrangler deployments list` 最新一筆部署建立於 2026-12-11 09:10（台灣時間）、在推前端之前；`/health` 回 ok。推送用資料夾 `.logs/f8.verified` 09:15。
