@@ -137,7 +137,6 @@ export default async function itinposter(tripId, { drawPage, setTop }) {
     h('button', { class: 'btn btn-primary btn-block btn-big ip-png', type: 'button', onclick: () => doExport('png') }, '🖼️ 存成圖片（PNG）'),
     h('button', { class: 'btn btn-soft btn-block ip-pdf', type: 'button', onclick: () => doExport('pdf') }, '📄 存成 PDF（列印用）'),
     h('p', { class: 'form-hint center' }, '在手機上產生，不上傳。'),
-    h('p', { class: 'form-hint center' }, '必吃只列資料庫有的；天氣只寫約兩週內查得到的。'),
   ));
 
   [art] = await Promise.all([headerArtReady().catch(() => false), rebuild()]);

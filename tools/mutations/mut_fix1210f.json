@@ -12,14 +12,14 @@
   },
   {
     "name": "1210f 建行程頁：又放回金鑰欄位",
-    "why": "（事前寫：2026-12-10，跑之前）建行程頁多一個密碼框。預期紅 U21 兩條「沒有金鑰欄位」。",
+    "why": "（事前寫：2026-12-10，跑之前）建行程頁多一個密碼框。預期紅 U21 兩條「沒有金鑰欄位」。（2026-12-11 錨點搬家：建行程頁那一行金鑰提示 keyHint 被 Yolin 點名刪掉，改錨在 submitBtn 前面；expect 不變。）",
     "expect": [
       "U21 建行程頁沒有金鑰欄位",
       "U21 對照"
     ],
     "file": "js/views/create.js",
-    "find": "    keyHint,\n",
-    "replace": "    keyHint, h('input', { type: 'password', class: 'field' }),\n",
+    "find": "    submitBtn,\n    importLink,\n",
+    "replace": "    h('input', { type: 'password', class: 'field' }),\n    submitBtn,\n    importLink,\n",
     "cmd": "node scripts/mapsuitest.mjs"
   },
   {

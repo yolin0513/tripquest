@@ -223,7 +223,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
   // ---------- P4：用 Google 找（這趟開了全行程共用就能用；v1.104 起旅伴也能用，Yolin 2026-12-10）----------
   // 候選依評論數排序、評論數只在這張清單上顯示（不存）。挑中後存名稱與 place ID；
   // **座標不用 Google 的**（不准寫進記錄、不准畫上 OSM 地圖）：拿正式名稱與地址去問 Nominatim，問不到就是沒座標的景點。
-  const G_HINT = '輸入名稱後按「搜尋」。這趟開了 Google 地圖共用，會先用 Google 找（依評論數排序，方便分辨同名的地方）；每搜一次算一次全行程共用的次數（旅伴每人每天最多 20 次）。';
+  // 開了 Google 共用時的那段說明：2026-12-11 10:01 Yolin 實測後點名刪掉（hinttrimtest 的 yolin-del.tsv 守著）
   let gOk = false;
   let mp = null;
   let gWhy = '';                       // 為什麼這次不用 Google（只有連著雲端同步時才講；單機、LAN 沒有代理，不提 Google）
@@ -260,7 +260,6 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
           await ak.setTripSecretFields(tripId, { mapsAutoPending: false, ...(r.capDay ? { mapsCapDay: r.capDay } : {}) });
           gOk = mp.shared(tripId);
           openBtn.remove(); whyEl?.remove();
-          if (gOk) hint.textContent = G_HINT;
           toast(`已開啟：全行程共用 Google 地圖（每天最多 ${r.capDay || '—'} 次，全部人合計）`);
         } }, '🗺️ 用這支手機的 Google 金鑰為這趟開啟（全行程共用）');
         (whyEl || hint).after(openBtn);
@@ -272,7 +271,6 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       }
     }
   } catch { /* 開不了就照舊用免費地圖 */ }
-  if (gOk) hint.textContent = G_HINT;
 
   // ---------- 還沒打字時：景點資料庫的清單（v1.103；SPEC_簡化排行程 §13-4）----------
   // 建行程頁的階層選景點拿掉之後，「會自動出拍照任務」的景點只從這裡和搜尋結果的景點庫那一塊加。

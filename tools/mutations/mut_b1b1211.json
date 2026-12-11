@@ -1,0 +1,48 @@
+[
+  {
+    "name": "b1b1211 ⓘ：開關列左欄又照內容寬",
+    "why": "（事前寫：2026-12-11，跑之前）拿掉開關列左欄佔滿的規則，ⓘ 展開時又往右跑。預期只紅 H04。",
+    "expect": [
+      "H04"
+    ],
+    "file": "css/style.css",
+    "find": ".switch-row > :first-child { flex: 1 1 0; min-width: 0; }",
+    "replace": "",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "b1b1211 建行程頁：自動帶入那一行又回來",
+    "why": "（事前寫：2026-12-11，跑之前）建行程頁放回一行「會自動帶入…」。預期紅 U21（有金鑰、沒金鑰兩條）與 U25。",
+    "expect": [
+      "U21 建行程頁沒有金鑰欄位",
+      "U21 對照",
+      "U25 "
+    ],
+    "file": "js/views/create.js",
+    "find": "    submitBtn,\n    importLink,",
+    "replace": "    h('p', { class: 'form-hint' }, '會自動帶入這支手機記住的金鑰'),\n    submitBtn,\n    importLink,",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "b1b1211 找景點：Google 共用那段說明又寫回輸入框下面",
+    "why": "（事前寫：2026-12-11，跑之前）hinttrimtest 的 yolin-del.tsv 要抓到。預期只紅「刪掉或縮掉的長句沒有回來」。",
+    "expect": [
+      "提示字精簡：刪掉或縮掉的長句沒有回來"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "  if (whyEl) hint.after(whyEl);",
+    "replace": "  if (whyEl) hint.after(whyEl);\n  hint.textContent = '輸入名稱後按「搜尋」。';",
+    "cmd": "node scripts/hinttrimtest.mjs"
+  },
+  {
+    "name": "b1b1211 金鑰：清過的記號不再擋",
+    "why": "（事前寫：2026-12-11，跑之前）從以前行程補 Claude 金鑰時不看「清過」的記號（Google 那條不動）。預期只紅 U29（清過的那把又自己帶進來）。（事後補記，2026-12-11 第一次跑：另外連帶紅了 U23——突變讓 U29 收尾時預設又被補回同一把，U23 進設定頁時那趟已經有金鑰、沒走到「貼上」（test 0 次）。是 U29 留下的狀態連帶，不是另一道防線；expect 不改。）",
+    "expect": [
+      "U29"
+    ],
+    "file": "js/aikeys.js",
+    "find": "const k = await pick('key', looksLikeAnthropicKey, fk);",
+    "replace": "const k = await pick('key', looksLikeAnthropicKey, '');",
+    "cmd": "node scripts/mapsuitest.mjs"
+  }
+]

@@ -2973,3 +2973,8 @@ button, .btn, [role="tab"], #tabbar a, #tabbar button {
 .fl-actions > .btn:not([type="submit"]), .stay-actions > .btn:not([type="submit"]) { flex: 1 1 0; }
 /* 找景點搜不到時的「手動輸入」：上緣扣著湯圓（.has-peek.pose-host 的 margin-top 要蓋得過這一條，所以不寫在 inline style） */
 .fs-manual { margin-top: 8px; }
+
+/* 2026-12-11 10:01 Yolin：「設定頁面中驚嘆號按了之後驚嘆號位子會往右移，應該固定在原位」。
+   開關列左邊那一欄原本照內容寬，ⓘ 展開的補充一出來就把那一欄撐寬、ⓘ 跟著往右跑。改成左欄一開始就佔滿開關左邊的空間，
+   ⓘ 停在那一欄的右緣、展開的補充排在下面一整行，ⓘ 不動。pickertest H04 量每一顆 ⓘ 展開前後的位置。 */
+.switch-row > :first-child { flex: 1 1 0; min-width: 0; }

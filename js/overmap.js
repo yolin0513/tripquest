@@ -1,5 +1,5 @@
 // 總覽地圖：整趟行程的所有天畫在同一張真實地圖上（2026-11-05，Yolin 選 A：「總覽／每一天」分開看）。
-// 每一天一個顏色；同一天的站用直線虛線連起來（不是實際路線），**天與天之間不連線**——
+// 每一天一個顏色；同一天的站用直線虛線連起來（不是真的路線），**天與天之間不連線**——
 // 我們不知道晚上住哪、隔天從哪出發，連起來就是猜。圖釘只寫「第幾天」（數字），站名在地圖下的天數列裡。
 // 點天數列的一天 → 切到那一天（跟日期列點那天一樣）；點圖釘 → 也切到那一天。
 // 沒網路、圖磚全部載不到 → 不畫示意圖（整趟的範圍可能跨城市，示意圖讀不出來），改成寫明＋照樣列出天數。
@@ -65,8 +65,7 @@ export function tripOverviewMap(byDay, dayNums, { onPickDay = () => {}, label = 
     }
   });
   const hint = h('p', { class: 'rm-hint' }, '一天一色，圖釘數字是第幾天。');
-  const note = h('p', { class: 'dm-note' }, '直線相連，不是實際路線。');
-  wrap.append(map.el, list, hint, note);
+  wrap.append(map.el, list, hint);                 // 地圖底下那句直線說明 2026-12-11 10:01 Yolin 點名刪掉
   let fell = false;
   map.onStatus(({ failed, total }) => {
     if (fell || !total || failed < total) return;

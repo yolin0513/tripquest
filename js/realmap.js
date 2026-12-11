@@ -1,6 +1,6 @@
 // 當日真實地圖（2026-11-05，取代甲的示意插畫；規格 docs/SPEC_真實地圖.md）。
 // 底圖是 OpenStreetMap 圖磚（js/tilemap.js）；圖釘＝當天第幾站（沒座標的站跳號、列在圖下）；
-// 站與站之間畫**直線**虛線（不是實際路線——我們沒有路線資料）；地圖下一排站名標籤：「全」看整天、點一站看那一站。
+// 站與站之間畫**直線**虛線（不是真的路線——我們沒有路線資料）；地圖下一排站名標籤：「全」看整天、點一站看那一站。
 // 回放沿用 daymap.js 的 dayPlayer（時鐘只在到站時顯示、沒位置的站停下來寫明）。
 // 沒網路、這一天的圖磚一張都載不到 → 整個換成示意圖，並寫明「目前沒有網路」（Yolin 2026-11-05 接受）。
 // 🔶 樣式（圖釘卡片、粉紅色、標籤排版）依 Dispatch 轉述、原圖未核；這一版先做骨架與互動，樣式最後定。
@@ -107,8 +107,9 @@ export function dayRealMap(daySpots, timeOf, opts = {}) {
   }, map.el, playKey);
 
   const hasGap = segs.some((s) => s.b.n - s.a.n > 1);
-  const note = h('p', { class: 'dm-note' }, '直線相連，不是實際路線。' + (hasGap ? '淡色線中間有沒位置的站。' : ''));
-  wrap.append(map.el, strip, selNote, player, note);
+  // 地圖底下那句直線說明 2026-12-11 10:01 Yolin 點名刪掉；有沒位置的站時那一句照留（它講的是淡色線，不是同一件事）
+  const note = hasGap ? h('p', { class: 'dm-note' }, '淡色線中間有沒位置的站。') : null;
+  wrap.append(map.el, strip, selNote, player, ...(note ? [note] : []));
   const miss = missingNote(m);
   if (miss) wrap.append(miss);
 

@@ -64,14 +64,7 @@ export default async function create({ drawPage, setTop }) {
   // 這取代了 SPEC_簡化排行程 §13-1「新行程不自動上傳、要另按按鈕」——Yolin 本人 12:16 的決定（記在 STATUS）。
   // 沒記過金鑰的手機：只留一行提示，到「旅程設定」的加值卡貼；貼過一次就記成這支手機的預設（ai-config.js saveKey）。
   const ak = await import('../aikeys.js');
-  const { syncEnabled: syncOn } = await import('../sync.js');
-  const dev0 = (await ak.getDeviceKey()) || {};
-  const keyHint = h('p', { class: 'form-hint cr-keyhint' },
-    (dev0.key || dev0.mapsKey)
-      ? `會自動帶入這支手機記住的${[dev0.key && 'Claude', dev0.mapsKey && 'Google'].filter(Boolean).join('、')}金鑰`
-        + (dev0.mapsKey && syncOn() ? '，建好就能用 Google 找景點、找住宿。' : '。')
-      : '');
-  keyHint.hidden = !keyHint.textContent;
+  // 2026-12-11 10:01 Yolin 實測後點名刪掉建行程頁那一行金鑰提示（照樣自動帶入，只是不講）。hinttrimtest 的 yolin-del.tsv 守著
 
   // ---- 匯入行程表（照片 / PDF / 文字）：一行小連結 ----
   const importBar = h('div', { class: 'imp-bar', hidden: true });
@@ -210,7 +203,6 @@ export default async function create({ drawPage, setTop }) {
       h('span', { class: 'form-label' }, '去哪個國家？（選填）'),
       countrySel,
       h('span', { class: 'form-hint' }, '定幣別、時區、緊急電話，可不選。')),
-    keyHint,
     submitBtn,
     importLink,
     importBar,

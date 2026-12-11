@@ -1,0 +1,11 @@
+# 2026-12-11 10:01 Yolin 實測 v1.106.0 後親自點名刪掉的說明（他本人的話凌駕評審多數決與「額度提醒只縮不刪」的底線，只限這四段）。
+# 格式：file<TAB>不准再出現的片段。片段取各段的關鍵字，變體（有沒有金鑰、Claude＋Google）一起擋。
+js/views/create.js	會自動帶入這支手機記住的
+js/views/create.js	建好就能用 Google 找景點
+js/views/findspot.js	輸入名稱後按「搜尋」
+js/views/findspot.js	方便分辨同名的地方
+js/views/findspot.js	每搜一次算一次全行程共用的次數
+js/realmap.js	不是實際路線
+js/overmap.js	不是實際路線
+js/views/itinposter.js	必吃只列資料庫有的
+js/views/itinposter.js	天氣只寫約兩週內

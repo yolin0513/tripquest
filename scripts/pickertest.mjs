@@ -620,11 +620,29 @@ try {
     const open1 = more ? !more.hidden && more.offsetHeight > 0 : null, aria1 = ib?.getAttribute('aria-expanded');
     ib?.click(); await new Promise((r) => setTimeout(r, 100));
     const sw = { found: !!row, toggled: cb ? cb.checked !== before : null, open1, aria1, closed: more ? more.hidden : null, aria2: ib?.getAttribute('aria-expanded') };
+    // H04（2026-12-11 10:01 Yolin：「設定頁面中驚嘆號按了之後驚嘆號位子會往右移，應該固定在原位」）：
+    // 這一頁（含打開的進階）與航班頁每一顆看得到的 ⓘ，按下去展開前後位置都不動（±1px）；母體要非空
+    const still = async () => {
+      const out = [];
+      for (const b of [...document.querySelectorAll('#view .hint-i')].filter((x) => x.offsetParent)) {
+        const r0 = b.getBoundingClientRect();
+        b.click(); await new Promise((r) => setTimeout(r, 80));
+        const r1 = b.getBoundingClientRect();
+        const opened = b.getAttribute('aria-expanded') === 'true';
+        b.click(); await new Promise((r) => setTimeout(r, 40));
+        out.push({ t: (b.parentElement.querySelector('.hint1-t')?.textContent || '').slice(0, 14), dx: Math.round(r1.left - r0.left), dy: Math.round(r1.top - r0.top), opened });
+      }
+      return out;
+    };
+    const mvSet = await still();
     document.querySelectorAll('details.adv-keys').forEach((d) => { d.open = false; });
     location.hash = `#/trip/${tid}/flights`; await new Promise((r) => setTimeout(r, 1200));
     const fl = grab();
-    return { set, sw, fl };
+    const mvFl = await still();
+    return { set, sw, fl, mv: [...mvSet, ...mvFl] };
   }, t5);
+  yes(hl.mv.length >= 3 && hl.mv.every((x) => x.opened && Math.abs(x.dx) <= 1 && Math.abs(x.dy) <= 1),
+    `H04 每一顆 ⓘ 按下去展開時位置不動（旅程設定含進階、航班頁，共 ${hl.mv.length} 顆）`, J(hl.mv.filter((x) => !(x.opened && Math.abs(x.dx) <= 1 && Math.abs(x.dy) <= 1))));
   yes(hl.set.length >= 6 && hl.set.every((x) => x.n === 1),
     'H01 旅程設定的灰色說明（含打開的進階）每段都只佔一行（390px）', J(hl.set));
   yes(hl.sw.found && hl.sw.toggled === false && hl.sw.open1 === true && hl.sw.aria1 === 'true' && hl.sw.closed === true && hl.sw.aria2 === 'false',

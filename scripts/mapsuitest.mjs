@@ -692,9 +692,11 @@ try {
     await A.evaluate(() => { location.hash = '#/'; });
     await sleep(300);
     await A.evaluate(() => { location.hash = '#/new'; });
-    await A.waitForSelector('.cr-keyhint', { timeout: 10000 }).catch(() => {});
+    await A.waitForSelector('.form-field input', { timeout: 10000 }).catch(() => {});
+    await sleep(500);
+    // 2026-12-11 10:01 Yolin 點名刪掉那一行「會自動帶入…」：hint 收的是整頁的字裡有沒有「自動帶入」（不靠 class，換了 class 照樣抓得到）
     const form = await A.evaluate(() => ({
-      hint: document.querySelector('.cr-keyhint')?.textContent || '',
+      hint: (document.querySelector('.page')?.textContent || '').includes('自動帶入') ? '有自動帶入' : '',
       fields: document.querySelectorAll('.cr-keys, .cr-key-paste, .cr-ai-chk, .cr-maps-chk, input[type=password]').length,
     }));
     await A.type('.form-field input', title);
@@ -713,8 +715,8 @@ try {
   const putU = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
   const u21 = await makeTrip('合成建行程帶金鑰');
   const putU2 = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
-  yes(u21.form.fields === 0 && u21.form.hint.includes('Claude') && u21.form.hint.includes('Google') && u21.form.hint.includes('自動帶入'),
-    'U21 建行程頁沒有金鑰欄位、沒有勾選框，只有一行「會自動帶入這支手機記住的 Claude、Google 金鑰」', J(u21.form));
+  yes(u21.form.fields === 0 && u21.form.hint === '',
+    'U21 建行程頁沒有金鑰欄位、沒有勾選框，也不再寫「會自動帶入…」（2026-12-11 Yolin 點名刪；照樣自動帶入，見下一條）', J(u21.form));
   yes(u21.tid && putU2 === putU + 1 && u21.st.shared && u21.st.owner && u21.st.ai && u21.st.claude && u21.st.maps,
     'U21 按「建立旅程」：建好就自動開了全行程共用（PUT 一次、mapsShared、這支是管理者）、AI 加值開了、兩把金鑰都帶進這趟', J({ tid: !!u21.tid, put: putU2 - putU, ...u21.st }));
   // 對照：這支手機沒記任何金鑰 → 一行「AI、Google 可之後在旅程設定開啟」、不上傳、AI 加值不開
@@ -734,8 +736,8 @@ try {
   const putP = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
   const u25 = await makeTrip('合成建行程帶過去金鑰');
   const putP2 = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
-  yes(u25.tid && u25.form.hint.includes('Claude') && u25.form.hint.includes('Google') && u25.st.claude && u25.st.maps && u25.st.ai && u25.st.shared && putP2 === putP + 1,
-    'U25 手機預設是空的、以前某一趟有金鑰：建行程頁照樣說會帶入 Claude、Google，建好兩把都帶入、AI 加值開、Google 共用開', J({ tid: !!u25.tid, hint: u25.form.hint, put: putP2 - putP, ...u25.st }));
+  yes(u25.tid && u25.form.hint === '' && u25.st.claude && u25.st.maps && u25.st.ai && u25.st.shared && putP2 === putP + 1,
+    'U25 手機預設是空的、以前某一趟有金鑰：建好兩把都帶入（建行程頁不講）、AI 加值開、Google 共用開', J({ tid: !!u25.tid, hint: u25.form.hint, put: putP2 - putP, ...u25.st }));
   // U26（2026-12-11 Yolin 實機「出現 404」）：開共用的第一次 PUT 被回 404（伺服器還不認得這個群組）→ 自動再推一次同步、再開一次就成功；
   // 畫面上不出現「404」
   await clearNewGroup();
@@ -771,6 +773,25 @@ try {
   await A.evaluate((tid) => { location.hash = `#/trip/${tid}/settings`; }, u21b.tid);
   await A.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent.includes('貼上 Claude 金鑰')), { timeout: 10000 }).catch(() => {});
   const CK2 = 'sk-' + 'ant-' + rand(30);
+  // U29（2026-12-11 10:01 Yolin：「Claude key 是否還沒有自動匯入？」）：他看到的建行程提示只寫 Google——這支手機認不出記住的 Claude 金鑰。
+  // 重現其中一種（推論中最可能的一種）：以前某一趟存著 Claude 金鑰，但在另一趟按過 Claude 卡的「清除」（同一把被記成「清過」）→ 不再從以前的行程補。
+  // 對照：拿掉「清過」的記號就補得到（證明是那個記號擋的，不是以前的行程根本沒有）。之後 U23 在旅程設定再貼同一把 → 照樣記成預設（「清過」不擋新貼的）。
+  const u29 = await A.evaluate(async (o) => {
+    const ak = await import('./js/aikeys.js');
+    await ak.wipeAllTripKeys();                                            // 先清空：前面 U21／U25 各趟存的別把 Claude 金鑰不混進來
+    await ak.setTripKey('tripPastSynth29', { key: o.k });                 // 以前那一趟還存著
+    await ak.setDeviceKey({ key: '' });
+    await ak.forgetDeviceClaudeKey(o.k);                                   // 另一趟按過「清除」
+    const marked = ((await ak.getDeviceKey()) || {}).key || '';
+    await ak.setTripSecretFields(ak.DEVICE_KEY_ID, { keyForgot: '' });
+    const unmarked = ((await ak.getDeviceKey()) || {}).key || '';
+    await ak.setDeviceKey({ key: '' });
+    await ak.forgetDeviceClaudeKey(o.k);                                   // 放回 U23 之前的狀態：清過、預設空的
+    const again = ((await ak.getDeviceKey()) || {}).key || '';
+    return { marked: marked === o.k, unmarked: unmarked === o.k, again: again === o.k };
+  }, { k: CK2 });
+  yes(!u29.marked && u29.unmarked && !u29.again,
+    'U29 以前的行程有 Claude 金鑰、但按過「清除」（記成清過）→ 不自動帶入；對照：沒有清過的記號就帶得進來', J(u29));
   const ch0 = claudeHits;
   await A.bringToFront();
   await A.evaluate((v) => navigator.clipboard.writeText(v), CK2);
@@ -781,7 +802,7 @@ try {
     if (u23.dev) break; await sleep(200);
   }
   yes(claudeHits === ch0 + 1 && u23 && u23.dev && u23.trip,
-    'U23 在旅程設定貼 Claude 金鑰：測一次、存進這趟、也記成這支手機的預設（下一趟建行程自動帶入）', J({ test: claudeHits - ch0, ...u23 }));
+    'U23 在旅程設定貼 Claude 金鑰：測一次、存進這趟、也記成這支手機的預設（下一趟建行程自動帶入；U29 把同一把記成清過，再貼照樣記住）', J({ test: claudeHits - ch0, ...u23 }));
 
   // U09 全程瀏覽器沒有直接打 Google 地圖的 API（字型 fonts.googleapis.com 不算）。
   // 對照：貼金鑰時那一次直連測試確實發生了、走的是合成的 routes.test——不然「0 個」可能只是那條路根本沒跑
