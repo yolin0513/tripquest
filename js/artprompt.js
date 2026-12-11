@@ -1,0 +1,117 @@
+// 「複製行程圖提示詞」（v1.112.1；docs/ART_行程海報生圖流程.md 第 1.0 節的新流程）。
+//
+// Yolin 2026-12-11 15:32 定（原話）：「提示詞可以送出全部景點名，包含日期和住宿，有些飯店就是這趟旅程最重要的點
+// 半自動，但如果還要手動貼的話是否就給我提示詞，我再丟來給你就好，因為你就可以直接將我的提示詞呼叫codex並在取得圖片後做疊字」
+//
+// 所以 App 只做一件事：把這趟組成一整段文字，一鍵複製。Yolin 貼到討論串，由 Claude 在電腦上叫 codex 生無字背景、
+// 照 ART 流程切圖疊字。App 裡不生圖、不上傳、不疊字（e2、e3 不做）。
+//
+// 內容兩塊：
+//   ① 無字背景的提示詞（英文，照 ART 第 2.2 節的骨架；地名放括號只定位，寫明不准畫出字）
+//   ② 疊字用的行程資料表（中文；海報上的字只從這張表讀，不讓生圖畫字——ART 第 3.1 節）
+// 隱私（Yolin 15:32 放寬 11 月的規則）：景點名、住宿名、日期都可以送；**人名不放**（旅伴名單一律不碰）。
+// 純函式：輸入是記錄，測試在 node 裡直接跑（scripts/artprompttest.mjs）。
+
+import { LEG_LABEL, LEG_MODES } from './legs.js';
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+// 北半球（行程幾乎都在台灣、日本）；南半球的季節反過來——App 不知道緯度就照北半球寫，交給 Claude 看資料表再改
+export function seasonOf(month) {           // month：1～12
+  return [12, 1, 2].includes(month) ? 'winter' : month <= 5 ? 'spring' : month <= 8 ? 'summer' : 'autumn';
+}
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const dayCount = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000) + 1;
+const clean = (s) => String(s == null ? '' : s).replace(/[\r\n\t]+/g, ' ').trim();
+
+// trip：行程記錄；place：目的地的名字（新行程不存 region——create.js 12-10 起不問城市——呼叫端給國家名）；
+// spots：這趟的景點（已排好：天、順序）；stays：住宿記錄；timeOf(spot) → 'HH:MM' 或 ''；
+// legTimes：「甲 id>乙 id」→ { text: '約 N 分' }，跟行程海報同一份（只讀路線快取，itinposter 的 legTimesOf）
+export function buildArtPrompt({ trip, place = '', spots = [], stays = [], timeOf = () => '', legTimes = new Map() }) {
+  const t = trip || {};
+  const start = ISO.test(t.startDate || '') ? t.startDate : '';
+  const end = ISO.test(t.endDate || '') ? t.endDate : '';
+  const maxDay = Math.max(0, ...spots.map((s) => s.day || 1));
+  const days = start && end ? Math.max(dayCount(start, end), maxDay) : maxDay;
+  const month = start ? Number(start.slice(5, 7)) : 0;
+  const season = month ? seasonOf(month) : '';
+  const region = clean(place) || clean(t.region);
+  const byDay = new Map();
+  for (const s of spots) { const d = s.day || 1; if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(s); }
+  const dateOf = (d) => (start ? addDays(start, d - 1) : '');
+  const stayName = (s) => clean(s.name);
+
+  // 每天住哪：入住日到退房前一天（有日期才算；沒日期的列在最後「日期沒填」）
+  const nightStay = new Map();
+  const undated = [], outside = [];
+  for (const s of stays) {
+    if (!stayName(s)) continue;
+    if (start && ISO.test(s.checkIn || '') && ISO.test(s.checkOut || '')) {
+      let hit = false;
+      for (let d = 1; d <= days; d++) { const iso = dateOf(d); if (iso >= s.checkIn && iso < s.checkOut) { nightStay.set(d, stayName(s)); hit = true; } }
+      if (!hit) outside.push(`${stayName(s)}（${s.checkIn}～${s.checkOut}）`);   // 日期填了、但不在行程裡：照實列，不默默丟掉
+    } else undated.push(stayName(s));
+  }
+
+  // ---------- ① 無字背景的提示詞 ----------
+  const scenes = [];
+  const drawnStay = new Set();                 // 同一間住好幾晚只畫一景
+  for (let d = 1; d <= days; d++) {
+    for (const s of byDay.get(d) || []) if (clean(s.name)) scenes.push(`- (${clean(s.name)}): a small watercolor scene of what this place looks like. Draw only the scenery; never write the name.`);
+    if (nightStay.get(d) && !drawnStay.has(nightStay.get(d)) && drawnStay.add(nightStay.get(d))) scenes.push(`- (${nightStay.get(d)}): a small watercolor scene of this hotel or inn and its surroundings, drawn a little larger than the others because it is an important stop of this trip. Every wall and sign is blank.`);
+  }
+  for (const n of undated) if (!drawnStay.has(n) && drawnStay.add(n)) scenes.push(`- (${n}): a small watercolor scene of this hotel or inn. Every wall and sign is blank.`);
+  const p1 = [
+    `A cozy hand-painted watercolor illustrated map of ${region ? `(${region})` : 'the trip area'}, made as the background of a travel poster for a ${days ? days + '-day ' : ''}${season ? season + ' ' : ''}trip${month ? ' in ' + MONTHS[month - 1] : ''}. Portrait orientation, 2:3 (taller than wide). This picture is the background of the poster: the title, labels, route lines and boxes will be added on top of it later. So it has no text at all, and it keeps the empty areas described below.`,
+    '',
+    `STYLE: soft watercolor washes on warm cream paper, loose thin ink outlines, gentle pastel colors${season ? `, ${season} light` : ''}, a cheerful picture-book feeling.`,
+    '',
+    'LAYOUT (positions are percentages of the picture, measured from the top-left corner):',
+    '1. TOP BAND, the top 14% of the picture, full width: plain pale sky. The middle of this band is completely empty.',
+    `2. MAP: the trip area seen from directly above, north at the top, with its real overall shape, from about 6% to 78% of the width and from about 18% to 72% of the height.`,
+    '3. EMPTY AREAS kept plain (no pictures, no characters): the right side from 78% to 100% of the width and from 15% to 72% of the height.',
+    `4. BOTTOM BAND, the bottom 20% of the picture, full width: a wide ${season ? season + ' ' : ''}landscape seen from the side, built only from the kinds of scenery in the places listed below. No characters in this band.`,
+    '',
+    'SCENES ON THE MAP: small watercolor vignettes painted directly on the land, each in roughly the real position of the place. The names in brackets only tell you where each scene goes; never write them.',
+    ...scenes,
+    '',
+    `NOT ALLOWED ANYWHERE: Absolutely no text of any kind: no letters, no words, no numbers, no Chinese or Japanese characters, no place names, no labels, no title, no legend, no compass rose, no scale bar, no signature, no watermark; every sign, wall, bowl and plate is blank. No boxes, frames, borders, banners, ribbons, flags, pins or markers. No roads, paths, railways, route lines, dotted lines or arrows anywhere. No people.${season === 'summer' ? ' No snow anywhere and no white mountain tops.' : ''}`,
+  ];
+
+  // ---------- ② 疊字用的行程資料表 ----------
+  const rows = [];
+  rows.push(`標題：${clean(t.title) || '（沒有標題）'}`);
+  rows.push(`目的地：${region || '（沒有填）'}`);
+  rows.push(`日期：${start && end ? `${start} ～ ${end}（${days} 天）` : start ? `${start} 起（${days} 天）` : `沒有填日期（${days} 天）`}`);
+  for (let d = 1; d <= days; d++) {
+    rows.push('');
+    rows.push(`第 ${d} 天${dateOf(d) ? `（${dateOf(d)}）` : ''}`);
+    const list = byDay.get(d) || [];
+    if (!list.length) rows.push('  （沒有排景點）');
+    list.forEach((s, i) => {
+      const prev = i > 0 ? list[i - 1] : null;
+      const mode = prev && s.legFrom === prev.id && LEG_MODES.includes(s.legMode) ? LEG_LABEL[s.legMode] : '';
+      const tm = clean(timeOf(s));
+      const lt = mode && prev ? legTimes.get(`${prev.id}>${s.id}`) : null;
+      rows.push(`  ${i + 1}. ${clean(s.name) || '（沒有名字）'}${tm ? `　${tm}` : ''}${mode ? `　（從上一站：${mode}${lt && lt.text ? ' ' + clean(lt.text) : ''}）` : ''}`);
+    });
+    if (nightStay.get(d)) rows.push(`  住宿：${nightStay.get(d)}`);
+  }
+  if (undated.length) { rows.push(''); rows.push(`住宿（日期沒填）：${undated.join('、')}`); }
+  if (outside.length) { rows.push(''); rows.push(`住宿（不在行程日期內）：${outside.join('、')}`); }
+
+  return [
+    '【TripQuest 行程圖委託】請照 docs/ART_行程海報生圖流程.md 第 1.0 節：用 ① 生無字背景（codex），再照 ② 疊字。',
+    '交通時間只寫路線服務算過的（「約」）；沒寫的照交通方式另查，或不放。',
+    '',
+    '① 無字背景的提示詞（英文）',
+    '-----',
+    ...p1,
+    '-----',
+    '',
+    '② 疊字用的行程資料表（海報上的字只從這裡讀）',
+    '-----',
+    ...rows,
+    '-----',
+  ].join('\n');
+}

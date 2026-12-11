@@ -1,0 +1,91 @@
+[
+  {
+    "name": "art1112 住宿不進場景",
+    "why": "（事前寫：2026-12-11 傍晚 v1.112.1，跑之前）① 不畫住宿的場景。預期紅 AP04。 〔v1.112.2 改錨點：那一行加了只畫一次的判斷，內容不變〕",
+    "expect": [
+      "AP04 "
+    ],
+    "file": "js/artprompt.js",
+    "find": "    if (nightStay.get(d) && !drawnStay.has(nightStay.get(d))",
+    "replace": "    if (false && nightStay.get(d) && !drawnStay.has(nightStay.get(d))",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art1112 只送前幾站",
+    "why": "（事前寫：2026-12-11 傍晚 v1.112.1，跑之前）① 每天只放第一站（舊的「景點太多不送」想法）。預期紅 AP02 ① 那條。",
+    "expect": [
+      "AP02 ① 列出全部景點名"
+    ],
+    "file": "js/artprompt.js",
+    "find": "    for (const s of byDay.get(d) || []) if (clean(s.name)) scenes.push(",
+    "replace": "    for (const s of (byDay.get(d) || []).slice(0, 1)) if (clean(s.name)) scenes.push(",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art1112 季節錯一格",
+    "why": "（事前寫：2026-12-11 傍晚 v1.112.1，跑之前）季節對照把 12 月算成秋天。預期紅 AP07 季節對照。",
+    "expect": [
+      "AP07 季節對照"
+    ],
+    "file": "js/artprompt.js",
+    "find": "return [12, 1, 2].includes(month)",
+    "replace": "return [1, 2].includes(month)",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art1112 交通方式不核前一站",
+    "why": "（事前寫：2026-12-11 傍晚 v1.112.1，跑之前）不檢查 legFrom 是不是前一站。預期紅 AP08 第二條（每天第一站寫出了搭車）。",
+    "expect": [
+      "AP08 ② 交通方式只在"
+    ],
+    "file": "js/artprompt.js",
+    "find": "const mode = prev && s.legFrom === prev.id && ",
+    "replace": "const mode = ",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art1112 按鈕複製的是空的",
+    "why": "（事前寫：2026-12-11 傍晚 v1.112.1，跑之前）畫面的按鈕複製空字串（函式沒接上）。預期紅 GM17 複製內容那條。 〔v1.112.2 改錨點：複製改走 ClipboardItem（Chrome 與 iPhone 都走這條），內容不變〕",
+    "expect": [
+      "GM17 按下去複製的是"
+    ],
+    "file": "js/views/trip.js",
+    "find": "new Blob([x], { type: 'text/plain' })",
+    "replace": "new Blob([''], { type: 'text/plain' })",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "art1112 同一間住宿畫好幾次",
+    "why": "（事前寫：2026-12-11 晚上 v1.112.2 修正那一輪，跑之前）拿掉「只畫一次」，住兩晚就畫兩景。預期紅 AP04 同一間那條。",
+    "expect": [
+      "AP04 ① 同一間住兩晚只畫一景"
+    ],
+    "file": "js/artprompt.js",
+    "find": "nightStay.get(d) && !drawnStay.has(nightStay.get(d)) && drawnStay.add(nightStay.get(d))",
+    "replace": "nightStay.get(d)",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art1112 行程外的住宿丟掉",
+    "why": "（事前寫：2026-12-11 晚上 v1.112.2 修正那一輪，跑之前）日期不在行程裡的住宿不列。預期紅 AP12。",
+    "expect": [
+      "AP12 "
+    ],
+    "file": "js/artprompt.js",
+    "find": "  if (outside.length) { rows.push('');",
+    "replace": "  if (false && outside.length) { rows.push('');",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art1112 交通時間不讀",
+    "why": "（事前寫：2026-12-11 晚上 v1.112.2 修正那一輪，跑之前）不讀 legTimes。預期紅 AP08 兩條（都帶了約幾分）。",
+    "expect": [
+      "AP08 ② 有時間",
+      "AP08 ② 交通方式只在"
+    ],
+    "file": "js/artprompt.js",
+    "find": "const lt = mode && prev ? legTimes.get(",
+    "replace": "const lt = false && prev ? legTimes.get(",
+    "cmd": "node scripts/artprompttest.mjs"
+  }
+]

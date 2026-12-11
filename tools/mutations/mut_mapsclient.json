@@ -19,11 +19,11 @@
   },
   {
     "name": "地圖客戶端：query 不先擋（零請求那一道拿掉）",
-    "why": "（事前寫：2026-12-09）只要是雲端就送。預期紅：C01 五種回 off、C01 零請求、C07 只複製金鑰、C09 closed 之後照送、C09 quota 之後照送。",
+    "why": "（事前寫：2026-12-09）只要是雲端就送。預期紅：C01 五種回 off、C01 零請求、C07 只複製金鑰、C09 closed 之後照送、C09 quota 之後照送。（2026-12-11 v1.112 重新錨定：第二把金鑰加了同樣的程式片段，find 改成只對原本那一處；突變內容與 expect 不變。）",
     "expect": ["C01 沒開：五種查詢都回 off", "C01 沒開：零個", "C07 只複製了金鑰", "C09 closed：伺服器沒有列", "C09 quota"],
     "file": "js/mapsproxy.js",
-    "find": "if (!api.shared(tripId)) return { ok: false, reason: off.get(tripId) || 'off' };",
-    "replace": "if (!ctx(tripId)) return { ok: false, reason: 'off' };",
+    "find": "if (!api.shared(tripId)) return { ok: false, reason: off.get(tripId) || 'off' };   // 1. 零請求",
+    "replace": "if (!ctx(tripId)) return { ok: false, reason: 'off' };   // 1. 零請求",
     "cmd": "node scripts/mapsclienttest.mjs"
   },
   {

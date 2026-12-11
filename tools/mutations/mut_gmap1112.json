@@ -1,0 +1,178 @@
+[
+  {
+    "name": "gmap1112 第二把：到期還給",
+    "why": "（事前寫：2026-12-11 傍晚 v1.112.0，跑之前）GET /maps/jskey 不看代理那一列的到期。預期紅 M32 到期那條。",
+    "expect": [
+      "M32 代理那一列到期"
+    ],
+    "file": "workers/worker.mjs",
+    "find": "    if (!cur) return mapsJson({ error: 'not on', reason: 'off' }, 404);\n    if (Number(cur.expires_at) <= now) return mapsJson({ error: 'expired', reason: 'expired' }, 410);\n    const js = await getJsRow",
+    "replace": "    if (!cur) return mapsJson({ error: 'not on', reason: 'off' }, 404);\n    const js = await getJsRow",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "gmap1112 第二把：回應被洗掉",
+    "why": "（事前寫：2026-12-11 傍晚 v1.112.0，跑之前）GET /maps/jskey 改回走 mapsJson（金鑰樣式被洗成「已隱藏」），旅伴拿到的不是金鑰。預期紅 M32 旅伴 GET 那條。",
+    "expect": [
+      "M32 旅伴（只有群組祕鑰）GET"
+    ],
+    "file": "workers/worker.mjs",
+    "find": "    return jsKeyJson(key);",
+    "replace": "    return mapsJson({ ok: true, key });",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "gmap1112 第二把：關閉代理不跟著刪",
+    "why": "（事前寫：2026-12-11 傍晚 v1.112.0，跑之前）DELETE /maps/key 不刪第二把。預期紅 M32 關閉那條。",
+    "expect": [
+      "M32 關閉代理那一列"
+    ],
+    "file": "workers/worker.mjs",
+    "find": "    const r = await env.DB.prepare('DELETE FROM maps_keys WHERE group_id = ? AND trip_id = ?').bind(groupId, tripId).run();\n    await dropJsKey(env, groupId, tripId);",
+    "replace": "    const r = await env.DB.prepare('DELETE FROM maps_keys WHERE group_id = ? AND trip_id = ?').bind(groupId, tripId).run();",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "gmap1112 第二把：存不看管理碼",
+    "why": "（事前寫：2026-12-11 傍晚 v1.112.0，跑之前）PUT /maps/jskey 管理碼不符也存。預期紅 M32 存第二把要管理碼。",
+    "expect": [
+      "M32 存第二把要管理碼"
+    ],
+    "file": "workers/worker.mjs",
+    "find": "      return mapsJson({ error: 'owner mismatch', reason: 'owner', message: '只有開啟的人（開行程者）能設定。' }, 409);",
+    "replace": "      void 0;",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "gmap1112 第二把：AAD 沒加 |js",
+    "why": "（事前寫：2026-12-11 傍晚 v1.112.0，跑之前）存第二把用跟代理同一個 AAD（拿的時候照樣用 |js，所以也解不開）。預期紅 M32 密文互換那條（換過去代理解得開）與旅伴 GET（拿的時候解不開 503）。",
+    "expect": [
+      "M32 第二把的密文搬進代理那一列",
+      "M32 旅伴（只有群組祕鑰）GET"
+    ],
+    "file": "workers/worker.mjs",
+    "find": "    const sealed = await sealKey(env, groupId, tripId + '|js', key);",
+    "replace": "    const sealed = await sealKey(env, groupId, tripId, key);",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "gmap1112 座標：FieldMask 多要名稱",
+    "why": "（事前寫：2026-12-11 傍晚 v1.112.0，跑之前）coords 多要 displayName（變成 Pro 等級計費，而且多拿了名稱）。預期紅 M33 FieldMask。",
+    "expect": [
+      "M33 FieldMask"
+    ],
+    "file": "workers/maps-upstream.mjs",
+    "find": "fieldMask: 'id,location' }",
+    "replace": "fieldMask: 'id,location,displayName' }",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "gmap1112 第二把：cron 不清孤兒",
+    "why": "（事前寫：2026-12-11 傍晚 v1.112.0，跑之前）每日 cron 不刪代理列已不在的第二把。預期紅 M32 cron 刪掉那條。",
+    "expect": [
+      "M32 cron 刪掉"
+    ],
+    "file": "workers/worker.mjs",
+    "find": "  await env.DB.prepare('DELETE FROM maps_jskeys WHERE NOT EXISTS",
+    "replace": "  if (0) await env.DB.prepare('DELETE FROM maps_jskeys WHERE NOT EXISTS",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "gmap1112 判斷：只看共用旗標",
+    "why": "（事前寫：2026-12-11 傍晚 v1.112.0，跑之前）isGoogleTrip 不看 Google 地點，只看 mapsShared。沒開共用但有 Google 地點的行程會畫回免費地圖。預期紅 GM08。",
+    "expect": [
+      "GM08 "
+    ],
+    "file": "js/gtrip.js",
+    "find": "  return (spots || []).some((s) => !!googlePlaceIdOf(s));",
+    "replace": "  return false;",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "gmap1112 沒地點的站照畫",
+    "why": "（事前寫：2026-12-11 傍晚 v1.112.0，跑之前）withGoogleCoords 對沒有 Google 地點的站留著免費地圖查的座標（會畫上 Google 地圖）。預期紅 GM02 兩站、GM02 圖下，以及 GM06 總覽圖釘數（多一個）。",
+    "expect": [
+      "GM02 有 Google 地點的兩站",
+      "GM02 沒有 Google 地點的那站列在圖下",
+      "GM06 "
+    ],
+    "file": "js/gtrip.js",
+    "find": "    if (c) { o.lat = c.lat; o.lng = c.lng; } else { delete o.lat; delete o.lng; }",
+    "replace": "    if (c) { o.lat = c.lat; o.lng = c.lng; }",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "gmap1112 載不起來退回免費地圖",
+    "why": "（事前寫：2026-12-11 傍晚 v1.112.0，跑之前）每天地圖準備失敗時畫回免費地圖（dayRealMap 用景點記錄的座標），不是只列站名。預期紅 GM08、GM09 兩條、GM10、GM11 第一條。",
+    "expect": [
+      "GM08 ",
+      "GM09 開行程者還沒設定",
+      "GM09 清單",
+      "GM10 ",
+      "GM11 共用被關掉"
+    ],
+    "file": "js/gtrip.js",
+    "find": "  const fb = (reason) => listOnly(names(), reason);",
+    "replace": "  const fb = (reason) => dayRealMap(daySpots, timeOf, opts);",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "gmap1112 座標：不管 30 天",
+    "why": "（事前寫：2026-12-11 傍晚 v1.112.0，跑之前）讀本機座標不看取得時間（永遠新鮮）。預期紅 GM05。",
+    "expect": [
+      "GM05 "
+    ],
+    "file": "js/gcoords.js",
+    "find": "t - v[2] < GCOORD_TTL",
+    "replace": "t - v[2] < GCOORD_TTL * 100",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "gmap1112 座標：不用本機的",
+    "why": "（事前寫：2026-12-11 傍晚 v1.112.0，跑之前）ensure 不讀本機存的、每次都向 Google 取。預期紅 GM03 取的次數（總覽與當天各取一次）與 GM04。",
+    "expect": [
+      "GM03 座標是這支手機自己",
+      "GM04 "
+    ],
+    "file": "js/gcoords.js",
+    "find": "    const have = get(want);",
+    "replace": "    const have = new Map();",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "gmap1112 設定卡：不擋代理那把",
+    "why": "（事前寫：2026-12-11 傍晚 v1.112.0，跑之前）貼畫地圖用的金鑰時不擋「跟代理同一把」。預期紅 GM13 貼成代理那一把。",
+    "expect": [
+      "GM13 貼成代理那一把"
+    ],
+    "file": "js/views/ai-config.js",
+    "find": "  if (sec && sec.mapsKey && val === sec.mapsKey) {",
+    "replace": "  if (false && sec && sec.mapsKey && val === sec.mapsKey) {",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "gmap1112 CSP 沒放寬 eval",
+    "why": "（事前寫：2026-12-11 傍晚 v1.112.0，跑之前）index.html 的 CSP 拿掉 'unsafe-eval'。預期紅 GM15。",
+    "expect": [
+      "GM15 "
+    ],
+    "file": "index.html",
+    "find": "script-src 'self' 'unsafe-eval' blob:",
+    "replace": "script-src 'self' blob:",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "gmap1112 底圖沒換",
+    "why": "（事前寫：2026-12-11 傍晚 v1.112.0，跑之前）realmap 不理 engine、永遠用免費地圖圖磚。預期紅 GM01 地圖那條、GM01 圖磚那條、GM04、GM05（它們也看是不是 Google 地圖）。",
+    "expect": [
+      "GM01 有開 Google 的行程：每天的地圖",
+      "GM01 有開 Google 的行程：免費地圖的圖磚",
+      "GM04 ",
+      "GM05 "
+    ],
+    "file": "js/realmap.js",
+    "find": "  const map = (engine || tileMap)({ height: 280,",
+    "replace": "  const map = (tileMap)({ height: 280,",
+    "cmd": "node scripts/gmaptest.mjs"
+  }
+]

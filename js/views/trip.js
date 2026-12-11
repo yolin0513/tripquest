@@ -25,6 +25,7 @@ import { paperPlane, mascotBadge, reducedMotion } from '../glyphs.js';
 import { sayRow, departLine, endLine, weatherLine, WHO_PX } from '../says.js';
 import { dayRealMap } from '../realmap.js';
 import { tripOverviewMap } from '../overmap.js';
+import { isGoogleTrip, googleDayMap, googleOverviewMap } from '../gtrip.js';
 import { LEG_MODES, LEG_LABEL, LEG_ICON, LEG_NO_DURATION, legModeOf } from '../legs.js';
 import { buyCounts } from '../buylist.js';
 import { staysOf, stayMapUrl } from '../stays.js';
@@ -1023,7 +1024,10 @@ function infoCard(tripId) {
 // 當日地圖（查看路線；js/realmap.js）：有座標的站才畫得上去，沒座標的在圖下列出來；沒網路退回示意圖（js/daymap.js）。
 // 2026-11-13 從任務頁搬到「行程」分頁。
 function dayMap(daySpots, tripId, day) {
-  return dayRealMap(daySpots, (s) => spotTimes(s).startTime || '', {
+  // v1.112：有開 Google 的行程畫在 Google 地圖上（js/gtrip.js）；沒開的照舊
+  const draw = isGoogleTrip(store.get(tripId), store.spotsOf(tripId))
+    ? (sp, tf, o) => googleDayMap(tripId, sp, tf, o) : dayRealMap;
+  return draw(daySpots, (s) => spotTimes(s).startTime || '', {
     playKey: `${tripId}:${day}`,   // 播放中整頁重畫（同步進來）時，新畫出來的播放器接著播
     hasPhoto: (s) => !!latestSpotSub(s),
     // 縮圖優先（同步保證會到的那一份），拿不到再試全圖；都拿不到回空字串 → 圖釘維持圓點
@@ -1821,6 +1825,33 @@ async function removeTrip(tripId, t) {
   navigate('/', { replace: true });
 }
 
+// 複製行程圖提示詞（js/artprompt.js；ART_行程海報生圖流程 第 1.0 節）。複製不了（瀏覽器沒給權限）就開一個框讓他自己長按全選複製
+// iPhone 的 Safari：剪貼簿要在點按的當下呼叫，中間先 await 就失效——所以先同步交出 ClipboardItem（內容是 promise），
+// 文字（要動態載入、讀路線快取）在裡面慢慢組；沒有 ClipboardItem 的瀏覽器才等組好再 writeText
+async function copyArtPrompt(tripId) {
+  const t = store.get(tripId);
+  const textP = (async () => {
+    const [{ buildArtPrompt }, { legTimesOf }] = await Promise.all([import('../artprompt.js'), import('../itinposter/index.js')]);
+    const spots = store.spotsOf(tripId);
+    let legTimes = new Map();
+    try { legTimes = await legTimesOf(spots); } catch { /* 沒有就不寫交通時間 */ }
+    return buildArtPrompt({ trip: t, place: countryName(t && t.country), spots, stays: staysOf(tripId), timeOf: (s) => spotTimes(s).startTime || '', legTimes });
+  })();
+  try {
+    if (typeof ClipboardItem === 'function' && navigator.clipboard && navigator.clipboard.write) {
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': textP.then((x) => new Blob([x], { type: 'text/plain' })) })]);
+    } else {
+      await navigator.clipboard.writeText(await textP);
+    }
+    toast('已複製。貼到討論串給 Claude，就會幫你生行程圖');
+    return;
+  } catch { /* 往下開框 */ }
+  const text = await textP;
+  const ta = h('textarea', { class: 'field art-prompt-text', rows: 10, readonly: true }, text);
+  await modal({ title: '行程圖提示詞', body: h('div', {}, h('p', { class: 'form-hint' }, '沒辦法自動複製。長按下面的框，選「全選」再「拷貝」。'), ta),
+    actions: [{ label: '好', value: true, primary: true }] });
+}
+
 // 這趟旅程在本機留下的所有 localStorage 旗標
 function clearTripKeys(tripId) {
   const spotIds = store.spotsOf(tripId).map((s) => s.id);
@@ -2088,7 +2119,7 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
           h('span', { class: 'dc-row1' }, h('span', { class: 'dc-daynum' }, '總覽')),
           h('span', { class: 'dc-meta' }, h('span', {}, `全部 ${dayNums.length} 天 · ${spots.length} 個景點`)))),
         h('div', { class: 'dc-body' }, h('div', { class: 'dc-inner' },
-          tripOverviewMap(byDay, spotDays, { onPickDay: pickDay }))));
+          (isGoogleTrip(t, spots) ? googleOverviewMap(tripId, byDay, spotDays, { onPickDay: pickDay }) : tripOverviewMap(byDay, spotDays, { onPickDay: pickDay })))));
       secs.set(0, ov);
       planPane.append(ov);
     }
@@ -2222,6 +2253,9 @@ export async function settings(tripId, { drawPage, setTop }) {
     // 行程海報（v1.88.0 起在行程頁；2026-12-11 下午 Yolin「移到旅程設定內」）。沒有景點就不放（做不出東西）
     store.spotsOf(tripId).length ? h('button', { class: 'btn btn-soft btn-block itin-poster-btn', style: 'margin-top:14px',
       onclick: () => navigate(`/trip/${tripId}/itinposter`) }, '🗺️ 做成行程海報（圖片／PDF）') : null,
+    // v1.112.1（Yolin 2026-12-11 15:32）：精美行程圖由 Claude 在電腦上生——這顆只把提示詞＋疊字用的資料表複製起來，貼到討論串
+    store.spotsOf(tripId).length ? h('button', { class: 'btn btn-soft btn-block art-prompt-btn', style: 'margin-top:8px',
+      onclick: () => copyArtPrompt(tripId) }, '📋 複製行程圖提示詞') : null,
 
     h('div', { class: 'section-label', style: 'margin:22px 2px 8px' }, '旅伴與電話'),
     // 分享＝邀請旅伴加入，放在旅伴名單正上方（v1.59.1 從行程頁移來）

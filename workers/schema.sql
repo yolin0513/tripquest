@@ -40,6 +40,19 @@ CREATE TABLE IF NOT EXISTS maps_keys (
   PRIMARY KEY (group_id, trip_id)
 );
 
+-- v1.112（SPEC_Google地圖全面化 第二版；Yolin 2026-12-11 15:27 A 同意）：第二把金鑰，只給「瀏覽器畫 Google 地圖」用
+-- （Maps JavaScript API，限制網址與 API）。一定會到旅伴的手機上（瀏覽器要帶著它載地圖）——所以跟代理那把分開存；
+-- 生命週期跟著 maps_keys 那一列：那一列被刪（關閉、到期、金鑰失效）就一起刪。
+CREATE TABLE IF NOT EXISTS maps_jskeys (
+  group_id   TEXT NOT NULL,
+  trip_id    TEXT NOT NULL,
+  enc        TEXT NOT NULL,
+  kek_v      INTEGER NOT NULL,
+  mask       TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (group_id, trip_id)
+);
+
 CREATE TABLE IF NOT EXISTS rl (
   k   TEXT PRIMARY KEY,
   n   INTEGER NOT NULL,

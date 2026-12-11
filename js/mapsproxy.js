@@ -16,6 +16,7 @@
 //    伺服器上就留下一列誰都關不掉的孤兒（DELETE 要管理碼）。重試沿用同一個碼。
 // 4. **清除順序**：先 DELETE 伺服器那一份、成功才刪本機。連不上就停在原地並講明「伺服器那份還沒刪到」。
 // 5. **Google 的結果不存**：這裡不寫任何快取；只有 place ID 可以被呼叫端寫進記錄（條款）。
+//    v1.112 例外（Yolin 2026-12-11 15:27 A 同意 Y4）：coords 的座標由 js/gcoords.js 存在這支手機 30 天（條款 15.3 允許），不寫進記錄、不同步。
 
 export const PROXY_CATS = ['parking', 'convenience', 'fuel', 'hospital', 'pharmacy', 'police'];  // 對 workers/maps-upstream.mjs 的 NEARBY_TYPES
 export const OWNER_OPS = new Set(['resolve', 'status']);                 // 對 worker.mjs 的 OWNER_OPS；nearby、search（v1.104 起）任何成員可用
@@ -63,6 +64,7 @@ export function createMapsClient(deps) {
   // tripId → { reason, day }：只擋 search 的三種（旅伴 20 次、這趟 search 八成、舊 Worker 不給旅伴 search）。
   // 今天（UTC 日，跟 Worker 的計數視窗同一天）這支手機不再送 search；nearby 不受影響，所以不放進 off。
   const searchStop = new Map();
+  const jsKeys = new Map();                                               // tripId → 第二把金鑰字串｜進行中的 Promise（只在這次畫面）
   const utcDay = () => Math.floor(Date.now() / 86400000);
   const base = () => String((deps.config() || {}).url || '').replace(/\/$/, '');
 
@@ -176,6 +178,8 @@ export function createMapsClient(deps) {
       off.set(tripId, 'closed');
       const t = deps.trip(tripId);
       if (t && t.mapsShared) await deps.patchTrip(tripId, { mapsShared: false });
+      jsKeys.delete(tripId);
+      try { await deps.secrets.set(tripId, { mapsJsMask: '' }); } catch { /* 只是設定卡上的遮罩 */ }   // 伺服器那邊第二把已跟著刪
       return { ok: true, removed: !!r.j.removed };
     },
 
@@ -226,6 +230,45 @@ export function createMapsClient(deps) {
     // 推薦景點（v1.108）：cat ∈ sight｜food｜cafe｜shop；中心是行程裡一站的座標（Nominatim 來的，不是 Google 的）
     recommend(tripId, cat, lat, lng) { return api.query(tripId, 'recommend', { cat, lat, lng }); },
 
+    // ---- v1.112 第二把金鑰（畫 Google 地圖用；SPEC_Google地圖全面化 第二版，Yolin 2026-12-11 15:27 A 同意）----
+    // 拿：任何成員。這次畫面記住（不寫 localStorage、IndexedDB）——下次開 App 重拿。沒開共用＝零請求。
+    // 回 { ok:true, key } 或 { ok:false, reason }，reason ∈ off | nojs | expired | closed | offline | error
+    async jsKey(tripId) {
+      if (!api.shared(tripId)) return { ok: false, reason: off.get(tripId) || 'off' };
+      const hit = jsKeys.get(tripId);
+      if (hit) return hit.then ? hit : { ok: true, key: hit };
+      const p = (async () => {
+        const c = ctx(tripId);
+        const r = await call(c, 'GET', '/maps/jskey', tripId);
+        if (r.ok && typeof r.j.key === 'string' && r.j.key) { jsKeys.set(tripId, r.j.key); return { ok: true, key: r.j.key }; }
+        jsKeys.delete(tripId);
+        if (r.status === 404 && r.reason === 'nojs') return { ok: false, reason: 'nojs' };
+        if (r.status === 0) return { ok: false, reason: r.reason === 'offline' ? 'offline' : 'error' };
+        return { ok: false, reason: await classify(tripId, r) };
+      })();
+      jsKeys.set(tripId, p);
+      return p;
+    },
+    // 存／拿掉：只有開行程者這台（帶管理碼）
+    async setJsKey(tripId, key) {
+      const c = ctx(tripId);
+      const s = (await deps.secrets.get(tripId)) || {};
+      if (!c || !s.mapsOwner) return { ok: false, reason: 'not-owner', message: '只有開啟共用的那台手機能設定。' };
+      const r = await call(c, 'PUT', '/maps/jskey', tripId, { key: String(key || '').trim(), owner: s.mapsOwner });
+      jsKeys.delete(tripId);
+      return r.ok ? { ok: true, jsMask: r.j.jsMask } : { ok: false, reason: r.reason || ('http' + r.status), message: r.message || (r.status === 0 ? '連不上同步伺服器，沒有存成。' : `沒有存成（${r.status}）。`) };
+    },
+    async clearJsKey(tripId) {
+      const c = ctx(tripId);
+      const s = (await deps.secrets.get(tripId)) || {};
+      if (!c || !s.mapsOwner) return { ok: false, reason: 'not-owner', message: '只有開啟共用的那台手機能拿掉。' };
+      const r = await call(c, 'DELETE', '/maps/jskey', tripId, { owner: s.mapsOwner });
+      jsKeys.delete(tripId);
+      return r.ok ? { ok: true } : { ok: false, reason: r.reason || ('http' + r.status), message: r.message || `沒有拿掉（${r.status}）。` };
+    },
+    // place ID → 座標（每次最多 20 個；呼叫端自己分批、自己存本機 30 天：js/gcoords.js）
+    coords(tripId, ids) { return api.query(tripId, 'coords', { ids }); },
+
     // 4. 清除順序。what：'maps'（只清 Google 金鑰）或 'all'（整筆，例如 Claude 卡的清除、刪行程）。
     // 回 { ok:true } 或 { ok:false, serverLeft:true, message }——後者本機什麼都沒動。
     async clearLocal(tripId, what = 'maps', { removeLocal } = {}) {
@@ -235,12 +278,13 @@ export function createMapsClient(deps) {
         if (!d.ok) return { ok: false, serverLeft: true, message: d.message };
       }
       if (what === 'all') await removeLocal(tripId);
-      else await deps.secrets.set(tripId, { mapsKey: '', mapsOwner: '' });
+      else await deps.secrets.set(tripId, { mapsKey: '', mapsOwner: '', mapsJsMask: '' });
       return { ok: true };
     },
 
     _off: off,                                                            // 測試看得到這次畫面的狀態
     _searchStop: searchStop,
+    _jsKeys: jsKeys,
   };
 
   async function classify(tripId, r) {

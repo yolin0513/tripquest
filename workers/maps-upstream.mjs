@@ -210,6 +210,28 @@ async function status(key, { ids }) {
   return { ok: true, units, data: { results: out } };
 }
 
+// ---------- coords：place ID → 座標（v1.112，SPEC_Google地圖全面化 第二版）----------
+// Place Details 只取 id＋location＝**Place Details Essentials**（每月前 10,000 次免費；2026-12-11 讀官方欄位表）。
+// 用途只有一個：畫在 Google 地圖上。客戶端只存在那支手機、30 天到期刪（條款 15.3），不寫進記錄、不同步。
+async function coords(key, { ids }) {
+  const out = [];
+  let units = 0;
+  for (const id of ids) {
+    units++;
+    const r = await call(BASE + '/places/' + encodeURIComponent(id), { key, fieldMask: 'id,location' });
+    if (!r.ok) {
+      if (r.reason === 'invalid' || r.reason === 'denied' || r.reason === 'quota') return { ok: false, units, reason: r.reason, detail: r.detail };
+      out.push({ placeId: id, error: r.reason });
+      continue;
+    }
+    const loc = (r.json || {}).location || {};
+    const lat = Number(loc.latitude), lng = Number(loc.longitude);
+    out.push(Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180
+      ? { placeId: id, lat, lng } : { placeId: id, error: 'nolocation' });
+  }
+  return { ok: true, units, data: { results: out } };
+}
+
 // ---------- nearby：類別＋中心 → 最多 5 筆 ----------
 async function nearby(key, { cat, lat, lng, radius, max }) {
   const type = NEARBY_TYPES[cat];
@@ -271,4 +293,4 @@ async function recommend(key, { cat, lat, lng, radius }) {
 }
 
 // 換上游（規格 §3 的選項二）時，換掉這個物件的函式即可；簽名與回傳約定照檔頭。
-export const UPSTREAM = { name: 'places-new', testKey, resolve, search, status, nearby, recommend };
+export const UPSTREAM = { name: 'places-new', testKey, resolve, search, status, nearby, recommend, coords };

@@ -8,18 +8,20 @@ import { h } from './ui.js';
 import { tileMap } from './tilemap.js';
 import { dayMapModel, dayMap, dayPlayer, missingNote } from './daymap.js';
 import { LEG_ICON } from './legs.js';
+import { listOnly } from './gmapengine.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const svg = (tag, attrs = {}) => { const el = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v)); return el; };
 export const Z_STOP = 15;                 // 點一站時至少放大到街區級
 
 export function dayRealMap(daySpots, timeOf, opts = {}) {
-  const { hasPhoto = () => false, photoOf = null, playKey = '' } = opts;
+  // engine：底圖。不給＝免費地圖（tileMap）；有開 Google 的行程由 js/gtrip.js 給 Google 那一個（v1.112）
+  const { hasPhoto = () => false, photoOf = null, playKey = '', engine = null } = opts;
   const m = dayMapModel(daySpots, timeOf, hasPhoto);
   if (!m.placed.length) return dayMap(daySpots, timeOf, opts);          // 全部沒座標：沿用示意圖那份「畫不出地圖」的說明
 
   const wrap = h('div', { class: 'daymap is-real', dataset: { sel: '0' } });
-  const map = tileMap({ height: 280, onHome: () => select(0, false) });
+  const map = (engine || tileMap)({ height: 280, onHome: () => select(0, false) });
   const lines = svg('svg', { class: 'rm-lines', 'aria-hidden': 'true' });
   const pinLayer = h('div', { class: 'rm-pins' });
   const cursor = h('div', { class: 'rm-cursor', 'aria-hidden': 'true' });
@@ -115,9 +117,11 @@ export function dayRealMap(daySpots, timeOf, opts = {}) {
 
   // 沒網路：這一天要的圖磚全部載不到 → 換成示意圖並寫明（看過的圖磚由 Service Worker 留著，那種情況不會走到這裡）
   let fell = false;
-  map.onStatus(({ failed, total }) => {
+  map.onStatus(({ failed, total, reason }) => {
     if (fell || !total || failed < total) return;
     fell = true;
+    // Google 底圖載不起來：只列站名，不退回示意圖（示意圖會把 Google 座標畫在非 Google 的圖上；條款 15.2）
+    if (engine) { wrap.replaceWith(listOnly(steps.map((s) => `${s.n}. ${s.name}`), reason || 'error')); return; }
     const alt = dayMap(daySpots, timeOf, opts);
     alt.prepend(h('p', { class: 'rm-offline', role: 'status' }, '目前沒有網路，先顯示示意圖。有網路時看過的地方，之後沒網路也看得到。'));
     wrap.replaceWith(alt);

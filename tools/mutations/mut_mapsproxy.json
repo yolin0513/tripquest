@@ -127,12 +127,12 @@
   },
   {
     "name": "地圖：加密不帶 AAD",
-    "why": "（事前寫：2026-12-09）預期只紅 M05「同一份密文搬到別的行程：解不開」。兩處（加密與解密）一起拿掉，否則只拿一邊會整個解不開、紅在別處。",
+    "why": "（事前寫：2026-12-09）預期只紅 M05「同一份密文搬到別的行程：解不開」。兩處（加密與解密）一起拿掉，否則只拿一邊會整個解不開、紅在別處。（2026-12-11 v1.112：解密那一行改成 aadOf(row.group_id, t)（第二把用 |js），find 跟著改；突變內容與 expect 不變。）",
     "expect": ["M05 同一份密文搬到別的行程"],
     "file": "workers/worker.mjs",
     "edits": [
       { "find": "{ name: 'AES-GCM', iv, additionalData: aadOf(g, t) }", "replace": "{ name: 'AES-GCM', iv }" },
-      { "find": "{ name: 'AES-GCM', iv: buf.slice(0, 12), additionalData: aadOf(row.group_id, row.trip_id) }", "replace": "{ name: 'AES-GCM', iv: buf.slice(0, 12) }" }
+      { "find": "{ name: 'AES-GCM', iv: buf.slice(0, 12), additionalData: aadOf(row.group_id, t) }", "replace": "{ name: 'AES-GCM', iv: buf.slice(0, 12) }" }
     ],
     "cmd": "node scripts/mapsworkertest.mjs"
   },
@@ -147,11 +147,11 @@
   },
   {
     "name": "地圖：D1 存明文金鑰",
-    "why": "（事前寫：2026-12-09）預期紅 M04「D1 裡存的是密文」。推論：之後解密都失敗，大半 q 會 503、跟著紅很多條（非預期的紅照實列）。",
+    "why": "（事前寫：2026-12-09）預期紅 M04「D1 裡存的是密文」。推論：之後解密都失敗，大半 q 會 503、跟著紅很多條（非預期的紅照實列）。（2026-12-11 v1.112 重新錨定：第二把金鑰加了同樣的程式片段，find 改成只對原本那一處；突變內容與 expect 不變。）",
     "expect": ["M04 D1 裡存的是密文"],
     "file": "workers/worker.mjs",
-    "find": ").bind(groupId, tripId, sealed.enc, sealed.kek_v,",
-    "replace": ").bind(groupId, tripId, key, sealed.kek_v,",
+    "find": ").bind(groupId, tripId, sealed.enc, sealed.kek_v, maskOf(key), ownerHash,",
+    "replace": ").bind(groupId, tripId, key, sealed.kek_v, maskOf(key), ownerHash,",
     "cmd": "node scripts/mapsworkertest.mjs"
   },
   {
@@ -273,11 +273,11 @@
   },
   {
     "name": "地圖：op 白名單兩道一起拿掉",
-    "why": "（事前寫：2026-12-09）op 由 handleMaps 與 clampArgs 兩道擋（互為備援，單拿一道是等價突變、不會紅，§5.12），這裡兩道一起拿掉。預期紅 M08「白名單外的 op」（UPSTREAM 沒有那個操作 → 例外 → 500）。（2026-12-11 錨點搬家：批二加了 recommend，原本的 find 對到兩處或對不到；改成只對原本那一處，行為不變、expect 不變。）",
+    "why": "（事前寫：2026-12-09）op 由 handleMaps 與 clampArgs 兩道擋（互為備援，單拿一道是等價突變、不會紅，§5.12），這裡兩道一起拿掉。預期紅 M08「白名單外的 op」（UPSTREAM 沒有那個操作 → 例外 → 500）。（2026-12-11 錨點搬家：批二加了 recommend，原本的 find 對到兩處或對不到；改成只對原本那一處，行為不變、expect 不變。）（2026-12-11 v1.112：白名單多了 coords，find 跟著加；內容不變。）",
     "expect": ["M08 白名單外的 op"],
     "file": "workers/worker.mjs",
     "edits": [
-      { "find": "    if (op !== 'resolve' && op !== 'status' && op !== 'nearby' && op !== 'search' && op !== 'recommend') return mapsJson({ error: 'bad op', reason: 'op' }, 400);", "replace": "" },
+      { "find": "    if (op !== 'resolve' && op !== 'status' && op !== 'nearby' && op !== 'search' && op !== 'recommend' && op !== 'coords') return mapsJson({ error: 'bad op', reason: 'op' }, 400);", "replace": "" },
       { "find": "  return { error: 'op' };\n}", "replace": "  return { args: {}, units: 1 };\n}" }
     ],
     "cmd": "node scripts/mapsworkertest.mjs"
@@ -482,11 +482,11 @@
   },
   {
     "name": "地圖：q 不擋過期列",
-    "why": "（事前寫：2026-12-09）預期只紅 M12「過期的列：q 回 410 reason expired」。",
+    "why": "（事前寫：2026-12-09）預期只紅 M12「過期的列：q 回 410 reason expired」。2026-12-11 v1.112 重新錨定：第二把金鑰的 PUT／GET 多了兩個同樣的到期檢查，find 帶上 /maps/q 下一行的註解才唯一（突變內容不變）。",
     "expect": ["M12 過期的列：q 回 410"],
     "file": "workers/worker.mjs",
-    "find": "    if (Number(cur.expires_at) <= now) return mapsJson({ error: 'expired', reason: 'expired' }, 410);",
-    "replace": "",
+    "find": "    if (Number(cur.expires_at) <= now) return mapsJson({ error: 'expired', reason: 'expired' }, 410);\n    // 依角色",
+    "replace": "    // 依角色",
     "cmd": "node scripts/mapsworkertest.mjs"
   },
   {

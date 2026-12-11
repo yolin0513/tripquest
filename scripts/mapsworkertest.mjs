@@ -701,6 +701,110 @@ const mateQ = (dev, op, args, owner) => call('POST', '/maps/q', { body: { op, ar
   yes(full.status === 429 && full.j.reason === 'search-share', 'M30 search＋recommend 到了八成：recommend 也擋下（留兩成給 SOS）', full.text);
 }
 
+// ===== M32 第二把金鑰（畫 Google 地圖用；v1.112，SPEC_Google地圖全面化 第二版；Yolin 2026-12-11 15:27 A 同意）=====
+{
+  nextDay();
+  const tk = G + '|' + TRIP;
+  const jsRows = (g = G, t = TRIP) => count(d1, 'SELECT COUNT(*) FROM maps_jskeys WHERE group_id = ? AND trip_id = ?', g, t);
+  yes(keyRows() >= 1 && jsRows() === 0, 'M32 前置：代理那一列在、第二把還沒有');
+  const c0 = calls.length;
+  const noOwner = await call('PUT', '/maps/jskey', { body: { key: KEY2 } });
+  const wrongOwner = await call('PUT', '/maps/jskey', { body: { key: KEY2, owner: OTHER_OWNER } });
+  yes(noOwner.status === 409 && wrongOwner.status === 409 && noOwner.j.reason === 'owner' && jsRows() === 0, 'M32 存第二把要管理碼：不帶或不符 409、沒存', noOwner.text + ' ' + wrongOwner.text);
+  nextMinute();
+  const badFmt = await call('PUT', '/maps/jskey', { body: { key: 'not-a-key', owner: OWNER } });
+  yes(badFmt.status === 400 && badFmt.j.reason === 'format' && jsRows() === 0, 'M32 格式不對：400 format', badFmt.text);
+  const put = await call('PUT', '/maps/jskey', { body: { key: KEY2, owner: OWNER } });
+  const row = d1.raw.prepare('SELECT enc, mask FROM maps_jskeys WHERE group_id = ? AND trip_id = ?').get(G, TRIP) || {};
+  yes(put.status === 200 && put.j.js === true && jsRows() === 1 && !String(row.enc).includes(KEY2) && !put.text.includes(KEY2),
+    'M32 開行程者存第二把：200、存的是密文、回應不含金鑰', put.text);
+  yes(calls.length === c0, 'M32 存第二把不向 Google 測（它鎖網站參照網址，伺服器測一定被拒）');
+  const st = await call('GET', '/maps/status');
+  yes(st.j.js === true && typeof st.j.jsMask === 'string' && st.j.jsMask.includes('…') && !st.text.includes(KEY2), 'M32 status 帶 js true 與遮罩（不帶金鑰）', st.text);
+  // 旅伴：只有群組祕鑰、沒有管理碼，也拿得到（瀏覽器載地圖要用）
+  const mate = await call('GET', '/maps/jskey');
+  yes(mate.status === 200 && mate.j.key === KEY2 && calls.length === c0, 'M32 旅伴（只有群組祕鑰）GET 拿得到第二把、不打上游', mate.status + ' ' + (mate.j.key === KEY2) + ' ' + (calls.length - c0) + ' ' + mate.text.length + ' ' + (mate.j.key === KEY) + ' ' + Object.keys(mate.j));
+  yes(/no-store/.test(mate.headers.get('cache-control') || ''), 'M32 GET 回應 no-store', mate.headers.get('cache-control'));
+  const stranger = await call('GET', '/maps/jskey', { secret: S2 });
+  const otherG = await call('GET', '/maps/jskey', { g: G2, secret: S2 });
+  yes(stranger.status === 403 && !stranger.text.includes(KEY2) && otherG.status !== 200 && !otherG.text.includes(KEY2), 'M32 祕鑰不符、別的群組：拿不到', stranger.status + ' ' + otherG.status);
+  // 兩把的密文不能互換（AAD 不同）：把第二把的密文塞進代理那一列，代理解不開
+  const pk = d1.raw.prepare('SELECT enc FROM maps_keys WHERE group_id = ? AND trip_id = ?').get(G, TRIP);
+  d1.raw.prepare('UPDATE maps_keys SET enc = ? WHERE group_id = ? AND trip_id = ?').run(row.enc, G, TRIP);
+  nextMinute();
+  const c1 = calls.length;
+  const swapped = await q('nearby', { cat: 'parking', lat: 25, lng: 121.5 });
+  yes(swapped.status === 503 && swapped.j.reason === 'kek' && calls.length === c1, 'M32 第二把的密文搬進代理那一列：解不開（AAD 加了 |js）', swapped.text);
+  d1.raw.prepare('UPDATE maps_keys SET enc = ? WHERE group_id = ? AND trip_id = ?').run(pk.enc, G, TRIP);
+  // 拿掉：要管理碼
+  const delMate = await call('DELETE', '/maps/jskey');
+  yes(delMate.status === 409 && jsRows() === 1, 'M32 旅伴不能拿掉第二把', delMate.text);
+  const del = await call('DELETE', '/maps/jskey', { body: { owner: OWNER } });
+  const gone = await call('GET', '/maps/jskey');
+  yes(del.status === 200 && del.j.removed === true && jsRows() === 0 && gone.status === 404 && gone.j.reason === 'nojs', 'M32 開行程者拿掉：列刪掉、GET 回 404 nojs', del.text + ' ' + gone.text);
+  // 關閉代理（DELETE /maps/key）：第二把跟著刪
+  nextMinute();
+  await call('PUT', '/maps/jskey', { body: { key: KEY2, owner: OWNER } });
+  yes(jsRows() === 1, 'M32 前置：關閉之前第二把在');
+  await call('DELETE', '/maps/key', { body: { owner: OWNER } });
+  const after = await call('GET', '/maps/jskey');
+  yes(jsRows() === 0 && after.status === 404 && after.j.reason === 'off', 'M32 關閉代理那一列：第二把跟著刪、GET 回 off', after.text);
+  // 代理沒開：存不了
+  nextMinute();
+  const noProxy = await call('PUT', '/maps/jskey', { body: { key: KEY2, owner: OWNER } });
+  yes(noProxy.status === 404 && noProxy.j.reason === 'off' && jsRows() === 0, 'M32 代理沒開：不能存第二把', noProxy.text);
+  // 重開，到期：GET 不給
+  nextMinute();
+  await call('PUT', '/maps/key', { body: { key: KEY, owner: OWNER, capDay: 100, endDate: '2031-12-31' } });
+  nextMinute();
+  await call('PUT', '/maps/jskey', { body: { key: KEY2, owner: OWNER } });
+  const exp0 = d1.raw.prepare('SELECT expires_at FROM maps_keys WHERE group_id = ? AND trip_id = ?').get(G, TRIP).expires_at;
+  d1.raw.prepare('UPDATE maps_keys SET expires_at = ? WHERE group_id = ? AND trip_id = ?').run(now - 1, G, TRIP);
+  const expd = await call('GET', '/maps/jskey');
+  yes(expd.status === 410 && expd.j.reason === 'expired' && !expd.text.includes(KEY2), 'M32 代理那一列到期：GET 不給（410）', expd.text);
+  d1.raw.prepare('UPDATE maps_keys SET expires_at = ? WHERE group_id = ? AND trip_id = ?').run(exp0, G, TRIP);
+  // cron：代理列已不在的第二把（孤兒）刪掉；還在的不刪
+  d1.raw.prepare('INSERT INTO maps_jskeys (group_id, trip_id, enc, kek_v, mask, created_at) VALUES (?,?,?,?,?,?)').run(G, TRIP4, 'x', 1, 'm', now);
+  yes(jsRows(G, TRIP4) === 1 && jsRows() === 1, 'M32 前置：cron 之前孤兒與正常的第二把都在');
+  const waits = [];
+  await worker.scheduled({}, env, { waitUntil: (p) => waits.push(p) });
+  await Promise.all(waits);
+  yes(jsRows(G, TRIP4) === 0, 'M32 cron 刪掉代理列已不在的第二把');
+  yes(jsRows() === 1, 'M32 cron 不刪代理列還在的第二把');
+  // GET 限流：每群組每分鐘 30 次
+  nextMinute();
+  let last = null;
+  for (let i = 0; i < 31; i++) last = await call('GET', '/maps/jskey');
+  yes(last.status === 429 && !last.text.includes(KEY2), 'M32 GET 每群組每分鐘 30 次，第 31 次 429', last.status + '');
+  void tk;
+}
+
+// ===== M33 coords：place ID → 座標（每支手機自己取、只存本機 30 天；Place Details Essentials）=====
+{
+  nextDay();
+  const tk = G + '|' + TRIP;
+  const A = 'ChIJcoordA000001', B = 'ChIJcoordB000001', N = 'ChIJcoordNoLoc01';
+  upstream = (url, init) => {
+    if (url.includes('/places/' + A)) return ok({ id: A, location: { latitude: 43.0686, longitude: 141.3508 } });
+    if (url.includes('/places/' + B)) return ok({ id: B, location: { latitude: 43.1907, longitude: 140.9947 } });
+    if (url.includes('/places/' + N)) return ok({ id: N });
+    return defaultUpstream(url, init);
+  };
+  const c0 = calls.length, day0 = rlN('mapsday:' + tk);
+  const r = await mateQ('devCoordMate1', 'coords', { ids: [A, B, A, 'bad id!', N] });
+  upstream = null;
+  const ups = calls.slice(c0);
+  yes(r.status === 200 && ups.length === 3, 'M33 旅伴也能取座標；重複與格式不對的 ID 不送（3 個上游請求）', r.status + ' ' + ups.length + ' ' + r.text.slice(0, 200));
+  yes(ups.every((u) => u.headers['x-goog-fieldmask'] === 'id,location' && u.method === 'GET'), 'M33 FieldMask 只有 id,location（Essentials 等級）', ups.map((u) => u.headers['x-goog-fieldmask']).join(' '));
+  const res = r.j.results || [];
+  yes(res.length === 3 && res[0].placeId === A && res[0].lat === 43.0686 && res[0].lng === 141.3508 && res[1].lat === 43.1907,
+    'M33 回 placeId＋lat／lng', JSON.stringify(res));
+  yes(res[2] && res[2].placeId === N && res[2].error === 'nolocation' && res[2].lat === undefined, 'M33 上游沒有座標的：回 error nolocation、不捏造', JSON.stringify(res[2]));
+  yes(rlN('mapsday:' + tk) === day0 + 3, 'M33 每個 ID 算一次這趟每天的額度', rlN('mapsday:' + tk) + ' vs ' + (day0 + 3));
+  const none = await q('coords', { ids: ['x'] });
+  yes(none.status === 400 && none.j.reason === 'ids', 'M33 沒有合格的 ID：400 ids', none.text);
+}
+
 // ===== M16 CORS 允許 PATCH =====
 {
   const r = await worker.fetch(new Request('https://worker.test/maps/key?g=' + G, { method: 'OPTIONS' }), env, {});

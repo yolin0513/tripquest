@@ -189,7 +189,7 @@ export function mapsConfigCard(tripId) {
       : h('p', { class: 'sm muted' }, '這趟由建立者提供。'));
     if (!creator) {
       // 旅伴零設定（Yolin 2026-12-09 14:41）：不顯示金鑰、上限、開關，只講現在是什麼狀態
-      if (canShare && shared) kids.push(h('p', { class: 'sm muted mp-mate' }, '✅ 建立者已為這趟開啟 Google 地圖。'));
+      if (canShare && shared) kids.push(h('p', { class: 'sm muted mp-mate' }, '✅ 建立者已為這趟開啟 Google 地圖。'), gmapsTermsLine());
       card.replaceChildren(...kids); return;
     }
     // v1.73.2：以前完全沒有講這件事。「分享位置給家人」有一整頁同意畫面，
@@ -223,6 +223,22 @@ export function mapsConfigCard(tripId) {
           kids.push(h('div', { class: 'key-acts' },
             h('button', { class: 'btn btn-soft sm-btn mp-resolve', onclick: () => resolvePlaces(tripId, mp) }, '📍 幫景點配 Google 地點'),
             h('button', { class: 'btn btn-soft sm-btn mp-status', onclick: () => checkStatus(tripId, mp) }, '🕒 檢查歇業與營業時間')));
+          // v1.112 第二把金鑰：畫 Google 地圖用（會到旅伴手機上，所以要另一把、鎖網址；Yolin 2026-12-11 15:27 A 同意）
+          kids.push(k.mapsJsMask
+            ? h('div', { class: 'setting-row mp-js' },
+                h('div', {}, h('div', { style: 'font-weight:700' }, '畫地圖用的金鑰'), h('div', { class: 'form-hint mono' }, k.mapsJsMask)),
+                h('div', { class: 'key-acts' },
+                  h('button', { class: 'btn btn-soft sm-btn mp-js-set', onclick: (e) => pasteJsKey(tripId, mp, draw, e.currentTarget) }, '更換'),
+                  h('button', { class: 'btn btn-ghost sm-btn mp-js-clear', onclick: async () => {
+                    if (!(await confirmDialog('拿掉畫地圖用的金鑰？\n\n這趟的地圖會先只列站名，直到再貼一把。', { danger: true, okLabel: '拿掉' }))) return;
+                    const r = await mp.clearJsKey(tripId);
+                    if (r.ok) await (await import('../aikeys.js')).setTripSecretFields(tripId, { mapsJsMask: '' });
+                    toast(r.ok ? '已拿掉' : r.message); draw();
+                  } }, '拿掉')))
+            : h('div', {},
+                h('button', { class: 'btn btn-primary btn-block mp-js-set', onclick: (e) => pasteJsKey(tripId, mp, draw, e.currentTarget) }, '＋ 貼上畫地圖用的金鑰'),
+                hintMore('地圖要用另一把金鑰才畫得出來。', '這把會到旅伴的手機上，所以要另外建、只勾 Maps JavaScript API、網站限制填 App 的網址。不要貼上面那一把。', { cls: 'sm muted' })));
+          kids.push(gmapsTermsLine());
         } else if (shared && !iOwn) {
           kids.push(h('p', { class: 'sm muted' }, '共用是在另一台手機開的，要從那台關。'));
         } else {
@@ -267,6 +283,29 @@ export function mapsConfigCard(tripId) {
   };
   draw();
   return card;
+}
+
+// 「使用 Google 地圖」一行＋條款連結（條款要求告知；Yolin 2026-12-11 15:27 A 同意：一行、不跳窗）
+function gmapsTermsLine() {
+  const a = (href, t) => h('a', { href, target: '_blank', rel: 'noopener' }, t);
+  return h('p', { class: 'sm muted mp-terms' }, '這趟使用 Google 地圖（',
+    a('https://maps.google.com/help/terms_maps/', 'Google 地圖服務條款'), '、', a('https://policies.google.com/privacy', 'Google 隱私權政策'), '）');
+}
+
+// 貼上第二把（畫地圖用）。不向 Google 測：它鎖了網址，只有從 App 的網址載地圖才會過。
+// 擋掉「貼成代理那一把」：那把沒鎖網址，到旅伴手機上就等於交出去了。
+async function pasteJsKey(tripId, mp, refresh, btn) {
+  const val = await readPastedKey(true, btn, async () => '儲存', {
+    title: '貼上畫地圖用的金鑰',
+    hint: 'Google Cloud 另建一把：API 限制只勾 Maps JavaScript API；應用程式限制選「網站」，填 App 的網址（…/tripquest/*）。這把會到旅伴的手機上，不要貼代理用的那一把。',
+  });
+  if (!val) return;
+  const sec = await getTripKey(tripId);
+  if (sec && sec.mapsKey && val === sec.mapsKey) { toast('這是代理用的那一把（沒鎖網址），不能拿來畫地圖。請另建一把。'); return; }
+  const r = await mp.setJsKey(tripId, val);
+  if (r.ok) await (await import('../aikeys.js')).setTripSecretFields(tripId, { mapsJsMask: r.jsMask || maskKey(val) });
+  toast(r.ok ? '已存好，旅伴下次開地圖就會用 Google 地圖' : r.message);
+  refresh();
 }
 
 // ---------- P1：景點配 Google place ID（只由開行程者這台跑一次，結果同步出去）----------
@@ -382,7 +421,7 @@ export async function pasteDeviceKey(provider, btn) {
 
 // 一步貼上：按鈕 → 點系統「貼上」→ 是金鑰就回它；讀不到、不是金鑰、PASTE_WAIT_MS 內沒點才開對話框。按取消或沒貼東西回 null
 // （readText 必須在第一個 await 之前發出——呼叫端在這之前不能 await 任何東西）
-async function readPastedKey(isMaps, btn, saveLabel) {
+async function readPastedKey(isMaps, btn, saveLabel, copy = null) {
   const looks = isMaps ? looksLikeGoogleKey : looksLikeAnthropicKey;
   let clip = null;
   // readText 必須在第一個 await 之前發出，才算在使用者按的這一下裡
@@ -416,11 +455,11 @@ async function readPastedKey(isMaps, btn, saveLabel) {
 
   // 這裡不再重複「只存這支手機」—— 設定頁底下已經講過一次了
   const res = await modal({
-    title: isMaps ? '貼上 Google 金鑰' : '貼上 Claude 金鑰',
+    title: copy ? copy.title : (isMaps ? '貼上 Google 金鑰' : '貼上 Claude 金鑰'),
     body: h('div', {},
       field,
       status,
-      h('p', { class: 'form-hint' }, isMaps
+      h('p', { class: 'form-hint' }, copy ? copy.hint : isMaps
         // 2026-12-09 地圖代理（規格 §6）：經同步伺服器代查的請求不是瀏覽器發的，鎖了 HTTP 參照網址會被 Google 拒絕。
         ? 'Google Cloud 要先啟用 Routes API 與 Places API (New)。金鑰的「API 限制」只勾這兩支，並把每支 API 的每日配額調低（不要低於 App 裡設的每天上限）。'
           + '「應用程式限制」：要開「全行程共用」就選「無」（鎖 HTTP 參照網址會被拒）；只在這支手機用的話可以鎖參照網址。'

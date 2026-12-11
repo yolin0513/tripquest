@@ -2994,7 +2994,7 @@ button, .btn, [role="tab"], #tabbar a, #tabbar button {
 .fs-rec-pick .field { width: 100%; }
 .fs-rec-cats { margin: 14px 0 10px; }
 .fs-rec-cats button { padding: 10px 4px; white-space: nowrap; color: var(--text); }
-.fs-rec-cats button.on { color: var(--primary-ink); }
+.fs-rec-cats button.on { background: var(--primary); color: var(--primary-ink); }
 /* 2026-12-11 下午：收合列右邊的小箭頭（路線圖與播放、旅途資訊）。收起朝右、展開朝下；summary 是 flex，瀏覽器自己的三角形不會出來 */
 .fold-arrow { list-style: none; }
 .fold-arrow::-webkit-details-marker { display: none; }
@@ -3006,3 +3006,8 @@ button, .btn, [role="tab"], #tabbar a, #tabbar button {
 details[open] > .fold-arrow::after { transform: rotate(45deg); }
 .fs-acts { display: flex; flex-direction: column; gap: 6px; flex: none; }
 .fs-gmap { min-height: 44px; padding: 8px 12px; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; text-decoration: none; font-size: .9rem; }
+
+/* v1.112 Google 地圖當底圖（js/gmapengine.js、js/gtrip.js） */
+.tm.is-google { background: #e8eaed; color: #202124; }
+.gm-list { margin: 6px 0 0; padding-left: 1.4em; line-height: 1.8; }
+.mp-terms a { color: inherit; text-decoration: underline; }

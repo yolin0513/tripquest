@@ -1,0 +1,412 @@
+// Google 地圖當底圖（v1.112；npm run gmaptest；規格 docs/SPEC_Google地圖全面化.md 第二版）
+//
+// 從使用者真的會走的地方進去：行程分頁的「路線圖與播放」、總覽、旅程設定的「地圖加值」卡。
+// 做法（跟 mapsuitest 同一套）：
+//   · 同步伺服器（https://worker.test）的 /maps/* 交給**真的 workers/worker.mjs**（假 D1＝node:sqlite 載入真的 schema.sql；
+//     上游 Google 換成假的 fetch），其餘同步路徑回 503。
+//   · Maps JavaScript API 換成 window.__TQ_GMAPS_LOADER 給的**假 google.maps**（Map、OverlayView、LatLng、LatLngBounds；
+//     投影照 Web Mercator 算）。**不打真的 Google、不用任何真金鑰**（測試金鑰執行時拼出來）；其他對外請求一律擋下並記錄。
+//   · 免費地圖的圖磚指到本機不存在的路徑，數它被要了幾次（有開 Google 的行程必須是 0）。
+// 會開瀏覽器＝重負載。
+//
+// 輸出：每項一行，行首 ✓／✗，訊息開頭是固定編號（GM01…）給突變的 expect 當錨點；最後一行「N 項通過…」。
+
+import { spawn } from 'node:child_process';
+import { DatabaseSync } from 'node:sqlite';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as sleep } from 'node:timers/promises';
+import puppeteer from 'puppeteer';
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const WEB = 5671;
+const ORIGIN = `http://localhost:${WEB}`;
+let pass = 0, fail = 0;
+const yes = (c, m, x = '') => {
+  if (c) { pass++; console.log('✓ ' + m); }
+  else { fail++; console.log('✗ ' + m + (x ? '\n   ' + x : '')); }
+};
+const J = (x) => JSON.stringify(x);
+
+// ---------- 假 D1 ----------
+const db = new DatabaseSync(':memory:');
+db.exec(fs.readFileSync(ROOT + 'workers/schema.sql', 'utf8'));
+const d1 = {
+  prepare(sql) {
+    let args = [];
+    const norm = (a) => a.map((v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v));
+    const st = {
+      bind(...a) { args = norm(a); return st; },
+      async first() { const r = db.prepare(sql).get(...args); return r ? { ...r } : null; },
+      async all() { return { results: db.prepare(sql).all(...args).map((r) => ({ ...r })) }; },
+      async run() { const r = db.prepare(sql).run(...args); return { meta: { changes: Number(r.changes) } }; },
+    };
+    return st;
+  },
+  async batch(stmts) { const out = []; for (const s of stmts) out.push(await s.run()); return out; },
+};
+
+// ---------- 合成資料 ----------
+const rand = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-'[b % 64]).join('');
+const KEY = 'AI' + 'za' + rand(35);          // 代理那把
+const JSKEY = 'AI' + 'za' + rand(35);        // 第二把（畫地圖用）
+const OWNER = rand(32);
+const G = 'grpGmSynth01', S = rand(22), TRIP = 'tripGmSynth01', TRIP_FREE = 'tripGmSynth02', TRIP_PID = 'tripGmSynth03';
+const C = { lat: 43.06, lng: 141.35 };
+const PA = 'ChIJgmSynthA0001', PB = 'ChIJgmSynthB0001', PC = 'ChIJgmSynthC0001';
+// Google 的座標（上游回的）跟景點記錄裡的（免費地圖查的）故意差很多：分得出圖釘畫的是哪一份
+const GC = { [PA]: { lat: C.lat + 0.001, lng: C.lng + 0.001 }, [PB]: { lat: C.lat + 0.004, lng: C.lng + 0.006 }, [PC]: { lat: C.lat + 0.02, lng: C.lng - 0.01 } };
+const OSMC = { lat: C.lat - 0.05, lng: C.lng + 0.05 };
+const ins = db.prepare('INSERT INTO records (group_id, id, seq, type, updated_at, device_id, json) VALUES (?, ?, 1, ?, 0, ?, ?)');
+db.prepare('INSERT INTO groups (id, secret, seq, created_at) VALUES (?, ?, 0, 0)').run(G, S);
+for (const t of [TRIP, TRIP_FREE, TRIP_PID]) ins.run(G, t, 'trip', 'd', JSON.stringify({ id: t, type: 'trip' }));
+const env = { DB: d1, MAPS_KEK: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64') };
+
+// ---------- 假的上游 Google ----------
+const upCalls = [];
+const realFetch = globalThis.fetch;
+const gOk = (o) => new Response(JSON.stringify(o), { status: 200, headers: { 'content-type': 'application/json' } });
+globalThis.fetch = async (url, init = {}) => {
+  const u = String(url);
+  if (!u.includes('googleapis.com')) return realFetch(url, init);
+  upCalls.push({ url: u, mask: (init.headers || {})['X-Goog-FieldMask'] || (init.headers || {})['x-goog-fieldmask'] || '' });
+  if (u.endsWith('/places:searchText')) return gOk({ places: [{ id: 'ChIJgmTestKey001', displayName: { text: 'x' } }] });   // PUT /maps/key 的金鑰測試
+  const m = u.match(/\/places\/([A-Za-z0-9_-]+)/);
+  if (m && GC[m[1]]) return gOk({ id: m[1], location: { latitude: GC[m[1]].lat, longitude: GC[m[1]].lng } });
+  return new Response('no', { status: 404 });
+};
+const coordCalls = () => upCalls.filter((c) => /\/places\/ChIJgmSynth/.test(c.url)).length;
+
+const worker = (await import(new URL('../workers/worker.mjs', import.meta.url))).default;
+async function wcall(method, path, body, t = TRIP) {
+  const res = await worker.fetch(new Request(`https://worker.test${path}?g=${G}&t=${t}`, {
+    method, headers: { authorization: 'Bearer ' + S, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined,
+  }), env, {});
+  return { status: res.status, text: await res.text() };
+}
+const jsRow = () => db.prepare('SELECT mask FROM maps_jskeys WHERE group_id = ? AND trip_id = ?').get(G, TRIP);
+
+// ---------- 攔截 ----------
+const blocked = [];
+const mapsReqs = [];
+async function wire(page, who) {
+  await page.setRequestInterception(true);
+  page.on('request', async (req) => {
+    const u = req.url();
+    try {
+      if (u.startsWith(ORIGIN)) return req.continue();
+      const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+      if (u.startsWith('https://worker.test/')) {
+        const p = new URL(u).pathname;
+        if (req.method() === 'OPTIONS') return req.respond({ status: 204, headers: cors });
+        if (!p.startsWith('/maps/')) return req.respond({ status: 503, headers: cors, body: '{}' });
+        const body = req.postData() || undefined;
+        let op = ''; try { op = body ? (JSON.parse(body).op || '') : ''; } catch { /* noop */ }
+        mapsReqs.push({ who, method: req.method(), path: p, op });
+        const res = await worker.fetch(new Request(u, { method: req.method(), headers: req.headers(), body }), env, {});
+        const hdr = {}; res.headers.forEach((v, k) => { hdr[k] = v; });
+        return req.respond({ status: res.status, headers: { ...cors, ...hdr }, body: await res.text() });
+      }
+      blocked.push(u.slice(0, 80));
+      return req.abort();
+    } catch (e) { console.log('  [intercept]', e.message); try { req.abort(); } catch { /* noop */ } }
+  });
+}
+
+// 假的 google.maps（在頁面裡定義）：投影照 Web Mercator；記下載入時拿到的金鑰、建了幾張地圖
+function fakeGoogle() {
+  window.__gm = { keys: [], maps: 0, fail: false };
+  const W = (lat, lng, z) => {
+    const s = 256 * 2 ** z, r = (Math.max(-85, Math.min(85, lat)) * Math.PI) / 180;
+    return { x: ((lng + 180) / 360) * s, y: ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * s };
+  };
+  const ll = (p) => (typeof p.lat === 'function' ? { lat: p.lat(), lng: p.lng() } : { lat: p.lat, lng: p.lng });
+  class LatLng { constructor(a, b) { this._a = a; this._b = b; } lat() { return this._a; } lng() { return this._b; } }
+  class LatLngBounds { constructor() { this.pts = []; } extend(p) { this.pts.push(ll(p)); return this; } }
+  class Map {
+    constructor(div, o) { this.div = div; this.c = ll(o.center); this.z = o.zoom; this.fns = []; div.classList.add('fake-gmap'); window.__gm.maps++; window.__gm.lastOpts = o; }
+    size() { return { w: this.div.clientWidth || 340, h: this.div.clientHeight || 280 }; }
+    fire() { for (const f of this.fns) f(); }
+    addListener(ev, f) { if (ev === 'bounds_changed') this.fns.push(f); return { remove() {} }; }
+    setCenter(p) { this.c = ll(p); this.fire(); }
+    setZoom(z) { this.z = z; this.fire(); }
+    getZoom() { return this.z; }
+    getCenter() { const c = this.c; return { lat: () => c.lat, lng: () => c.lng }; }
+    fitBounds(b, pad = 0) {
+      const { w, h } = this.size();
+      let z = 18;
+      for (; z > 2; z--) {
+        const ws = b.pts.map((p) => W(p.lat, p.lng, z));
+        const sx = Math.max(...ws.map((p) => p.x)) - Math.min(...ws.map((p) => p.x)), sy = Math.max(...ws.map((p) => p.y)) - Math.min(...ws.map((p) => p.y));
+        if (sx <= w - 2 * pad && sy <= h - 2 * pad) break;
+      }
+      const lat = b.pts.reduce((s, p) => s + p.lat, 0) / b.pts.length, lng = b.pts.reduce((s, p) => s + p.lng, 0) / b.pts.length;
+      this.z = z; this.c = { lat, lng }; this.fire();
+    }
+  }
+  class OverlayView {
+    setMap(m) { this.m = m; this.onAdd(); setTimeout(() => this.draw(), 0); }
+    getProjection() {
+      const m = this.m;
+      return { fromLatLngToContainerPixel: (p) => {
+        const q = ll(p), { w, h } = m.size(), a = W(q.lat, q.lng, m.z), c = W(m.c.lat, m.c.lng, m.z);
+        return { x: a.x - c.x + w / 2, y: a.y - c.y + h / 2 };
+      } };
+    }
+  }
+  window.__TQ_GMAPS_LOADER = async (key) => {
+    window.__gm.keys.push(key);
+    if (window.__gm.fail || localStorage.getItem('gmtest.fail') === '1') throw new Error('load');
+    return { Map, OverlayView, LatLng, LatLngBounds };
+  };
+}
+
+const web = spawn('python', ['-m', 'http.server', String(WEB)], { cwd: ROOT, stdio: 'ignore' });
+await sleep(1500);
+const browser = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox'] });
+
+// 一支手機：種好群組、三趟行程（TRIP＝開了 Google；TRIP_FREE＝沒開；TRIP_PID＝沒開共用但有 Google 地點）
+async function phone(who, { owner = false } = {}) {
+  const ctx = await browser.createBrowserContext();
+  const page = await ctx.newPage();
+  await page.setViewport({ width: 390, height: 844 });
+  await page.evaluateOnNewDocument(fakeGoogle);
+  await page.evaluateOnNewDocument(() => { window.__TQ_TILE_URL = location.origin + '/__no_tiles__/{z}/{x}/{y}.png'; });
+  page.on('pageerror', (e) => console.log(`  [${who} pageerror]`, e.message));
+  await wire(page, who);
+  await page.goto(ORIGIN + '/', { waitUntil: 'networkidle0' });
+  await page.waitForSelector('.hero');
+  await page.evaluate(async (o) => {
+    (await import('./js/sync.js')).setConfig({ mode: 'cloud', url: 'https://worker.test' });
+    const s = await import('./js/store.js');
+    await s.put({ id: o.G, type: 'group', name: '合成群組', syncSecret: o.S });
+    const trip = (id, extra) => s.put({ id, type: 'trip', groupId: o.G, title: '合成' + id.slice(-2), region: '北海道', startDate: '2031-05-20', endDate: '2031-05-22', ...extra });
+    await trip(o.TRIP, { mapsShared: true, createdByDevice: o.owner ? (await import('./js/identity.js')).myDeviceId() : 'devOtherSynth' });
+    await trip(o.TRIP_FREE, {});
+    await trip(o.TRIP_PID, {});
+    let k = 0;
+    const spot = (tripId, day, name, extra) => s.put({ id: `${tripId}-s${++k}`, type: 'spot', tripId, name, day, order: k, ...extra });
+    await spot(o.TRIP, 1, '合成甲', { googlePlaceId: o.PA, lat: o.OSMC.lat, lng: o.OSMC.lng });
+    await spot(o.TRIP, 1, '合成乙', { googlePlaceId: o.PB, lat: o.OSMC.lat + 0.01, lng: o.OSMC.lng });
+    await spot(o.TRIP, 1, '合成丙沒地點', { lat: o.C.lat, lng: o.C.lng });
+    await spot(o.TRIP, 2, '合成丁', { googlePlaceId: o.PC, lat: o.OSMC.lat, lng: o.OSMC.lng + 0.02 });
+    await spot(o.TRIP_FREE, 1, '合成免費甲', { lat: o.C.lat, lng: o.C.lng });
+    await spot(o.TRIP_FREE, 1, '合成免費乙', { lat: o.C.lat + 0.01, lng: o.C.lng });
+    await spot(o.TRIP_PID, 1, '合成配過甲', { googlePlaceId: o.PA, lat: o.C.lat, lng: o.C.lng });
+    if (o.owner) { const ak = await import('./js/aikeys.js'); await ak.setTripKey(o.TRIP, { mapsKey: o.KEY }); await ak.setTripSecretFields(o.TRIP, { mapsOwner: o.OWNER }); }
+  }, { G, S, TRIP, TRIP_FREE, TRIP_PID, PA, PB, PC, OSMC, C, owner, KEY, OWNER });
+  return page;
+}
+
+// 行程分頁、第 day 天、打開「路線圖與播放」（使用者的路：點那一列）
+async function openDay(page, tripId, day = 1) {
+  await page.evaluate((h) => { location.hash = h; }, `#/trip/${tripId}/itinerary`);
+  await page.waitForSelector('.daycollapse', { timeout: 10000 });
+  await sleep(300);
+  if (await page.$('.itin-seg button')) for (const b of await page.$$('.itin-seg button')) if ((await b.evaluate((e) => e.textContent)) === '行程') { await b.click(); break; }
+  await page.evaluate((d) => { const c = document.querySelector(`.daystrip [data-day="${d}"], .ds-day[data-day="${d}"]`); if (c) c.click(); }, day);
+  await sleep(300);
+  await page.evaluate((d) => {
+    const sec = document.querySelector(`.daycollapse[data-day="${d}"]`) || document.querySelector('.daycollapse.open');
+    const det = sec && sec.querySelector('.itin-mapfold');
+    if (det && !det.open) det.querySelector('summary').click();
+  }, day);
+  await page.waitForFunction((d) => {
+    const sec = document.querySelector(`.daycollapse[data-day="${d}"]`) || document.querySelector('.daycollapse.open');
+    return sec && sec.querySelector('.itin-mapfold .daymap:not(.is-gloading)');
+  }, { timeout: 15000 }, day).catch(() => {});
+  // 捲到地圖那裡（使用者會捲過去看；免費地圖捲進畫面才開始要圖磚）
+  await page.evaluate((d) => { const sec = document.querySelector(`.daycollapse[data-day="${d}"]`) || document.querySelector('.daycollapse.open'); const m = sec && sec.querySelector('.itin-mapfold .daymap'); if (m) m.scrollIntoView({ block: 'center' }); }, day);
+  await sleep(1200);
+  return page.evaluate((d) => {
+    const sec = document.querySelector(`.daycollapse[data-day="${d}"]`) || document.querySelector('.daycollapse.open');
+    const dm = sec && sec.querySelector('.itin-mapfold .daymap');
+    if (!dm) return null;
+    const tm = dm.querySelector('.tm');
+    return {
+      google: !!(tm && tm.classList.contains('is-google') && tm.querySelector('.fake-gmap')),
+      tm: !!tm, listOnly: dm.classList.contains('is-listonly'), reason: dm.dataset.reason || '',
+      pins: [...dm.querySelectorAll('.rm-pin')].map((p) => ({ spot: p.dataset.spot, t: p.style.transform })),
+      missing: dm.querySelector('.dm-missing')?.textContent || '',
+      text: dm.textContent, osmAttr: !!dm.querySelector('.tm-attr'), schematic: !!dm.querySelector('.dm-svg'),
+      list: [...dm.querySelectorAll('.gm-list li')].map((x) => x.textContent),
+    };
+  }, day);
+}
+// 免費地圖的圖磚被要了幾次：用頁面自己的資源紀錄數（圖磚是同源請求，經 Service Worker 代抓時 puppeteer 的攔截看不到；
+// 第一版用攔截計數，對照組 GM07 照樣是 0 才發現）
+const tiles = (page) => page.evaluate(() => performance.getEntriesByType('resource').filter((e) => e.name.includes('/__no_tiles__/')).length);
+const tx = (t) => { const m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(t || ''); return m ? { x: +m[1], y: +m[2] } : null; };
+
+try {
+  // 伺服器：開行程者已經開了共用、存了第二把（直接打 Worker；開的那段畫面在 mapsuitest 驗過）
+  const put1 = await wcall('PUT', '/maps/key', { key: KEY, owner: OWNER, capDay: 200, endDate: '2031-05-22' });
+  const put2 = await wcall('PUT', '/maps/jskey', { key: JSKEY, owner: OWNER });
+  yes(put1.status === 200 && put2.status === 200 && !!jsRow(), 'GM00 前置：伺服器上共用開著、第二把存好', put1.text + ' ' + put2.text);
+
+  // ================= 旅伴 B =================
+  const B = await phone('B');
+  const d1 = await openDay(B, TRIP, 1);
+  yes(!!d1 && d1.google && !d1.osmAttr, 'GM01 有開 Google 的行程：每天的地圖畫在 Google 地圖上、沒有 OSM 的署名', J(d1));
+  const gm1 = await B.evaluate(() => ({ keys: window.__gm.keys, opts: window.__gm.lastOpts ? { g: window.__gm.lastOpts.gestureHandling, ui: window.__gm.lastOpts.disableDefaultUI } : null }));
+  yes(gm1.keys.length >= 1 && gm1.keys.every((k) => k === JSKEY), 'GM01 載 Google 地圖用的是第二把（從同步伺服器拿的），不是代理那把', J({ n: gm1.keys.length, js: gm1.keys[0] === JSKEY, proxy: gm1.keys[0] === KEY }));
+  const tg = await tiles(B);
+  yes(tg === 0, 'GM01 有開 Google 的行程：免費地圖的圖磚一張都沒要', `tiles ${tg}`);
+  const pinIds = (d1 && d1.pins.map((p) => p.spot)) || [];
+  yes(pinIds.length === 2 && pinIds.every((id) => id !== `${TRIP}-s3`), 'GM02 有 Google 地點的兩站畫圖釘；沒有 Google 地點的那站不畫', J(pinIds));
+  yes(!!d1 && d1.missing.includes('合成丙沒地點'), 'GM02 沒有 Google 地點的那站列在圖下「沒位置的站」', d1 && d1.missing);
+  // 圖釘畫在 Google 的座標上（不是景點記錄裡免費地圖查的那個）：兩站的相對位置照 Google 的經緯度
+  const p0 = d1 && tx(d1.pins[0]?.t), p1 = d1 && tx(d1.pins[1]?.t);
+  const dxG = GC[PB].lng - GC[PA].lng, dyG = GC[PB].lat - GC[PA].lat;    // 乙在甲的東北（Google）；免費地圖的是乙在甲正北
+  yes(!!p0 && !!p1 && (p1.x - p0.x) > 20 && (p1.y - p0.y) < -10 && dxG > 0 && dyG > 0,
+    'GM02 圖釘位置照 Google 的座標（乙在甲的東北；景點記錄裡的座標乙在甲正北）', J({ p0, p1 }));
+  const coordReq = mapsReqs.filter((r) => r.who === 'B' && r.op === 'coords').length;
+  yes(coordReq >= 1 && coordCalls() === 3, 'GM03 座標是這支手機自己用 place ID 向同步伺服器取的（三個 Google 地點各取一次）', J({ coordReq, up: coordCalls() }));
+  const store1 = await B.evaluate(async (o) => {
+    const raw = JSON.parse(localStorage.getItem('tripquest.gcoord') || '{}');
+    const s = await import('./js/store.js');
+    const sp = s.get(o.TRIP + '-s1');
+    const exp = JSON.stringify(s.exportRecords({ all: true }));
+    return { keys: Object.keys(raw).sort(), age: raw[o.PA] ? Date.now() - raw[o.PA][2] : -1, recLat: sp && sp.lat,
+      inExport: exp.includes(String(o.gA)), recHasG: JSON.stringify(sp).includes(String(o.gA)) };
+  }, { TRIP, PA, gA: GC[PA].lat });
+  yes(J(store1.keys) === J([PA, PB, PC].sort()) && store1.age >= 0 && store1.age < 60000, 'GM03 座標存在這支手機（localStorage tripquest.gcoord），帶取得時間', J(store1));
+  yes(store1.recLat === OSMC.lat && !store1.recHasG && !store1.inExport, 'GM03 Google 座標沒寫進景點記錄、不在匯出裡（不同步、不進備份）', J(store1));
+
+  // 重開：座標用本機的，不再取
+  const c1 = coordCalls();
+  await B.reload({ waitUntil: 'networkidle0' });
+  const d1b = await openDay(B, TRIP, 1);
+  yes(!!d1b && d1b.google && coordCalls() === c1, 'GM04 重開 App：地圖照樣畫、座標用本機存的（沒有再向 Google 取）', J({ g: d1b && d1b.google, more: coordCalls() - c1 }));
+  // 30 天：把取得時間改成 31 天前 → 重開會重取、舊的換掉
+  await B.evaluate(() => {
+    const raw = JSON.parse(localStorage.getItem('tripquest.gcoord') || '{}');
+    for (const k of Object.keys(raw)) raw[k][2] = Date.now() - 31 * 86400000;
+    localStorage.setItem('tripquest.gcoord', JSON.stringify(raw));
+  });
+  await B.reload({ waitUntil: 'networkidle0' });
+  const d1c = await openDay(B, TRIP, 1);
+  const age2 = await B.evaluate((pa) => { const r = JSON.parse(localStorage.getItem('tripquest.gcoord') || '{}'); return r[pa] ? Date.now() - r[pa][2] : -1; }, PA);
+  yes(!!d1c && d1c.google && coordCalls() > c1 && age2 >= 0 && age2 < 60000, 'GM05 超過 30 天的座標當作沒有：重新取、換成新的取得時間', J({ more: coordCalls() - c1, age2 }));
+
+  // 總覽（兩天以上才有）：也是 Google 地圖
+  await B.evaluate((h) => { location.hash = h; }, `#/trip/${TRIP}/itinerary`);
+  await B.waitForSelector('.dc-overview', { timeout: 10000 }).catch(() => {});
+  await B.evaluate(() => { const c = document.querySelector('.daystrip [data-day="0"], .ds-day[data-day="0"], .ds-ov'); if (c) c.click(); });
+  await B.waitForFunction(() => document.querySelector('.dc-overview .daymap .tm, .dc-overview .daymap.is-listonly, .dc-overview .om-empty'), { timeout: 15000 }).catch(() => {});
+  await sleep(500);
+  const ov = await B.evaluate(() => {
+    const o = document.querySelector('.dc-overview');
+    return o ? { google: !!o.querySelector('.tm.is-google .fake-gmap'), pins: o.querySelectorAll('.om-pin').length, osm: !!o.querySelector('.tm-attr') } : null;
+  });
+  yes(!!ov && ov.google && ov.pins === 3 && !ov.osm, 'GM06 總覽也畫在 Google 地圖上（三個有 Google 地點的站）', J(ov));
+
+  // 沒開 Google 的行程：照舊（免費地圖、不載 Google）
+  const k0 = await B.evaluate(() => window.__gm.keys.length);
+  const t1 = await tiles(B);
+  const df = await openDay(B, TRIP_FREE, 1);
+  // 測試的圖磚網址是本機不存在的路徑（全部 404）→ 免費地圖照原本的設計退成示意圖；兩種都是「照舊」
+  yes(!!df && !df.google && !df.listOnly && (df.osmAttr || df.schematic), 'GM07 沒開 Google 的行程：照舊畫免費地圖（圖磚載不到時照舊退成示意圖）', J(df));
+  await sleep(800);
+  const t1b = await tiles(B);
+  yes(t1b > t1 && (await B.evaluate(() => window.__gm.keys.length)) === k0, 'GM07 沒開 Google 的行程：要了免費地圖的圖磚、沒有載 Google 地圖（也是 GM01、GM08 圖磚計數的對照組）', J({ tiles: t1b - t1 }));
+
+  // 沒開共用、但有 Google 地點的行程：不退回免費地圖，只列站名
+  await B.reload({ waitUntil: 'networkidle0' });
+  const dp = await openDay(B, TRIP_PID, 1);
+  const t2 = await tiles(B);
+  yes(!!dp && dp.listOnly && dp.reason === 'off' && !dp.tm && !dp.schematic && dp.list.some((x) => x.includes('合成配過甲')) && t2 === 0,
+    'GM08 有 Google 地點但共用沒開：只列站名（不畫免費地圖、也不畫示意圖）', J(dp));
+
+  // 第二把拿掉了：只列站名、講明原因
+  await wcall('DELETE', '/maps/jskey', { owner: OWNER });
+  await B.reload({ waitUntil: 'networkidle0' });
+  const dn = await openDay(B, TRIP, 1);
+  const t3 = await tiles(B);
+  yes(!!dn && dn.listOnly && dn.reason === 'nojs' && dn.text.includes('還沒設定') && !dn.tm && !dn.schematic && t3 === 0,
+    'GM09 開行程者還沒設定第二把：只列站名、寫明原因，不退回免費地圖', J(dn));
+  yes(!!dn && dn.list.length === 3 && dn.list[2].includes('合成丙沒地點'), 'GM09 清單列出當天每一站（含沒有 Google 地點的）', J(dn && dn.list));
+
+  // Google 地圖載不起來（假的載入器丟例外）：只列站名
+  await wcall('PUT', '/maps/jskey', { key: JSKEY, owner: OWNER });
+  await B.evaluate(() => localStorage.setItem('gmtest.fail', '1'));
+  await B.reload({ waitUntil: 'networkidle0' });
+  const de = await openDay(B, TRIP, 1);
+  yes(!!de && de.listOnly && de.reason === 'error' && !de.tm && !de.schematic, 'GM10 Google 地圖載不起來：只列站名', J(de));
+  await B.evaluate(() => localStorage.removeItem('gmtest.fail'));
+
+  // 共用被關掉：只列站名
+  await wcall('DELETE', '/maps/key', { owner: OWNER });
+  await B.reload({ waitUntil: 'networkidle0' });
+  const dc = await openDay(B, TRIP, 1);
+  yes(!!dc && dc.listOnly && dc.reason === 'closed' && !dc.tm, 'GM11 共用被關掉：只列站名（不退回免費地圖）', J(dc));
+  yes(!jsRow(), 'GM11 關掉共用時第二把跟著刪了');
+
+  // ================= 開行程者 A：設定卡 =================
+  await wcall('PUT', '/maps/key', { key: KEY, owner: OWNER, capDay: 200, endDate: '2031-05-22' });
+  const A = await phone('A', { owner: true });
+  await A.evaluate((h) => { location.hash = h; }, `#/trip/${TRIP}/settings`);
+  await A.waitForSelector('.mp-js-set', { timeout: 15000 }).catch(() => {});
+  const card0 = await A.evaluate(() => ({
+    btn: document.querySelector('.mp-js-set')?.textContent || '', card: [...document.querySelectorAll('.card')].map((c) => c.textContent.slice(0, 80)).filter((t) => /Google/.test(t)),
+    terms: [...document.querySelectorAll('.mp-terms a')].map((a) => ({ href: a.getAttribute('href'), t: a.target, rel: a.rel })),
+  }));
+  yes(card0.btn.includes('貼上畫地圖用的金鑰'), 'GM12 開行程者的地圖加值卡：有「貼上畫地圖用的金鑰」', J(card0));
+  yes(card0.terms.length === 2 && card0.terms.every((x) => x.t === '_blank' && /noopener/.test(x.rel)) && card0.terms.some((x) => /maps\.google\.com\/help\/terms_maps/.test(x.href)) && card0.terms.some((x) => /policies\.google\.com\/privacy/.test(x.href)),
+    'GM12 卡上有一行「使用 Google 地圖」＋服務條款、隱私權兩個連結（新分頁）', J(card0.terms));
+  // 貼成代理那一把：擋下、不送
+  const pasteJs = async (val) => {
+    await A.evaluate(() => document.querySelector('.mp-js-set')?.click());
+    await A.waitForSelector('.modal-card input', { timeout: 12000 });
+    await A.type('.modal-card input', val);
+    await A.evaluate(() => document.querySelector('.modal-card .btn-primary')?.click());
+    await sleep(1200);
+  };
+  const n0 = mapsReqs.filter((r) => r.who === 'A' && r.path === '/maps/jskey' && r.method === 'PUT').length;
+  await pasteJs(KEY);
+  yes(mapsReqs.filter((r) => r.who === 'A' && r.path === '/maps/jskey' && r.method === 'PUT').length === n0 && !jsRow(), 'GM13 貼成代理那一把（沒鎖網址）：擋下、沒送出去', J({ row: !!jsRow() }));
+  await A.waitForSelector('.mp-js-set', { timeout: 8000 }).catch(() => {});
+  await pasteJs(JSKEY);
+  await A.waitForSelector('.mp-js .mono', { timeout: 8000 }).catch(() => {});
+  const card1 = await A.evaluate(() => ({ mask: document.querySelector('.mp-js .mono')?.textContent || '', page: document.body.textContent }));
+  yes(!!jsRow() && card1.mask.includes('…') && !card1.page.includes(JSKEY), 'GM13 貼第二把：伺服器存好、卡上只顯示遮罩', J({ row: jsRow(), mask: card1.mask }));
+
+  // GM17 旅程設定的「複製行程圖提示詞」（v1.112.1）：按下去複製的是這趟的提示詞＋資料表
+  const ap = await A.evaluate(async () => {
+    const b = document.querySelector('.art-prompt-btn');
+    if (!b) return { btn: false };
+    let got = null;
+    // 接住要複製的文字（測試看內容；不碰系統剪貼簿）：有 ClipboardItem 的走 write（iPhone 要的那條），沒有才 writeText
+    navigator.clipboard.writeText = async (t) => { got = t; };
+    navigator.clipboard.write = async (items) => { got = await (await items[0].getType('text/plain')).text(); };
+    b.click();
+    for (let i = 0; i < 40 && got == null; i++) await new Promise((r) => setTimeout(r, 100));
+    const poster = document.querySelector('.itin-poster-btn');
+    return { btn: true, text: got || '', label: b.textContent, nextToPoster: !!poster && poster.nextElementSibling === b,
+      toast: document.getElementById('toast')?.textContent || '' };
+  });
+  yes(ap.btn && ap.nextToPoster && ap.label.includes('複製行程圖提示詞'), 'GM17 旅程設定裡「做成行程海報」下面有「複製行程圖提示詞」', J({ btn: ap.btn, next: ap.nextToPoster, label: ap.label }));
+  yes(ap.text.startsWith('【TripQuest 行程圖委託】') && ['合成甲', '合成乙', '合成丙沒地點', '合成丁'].every((n) => ap.text.includes(n)) && ap.text.includes('第 1 天（2031-05-20）'),
+    'GM17 按下去複製的是這趟的提示詞與資料表（全部景點、每天日期）', ap.text.slice(0, 160));
+
+  // 旅伴那張卡也有條款那一行
+  await B.evaluate((h) => { location.hash = h; }, `#/trip/${TRIP}/settings`);
+  await B.waitForSelector('.mp-mate', { timeout: 10000 }).catch(() => {});
+  yes(await B.evaluate(() => document.querySelectorAll('.mp-terms a').length === 2), 'GM14 旅伴的卡上也有「使用 Google 地圖」那一行');
+
+  // CSP：Maps JS 要的放寬（Yolin A 同意）
+  const csp = await B.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || '');
+  yes(/script-src[^;]*maps\.googleapis\.com/.test(csp) && /script-src[^;]*'unsafe-eval'/.test(csp) && /worker-src[^;]*blob:/.test(csp) && /frame-src[^;]*google\.com/.test(csp) && /object-src 'none'/.test(csp),
+    'GM15 CSP 放寬到 Maps JS 要的（script-src 加 Google、unsafe-eval；worker-src blob:；frame-src google），object-src 照舊', csp.slice(0, 200));
+
+  // 字型本來就從 fonts.googleapis.com 載（跟地圖無關、舊行為），只看地圖相關的網域
+  const g = blocked.filter((u) => /maps\.googleapis\.com|maps\.gstatic\.com|\/\/[a-z0-9.]*google\.com\//.test(u));
+  yes(g.length === 0 && blocked.some((u) => u.includes('fonts.googleapis.com')), 'GM16 瀏覽器一個真的 Google 地圖請求都沒有發（地圖是假的載入器；攔截器有在記錄：字型那幾個有記到）', J(g));
+} catch (e) {
+  fail++; console.log('✗ 例外：' + (e && e.stack || e));
+} finally {
+  await browser.close().catch(() => {});
+  web.kill();
+}
+console.log(`\n${pass} 項通過，${fail} 項失敗`);
+process.exit(fail ? 1 : 0);

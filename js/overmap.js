@@ -24,7 +24,7 @@ export function overviewModel(byDay, dayNums) {
   return { days, any: days.some((x) => x.placed.length > 0) };
 }
 
-export function tripOverviewMap(byDay, dayNums, { onPickDay = () => {}, label = (d) => `第 ${d} 天` } = {}) {
+export function tripOverviewMap(byDay, dayNums, { onPickDay = () => {}, label = (d) => `第 ${d} 天`, engine = null } = {}) {
   const m = overviewModel(byDay, dayNums);
   const wrap = h('div', { class: 'daymap is-real is-overview' });
   const list = h('div', { class: 'om-days', role: 'group', 'aria-label': '選一天看那一天的地圖' },
@@ -36,7 +36,7 @@ export function tripOverviewMap(byDay, dayNums, { onPickDay = () => {}, label = 
     wrap.append(h('p', { class: 'om-empty' },'景點都還沒有位置，畫不出地圖。到景點裡補上位置。'), list);
     return wrap;
   }
-  const map = tileMap({ height: 300 });
+  const map = (engine || tileMap)({ height: 300 });           // engine：有開 Google 的行程由 js/gtrip.js 給（v1.112）
   const lines = svg('svg', { class: 'rm-lines', 'aria-hidden': 'true' });
   const pinLayer = h('div', { class: 'rm-pins' });
   map.over.append(lines, pinLayer);
@@ -70,6 +70,7 @@ export function tripOverviewMap(byDay, dayNums, { onPickDay = () => {}, label = 
   map.onStatus(({ failed, total }) => {
     if (fell || !total || failed < total) return;
     fell = true;
+    if (engine) { map.el.replaceWith(h('p', { class: 'rm-offline', role: 'status' }, 'Google 地圖暫時載入不了，先看下面每一天有幾站。')); hint.remove(); return; }
     map.el.replaceWith(h('p', { class: 'rm-offline', role: 'status' }, '目前沒有網路，總覽地圖要有網路才畫得出來。點下面的一天，可以看那一天的示意圖。'));
   });
   map.fit(pins.map(({ p }) => ({ lat: p.lat, lng: p.lng })));

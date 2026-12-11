@@ -17,7 +17,7 @@ const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
 // 兩站之間的車程：「甲 id>乙 id」→ { min, text }。跟行程分頁「約 N 分」同一份（js/views/trip.js 的 fillLegMinutes）：
 // 同一天有座標的景點一次一個矩陣、規則是 route.js 的 LEG_ROUTE_MODE／legUsable／legMinutes。差別只在這裡只讀快取——
 // 使用者在行程分頁看過那一天、路線服務算出來的矩陣進了快取，這裡才拿得到；沒有就不寫，不在存檔時另外去查。
-async function legTimesOf(spots) {
+export async function legTimesOf(spots) {
   const out = new Map();
   const byDay = new Map();
   for (const s of spots) { const d = s.day || 1; if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(s); }
