@@ -7838,3 +7838,15 @@ npm run f8verify
 bash scripts/safe-push.sh                        # ② 再推前端（回 5 就先 npm run pushgatetest）
 curl -s https://<站台>/sw.js | head -8   # 看到 tripquest-v1.105.0
 ```
+
+## 提示字精簡＋三個決定（2026-12-11 早上，分支 `night-1211b`，接在 `night-1211` 後面）——v1.106.0
+
+Yolin 06:32 回早上的三個決定「甲、甲，乙」，並要求整個 App 的提示字精簡（「只有自己人用而已」）。
+
+- **決定 1 甲**：主頁「今天出發」那句旁的鬍鬍維持現狀。**決定 2 甲（照協調者的對應讀）**：海報不加「路線示意，非比例」。都沒改程式。⚠ 早上的報告第 2 題沒標甲乙，「2＝甲＝不加」是協調者的對應；Yolin 要的若是加，再改。
+- **決定 3 乙：不在景點庫的景點由 AI 出題**（`js/aicontent.js` `ensureAutoSpotQuests`，`warmTripContent` 裡、在 `ensureSpotQuests` 前）。**推翻 v1.74「只有對上景點庫才出題」的一部分，是 Yolin 本人的決定。** 護欄：只在這趟開了 AI、有金鑰、建立者那台（`ensure` 守）；額度算進同一個上限；只補完全沒有任務記錄的景點（墓碑、照片中性任務都算有 → 使用者刪過就不再冒出來）；寫入前再看一次；每個景點 2 題；`source:'aiNew'`、`aiQuest:true`，不在 `ensureSpotQuests` 的改寫名單；失敗安靜、不擋加景點。提示詞要 AI 不認識地點就出不靠特色的題、不准編造。時機是**進行程頁時在背景補**（不是找景點按加入那一刻——連加好幾個也只花一次）。「重新產生文案」不會刪掉已出的題。
+  - **沒開投票**：資料結構只多一個 source 值、沒有同步欄位或 Worker 變動；花的是使用者已開、已設上限的 AI；做不做是 Yolin 親自決定。
+  - 測試：aitest 新一節 8 條（前置、失敗安靜、甲出 2 題、乙刪過不補、丙不動、景點庫景點不多出、再進頁不再出題、沒開 AI 不出）；zhtest 提示詞數 5→6。突變 `mut_1211b` 4 條全紅；其中 2 條紅的不是事前寫的那條（寫入前的第二道擋讓題不會真的多出來，紅在多花的那次請求），expect 事後改、已標明。**刻意的雙道擋**：「挑目標時看墓碑」與「寫入前再看一次」互為備援，單拿掉一道不會多出題（只多花錢，aitest 抓得到）。
+- **提示字精簡**：見 `docs/hints-1211/README.md`。三代理（Opus 5.5）多數決＋主持者蓋過 2 條，縮 122、刪 22；畫面說明類文字 6102→4628 字（合成資料）。新守門 `hinttrimtest`（鏈 109 支）、突變 2 條紅在預期。跟著改的測試：tagdaytest、plantest、tagtest、peektest、installtest、photosynctest（改驗補拍提示已拿掉）、mapsuitest U21 對照（改驗建行程頁不多說）、motiontest R4；突變錨點 mut_curated1210、mut_fix1210b、mut_hints1210 兩條。`scripts/importshots.mjs` 裡仿造的匯入頁文字沒改（截圖工具、受 f8verify 登記）。
+- **測試（實測）**：完整的鏈 109 支分段跑完、全綠——第 1～51 支在 `b3c2f21`（`.logs/full-v1106d.log`）、第 52～56 支在 `509d8c0`、第 57～70 支在 `7e6bec4`、第 71～109 支在 `50ced81`（`.logs/rest*-v1106.log`）；四段之間只改測試檔（zhtest、mapsuitest、motiontest），`js/` 從 `b3c2f21` 起沒動。**不是同一個 commit 上一口氣跑完的全套。**
+- **推送**：沒推。`night-1211b` 疊在還沒推的 `night-1211`（v1.105.0，動到 Worker）上面，Worker 還沒部署。這一段本身沒動 `workers/`、`merge.js`。指令見最後回報；照舊 **Worker 先部署**。

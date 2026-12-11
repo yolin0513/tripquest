@@ -204,3 +204,7 @@ AI 產出走一般的同步 record，旅伴直接看到成果、看不到也用�
 | 4 個 blocker | ①專用 store + 匯出斷言 ②金鑰字串洗白（輸出 + 錯誤）③修 LWW 覆蓋 ④`ui.js` innerHTML 收口 + CSP — 全部完成 |
 
 三份完整分析與引用連結存於 session log。
+
+## 2026-12-11：不在景點庫的景點由 AI 出題（Yolin 決定 3 乙）
+
+推翻 v1.74「只有對上景點庫才出題」的一部分，Yolin 本人決定。實作在 `js/aicontent.js` `ensureAutoSpotQuests`（第六支提示詞，帶 ZH_STYLE、進 PROMPT_V 的 sig）。條件與護欄、測試見 `docs/STATUS.md`「提示字精簡＋三個決定」一節。
