@@ -578,6 +578,25 @@
 
 ## 目前進行中／交接（給下一個接手的 Session）
 
+### 📌 2026-12-11 中午 v1.108.1（分支 `b2c-1211`＝v1.108.0＋v1.107.2 的修正；本機 commit、**沒推**；🔴 **Worker 有動（v1.108.0 的 recommend），先部署 Worker 再推**）
+**上線紀錄**：v1.107.1 Yolin 10:30 說已上線；唯讀確認遠端 main＝`c6355ed`、線上 `sw.js` 是 `tripquest-v1.107.1`（實測，curl）。
+Yolin 10:30（原話）：「1.北海道神宮的定位有問題，跑到旭川美術館了 2.設定頁面的徹底忘記功能按了之後畫面沒有刷新，確定刪除後還會顯示在頁面上 3.Claude key 有了 4.V1.107.1上線了 5.App 設定頁面的說明文字也要精簡」
+- **北海道神宮被標到旭川美術館**：
+  - 實測（直接問 Nominatim）：只查「北海道神宮」，周圍（bounded）與全世界兩種第一筆都是「北海道立旭川美術館」；全世界前 5 筆全在旭川；查「北海道神宮 札幌市」才是真的神宮（圓山）。只查地址「札幌市中央区宮ヶ丘474」查無。
+  - 推論：他那一站是從 Google 的列加入、`nominatimFor` 用「名稱＋Google 地址」查、取第一筆；哪一條路徑寫進錯座標沒在他手機上驗。
+  - 修法（選 (a)＋核對，條款上：Google 的地址只在加入當下拿來查、不存進景點；但「名稱＋市名」這個查詢字串會留在手機的查詢快取 `geo:s5:` 30 天）：`geocode.js` 新增 `cityOfAddr`（Google 地址抽市町村：郵遞區號、國名、都道府縣、郡剝掉）與 `placeMatches`；`findspot.js` 的 `nominatimFor` 改成查「名稱＋市」、limit 5、挑地址有同一個市的那一筆（抽不出市就要名字對得上），都沒有＝這站沒有座標（v1.74 原則）。快取鍵 s4→s5（結果多帶整串地址 `addr`）。
+  - 已知：`cleanName` 對超過 24 字的查詢只留第一段，市名會掉、核對就對不上 → 沒有座標（失敗是安全的那一邊）。
+  - **「自動找出景點位置」也會補錯**（`locateSpot` 只用名字查、120 公里距離防呆擋不住札幌→旭川）：用 Google 加的景點（有 `googlePlaceId`），找到的那一筆名字要跟景點名字對得上才補。
+  - 已存錯的那一站：改版不會自動改。到景點頁重新定位，候選不對就按「都不是，我自己找」打「北海道神宮 札幌」。要不要對所有有 place ID 的景點自動重驗（要用 Google 次數），之後另提案。
+  - 測試：mapsuitest U30（第一筆是別市、比較近 → 存第二筆；查詢字串要帶市）、U30b（候選沒有那個市 → 沒有座標、存 place ID）；geotest G02（自動補位置：名字對不上不補、對得上照補）。
+- **設定頁「徹底忘掉」畫面不刷新**：重畫呼叫的是設定頁函式本身、沒帶參數 → `Cannot destructure property 'drawPage' of 'undefined'`（突變實測印出這個 pageerror）；資料其實有刪（同一次實測 kept 只剩另一筆）。同頁居住地、緊急聯絡人、同步伺服器、身分卡還原、用邀請連結加入是同一個寫法，全部改傳 `refreshPage`。測試：pickertest H05。
+- **全域設定頁說明字再精簡**：519 字 → **245 字**（`docs/hints-1211/screentext.mjs` 實測，23 段；含分區標題與按鈕旁的值）。每項最多一小句；能靠開關／按鈕名稱看懂的刪；確認框留著、字縮短（清除所有資料「清除所有旅程與照片？無法復原。」）。Google 共用沒關到的確認框保留「最多 60 天才會自動刪，期間沒人關得掉」（不可逆動作的後果）。守門：`yolin-del.tsv` 加 21 個片段（**要求是 Yolin 的、砍哪幾句是我挑的，他可以推翻**）、`override.tsv` 17 條「縮→刪」；hinttrimtest 母體 30。motiontest 的系統提示字跟著改（「系統已開，以系統為準」）。截圖：`.logs/settings-before-after.png`（本機，不進版控）。
+- **全套抓到批一的退化**（v1.107.0 起、線上也有）：找景點拿掉「📖 景點資料庫」時把整個 `cand.tag` 拿掉，免費地圖那筆的類別（餐廳、📚 維基百科）一起不見 → 只拿掉景點庫那一筆的。plannertest 景點庫優先改看 `fs-crow`。批一沒抓到：只跑受影響的、挑到的範圍裡沒有 plannertest。
+- **測試（實測）**：全套 109 支分三段全綠——1–31 在 `af83463`（v1.108.0）、32–63 在 `c869f60`、64–109 在 `af2d72e`（前兩段各停在一支紅：plannertest、mutlint 死錨點 `mut_fstag1211`，修好後從那支接著跑）；之後 `bee8e7c`、`65e92c4` 兩個修正跑受影響的 50/109 支全綠（1873 秒）。log：`TripQuest-full/.logs/full-*.log`、`aff-65e92c4.log`。
+- **突變（實測）**：`mut_fix1211c` 8 條——7 條紅在預期；「徹底忘掉又用設定頁函式重畫」判成項數不符（pageerror 多算一項 ✗），H05 確實紅、輸出就是上面那個例外，人工判定有效。`mut_fstag1211` 搬錨點那條紅在預期。
+- **v1.107.2（分支 `fix-1211c`，接在線上 main 之上、不含推薦景點）**：同一批修正，**沒跑測試**（省用量，Yolin 要先推不動 Worker 的版本時再跑）。
+- 推送：`git switch main` → `git merge --ff-only refs/heads/b2c-1211` → `cd workers && npx wrangler deploy && cd ..` → 確認 `/health` → `npm run f8verify` → `bash scripts/safe-push.sh`。
+
 ### 📌 2026-12-11 v1.108.0 批二：推薦景點（分支 `b2-1211`，接在 `b1b-1211` 之上、本機 commit、**沒推**；🔴 **動到 Worker：先部署 Worker、再推客戶端**）
 Yolin 09:25「做：…推薦景點…」；規格 SPEC_簡化排行程 §0-7、§11.3、§11.4-2／5。
 - **Worker**：新 op `recommend`（`workers/maps-upstream.mjs`＋`worker.mjs`）。Places Nearby Search、`rankPreference: POPULARITY`、`maxResultCount: 20`、半徑固定 1.5 公里（客戶端給的不採信）、四類 `RECOMMEND_TYPES`（景點＝tourist_attraction／museum／art_gallery／park／historical_landmark；美食＝restaurant；咖啡＝cafe／bakery；購物＝shopping_mall／department_store／gift_shop；沒有夜景）。拿回來照評論數重排。FieldMask 不要座標（跟 search 一樣：名稱、短地址、類型、評論數、評分；Nearby Search Enterprise 級）。
