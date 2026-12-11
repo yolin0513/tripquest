@@ -3,7 +3,7 @@
 // 一間都沒有：一行說明＋「＋ 加一間住宿」，不顯示「0 間」。
 
 import * as store from '../store.js';
-import { h, mount, toast, confirmDialog } from '../ui.js';
+import { h, mount, toast, toastDone, confirmDialog } from '../ui.js';
 import { staysOf, nightsOf, tripNights, checkStay, saveStay, removeStay, normDate } from '../stays.js';
 import { datePickField, nw } from '../daterange.js';
 import { wizardBar, wizardNav } from '../wizard.js';
@@ -92,7 +92,8 @@ export default async function staysView(tripId, { drawPage, setTop, query = {} }
       err.textContent = msg;
       if (msg) return;
       await saveStay(tripId, v, existing);
-      toast(existing ? '已更新' : '已加上去');
+      // 2026-12-11 (A) 完成時刻：存好一間住宿 → 鬍鬍從行李箱探頭（扣在提示上緣，js/ui.js 的 toastDone）
+      toastDone(existing ? '已更新' : '已加上去', 'stay');
       close();
     } },
     h('h3', { class: 'stay-form-t' }, existing ? '修改住宿' : '加一間住宿'),

@@ -14,7 +14,7 @@
 // 這一頁是規劃用（年輕人操作），密度可以高；產出給長輩看的行程頁維持既有原則。
 
 import * as store from '../store.js';
-import { h, toast, modal, hintMore, mountPose } from '../ui.js';
+import { h, toast, toastDone, modal, hintMore, mountPose } from '../ui.js';
 import { navigate } from '../router.js';
 import { geocodeSearch, geoTypeLabel, cityOfAddr, placeMatches } from '../geocode.js';
 import { searchPlaces, generateForTrip, placeHierarchy, placesOfCity, loadPlaceLookup } from '../quests/generate.js';
@@ -98,7 +98,12 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     h('button', {
       class: 'btn btn-soft btn-block', style: 'margin-top:12px',
       // 精靈的最後一步：完成＝結束精靈、進「行程」分頁
-      onclick: () => navigate(setup ? `/trip/${tripId}/itinerary` : `/trip/${tripId}/plan`, setup ? { replace: true } : undefined),
+      onclick: () => {
+        navigate(setup ? `/trip/${tripId}/itinerary` : `/trip/${tripId}/plan`, setup ? { replace: true } : undefined);
+        // 2026-12-11 (A) 完成時刻：設定精靈走完 → 星星（提示跨頁還在，扣在提示上緣）
+        // 一個景點都沒加就走完：行程分頁會放「＋ 去安排景點」上的地圖那張，這裡只給字（一個畫面一張）
+        if (setup) toastDone('新旅程設定好了', store.spotsOf(tripId).length ? 'wizard' : '');
+      },
     }, setup ? '✔ 完成，去看行程' : '✔ 完成'),
   ));
   input.focus();
@@ -577,8 +582,9 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       const btn = row.querySelector('.fs-add');
       if (btn) { btn.textContent = `✔ 已加入第 ${d} 天`; btn.disabled = true; }
     }
-    toast(cand.manual
+    // 2026-12-11 (A) 完成時刻：加入一個景點 → 鬍鬍抱地圖（扣在提示上緣，js/ui.js 的 toastDone）
+    toastDone(cand.manual
       ? `已加入「${cand.name}」（沒有座標，之後可按「自動找出位置」補）`
-      : `已加入「${cand.name}」`);
+      : `已加入「${cand.name}」`, 'spot');
   }
 }

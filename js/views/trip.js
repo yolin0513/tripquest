@@ -2029,9 +2029,13 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
   // 原本最下面那一列回顧（還沒結束時）搬進「回顧」那一格，這裡不再放。
   function buildPlan() {
     // 原生 append 不會略過 null（會寫成「null」兩個字，v1.86.0 截圖抓到）——先濾掉；h() 才會自己略過
+    // 2026-12-11 (B) 密度：旅途中（今天落在行程日期裡）旅途資訊（航班・住宿・待買）不是「今天」的事，先收成一列；
+    // 出發前照舊攤開（那時正在準備）。打開或收起記在這支手機（localStorage，不同步），下次照上次的樣子。
+    const midTrip = !ended && dayForToday(t) > 0;
     planPane.append(...[
-      ended ? null : h('div', { class: 'section-label' }, '旅途資訊'),
-      ended ? null : infoCard(tripId),
+      ended || midTrip ? null : h('div', { class: 'section-label' }, '旅途資訊'),
+      ended || midTrip ? null : infoCard(tripId),
+      midTrip ? infoFold(tripId) : null,
       h('div', { class: 'section-label' }, '每天的行程'),
       h('button', { class: 'btn btn-soft btn-block itin-edit', onclick: () => navigate(`/trip/${tripId}/plan`) },
         spots.length ? '📅 調整每天的行程' : '＋ 去安排景點'),
@@ -2114,7 +2118,7 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
           // 2026-12-11：排順序的入口也放在這裡（不用先進「調整每天的行程」再找那顆鈕）；3 站以上才有得排
           ds.length >= 3 ? h('button', { class: 'btn btn-soft btn-block itin-opt', type: 'button',
             onclick: () => navigate(`/trip/${tripId}/plan?opt=${day}`) }, `✨ 幫第 ${day} 天排順序`) : null,
-          ds.length ? dayMap(ds, tripId, day) : null)));
+          ds.length ? mapFold(() => dayMap(ds, tripId, day)) : null)));
       secs.set(day, sec);
       planPane.append(sec);
     }
@@ -2124,6 +2128,37 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
   // 旅伴同步進來（例：別人加了航班、改了行程）→ 整頁重畫（見 onTripPage）。簽章只放這一頁畫得到的東西：
   // 背景補維基圖片（heroHash）、AI 文案這些這一頁不顯示的欄位改了不重畫——不然點到一半，按鈕被換掉（overviewtest 實測）。
   watchHere(tripId, itinSignature);
+}
+
+// 2026-12-11 (B) 密度（Yolin「那兩項都做」）：每天的路線圖＋播放器可以收起來。預設打開（跟以前一樣）；收起來之後這支手機
+// 一直記得（localStorage，不同步；每一天、每一趟同一個開關——收一天就全部收）。收著的時候不建地圖（要量尺寸，藏著量不到），第一次打開才建。
+export const FOLD_MAP_KEY = 'tripquest.fold.map';
+export const FOLD_INFO_KEY = 'tripquest.fold.info';
+function foldPref(key, dflt) {
+  try { const v = localStorage.getItem(key); return v === '1' ? true : v === '0' ? false : dflt; } catch { return dflt; }
+}
+function mapFold(build) {
+  const open = foldPref(FOLD_MAP_KEY, true);
+  const det = h('details', { class: 'itin-mapfold' }, h('summary', { class: 'itin-mapfold-sum' }, '路線圖與播放'));
+  det.open = open;
+  let built = false;
+  const ensure = () => { if (!built) { built = true; det.append(build()); } };
+  if (open) ensure();
+  det.addEventListener('toggle', () => {
+    if (det.open) ensure();
+    try { localStorage.setItem(FOLD_MAP_KEY, det.open ? '1' : '0'); } catch { /* noop */ }
+    // 別天的那一份跟著（同一個開關）；改 open 會再觸發它們自己的 toggle，值一樣就停
+    for (const o of document.querySelectorAll('.itin-mapfold')) if (o !== det && o.open !== det.open) o.open = det.open;
+  });
+  return det;
+}
+function infoFold(tripId) {
+  const det = h('details', { class: 'info-fold info-fold-mid' },
+    h('summary', { class: 'info-fold-sum' }, '旅途資訊（航班・住宿・待買）'),
+    infoCard(tripId));
+  det.open = foldPref(FOLD_INFO_KEY, false);
+  det.addEventListener('toggle', () => { try { localStorage.setItem(FOLD_INFO_KEY, det.open ? '1' : '0'); } catch { /* noop */ } });
+  return det;
 }
 
 function itinSignature(tripId) {

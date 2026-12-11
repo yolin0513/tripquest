@@ -2978,3 +2978,13 @@ button, .btn, [role="tab"], #tabbar a, #tabbar button {
    開關列左邊那一欄原本照內容寬，ⓘ 展開的補充一出來就把那一欄撐寬、ⓘ 跟著往右跑。改成左欄一開始就佔滿開關左邊的空間，
    ⓘ 停在那一欄的右緣、展開的補充排在下面一整行，ⓘ 不動。pickertest H04 量每一顆 ⓘ 展開前後的位置。 */
 .switch-row > :first-child { flex: 1 1 0; min-width: 0; }
+
+/* 完成時刻的吉祥物（2026-12-11 (A)，js/ui.js 的 toastDone）：扣在提示訊息上緣、置中。#toast 是 fixed，.has-peek 的 position: relative 被 id 規則蓋過；
+   .pose-host 的 margin-top 對 fixed 的提示沒有作用（不會推擠任何東西）。圖不吃點擊 */
+#toast > .toast-pose { pointer-events: none; }
+
+/* 行程分頁每天的「路線圖與播放」可收起（2026-12-11 (B)，js/views/trip.js 的 mapFold）。整列可點、至少 44px 高 */
+.itin-mapfold { margin-top: 12px; }
+.itin-mapfold-sum { min-height: 44px; display: flex; align-items: center; gap: 8px; font-weight: 700; cursor: pointer; padding: 4px 2px; }
+.itin-mapfold[open] > .itin-mapfold-sum { margin-bottom: 6px; }
+.info-fold-mid { margin-bottom: 8px; }

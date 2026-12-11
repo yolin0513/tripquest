@@ -54,14 +54,44 @@ let toastTimer = null;
 export function toast(msg, ms = 2400) {
   const el = document.getElementById('toast');
   if (!el) return;
+  donePoseOff(el);   // 上一則帶吉祥物的提示（toastDone）還沒消失又來一則：牠跟著那一則走
   el.textContent = msg;
   el.hidden = false;
   el.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     el.classList.remove('show');
-    setTimeout(() => { el.hidden = true; }, 250);
+    setTimeout(() => { el.hidden = true; donePoseOff(el); }, 250);
   }, ms);
+}
+
+// 完成時刻的吉祥物（2026-12-11 Yolin「那兩項都做」(A)：住宿存好、加入景點、設定精靈完成）：
+// 跟提示訊息（#toast）一起出現、一起消失——扣在那一條提示的上緣（mountPose，置中），所以尺寸（新姿勢一律 POSE_K）與位置固定、
+// 只出現約 2.6 秒；提示本來就浮在分頁列上方、不蓋按鈕，圖本身 pointer-events: none（點不到、不擋底下的東西）。
+// 探上來一次（cheer soft；減少動態效果時不動）。圖載不到：只有提示字（跟沒有吉祥物以前一樣）。
+// 只有這三個地方用：都是「剛完成一件事」，跟「完成時刻與空狀態」的定案一致。kind 是 js/peeks.js 的新姿勢。
+export const DONE_POSE = Object.freeze({ stay: 'suitcase', spot: 'map', wizard: 'star' });
+export function toastDone(msg, moment) {
+  toast(msg, 2600);
+  const kind = DONE_POSE[moment];
+  const el = document.getElementById('toast');
+  if (!el || !kind) return;
+  const shown = msg;
+  import('./peeks.js').then((pk) => {
+    if (el.hidden || el.textContent !== shown) return;   // 已經換成別則提示（或已經收掉）：不補掛
+    // 一個畫面只放一張（規劃第 2 節）：頁面上已經有別張新姿勢（例：還沒排景點的「＋ 去安排景點」上的地圖）就只留字
+    if (document.querySelector('#app .pose-host > .gl-peek')) return;
+    const pose = pk.pose(kind, 'c');
+    pose.classList.add('toast-pose');
+    pose.dataset.moment = moment;
+    pose.style.pointerEvents = 'none';
+    mountPose(el, pose);
+    pk.cheer(pose, { soft: true });
+  }).catch(() => {});
+}
+function donePoseOff(el) {
+  const p = el.querySelector('.toast-pose');
+  if (p) unmountPeek(p);
 }
 
 // 通用互動對話框。回傳 Promise，resolve 值由呼叫端的按鈕決定。
