@@ -586,7 +586,7 @@ Yolin 13:58 實測後親自提的 1～4（5、6 另寫規格，見下一段）�
 4. **「做成行程海報」移到旅程設定**：行程頁不再顯示；旅程設定在「目的地國家」下面放一顆（沒有景點不放）。進到海報頁時底部亮的照舊是「行程」（P1b）。
 - **測試**：mapsuitest U31（選擇區的版面，390／320 寬：下拉、等寬一列、不折行、選中底色、墨色字、三塊不重疊）、U31b（3 天有景點時天數下拉的選項）；donemomenttest DF02～DF05 改成預設收起、新 DF08（旅途資訊那一列的箭頭）；legviewtest 八之四改成「行程頁沒有排順序、調整行程有」、二之二先點開路線圖；itinpostertest P1a、P10b 改從旅程設定進、新 P1c（行程頁沒有海報入口）、P2a 改看旅程設定；playertest 先點開路線圖。
 - **hometest R2 是 v1.109.0 留下的紅**：那一版旅途中旅途資訊收成一列，R2 還寫「不收」；v1.109.0 手挑的受影響測試沒挑到 hometest，所以當時沒發現（線上 v1.109.0 的行為是對的，只是測試過期）。這一版補上。
-- **突變**：`mut_ui1211b.json` 7 條（事前寫）全紅、紅在預期；其中「天數下拉只列第一天」第一次沒紅——mapsuitest 的行程只有第 1 天有座標景點（why 裡事前寫了這個前置），補 U31b 後紅在 U31b（expect 事後改）。舊突變跟著行為改了方向或錨點，各重跑一次都紅在預期：`mut_done1211`（路線圖預設打開）、`mut_night1211`（行程頁又有排順序）、`mut_v186`、`mut_v187`、`mut_v188ui` 兩條（入口改成旅程設定那顆）。
+- **突變**：`mut_ui1211b.json` 7 條（事前寫）全紅、紅在預期；其中「天數下拉只列第一天」第一次沒紅——mapsuitest 的行程只有第 1 天有座標景點（why 裡事前寫了這個前置），補 U31b 後紅在 U31b（expect 事後改）。舊突變跟著行為改了方向或錨點，6 條各重跑一次都紅：`mut_night1211`（行程頁又有排順序）、`mut_v186`、`mut_v187`、`mut_v188ui` 兩條（入口改成旅程設定那顆）紅在預期；**`mut_done1211`「路線圖預設打開」紅了但不在預期**——expect 寫的 DF02、DF03 都紅了，另外 DF04、DF05 也紅（不在 expect，runner 判成「另有非預期的紅 2 行」；why 裡事前寫了「DF04 之後的狀態跟著反」，可解釋，expect 沒改）〔更正：v1.111.0 回報與上一版這一段寫成全部紅在預期，不對〕）。
 - **實測（手挑受影響的，不是全套）**：donemomenttest、legviewtest、mapsuitest（60 項）、itinpostertest、playertest、overviewtest、densitytest、collapsetest、plannertest、hometest、emptytest、tagdaytest、pickertest、tabbartest、itinviewtest、mutlint 全綠。`run-affected` 判成全套（動到 css → 110 支、預估 55 分鐘），沒跑全套；`layouttest`（CSS 版面）沒跑。
 - **推論、沒實測**：手機上箭頭的大小與位置、推薦選擇區在 iPhone 上的下拉外觀，只在 Chrome 的 390／320 寬量過。
 
