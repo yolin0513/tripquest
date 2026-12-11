@@ -198,7 +198,8 @@ export function createMapsClient(deps) {
     // 查詢。回 { ok:true, results, src:'google' } 或 { ok:false, reason }，reason ∈ off | closed | expired | quota | mate | search-share | offline | error | owner-only
     async query(tripId, op, args, { timeoutMs = 10000 } = {}) {
       if (!api.shared(tripId)) return { ok: false, reason: off.get(tripId) || 'off' };   // 1. 零請求
-      if (op === 'search') {
+      // recommend（v1.108）跟 search 同一組額度（旅伴 20 次、這趟八成都是兩者合計）：今天已知會被擋就兩種都不送
+      if (op === 'search' || op === 'recommend') {
         const st = searchStop.get(tripId);
         if (st && st.day === utcDay()) return { ok: false, reason: st.reason };            // 今天已知會被擋：零請求
       }
@@ -207,11 +208,11 @@ export function createMapsClient(deps) {
       const s = await deps.secrets.get(tripId);
       if (OWNER_OPS.has(op) && (!s || !s.mapsOwner)) return { ok: false, reason: 'owner-only' };   // 旅伴那台不送注定被擋的請求
       // 開行程者這台的 search 也帶管理碼：Worker 才知道不算旅伴的每人 20 次
-      if (s && s.mapsOwner && (OWNER_OPS.has(op) || op === 'search')) body.owner = s.mapsOwner;
+      if (s && s.mapsOwner && (OWNER_OPS.has(op) || op === 'search' || op === 'recommend')) body.owner = s.mapsOwner;
       const r = await call(c, 'POST', '/maps/q', tripId, body, timeoutMs);
       if (r.ok) return { ok: true, src: 'google', results: Array.isArray(r.j.results) ? r.j.results : [] };
       const reason = await classify(tripId, r);
-      if (op === 'search' && (reason === 'mate' || reason === 'search-share' || reason === 'owner-only')) searchStop.set(tripId, { reason, day: utcDay() });
+      if ((op === 'search' || op === 'recommend') && (reason === 'mate' || reason === 'search-share' || reason === 'owner-only')) searchStop.set(tripId, { reason, day: utcDay() });
       return { ok: false, reason, message: r.message };
     },
 
@@ -222,6 +223,8 @@ export function createMapsClient(deps) {
     resolve(tripId, names) { return api.query(tripId, 'resolve', { names }); },
     status(tripId, ids) { return api.query(tripId, 'status', { ids }); },
     search(tripId, q, near) { return api.query(tripId, 'search', near ? { q, lat: near.lat, lng: near.lng } : { q }); },
+    // 推薦景點（v1.108）：cat ∈ sight｜food｜cafe｜shop；中心是行程裡一站的座標（Nominatim 來的，不是 Google 的）
+    recommend(tripId, cat, lat, lng) { return api.query(tripId, 'recommend', { cat, lat, lng }); },
 
     // 4. 清除順序。what：'maps'（只清 Google 金鑰）或 'all'（整筆，例如 Claude 卡的清除、刪行程）。
     // 回 { ok:true } 或 { ok:false, serverLeft:true, message }——後者本機什麼都沒動。

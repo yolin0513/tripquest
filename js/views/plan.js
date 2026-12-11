@@ -106,8 +106,20 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
     },
   }, `📍 自動找出景點位置（還有 ${missingGeo} 個沒有）`) : null;
 
+  // 推薦景點的第二個入口（§11.3「行程頁選單一項」；這頁沒有選單，放在拖曳說明下面）：這趟開了 Google 共用、而且有排了位置的景點才出現
+  const recSlot = h('span', { hidden: true });
+  (async () => {
+    try {
+      const mp = await (await import('../mapsproxy.js')).live();
+      if (!mp.shared(tripId) || !store.spotsOf(tripId).some((s) => s.lat != null && s.lng != null)) return;
+      recSlot.replaceWith(h('button', { class: 'btn btn-soft btn-block plan-rec', type: 'button',
+        onclick: () => navigate(`/trip/${tripId}/findspot?rec=1`) }, '💡 看推薦景點（排好的景點附近）'));
+    } catch { /* 沒有代理就不出現 */ }
+  })();
+
   drawPage(h('div', { class: 'page' },
     h('p', { class: 'plan-tip' }, '按住 ☰ 拖曳換順序。'),
+    recSlot,
     // v1.102 的「📖 從景點清單挑」（views/pickspot.js）在 v1.103 拿掉：景點庫的清單併進找景點頁還沒打字時（SPEC_簡化排行程 §3.3）
     geoBtn,
     list,

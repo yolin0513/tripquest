@@ -1,6 +1,6 @@
 // 地圖代理的「上游轉接層」（SPEC_Google地圖代理 §3、§4.3）。
 //
-// worker.mjs 只認識四個固定操作（resolve／search／status／nearby）與一個 testKey；
+// worker.mjs 只認識五個固定操作（resolve／search／status／nearby／recommend）與一個 testKey；
 // 上游到底是哪一組 Google API，只寫在這一支。規格 §3：2026-12-09 14:41 Yolin 定
 //   一＝Places API (New)（這一支現在的實作）；效果不好再試
 //   二＝mapstools（「地圖 MCP」的 REST）
@@ -42,12 +42,23 @@ export const NEARBY_TYPES = {
   police: 'police',
 };
 
+// 推薦景點（v1.108，SPEC_簡化排行程 §0-7、§11.3；Yolin 2026-12-11 09:25「做」）：四類，沒有「夜景」（沒有對應的類型，做出來就是猜的）。
+// 只用 Places「Table A」裡的類型（includedTypes 收 Table A；寫錯一個整個請求 400）。
+export const RECOMMEND_TYPES = {
+  sight: ['tourist_attraction', 'museum', 'art_gallery', 'park', 'historical_landmark'],
+  food: ['restaurant'],
+  cafe: ['cafe', 'bakery'],
+  shop: ['shopping_mall', 'department_store', 'gift_shop'],
+};
+
 const F_TEST = 'places.id';
 const F_RESOLVE = 'places.id,places.displayName,places.formattedAddress,places.userRatingCount';
 // places.rating：v1.104（SPEC_簡化排行程 §0-8）顯示 ★；跟 userRatingCount 同一個計費級別（Text Search Enterprise）。只顯示、不存。
 const F_SEARCH = 'places.id,places.displayName,places.formattedAddress,places.types,places.userRatingCount,places.rating';
 const F_STATUS ='id,businessStatus,googleMapsUri,regularOpeningHours,currentOpeningHours';
 const F_NEARBY = 'places.id,places.displayName,places.shortFormattedAddress,places.location,places.googleMapsUri,places.currentOpeningHours.openNow';
+// recommend：跟 search 一樣不要座標（places.location 不在 FieldMask），有評論數與評分（Nearby Search Enterprise，同 search 的計費級別）
+const F_RECOMMEND = 'places.id,places.displayName,places.shortFormattedAddress,places.types,places.userRatingCount,places.rating';
 
 // 從上游錯誤讀出分類。看 ErrorInfo 的 reason，不看 HTTP 狀態碼：
 // 金鑰無效 Google 通常回 400（不是 403），而 403 也可能是 API 沒啟用——只看狀態碼會刪錯。
@@ -228,5 +239,36 @@ async function nearby(key, { cat, lat, lng, radius, max }) {
   return { ok: true, units: 1, data: { results: out } };
 }
 
-// 換上游（規格 §3 的選項二）時，換掉這個物件的四個函式即可；簽名與回傳約定照檔頭。
-export const UPSTREAM = { name: 'places-new', testKey, resolve, search, status, nearby };
+// ---------- recommend：一站附近、一類，熱門前 20 筆 → 依評論數排 ----------
+// Nearby Search 只能照熱門度（POPULARITY）或距離排，沒有「照評論數」；拿熱門前 20 回來自己照評論數重排（§0-7）。
+// 一次查詢＝一個中心、一類＝上游一次。評論數、評分只給畫面看，客戶端不存。
+async function recommend(key, { cat, lat, lng, radius }) {
+  const types = RECOMMEND_TYPES[cat];
+  if (!types) return { ok: false, units: 0, reason: 'upstream', detail: 'BAD_CATEGORY' };
+  const r = await call(BASE + '/places:searchNearby', {
+    key, fieldMask: F_RECOMMEND, method: 'POST',
+    body: {
+      includedTypes: types, maxResultCount: 20, rankPreference: 'POPULARITY', languageCode: 'zh-TW',
+      locationRestriction: { circle: { center: { latitude: lat, longitude: lng }, radius } },
+    },
+  });
+  if (!r.ok) return { ok: false, units: 1, reason: r.reason, detail: r.detail };
+  const out = [];
+  for (const p of (r.json && r.json.places) || []) {
+    if (!p || typeof p.id !== 'string') continue;
+    out.push({
+      placeId: p.id,
+      name: text(p.displayName),
+      addr: typeof p.shortFormattedAddress === 'string' ? p.shortFormattedAddress : '',
+      types: (Array.isArray(p.types) ? p.types : []).filter((t) => typeof t === 'string').slice(0, 6),
+      reviews: Number.isFinite(p.userRatingCount) ? p.userRatingCount : 0,
+      rating: Number.isFinite(p.rating) && p.rating >= 0 && p.rating <= 5 ? Math.round(p.rating * 10) / 10 : null,
+    });
+    if (out.length >= 20) break;
+  }
+  out.sort((a, b) => b.reviews - a.reviews);
+  return { ok: true, units: 1, data: { results: out } };
+}
+
+// 換上游（規格 §3 的選項二）時，換掉這個物件的函式即可；簽名與回傳約定照檔頭。
+export const UPSTREAM = { name: 'places-new', testKey, resolve, search, status, nearby, recommend };

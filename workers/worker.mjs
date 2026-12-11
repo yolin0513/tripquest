@@ -36,7 +36,7 @@
 // 都只收 Bearer 祕鑰、先驗群組、**不建立群組**、驗證通過後才寫計數；計數出錯一律擋下。
 
 import { mergeRecord, sanitizeF, APPEND_ONLY, TRACKED } from '../js/merge.js';
-import { UPSTREAM, NEARBY_TYPES } from './maps-upstream.mjs';
+import { UPSTREAM, NEARBY_TYPES, RECOMMEND_TYPES } from './maps-upstream.mjs';
 // 需要讀 json 才能逐欄合併的型別——從 merge.js 生成，不要手抄一份（會漂移；
 // 而且所有本機測試都跑 LAN server，只有正式 Worker 會用到這份清單，漂了測不出來）
 const TRACKED_SQL = Object.keys(TRACKED).map((t) => `'${t}'`).join(',');
@@ -830,6 +830,12 @@ function clampArgs(op, a) {
     if (okLat(a.lat) && okLng(a.lng)) { o.lat = a.lat; o.lng = a.lng; }
     return { args: o, units: 1 };
   }
+  if (op === 'recommend') {
+    // 推薦景點（v1.108）：一站為中心、一類；半徑固定 1.5 公里（§11.3），客戶端給的不採信
+    if (typeof a.cat !== 'string' || !Object.prototype.hasOwnProperty.call(RECOMMEND_TYPES, a.cat)) return { error: 'category' };
+    if (!okLat(a.lat) || !okLng(a.lng)) return { error: 'center' };
+    return { args: { cat: a.cat, lat: a.lat, lng: a.lng, radius: 1500 }, units: 1 };
+  }
   if (op === 'nearby') {
     if (typeof a.cat !== 'string' || !Object.prototype.hasOwnProperty.call(NEARBY_TYPES, a.cat)) return { error: 'category' };
     if (!okLat(a.lat) || !okLng(a.lng)) return { error: 'center' };
@@ -964,7 +970,7 @@ async function handleMaps(request, env, url, path, groupId) {
     const body = await readMapsBody(request);
     if (!body) return mapsJson({ error: 'bad body' }, 400);
     const op = body.op;
-    if (op !== 'resolve' && op !== 'status' && op !== 'nearby' && op !== 'search') return mapsJson({ error: 'bad op', reason: 'op' }, 400);
+    if (op !== 'resolve' && op !== 'status' && op !== 'nearby' && op !== 'search' && op !== 'recommend') return mapsJson({ error: 'bad op', reason: 'op' }, 400);
     const dev = typeof body.deviceId === 'string' ? body.deviceId : '';
     if (!/^[A-Za-z0-9_-]{8,64}$/.test(dev)) return mapsJson({ error: 'bad device id', reason: 'device-format' }, 400);
     const ca = clampArgs(op, body.args);
@@ -984,7 +990,8 @@ async function handleMaps(request, env, url, path, groupId) {
     // 上限：這趟每分鐘（按次）→〔search 才有：旅伴每人每天 20 → 這趟 search 八成〕→ 這支裝置每天 → 這趟每天（每天的都按上游請求數）
     const l1 = await mapsBump(env, 'mapsmin', tk, 1, LIMITS.mapsmin.limit);
     if (l1) return l1;
-    if (op === 'search') {
+    // recommend（v1.108）跟 search 同一組：旅伴每人每天 20 次、這趟八成都是「search＋recommend 合計」（§0-3、§13-2）
+    if (op === 'search' || op === 'recommend') {
       // 旅伴先算自己的 20 次（擋下時只多算到他自己那一格），再算這趟 search 的八成。兩格都放在「每裝置 50」與「這趟每天」之前：
       // mapsBump 是先加再比，被擋的那一次也會加到它經過的每一格——放在前面，被擋下的 search 才不會吃掉
       // 這支手機的 50 次（nearby／SOS 也算在裡面）與這趟每天的額度（留給 SOS 的兩成）。

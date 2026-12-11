@@ -85,6 +85,15 @@ globalThis.fetch = async (url, init = {}) => {
     }
     return gOk({ places: [{ id: 'ChIJuiTest00001', displayName: { text: body.textQuery || 'x' } }] });
   }
+  if (u.endsWith('/places:searchNearby') && body.rankPreference === 'POPULARITY') {
+    // 推薦景點（recommend，v1.108）：熱門前 20 拿回來；故意不照評論數給，Worker 要自己重排
+    const ty = (body.includedTypes || []).join(',');
+    const tag = ty.includes('cafe') ? '咖啡' : ty.includes('restaurant') ? '美食' : ty.includes('shopping_mall') ? '購物' : '景點';
+    return gOk({ places: [
+      { id: 'ChIJuiRecA' + tag.length + '001', displayName: { text: '合成' + tag + '小店' }, shortFormattedAddress: '合成路 5 號', types: ['x'], userRatingCount: 40, rating: 4.1 },
+      { id: 'ChIJuiRecB' + tag.length + '002', displayName: { text: '合成' + tag + '名店' }, shortFormattedAddress: '合成路 6 號', types: ['x'], userRatingCount: 5200, rating: 4.62 },
+    ] });
+  }
   if (u.endsWith('/places:searchNearby')) {
     if (upMode === 'fail') return new Response('{"error":{"code":500,"status":"INTERNAL"}}', { status: 500, headers: { 'content-type': 'application/json' } });
     const ty = (body.includedTypes || []).join(',');
@@ -473,6 +482,80 @@ try {
   }
   yes(fO.ghead && addO && madeO && madeO.src === 'curated' && madeO.pid === 'sap-otaru' && madeO.gp === 'ChIJuiTest00001' && madeO.q > 0,
     'U19 Google 的列加入景點庫也有的地方：placeId 留景點庫編號、googlePlaceId 存 Google 的、有拍照任務', J({ ghead: fO.ghead, addO, madeO }));
+
+  // U28 推薦景點（v1.108；SPEC_簡化排行程 §0-7、§11.3；Yolin 2026-12-11 09:25「做」）——旅伴 C 從找景點空白狀態的入口進去：
+  // 打開不查、點一類才送一次 recommend（不帶管理碼、中心是那一站的座標）、名店（評論多）在前；切類別再切回來不重查；從列加入存 googlePlaceId
+  await go(Cp, 'home'); await go(Cp, 'findspot');
+  const recLink = await wait(Cp, '.fs-reclink', 10000);
+  const rq0 = countMaps('C', (r) => r.op === 'recommend');
+  await tap(Cp, '.fs-reclink');
+  const recOpen = await wait(Cp, '.fs-rec .fs-rec-cats button', 5000);
+  await sleep(300);
+  const rq1 = countMaps('C', (r) => r.op === 'recommend');
+  await tap(Cp, '.fs-rec-cats button[data-cat="cafe"]');
+  await wait(Cp, '.fs-rec-list .fs-grow', 8000);
+  const u28 = await Cp.evaluate(async (tid) => {
+    const s = await import('./js/store.js');
+    const sel = document.querySelector('.fs-rec-stop');
+    const sp = s.spotsOf(tid).find((x) => x.id === sel?.value);
+    return { names: [...document.querySelectorAll('.fs-rec-list .fs-grow .fs-name')].map((e) => e.textContent),
+      meta: document.querySelector('.fs-rec-list .fs-grow .fs-meta')?.textContent || '',
+      head: document.querySelector('.fs-rec-list .fs-ghead')?.textContent || '',
+      cats: [...document.querySelectorAll('.fs-rec-cats button')].map((b) => b.textContent),
+      center: sp ? { lat: sp.lat, lng: sp.lng } : null };
+  }, TRIP);
+  const rqs = mapsReqs.filter((r) => r.who === 'C' && r.op === 'recommend').map((r) => { try { return JSON.parse(r.body); } catch { return {}; } });
+  const rb = rqs[rqs.length - 1] || {};
+  yes(recLink && recOpen && rq1 === rq0 && rqs.length === rq0 + 1 && rb.args?.cat === 'cafe' && !('owner' in rb)
+      && !!u28.center && rb.args.lat === u28.center.lat && rb.args.lng === u28.center.lng,
+    'U28 推薦景點：空白狀態有入口、打開不查，點「咖啡」才送一次 recommend（旅伴不帶管理碼、中心是選的那一站）', J({ recLink, recOpen, before: rq1 - rq0, sent: rqs.length - rq0, rb, center: u28.center }));
+  yes(u28.names[0] === '合成咖啡名店' && u28.names[1] === '合成咖啡小店' && u28.meta.includes('5200 則評論') && u28.meta.includes('★4.6')
+      && u28.cats.join(',') === '景點,美食,咖啡,購物' && u28.head.includes('附近的咖啡'),
+    'U28 推薦景點的清單：評論多的在前、顯示評分與評論數；類別只有景點、美食、咖啡、購物（沒有夜景）', J(u28));
+  await tap(Cp, '.fs-rec-cats button[data-cat="food"]');
+  await wait(Cp, '.fs-rec-list .fs-grow', 8000);
+  await sleep(300);
+  await tap(Cp, '.fs-rec-cats button[data-cat="cafe"]');
+  await sleep(500);
+  const rq3 = countMaps('C', (r) => r.op === 'recommend');
+  const back = await Cp.evaluate(() => [...document.querySelectorAll('.fs-rec-list .fs-grow .fs-name')].map((e) => e.textContent));
+  const foot = await Cp.evaluate(() => document.querySelector('.fs-rec-foot')?.textContent || '');
+  yes(rq3 === rq0 + 2 && back[0] === '合成咖啡名店' && foot.includes('用了 2 次'),
+    'U28b 切到「美食」再切回「咖啡」：咖啡不重查（這次畫面的記憶體），總共兩次、畫面寫用了 2 次', J({ sent: rq3 - rq0, back, foot }));
+  const addR = await Cp.evaluate(() => {
+    const row = [...document.querySelectorAll('.fs-rec-list .fs-grow')].find((r) => r.querySelector('.fs-name')?.textContent === '合成咖啡名店');
+    const b = row && row.querySelector('.fs-add');
+    if (!b) return false;
+    b.click();
+    const go = [...row.querySelectorAll('.fs-panel .btn')].find((x) => x.textContent.includes('加入'));
+    if (!go) return false;
+    go.click(); return true;
+  });
+  let madeR = null;
+  for (const t0 = Date.now(); Date.now() - t0 < 10000;) {
+    madeR = await Cp.evaluate(async (tid) => {
+      const s = await import('./js/store.js');
+      const sp = s.spotsOf(tid).find((x) => x.name === '合成咖啡名店');
+      return sp ? { gp: sp.googlePlaceId || null } : null;
+    }, TRIP);
+    if (madeR) break; await sleep(200);
+  }
+  yes(addR && madeR && madeR.gp === 'ChIJuiRecB2002', 'U28c 從推薦的列加入：跟搜尋結果同一條路、存 googlePlaceId', J({ addR, madeR }));
+  // 第二個入口：調整行程頁一顆「看推薦景點」→ 直接打開推薦（這時還沒點類別：不查）
+  await go(Cp, 'home'); await go(Cp, 'plan');
+  const planBtn = await wait(Cp, '.plan-rec', 8000);
+  const rq4 = countMaps('C', (r) => r.op === 'recommend');
+  await tap(Cp, '.plan-rec');
+  const viaPlan = await wait(Cp, '.fs-rec .fs-rec-cats button', 8000);
+  await sleep(300);
+  yes(planBtn && viaPlan && countMaps('C', (r) => r.op === 'recommend') === rq4,
+    'U28d 調整行程頁有「看推薦景點」：點了直接打開推薦、還沒點類別不查', J({ planBtn, viaPlan, sent: countMaps('C', (r) => r.op === 'recommend') - rq4 }));
+  // 開行程者那台：recommend 帶管理碼（Worker 才不算成旅伴的 20 次）
+  const ra0 = countMaps('A', (r) => r.op === 'recommend');
+  const ownR = await A.evaluate(async (o) => { const mp = await (await import('./js/mapsproxy.js')).live(); const r = await mp.recommend(o.TRIP, 'sight', o.C.lat, o.C.lng); return { ok: r.ok, n: (r.results || []).length }; }, { TRIP, C });
+  const ab = mapsReqs.filter((r) => r.who === 'A' && r.op === 'recommend').map((r) => { try { return JSON.parse(r.body); } catch { return {}; } }).pop() || {};
+  yes(ownR.ok && ownR.n === 2 && countMaps('A', (r) => r.op === 'recommend') === ra0 + 1 && typeof ab.owner === 'string' && ab.owner.length > 8,
+    'U28e 開行程者那台的 recommend 帶管理碼', J({ ownR, owner: typeof ab.owner }));
 
   // U17 旅伴今天 20 次用完（Worker 回 429 mate）：退回免費地圖、講出是「你今天的 20 次」；這次畫面之後的搜尋不再先問 Google
   // （直接在假 D1 預置這支手機的旅伴計數：連按 21 次會先撞到每分鐘 20 次那一層）

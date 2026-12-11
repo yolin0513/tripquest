@@ -659,6 +659,48 @@ const mateQ = (dev, op, args, owner) => call('POST', '/maps/q', { body: { op, ar
   yes(count(d1, "SELECT COUNT(*) FROM rl WHERE k LIKE 'maps%'") > 0, 'M21 對照：今天的地圖計數沒被清掉');
 }
 
+// ===== M30 推薦景點 recommend（v1.108，SPEC_簡化排行程 §0-7、§11.3；Yolin 2026-12-11 09:25「做」）=====
+{
+  nextDay();
+  const tk = G + '|' + TRIP;
+  // M12 把這一列刪了：重新開一列（開行程者、capDay 100），旅伴、八成照 v1.104 的規則
+  await call('PUT', '/maps/key', { body: { key: KEY, owner: OWNER, capDay: 100, endDate: '2031-12-31' } });
+  upstream = (url, init) => (url.endsWith('/places:searchNearby') ? ok({ places: [
+    { id: 'ChIJrecLow000001', displayName: { text: '合成小店' }, shortFormattedAddress: '合成路 1 號', types: ['cafe'], userRatingCount: 12, rating: 4.1 },
+    { id: 'ChIJrecHigh00001', displayName: { text: '合成名店' }, shortFormattedAddress: '合成路 2 號', types: ['cafe', 'bakery'], userRatingCount: 9000, rating: 4.62 },
+    { id: 'ChIJrecNone00001', displayName: { text: '合成新店' }, shortFormattedAddress: '合成路 3 號', types: ['cafe'] },
+  ] }) : defaultUpstream(url, init));
+  const c0 = calls.length, day0 = rlN('mapsday:' + tk), share0 = rlN('mapssearch:' + tk);
+  const r = await q('recommend', { cat: 'cafe', lat: 43.19, lng: 140.99, radius: 99999 });
+  upstream = null;
+  const up = calls[c0];
+  const ub = up ? JSON.parse(up.body) : {};
+  yes(r.status === 200 && calls.length === c0 + 1 && up && up.url.endsWith('/places:searchNearby'), 'M30 recommend 一類一次查詢只打上游一次（Nearby Search）', r.status + ' ' + r.text.slice(0, 120));
+  yes(up && up.headers['x-goog-fieldmask'] === 'places.id,places.displayName,places.shortFormattedAddress,places.types,places.userRatingCount,places.rating',
+    'M30 recommend 的 FieldMask：沒有座標，有類型、評論數、評分', up && up.headers['x-goog-fieldmask']);
+  yes(ub.rankPreference === 'POPULARITY' && ub.maxResultCount === 20 && JSON.stringify(ub.includedTypes) === JSON.stringify(['cafe', 'bakery'])
+      && ub.locationRestriction?.circle?.radius === 1500 && ub.locationRestriction?.circle?.center?.latitude === 43.19,
+    'M30 recommend 送熱門前 20、咖啡＝cafe＋bakery、半徑固定 1.5 公里（客戶端給的 99999 不採信）', JSON.stringify(ub).slice(0, 220));
+  const ids = (r.j.results || []).map((x) => x.placeId);
+  yes(ids.join(',') === 'ChIJrecHigh00001,ChIJrecLow000001,ChIJrecNone00001', 'M30 recommend 拿回來再依評論數排（沒有評論數的當 0、排最後）', ids.join(','));
+  yes((r.j.results || []).every((x) => x.lat === undefined && x.lng === undefined) && r.j.results?.[0]?.rating === 4.6 && r.j.results?.[2]?.rating === null,
+    'M30 recommend 不回座標；評分取一位小數、沒有就 null', JSON.stringify(r.j.results?.[0]));
+  yes(rlN('mapssearch:' + tk) === share0 + 1 && rlN('mapsday:' + tk) === day0 + 1, 'M30 recommend 算進「search 八成」與這趟每天的額度', JSON.stringify({ share0, share: rlN('mapssearch:' + tk), day0, day: rlN('mapsday:' + tk) }));
+  const bad = await q('recommend', { cat: 'nightview', lat: 43.19, lng: 140.99 });
+  const noC = await q('recommend', { cat: 'food' });
+  yes(bad.status === 400 && bad.j.reason === 'category' && noC.status === 400 && noC.j.reason === 'center', 'M30 recommend 不在四類裡（例如夜景）、沒中心：400', bad.text + ' ' + noC.text);
+  // 旅伴：可以用，算在他自己的 20 次裡（跟 search 合計）
+  preset('mapsmate:' + tk + '|devRecMate01', 19);
+  nextMinute();
+  const m1 = await mateQ('devRecMate01', 'recommend', { cat: 'food', lat: 43.19, lng: 140.99 });
+  const m2 = await mateQ('devRecMate01', 'search', { q: '合成' });
+  yes(m1.status === 200 && m2.status === 429 && m2.j.reason === 'mate', 'M30 旅伴可以用 recommend，跟 search 合計每天 20 次', [m1.status, m2.status, m2.j.reason].join(' '));
+  preset('mapssearch:' + tk, 80);
+  nextMinute();
+  const full = await q('recommend', { cat: 'shop', lat: 43.19, lng: 140.99 });
+  yes(full.status === 429 && full.j.reason === 'search-share', 'M30 search＋recommend 到了八成：recommend 也擋下（留兩成給 SOS）', full.text);
+}
+
 // ===== M16 CORS 允許 PATCH =====
 {
   const r = await worker.fetch(new Request('https://worker.test/maps/key?g=' + G, { method: 'OPTIONS' }), env, {});

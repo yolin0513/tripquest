@@ -291,6 +291,8 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     } catch { cities = []; }
     if (input.value.trim() || results.childElementCount) return;          // 使用者已經開始搜尋了，不蓋掉
     const box = h('div', { class: 'fs-cur-empty' });
+    // 推薦景點的入口（§11.3「沒有想法？看推薦景點 ›」）：只在這趟開了 Google 共用時出現——不給看得到按不了的東西
+    if (gOk) box.append(h('button', { class: 'btn btn-soft btn-block fs-reclink', type: 'button', onclick: () => openRecommend() }, '💡 沒有想法？看推薦景點 ›'));
     if (!cities.length) {
       box.append(h('p', { class: 'form-hint fs-cur-none' },
         '標「📸 有任務」的是景點資料庫收的，加進來會自動出拍照任務。'));
@@ -317,7 +319,93 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     results.replaceChildren(box);
     await show(cur);
   }
-  drawCuratedEmpty().catch(() => {});
+  // ---------- 推薦景點（v1.108；SPEC_簡化排行程 §0-7、§11.3、§11.4-5；Yolin 2026-12-11 09:25「做」）----------
+  // 點了才查：先選一天、那天的一站當中心（預設離那天中心最近的一站），再點一類才送一次（一站一類＝一次）。
+  // Worker 拿 Google 熱門前 20 回來、照評論數重排；結果只在這次畫面的記憶體（Google 條款不准長期存），同一站同一類不重查。
+  // 加入跟搜尋結果同一條路（名稱＋place ID、座標問 Nominatim）。旅伴可用，跟 Google 找景點合計每人每天 20 次。
+  const REC_CATS = [['sight', '景點'], ['food', '美食'], ['cafe', '咖啡'], ['shop', '購物']];
+  const REC_TEXT = {
+    off: '這趟沒有開 Google 地圖共用，推薦景點不能用。',
+    closed: '這趟的 Google 地圖共用已經關掉了，推薦景點不能用。',
+    expired: '這趟的 Google 地圖共用已經到期，推薦景點不能用。',
+    quota: '今天的 Google 查詢次數用完了（明天會恢復）。',
+    mate: '你今天用 Google 的次數用完了（旅伴每人每天 20 次，找景點和推薦合計；明天會恢復）。',
+    'search-share': '這趟今天用 Google 找景點的次數到了（留兩成給緊急求助找附近；明天會恢復）。',
+    offline: '現在沒有網路，推薦景點要連線。',
+  };
+  const recCache = new Map();                                     // `${spotId}|${cat}` → 結果（這次畫面的記憶體）
+  let recUsed = 0;
+  function openRecommend() {
+    const box = h('div', { class: 'fs-rec' });
+    results.replaceChildren(box);
+    box.append(h('p', { class: 'form-hint fs-ghead fs-rechead' }, '推薦景點：排好的景點附近 1.5 公里內，Google 熱門的前 20 個、依評論數排'));
+    if (!gOk) { box.append(h('p', { class: 'form-hint fs-recmsg' }, REC_TEXT.off)); return; }
+    const withPos = (d) => store.spotsOf(tripId).filter((s) => (s.day || 1) === d && s.lat != null && s.lng != null);
+    const days = [];
+    for (let d = 1; d <= totalDays(); d++) if (withPos(d).length) days.push(d);
+    if (!days.length) { box.append(h('p', { class: 'form-hint fs-recmsg' }, '先加幾個有地圖位置的景點，才知道要推薦哪附近。')); return; }
+    let curDay = days.includes(day) ? day : days[0];
+    let curSpot = null;
+    let curCat = '';
+    const dayRow = h('div', { class: 'fs-rec-days' });
+    const stopSel = h('select', { class: 'field fs-rec-stop', 'aria-label': '以哪一站為中心' });
+    const catRow = h('div', { class: 'fs-rec-cats' });
+    const list = h('div', { class: 'fs-rec-list' });
+    const foot = h('p', { class: 'form-hint fs-rec-foot' });
+    const nearestToMid = (arr) => {
+      const mid = { lat: arr.reduce((n, s) => n + s.lat, 0) / arr.length, lng: arr.reduce((n, s) => n + s.lng, 0) / arr.length };
+      return arr.slice().sort((a, b) => haversine(a, mid) - haversine(b, mid))[0];
+    };
+    function drawDay() {
+      dayRow.replaceChildren(...days.map((d) => h('button', {
+        class: 'chip chip-sm' + (d === curDay ? ' on' : ''), type: 'button', 'aria-pressed': String(d === curDay),
+        onclick: () => { curDay = d; curSpot = null; curCat = ''; drawDay(); },
+      }, dayLabel(d))));
+      const arr = withPos(curDay);
+      curSpot = curSpot || nearestToMid(arr);
+      stopSel.replaceChildren(...arr.map((s) => h('option', { value: s.id, selected: s.id === curSpot.id }, `${s.name} 附近`)));
+      drawCats();
+      list.replaceChildren();
+    }
+    stopSel.addEventListener('change', () => { curSpot = withPos(curDay).find((s) => s.id === stopSel.value) || curSpot; curCat = ''; drawCats(); list.replaceChildren(); });
+    function drawCats() {
+      catRow.replaceChildren(...REC_CATS.map(([k, label]) => h('button', {
+        class: 'chip' + (k === curCat ? ' on' : ''), type: 'button', 'aria-pressed': String(k === curCat), dataset: { cat: k },
+        onclick: () => runCat(k),
+      }, label)));
+      foot.textContent = recUsed ? `這次開著 App 用了 ${recUsed} 次查詢（每點一類算一次）` : '點一類才查（每點一類算一次 Google 查詢）';
+    }
+    async function runCat(k) {
+      curCat = k; drawCats();
+      const spot = curSpot;
+      const ck = spot.id + '|' + k;
+      let res = recCache.get(ck);
+      if (!res) {
+        list.replaceChildren(h('p', { class: 'form-hint center' }, '查詢中…'));
+        const r = await mp.recommend(tripId, k, spot.lat, spot.lng);
+        if (curSpot !== spot || curCat !== k) return;           // 查的時候換了站或類別：不畫舊的
+        if (!r.ok) {
+          gOk = mp.shared(tripId);
+          list.replaceChildren(h('p', { class: 'form-hint fs-recmsg' }, REC_TEXT[r.reason] || '推薦景點暫時不能用（同步伺服器可能還沒更新），等一下再試。'));
+          return;
+        }
+        recUsed++;
+        res = r.results;
+        recCache.set(ck, res);
+        drawCats();
+      }
+      const have = new Set(store.spotsOf(tripId).map((x) => x.googlePlaceId).filter(Boolean));
+      const show = res.filter((g) => !have.has(g.placeId));
+      const label = REC_CATS.find((c) => c[0] === k)[1];
+      if (!show.length) { list.replaceChildren(h('p', { class: 'form-hint fs-recmsg' }, res.length ? `「${spot.name}」附近的${label}都已在行程裡。` : `Google 在「${spot.name}」附近 1.5 公里內沒有找到${label}。`)); return; }
+      list.replaceChildren(...googleRows(show, `「${spot.name}」附近的${label}（依評論數排）：`));
+    }
+    box.append(dayRow, h('label', {}, h('span', { class: 'form-label' }, '以哪一站為中心'), stopSel), catRow, list, foot);
+    drawDay();
+  }
+
+  if (query && query.rec) openRecommend();
+  else drawCuratedEmpty().catch(() => {});
   function googleBtn(q) {
     return h('button', { class: 'btn btn-soft btn-block fs-google', style: 'margin-top:8px', onclick: (e) => googleSearch(q, e.currentTarget) },
       `🔍 用 Google 找「${q}」`);
@@ -367,8 +455,8 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       drawResults(curated, list);
     }
   }
-  function googleRows(list) {
-    const head = hintMore('Google 的結果（依評論數排序）：', '', { cls: 'form-hint fs-ghead' });
+  function googleRows(list, headText = 'Google 的結果（依評論數排序）：') {
+    const head = hintMore(headText, '', { cls: 'form-hint fs-ghead' });
     const rows = list.map((g) => {
       const row = h('div', { class: 'fs-row fs-grow' });
       const addBtn = h('button', { class: 'btn btn-primary fs-add', onclick: () => toggle() }, '＋ 加入');
