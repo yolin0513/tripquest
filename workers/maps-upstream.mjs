@@ -293,4 +293,53 @@ async function recommend(key, { cat, lat, lng, radius }) {
 }
 
 // 換上游（規格 §3 的選項二）時，換掉這個物件的函式即可；簽名與回傳約定照檔頭。
-export const UPSTREAM = { name: 'places-new', testKey, resolve, search, status, nearby, recommend, coords };
+// ---------- legs：一段（兩個 place ID）→ 走路、開車、大眾運輸各一次 computeRoutes（v1.113，Yolin 12-11 C5）----------
+// 只用基本功能（不帶 TRAFFIC_AWARE、不帶中途點）＝Compute Routes Essentials。大眾運輸算哪一級官方頁沒寫明，推論是 Essentials
+// （頁面上 Pro 的觸發條件只列 TRAFFIC_AWARE 與中途點）。FieldMask 只要時間＋大眾運輸的車種（對應到 train／bus 用）。
+// 回分鐘數（無條件進位）；某一種查不到（沒有路線、該方式不通）就是 null。金鑰無效／被拒／額度用完整個中止。
+const ROUTES = 'https://routes.googleapis.com/directions/v2:computeRoutes';
+const F_LEG = 'routes.duration';
+const F_LEG_TRANSIT = 'routes.duration,routes.legs.steps.transitDetails.transitLine.vehicle.type';
+const RAIL = new Set(['RAIL', 'METRO_RAIL', 'SUBWAY', 'TRAM', 'MONORAIL', 'HEAVY_RAIL', 'COMMUTER_TRAIN', 'HIGH_SPEED_TRAIN', 'LONG_DISTANCE_TRAIN', 'FUNICULAR', 'CABLE_CAR', 'GONDOLA_LIFT']);
+const BUS = new Set(['BUS', 'INTERCITY_BUS', 'TROLLEYBUS', 'SHARE_TAXI']);
+export function transitKindOf(route) {
+  const types = [];
+  for (const lg of (route && route.legs) || []) for (const st of (lg && lg.steps) || []) {
+    const t = st && st.transitDetails && st.transitDetails.transitLine && st.transitDetails.transitLine.vehicle && st.transitDetails.transitLine.vehicle.type;
+    if (typeof t === 'string') types.push(t);
+  }
+  if (!types.length) return null;                 // 只有走路的「大眾運輸」路線＝沒有大眾運輸
+  if (types.some((t) => RAIL.has(t))) return 'train';
+  if (types.some((t) => BUS.has(t))) return 'bus';
+  if (types.includes('FERRY')) return 'boat';
+  return 'train';
+}
+const minutesOf = (d) => {
+  const m = /^(\d+(?:\.\d+)?)s$/.exec(typeof d === 'string' ? d : '');
+  return m ? Math.max(1, Math.ceil(Number(m[1]) / 60)) : null;
+};
+async function legs(key, { from, to, depart }) {
+  const out = { walk: null, car: null, transit: null, transitKind: null };
+  let units = 0;
+  for (const [mode, travelMode] of [['walk', 'WALK'], ['car', 'DRIVE'], ['transit', 'TRANSIT']]) {
+    units++;
+    const body = { origin: { placeId: from }, destination: { placeId: to }, travelMode, languageCode: 'zh-TW' };
+    if (mode === 'transit' && depart) body.departureTime = depart;
+    const r = await call(ROUTES, { key, fieldMask: mode === 'transit' ? F_LEG_TRANSIT : F_LEG, method: 'POST', body });
+    if (!r.ok) {
+      if (r.reason === 'invalid' || r.reason === 'denied' || r.reason === 'quota') return { ok: false, units, reason: r.reason, detail: r.detail };
+      continue;                                    // 這一種查不到：留 null
+    }
+    const route = ((r.json && r.json.routes) || [])[0];
+    const min = route ? minutesOf(route.duration) : null;
+    if (min == null) continue;
+    if (mode === 'transit') {
+      const kind = transitKindOf(route);
+      if (!kind) continue;
+      out.transit = min; out.transitKind = kind;
+    } else out[mode] = min;
+  }
+  return { ok: true, units, data: { leg: out } };
+}
+
+export const UPSTREAM = { name: 'places-new', testKey, resolve, search, status, nearby, recommend, coords, legs };

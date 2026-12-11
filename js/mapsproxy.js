@@ -214,7 +214,7 @@ export function createMapsClient(deps) {
       // 開行程者這台的 search 也帶管理碼：Worker 才知道不算旅伴的每人 20 次
       if (s && s.mapsOwner && (OWNER_OPS.has(op) || op === 'search' || op === 'recommend')) body.owner = s.mapsOwner;
       const r = await call(c, 'POST', '/maps/q', tripId, body, timeoutMs);
-      if (r.ok) return { ok: true, src: 'google', results: Array.isArray(r.j.results) ? r.j.results : [] };
+      if (r.ok) return { ok: true, src: 'google', results: Array.isArray(r.j.results) ? r.j.results : [], ...(op === 'legs' ? { leg: r.j.leg || null } : {}) };
       const reason = await classify(tripId, r);
       if ((op === 'search' || op === 'recommend') && (reason === 'mate' || reason === 'search-share' || reason === 'owner-only')) searchStop.set(tripId, { reason, day: utcDay() });
       return { ok: false, reason, message: r.message };
@@ -268,6 +268,8 @@ export function createMapsClient(deps) {
     },
     // place ID → 座標（每次最多 20 個；呼叫端自己分批、自己存本機 30 天：js/gcoords.js）
     coords(tripId, ids) { return api.query(tripId, 'coords', { ids }); },
+    // v1.113 交通時間（Yolin 12-11 C5）：一段＝前一站、這一站的 Google place ID；depart＝當天預定出發的 ISO 時刻（沒有就不帶）
+    legs(tripId, from, to, depart) { return api.query(tripId, 'legs', depart ? { from, to, depart } : { from, to }); },
 
     // 4. 清除順序。what：'maps'（只清 Google 金鑰）或 'all'（整筆，例如 Claude 卡的清除、刪行程）。
     // 回 { ok:true } 或 { ok:false, serverLeft:true, message }——後者本機什麼都沒動。
@@ -294,6 +296,8 @@ export function createMapsClient(deps) {
     if (r.status === 410 && r.reason === 'invalid') { await markGone(tripId, 'closed'); return 'closed'; }
     // 只擋 search 的兩種（旅伴自己的 20 次、這趟 search 的八成）：這次畫面不把整趟標成不能用，SOS 找附近照常送
     if (r.status === 429 && (r.reason === 'mate' || r.reason === 'search-share')) return r.reason;
+    // v1.113：交通時間自己的每天上限到了——只停自動查交通時間，不把整趟標成不能用（找景點、SOS 照常）
+    if (r.status === 429 && r.reason === 'legs') return 'legs';
     if (r.status === 429) { off.set(tripId, 'quota'); return 'quota'; }
     if (r.status === 403 && r.reason === 'owner-only') return 'owner-only';
     return 'error';                                                       // 502／503／504／其他：第五種，不冒充上面四種

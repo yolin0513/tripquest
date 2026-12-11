@@ -35,6 +35,8 @@ export async function legTimesOf(spots) {
         if (legUsable(a, b, sec)) out.set(`${a.id}>${b.id}`, { min: legMinutes(sec), text: `約 ${fmtDur(sec)}` });
       }
     }
+    // 存著的約略交通時間（legMin）刻意不用：那是 Google Routes 算的，海報與行程圖提示詞會帶出 App（PNG／PDF／剪貼簿），
+    // 投票定案「海報不放 Google 算的時間」（SPEC_Google地圖全面化 §1.2、條款第 8a 條）。gmaptest GL01 守這一條。
   }
   return out;
 }

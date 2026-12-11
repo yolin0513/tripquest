@@ -79,6 +79,9 @@ const LIMITS = {
   // v1.112：GET /maps/jskey（不打 Google，只防掃描）每群組每分鐘 30 次；PUT /maps/jskey 每群組每分鐘 3 次
   mapsjsk: { limit: 30, period: 60 },
   mapsjsput: { limit: 3, period: 60 },
+  // v1.113 交通時間（legs，每段 3 次上游）：另外計數、不吃 mapsdev／mapsday——每段只查一次、存約值（Yolin 12-11 C5），
+  // 一趟 25 站約 70 次；跟搜尋共用每天 100 會把搜尋擠掉（投票 Q5 指出）。這趟每天 300 次上游＝100 段，裝置不另設（同一趟的上限就是天花板）。
+  mapslegs: { limit: 300, period: 86400 },
 };
 
 async function limited(env, kind, who) {
@@ -706,8 +709,9 @@ const MAPS_429 = {
   mapssearch: (n) => `這趟今天用 Google 找景點的次數到了（每天 ${n} 次；額度留兩成給緊急求助找附近，台灣時間早上 8 點歸零）。`,
   mapsjsk: () => '讀地圖金鑰太頻繁（每分鐘最多 30 次），等一分鐘再試。',
   mapsjsput: () => '設定地圖金鑰太頻繁（每分鐘最多 3 次），等一下再試。',
+  mapslegs: (n) => `這趟今天自動查交通時間的次數到了（每天 ${n / 3} 段，台灣時間早上 8 點歸零）。`,
 };
-const MAPS_429_REASON = { mapsput: 'put', mapsmin: 'minute', mapsdev: 'device', mapsday: 'day', mapsmate: 'mate', mapssearch: 'search-share', mapsjsk: 'jskey', mapsjsput: 'put' };
+const MAPS_429_REASON = { mapsput: 'put', mapsmin: 'minute', mapsdev: 'device', mapsday: 'day', mapsmate: 'mate', mapssearch: 'search-share', mapsjsk: 'jskey', mapsjsput: 'put', mapslegs: 'legs' };
 // search 能用到這趟每天上限的幾成（Yolin 2026-12-10 §13-2：留給 SOS 找附近）。無條件捨去：cap 10 → 8、cap 100 → 80。
 const searchShare = (cap) => Math.floor(Number(cap) * 0.8);
 
@@ -845,6 +849,15 @@ function clampArgs(op, a) {
       .slice(0, MAPS.maxIds);
     if (!ids.length) return { error: 'ids' };
     return { args: { ids }, units: ids.length };
+  }
+  if (op === 'legs') {
+    // v1.113：一段＝兩個 place ID；出發時間只收未來的 ISO 時刻（大眾運輸用；過去的時刻 Google 會拒）
+    const ok = (s) => typeof s === 'string' && PLACE_ID_RE.test(s);
+    if (!ok(a.from) || !ok(a.to) || a.from === a.to) return { error: 'leg' };
+    const o = { from: a.from, to: a.to };
+    const t = typeof a.depart === 'string' ? Date.parse(a.depart) : NaN;
+    if (Number.isFinite(t) && t > Date.now() && t < Date.now() + 100 * 86400000) o.depart = new Date(t).toISOString();
+    return { args: o, units: 3 };
   }
   if (op === 'search') {
     const q = typeof a.q === 'string' ? a.q.trim().slice(0, 80) : '';
@@ -1052,7 +1065,7 @@ async function handleMaps(request, env, url, path, groupId) {
     const body = await readMapsBody(request);
     if (!body) return mapsJson({ error: 'bad body' }, 400);
     const op = body.op;
-    if (op !== 'resolve' && op !== 'status' && op !== 'nearby' && op !== 'search' && op !== 'recommend' && op !== 'coords') return mapsJson({ error: 'bad op', reason: 'op' }, 400);
+    if (op !== 'resolve' && op !== 'status' && op !== 'nearby' && op !== 'search' && op !== 'recommend' && op !== 'coords' && op !== 'legs') return mapsJson({ error: 'bad op', reason: 'op' }, 400);
     const dev = typeof body.deviceId === 'string' ? body.deviceId : '';
     if (!/^[A-Za-z0-9_-]{8,64}$/.test(dev)) return mapsJson({ error: 'bad device id', reason: 'device-format' }, 400);
     const ca = clampArgs(op, body.args);
@@ -1084,10 +1097,16 @@ async function handleMaps(request, env, url, path, groupId) {
       const ls = await mapsBump(env, 'mapssearch', tk, ca.units, searchShare(cur.cap_day));
       if (ls) return ls;
     }
-    const l2 = await mapsBump(env, 'mapsdev', tk + '|' + dev, ca.units, LIMITS.mapsdev.limit);
-    if (l2) return l2;
-    const l3 = await mapsBump(env, 'mapsday', tk, ca.units, Number(cur.cap_day));
-    if (l3) return l3;
+    if (op === 'legs') {
+      // 交通時間自成一格（見 LIMITS.mapslegs），不經過每裝置 50、這趟每天 cap_day
+      const lg = await mapsBump(env, 'mapslegs', tk, ca.units, LIMITS.mapslegs.limit);
+      if (lg) return lg;
+    } else {
+      const l2 = await mapsBump(env, 'mapsdev', tk + '|' + dev, ca.units, LIMITS.mapsdev.limit);
+      if (l2) return l2;
+      const l3 = await mapsBump(env, 'mapsday', tk, ca.units, Number(cur.cap_day));
+      if (l3) return l3;
+    }
     const r = await UPSTREAM[op](key, ca.args);
     if (!r.ok) {
       // 只有上游明確說「金鑰無效」才刪。API 沒啟用、帳單、參照網址被擋也是 403，那些不准刪

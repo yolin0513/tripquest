@@ -187,7 +187,7 @@
     "expect": ["M31 旅伴 20 次用完、這支手機每天 50 次只剩 1 次", "M31 search 到八成、這支手機只剩 1 次"],
     "file": "workers/worker.mjs",
     "edits": [
-      { "find": "    const l2 = await mapsBump(env, 'mapsdev', tk + '|' + dev, ca.units, LIMITS.mapsdev.limit);\n    if (l2) return l2;\n", "replace": "" },
+      { "find": "      const l2 = await mapsBump(env, 'mapsdev', tk + '|' + dev, ca.units, LIMITS.mapsdev.limit);\n      if (l2) return l2;\n", "replace": "" },
       { "find": "    const l1 = await mapsBump(env, 'mapsmin', tk, 1, LIMITS.mapsmin.limit);\n    if (l1) return l1;\n", "replace": "    const l1 = await mapsBump(env, 'mapsmin', tk, 1, LIMITS.mapsmin.limit);\n    if (l1) return l1;\n    const l2 = await mapsBump(env, 'mapsdev', tk + '|' + dev, ca.units, LIMITS.mapsdev.limit);\n    if (l2) return l2;\n" }
     ],
     "cmd": "node scripts/mapsworkertest.mjs"

@@ -389,6 +389,13 @@ const mate = device('M', { trips: new Map([[TRIP, tripRec(TRIP, { mapsShared: tr
   const r7 = m7.reqs.length;
   const b2 = await m7.client.search(TRIP_C, '合成景點二');
   yes(b2.reason === 'search-share' && m7.reqs.length === r7, 'C14 八成：再搜一次零請求', J({ b2, sent: m7.reqs.length - r7 }));
+  // C14b（v1.113，事後寫）：交通時間自己那一格每天 300 次到了——回 legs，不把整趟標成不能用（找景點、SOS 照常）
+  const m8 = device('M8', { trips: new Map([[TRIP_C, tripRec(TRIP_C, { mapsShared: true })]]) });
+  preset('mapslegs:' + G + '|' + TRIP_C, 298);
+  const lg = await m8.client.legs(TRIP_C, 'ChIJlegSynthA001', 'ChIJlegSynthB001');
+  const nb3 = await m8.client.nearby(TRIP_C, 'parking', 25, 121.5);
+  yes(lg.ok === false && lg.reason === 'legs' && nb3.ok === true && m8.client.shared(TRIP_C) === true && m8.client._off.get(TRIP_C) == null,
+    'C14b 交通時間每天上限到了：回 legs、這趟沒被標成不能用、nearby 照常送', J({ lg, nb3: nb3.ok, off: m8.client._off.get(TRIP_C) }));
   // 還沒更新的 Worker（v1.103 以前）對旅伴的 search 回 403 owner-only：新 App 要照實講、退回免費地圖
   let oldN = 0;
   const old = createMapsClient({

@@ -145,8 +145,8 @@
       "八之六"
     ],
     "file": "js/views/trip.js",
-    "find": "LEG_NO_DURATION.includes(legModeOf(a, b)), (s) => stayForSpot(s)).forEach",
-    "replace": "LEG_NO_DURATION.includes(legModeOf(a, b))).forEach",
+    "find": "LEG_NO_DURATION.includes(legModeOf(a, b)) && !mins.has(`${a.id}>${b.id}`), (s) => stayForSpot(s)).forEach",
+    "replace": "LEG_NO_DURATION.includes(legModeOf(a, b)) && !mins.has(`${a.id}>${b.id}`)).forEach",
     "cmd": "node scripts/legviewtest.mjs",
     "done": "^交通方式畫面：\\d+ 項通過"
   },

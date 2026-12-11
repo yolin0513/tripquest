@@ -1,0 +1,279 @@
+[
+  {
+    "name": "legs1113 交通時間吃每天的地圖額度",
+    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）legs 不走自己那一格、改算進 mapsdev／mapsday。預期紅 M34 自己一格那條。",
+    "expect": [
+      "M34 交通時間自己一格"
+    ],
+    "file": "workers/worker.mjs",
+    "find": "    if (op === 'legs') {\n      // 交通時間自成一格",
+    "replace": "    if (false && op === 'legs') {\n      // 交通時間自成一格",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "legs1113 每天 300 次不擋",
+    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）交通時間那一格只計數不擋。預期紅 M34 這趟每天 300 次。",
+    "expect": [
+      "M34 這趟每天 300 次"
+    ],
+    "file": "workers/worker.mjs",
+    "find": "      if (lg) return lg;",
+    "replace": "      if (false && lg) return lg;",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "legs1113 帶 TRAFFIC_AWARE",
+    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）請求加上 routingPreference TRAFFIC_AWARE（會跳到 Pro 計費）。預期紅 M34 只用基本功能。",
+    "expect": [
+      "M34 只用基本功能"
+    ],
+    "file": "workers/maps-upstream.mjs",
+    "find": "travelMode, languageCode: 'zh-TW' };",
+    "replace": "travelMode, languageCode: 'zh-TW', routingPreference: 'TRAFFIC_AWARE' };",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "legs1113 出發時間三種都帶",
+    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）走路、開車也帶 departureTime。預期紅 M34 出發時間只帶給大眾運輸。",
+    "expect": [
+      "M34 出發時間只帶給大眾運輸"
+    ],
+    "file": "workers/maps-upstream.mjs",
+    "find": "    if (mode === 'transit' && depart) body.departureTime = depart;",
+    "replace": "    if (depart) body.departureTime = depart;",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "legs1113 軌道不算鐵路",
+    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）車種判斷不認軌道，地鐵＋公車的一段被當成公車。預期紅 M34 回三種的分鐘數（transitKind 那一半）。",
+    "expect": [
+      "M34 回三種的分鐘數"
+    ],
+    "file": "workers/maps-upstream.mjs",
+    "find": "  if (types.some((t) => RAIL.has(t))) return 'train';",
+    "replace": "",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "legs1113 只有走路的大眾運輸也算",
+    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）沒有車種的大眾運輸路線當成鐵路。預期紅 M34 大眾運輸查不到。〔2026-12-11 第一次實跑沒紅：M34 那段的大眾運輸回空的 routes，根本走不到車種判斷；測資改成回一條只有走路步驟的路線，expect 不變。〕",
+    "expect": [
+      "M34 大眾運輸查不到"
+    ],
+    "file": "workers/maps-upstream.mjs",
+    "find": "  if (!types.length) return null;",
+    "replace": "  if (!types.length) return 'train';",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "legs1113 過去的出發時間照送",
+    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）不檢查出發時間在未來。預期紅 M34 過去的出發時間不送。",
+    "expect": [
+      "M34 過去的出發時間不送"
+    ],
+    "file": "workers/worker.mjs",
+    "find": "if (Number.isFinite(t) && t > Date.now() && t < Date.now() + 100 * 86400000)",
+    "replace": "if (Number.isFinite(t) && t < Date.now() + 100 * 86400000)",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "legs1113 搭車也算最快",
+    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）最快不排除搭車。預期紅 AL01 搭車最快也不選它（以及走路太遠那條變成搭車）。",
+    "expect": [
+      "AL01 搭車最快也不選它",
+      "AL01 走路超過 30 分不算"
+    ],
+    "file": "js/autolegs.js",
+    "find": "  if (c.length) return c.sort((a, b) => a.min - b.min)[0];",
+    "replace": "  if (Number.isFinite(leg.car)) c.push({ mode: 'car', min: leg.car });\n  if (c.length) return c.sort((a, b) => a.min - b.min)[0];",
+    "cmd": "node scripts/autolegtest.mjs"
+  },
+  {
+    "name": "legs1113 走路沒有 30 分上限",
+    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）走路多遠都算。預期紅 AL01 走路超過 30 分不算、AL02 退回搭車。〔事後改（2026-12-11 第一次實跑後）：AL01 原本那個測資公車本來就比走路快，有沒有上限都選公車，這條沒紅＝測試沒分辨力；補了「走路 35 分比公車 40 分快」的情境，expect 改指它。原本的事前預期記在 STATUS。〕",
+    "expect": [
+      "AL01 走路 35 分比公車 40 分快",
+      "AL02 走路太遠"
+    ],
+    "file": "js/autolegs.js",
+    "find": " && leg.walk <= WALK_MAX) c.push",
+    "replace": ") c.push",
+    "cmd": "node scripts/autolegtest.mjs"
+  },
+  {
+    "name": "legs1113 不取整",
+    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）存原始分鐘數。預期紅 AL03。",
+    "expect": [
+      "AL03 "
+    ],
+    "file": "js/autolegs.js",
+    "find": "export const round5 = (min) => Math.max(5, Math.round(min / 5) * 5);",
+    "replace": "export const round5 = (min) => min;",
+    "cmd": "node scripts/autolegtest.mjs"
+  },
+  {
+    "name": "legs1113 查過照樣再查",
+    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）不看 legAutoFrom。預期紅 AL05 只查…那條。",
+    "expect": [
+      "AL05 只查沒有方式"
+    ],
+    "file": "js/autolegs.js",
+    "find": "      if (b.legAutoFrom === a.id) continue;          // 這一段查過了\n",
+    "replace": "",
+    "cmd": "node scripts/autolegtest.mjs"
+  },
+  {
+    "name": "legs1113 沒網路也記查過",
+    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）請求失敗（沒網路）也寫 legAutoFrom，之後永遠不再查。預期紅 AL08 沒網路。〔錯點搬家（2026-12-11 晚上）：失敗的分支改成「只有沒網路跳過、其他都停」，find 跟著改；突變的意思、expect 不變。〕",
+    "expect": [
+      "AL08 沒網路"
+    ],
+    "file": "js/autolegs.js",
+    "find": "        if (r && r.reason === 'offline') continue;",
+    "replace": "        if (r && r.reason === 'offline') { await deps.patch(p.b.id, { legAutoFrom: p.a.id }); continue; }",
+    "cmd": "node scripts/autolegtest.mjs"
+  },
+  {
+    "name": "legs1113 額度到了照樣送",
+    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）交通時間的額度到了不停。預期紅 AL09。〔錯點搬家（2026-12-11 晚上）：失敗的分支改成「只有沒網路跳過、其他都停」，find 跟著改；突變的意思、expect 不變。〕",
+    "expect": [
+      "AL09 "
+    ],
+    "file": "js/autolegs.js",
+    "find": "        if (r && r.reason === 'offline') continue;",
+    "replace": "        if (r && ['offline', 'quota', 'legs'].includes(r.reason)) continue;",
+    "cmd": "node scripts/autolegtest.mjs"
+  },
+  {
+    "name": "legs1113 換了方式照顯示舊分鐘",
+    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）storedLegMin 不核 legMinOf。預期紅 AL06 換了方式。",
+    "expect": [
+      "AL06 換了方式"
+    ],
+    "file": "js/autolegs.js",
+    "find": "  if (spot.legMinOf !== `${prev.id}>${mode}`) return null;\n",
+    "replace": "",
+    "cmd": "node scripts/autolegtest.mjs"
+  },
+  {
+    "name": "legs1113 約略時間不自成一組",
+    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）merge.js 拿掉 legmin 組（變成整筆 LWW 的附帶欄位）。預期紅 AL11。",
+    "expect": [
+      "AL11 "
+    ],
+    "file": "js/merge.js",
+    "find": "    legmin: ['legMin', 'legMinOf', 'legAutoFrom'],\n",
+    "replace": "",
+    "cmd": "node scripts/autolegtest.mjs"
+  },
+  {
+    "name": "legs1113 畫面不存約略時間",
+    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）自動帶方式時不寫分鐘數。預期紅 GL01 兩條（顯示與記錄）。",
+    "expect": [
+      "GL01 開行程分頁",
+      "GL01 存進到達站"
+    ],
+    "file": "js/autolegs.js",
+    "find": "legMin: round5(pick.min), legMinOf: `${p.a.id}>${pick.mode}`, ",
+    "replace": "",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "legs1113 改方式不帶那一種的時間",
+    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）「怎麼去」改方式時不用模組層的另外兩種時間。預期紅 GL03 改成走路。",
+    "expect": [
+      "GL03 改成走路"
+    ],
+    "file": "js/views/trip.js",
+    "find": "    const m = k ? minutesFor(alt, k) : null;",
+    "replace": "    const m = null;",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "legs1113 手改的分鐘不存",
+    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）「存」按鈕不寫。預期紅 GL04。",
+    "expect": [
+      "GL04 "
+    ],
+    "file": "js/views/trip.js",
+    "find": "        await store.patch(s.id, okN ? { legMin: n, legMinOf: `${prev.id}>${cur}` } : { legMin: null, legMinOf: null });",
+    "replace": "",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "legs1113 清除也清掉查過的標記",
+    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）清除時連 legAutoFrom 一起清，重開 App 又被自動填回來。預期紅 GL05。",
+    "expect": [
+      "GL05 "
+    ],
+    "file": "js/views/trip.js",
+    "find": "      : { legFrom: null, legMode: null, legMin: null, legMinOf: null });",
+    "replace": "      : { legFrom: null, legMode: null, legMin: null, legMinOf: null, legAutoFrom: null });",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "legs1113 存著的時間不顯示",
+    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）fillLegMinutes 不讀存著的約略時間。預期紅 GL01 開行程分頁那條、GL03、GL04（顯示那一半）。",
+    "expect": [
+      "GL01 開行程分頁",
+      "GL03 改成走路",
+      "GL04 "
+    ],
+    "file": "js/views/trip.js",
+    "find": "    const v = a && b ? storedLegMin(a, b) : null;",
+    "replace": "    const v = null;",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "legs1113 交通時間額度到了整趟關掉",
+    "why": "（事後寫：2026-12-11 晚上，第一輪 20 條跑完之後補的；審查指出這幾個行為沒有測試或突變。expect 是補測試時一起寫的，跑之前定。）classify 不認 legs，429 legs 掉到一般的 quota（整趟標成不能用）。預期紅 C14b。",
+    "expect": [
+      "C14b "
+    ],
+    "file": "js/mapsproxy.js",
+    "find": "    if (r.status === 429 && r.reason === 'legs') return 'legs';\n",
+    "replace": "",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "legs1113 出發時間不加停留",
+    "why": "（事後寫：2026-12-11 晚上，第一輪 20 條跑完之後補的；審查指出這幾個行為沒有測試或突變。expect 是補測試時一起寫的，跑之前定。）departOf 用到達時刻、不加停留。預期紅 GL02 出發時間。",
+    "expect": [
+      "GL02 出發時間"
+    ],
+    "file": "js/views/trip.js",
+    "find": "st.startMin != null ? st.startMin + (st.stayMin || 0) : dayStartOf",
+    "replace": "st.startMin != null ? st.startMin : dayStartOf",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "legs1113 海報帶出 Google 算的時間",
+    "why": "（事前寫：2026-12-11 晚上，跑之前定）原本這條守「海報要讀存著的時間」，那個改動違反投票定案「海報不放 Google 算的時間」（SPEC §1.2、條款第 8a 條），已撤回；這條改成把那段加回去。預期紅 GL01 行程海報。",
+    "expect": [
+      "GL01 行程海報"
+    ],
+    "file": "js/itinposter/index.js",
+    "cmd": "node scripts/gmaptest.mjs",
+    "edits": [
+      {
+        "find": "import { legModeOf } from '../legs.js';\n",
+        "replace": "import { legModeOf } from '../legs.js';\nimport { storedLegMin } from '../autolegs.js';\n"
+      },
+      {
+        "find": "    // 存著的約略交通時間（legMin）刻意不用：",
+        "replace": "    // v1.113：存著的約略時間（自動查一次或使用者手改）優先，跟行程分頁同一個數；任何方式都寫（鐵路／公車也是）\n    for (let i = 1; i < list.length; i++) {\n      const v = storedLegMin(list[i - 1], list[i]);\n      if (v != null) out.set(`${list[i - 1].id}>${list[i].id}`, { min: v, text: `約 ${fmtDur(v * 60)}` });\n    }\n    // 存著的約略交通時間（legMin）刻意不用："
+      }
+    ]
+  },
+  {
+    "name": "legs1113 伺服器錯照樣一直送",
+    "why": "（事前寫：2026-12-11 晚上，改「伺服器錯就這次開 App 停」的同時寫、跑之前定）伺服器錯只跳過這一段、不停。預期紅 AL08b。",
+    "expect": [
+      "AL08b "
+    ],
+    "file": "js/autolegs.js",
+    "find": "        if (r && r.reason === 'offline') continue;",
+    "replace": "        if (r && !['off', 'closed', 'expired', 'quota', 'legs', 'invalid'].includes(r.reason)) continue;",
+    "cmd": "node scripts/autolegtest.mjs"
+  }
+]

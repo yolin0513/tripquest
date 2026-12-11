@@ -32,8 +32,8 @@
       "七之一"
     ],
     "file": "js/views/trip.js",
-    "find": "    s.legFrom, s.legMode, s.lat, s.lng].join(',')).join(';');",
-    "replace": "    s.legFrom, s.legMode, s.lat, s.lng, s.heroAttr, s.heroHash].join(',')).join(';');",
+    "find": "    s.legFrom, s.legMode, s.legMin, s.legMinOf, s.lat, s.lng].join(',')).join(';');",
+    "replace": "    s.legFrom, s.legMode, s.legMin, s.legMinOf, s.lat, s.lng, s.heroAttr, s.heroHash].join(',')).join(';');",
     "cmd": "node scripts/legviewtest.mjs",
     "done": "^交通方式畫面：\\d+ 項通過"
   },

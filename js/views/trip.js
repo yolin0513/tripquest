@@ -18,8 +18,9 @@ import { loadThemes, themeForSpot, themeMeta, themePlaceholder, trustedTheme, st
 import { placeIconForSpot, placeIconImg, placeEmojiForSpot, spotMark } from '../placeicon.js';
 import { loadEmergency } from '../emergency.js';
 import { aiConfigCard, mapsConfigCard, keyNotice, AI_WHY } from './ai-config.js';
-import { mapsDirUrl, mapsSearchUrl } from '../maps.js';
-import { spotTimes, stayText, etaChain, fmtHHMM } from '../spottime.js';
+import { mapsDirUrl, mapsSearchUrl, googlePlaceIdOf } from '../maps.js';
+import { runAutoLegs, altLegs, minutesFor, round5, storedLegMin } from '../autolegs.js';
+import { spotTimes, stayText, etaChain, fmtHHMM, dayStartOf } from '../spottime.js';
 import { tripPhase, countdownText, defaultDay, weekdayLabel, dayRoute, timelineStates, takeDayJump } from '../tripday.js';
 import { paperPlane, mascotBadge, reducedMotion } from '../glyphs.js';
 import { sayRow, departLine, endLine, weatherLine, WHO_PX } from '../says.js';
@@ -1041,8 +1042,14 @@ function legRow(prev, s, i) {
   const label = cur ? `${LEG_ICON[cur] ? LEG_ICON[cur] + ' ' : ''}${LEG_LABEL[cur]}` : '怎麼去：還沒設定';
   const pick = h('div', { class: 'tl-leg-pick', role: 'group', 'aria-label': `第 ${i} 站到第 ${i + 1} 站怎麼去` });
   pick.hidden = true;
+  // v1.113：改方式時，自動查過的那一段（模組層 altLegs）有那一種的時間就一起存約略值；沒有就清掉舊的分鐘數。
+  // 清除連分鐘數一起清；legAutoFrom 不動（查過就不再自動查，清掉也不會被填回來）。
+  const alt = altLegs.get(`${prev.id}>${s.id}`);
   const save = async (k) => {
-    await store.patch(s.id, k ? { legFrom: prev.id, legMode: k } : { legFrom: null, legMode: null });
+    const m = k ? minutesFor(alt, k) : null;
+    await store.patch(s.id, k
+      ? { legFrom: prev.id, legMode: k, legMin: m != null ? round5(m) : null, legMinOf: m != null ? `${prev.id}>${k}` : null }
+      : { legFrom: null, legMode: null, legMin: null, legMinOf: null });
     refreshPage();
   };
   // 2026-11-11 Yolin 選 A：點開後是兩欄格子，最上面一行寫「甲 → 乙 怎麼去？」；每格圖示在上、名字在下（名字一律一行，見 css）。
@@ -1052,7 +1059,20 @@ function legRow(prev, s, i) {
   pick.append(...LEG_MODES.map((k) => h('button', {
     class: 'tl-leg-opt' + (k === cur ? ' is-on' : ''), type: 'button', dataset: { mode: k }, 'aria-pressed': String(k === cur),
     onclick: () => save(k),
-  }, h('span', { class: 'tl-leg-ic', 'aria-hidden': 'true' }, LEG_ICON[k] || ''), h('span', { class: 'tl-leg-name' }, LEG_LABEL[k]))));
+  }, h('span', { class: 'tl-leg-ic', 'aria-hidden': 'true' }, LEG_ICON[k] || ''), h('span', { class: 'tl-leg-name' }, LEG_LABEL[k]),
+    minutesFor(alt, k) != null ? h('span', { class: 'tl-leg-alt' }, `約 ${fmtLegMin(round5(minutesFor(alt, k)))}`) : null)));
+  // v1.113 C5「可以手改」：選了方式才有；存的是使用者打的分鐘數（不再取整），綁現在的「前一站>方式」
+  if (cur) {
+    const inp = h('input', { class: 'field tl-leg-mininp', type: 'number', inputmode: 'numeric', min: '1', max: '1440', step: '1',
+      value: storedLegMin(prev, s) ?? '', 'aria-label': `${name(prev)} 到 ${name(s)} 大約幾分鐘` });
+    pick.append(h('div', { class: 'tl-leg-minedit' }, h('span', { class: 'tl-leg-minlbl' }, '大約幾分鐘'), inp,
+      h('button', { class: 'btn btn-soft tl-leg-minsave', type: 'button', onclick: async () => {
+        const n = Math.round(Number(inp.value));
+        const okN = inp.value !== '' && Number.isFinite(n) && n >= 1 && n <= 1440;
+        await store.patch(s.id, okN ? { legMin: n, legMinOf: `${prev.id}>${cur}` } : { legMin: null, legMinOf: null });
+        refreshPage();
+      } }, '存')));
+  }
   // 「清除」只在選過的時候才有（沒選過就沒東西可清）。不能寫成 append(..., cur ? 鈕 : null)：
   // 原生 append() 會把 null 印成文字「null」（h() 會略過 null，append 不會）——2026-11-11 Yolin 截圖就是這樣。
   if (cur) pick.append(h('button', { class: 'tl-leg-opt tl-leg-clear', type: 'button', onclick: () => save(null) }, h('span', { class: 'tl-leg-name' }, '清除')));
@@ -1074,6 +1094,31 @@ function legRow(prev, s, i) {
   return h('li', { class: 'tl-leg', dataset: { spot: s.id, mode: cur || '' } }, btn, route, pick);
 }
 
+// v1.113「約 N 分」「約 1 小時 5 分」
+function fmtLegMin(v) { const hh = Math.floor(v / 60), mm = v % 60; return hh ? `${hh} 小時${mm ? ` ${mm} 分` : ''}` : `${mm} 分`; }
+
+// v1.113 自動帶交通方式與時間（js/autolegs.js）。沒開 Google 共用的行程零請求（mapsShared 不是 true 就不載代理）。
+// 出發時間：前一站預定離開的時刻（到達＋停留），沒有就用到達時刻、再沒有就用當天幾點出發；當天日期算不出來就不帶。
+function departOf(t, a) {
+  const iso = dayIso(t, a.day || 1);
+  if (!iso) return '';
+  const st = spotTimes(a);
+  const m = st.startMin != null ? st.startMin + (st.stayMin || 0) : dayStartOf(t, a.day || 1);
+  if (!Number.isFinite(m) || m >= 1440) return '';
+  const d = new Date(`${iso}T${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00`);
+  return Number.isNaN(d.getTime()) ? '' : d.toISOString();
+}
+async function autoLegsFor(tripId) {
+  const t = store.get(tripId);
+  // 這一道與 mapsproxy.query 的 shared() 互為備援（都讀 mapsShared），單獨移除不會讓任何測試紅，移除前要確認另一道仍在
+  if (!t || t.mapsShared !== true) return;
+  const mp = await (await import('../mapsproxy.js')).live();
+  const n = await runAutoLegs(tripId, { spots: store.spotsOf(tripId), pidOf: googlePlaceIdOf,
+    legs: (id, from, to, dep) => mp.legs(id, from, to, dep), patch: (id, ch) => store.patch(id, ch), departOf: (a) => departOf(t, a) });
+  // 使用者正開著「怎麼去」選單：不重畫（會把選單關掉），資料已經存了，下一次重畫就看得到
+  if (n && !document.querySelector('.tl-leg-pick:not([hidden])')) refreshPage();
+}
+
 function legTimeline(daySpots, item) {
   const ol = h('ol', { class: 'timeline' }, ...daySpots.flatMap((s, i) => [i > 0 ? legRow(daySpots[i - 1], s, i) : null, item(s)]).filter(Boolean));
   queueMicrotask(() => { fillLegMinutes(ol, daySpots).then((mins) => fillEta(ol, daySpots, mins)).catch(() => {}); });
@@ -1089,7 +1134,18 @@ async function fillLegMinutes(ol, daySpots) {
   let route;
   try { route = await import('../route.js'); } catch { return mins; }
   const LEG_ROUTE_MODE = route.LEG_ROUTE_MODE;
-  const slots = [...ol.querySelectorAll('.tl-leg-min')].filter((x) => LEG_ROUTE_MODE[x.dataset.mode]);
+  // v1.113：存著的約略時間（第一次自動查的，或使用者改的）優先，任何方式都寫；路線服務只補沒有存的那幾段
+  const byId = new Map(daySpots.map((s) => [s.id, s]));
+  for (const x of ol.querySelectorAll('.tl-leg-min')) {
+    const a = byId.get(x.dataset.from), b = byId.get(x.dataset.to);
+    const v = a && b ? storedLegMin(a, b) : null;
+    if (v == null) continue;
+    x.textContent = `約 ${fmtLegMin(v)}`;
+    x.title = b.legAutoFrom === a.id ? '第一次自動查的約略時間，可以在「怎麼去」裡改' : '你填的大約時間';
+    x.dataset.src = 'saved';
+    mins.set(`${a.id}>${b.id}`, v);
+  }
+  const slots = [...ol.querySelectorAll('.tl-leg-min')].filter((x) => LEG_ROUTE_MODE[x.dataset.mode] && x.dataset.src !== 'saved');
   if (!slots.length) return mins;
   const placed = daySpots.filter((s) => s.lat != null && s.lng != null);
   const at = new Map(placed.map((s, i) => [s.id, i]));
@@ -1121,7 +1177,8 @@ function fillEta(ol, daySpots, mins) {
   const cells = [...ol.children].filter((li) => li.classList.contains('tl-item')).map((li) => li.querySelector(':scope > .tl-time'));
   if (cells.length !== daySpots.length) return;
   // 2026-12-11（SPEC §0-4）：上一站沒設停留就用推算的停留（stayForSpot，類別對照表）接著推，那一格講明是推算的；推算值不存
-  etaChain(daySpots, (a, b) => mins.get(`${a.id}>${b.id}`) ?? null, (a, b) => LEG_NO_DURATION.includes(legModeOf(a, b)), (s) => stayForSpot(s)).forEach((c, i) => {
+  // 鐵路／公車有存約略時間（v1.113）就照它推，不算「沒有車程資料」
+  etaChain(daySpots, (a, b) => mins.get(`${a.id}>${b.id}`) ?? null, (a, b) => LEG_NO_DURATION.includes(legModeOf(a, b)) && !mins.has(`${a.id}>${b.id}`), (s) => stayForSpot(s)).forEach((c, i) => {
     const cell = cells[i];
     if (!cell) return;
     if (c.est && c.stayGuess) { cell.textContent = `約 ${fmtHHMM(c.arrive)} 到（上一站停留以約 ${stayText(c.stayGuess).replace('停留 ', '')}推算）`; cell.classList.add('tl-eta'); }
@@ -2017,6 +2074,7 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
     if (p === phase && (v === 'plan' || v === 'mem')) tab = v;
   } catch { /* noop */ }
   const planPane = h('div', { class: 'itin-pane', id: 'itin-pane-plan', role: 'tabpanel', 'aria-label': '行程' });
+  setTimeout(() => { autoLegsFor(tripId).catch(() => {}); }, 0);   // v1.113：有開 Google 的行程，沒設方式的段自動查一次
   const memPane = h('div', { class: 'itin-pane', id: 'itin-pane-mem', role: 'tabpanel', 'aria-label': '回顧' });
   // v1.95.0（吉祥物融入介面第一版，規劃 I1）：選中那一格的字前面有一個圓形頭像——行程是鷹（拿望遠鏡看路）、回顧是熊（最終回顧那一隻）。
   // 只在使用者點了、換到另一格的那一下冒出來（translateY＋opacity，約 0.25 秒）；第一次畫、重畫、返回都直接顯示、不動；減少動態效果時不動。
@@ -2196,7 +2254,7 @@ function itinSignature(tripId) {
   const { total, left } = buyCounts(tripId);
   const fl = flightsOf(tripId).map((f) => [f.id, f.flightNo, f.depDate, f.depTime].join(',')).join(';');
   const sp = store.spotsOf(tripId).map((s) => [s.id, s.name, s.emoji, s.day, s.order, s.startMin, s.startTime, s.stayMin, s.endTime,
-    s.legFrom, s.legMode, s.lat, s.lng].join(',')).join(';');
+    s.legFrom, s.legMode, s.legMin, s.legMinOf, s.lat, s.lng].join(',')).join(';');
   return [t.title, t.startDate, t.endDate, staysOf(tripId).length, total, left, fl, sp, store.submissionsOfTrip(tripId).length].join('|');
 }
 

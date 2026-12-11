@@ -805,6 +805,59 @@ const mateQ = (dev, op, args, owner) => call('POST', '/maps/q', { body: { op, ar
   yes(none.status === 400 && none.j.reason === 'ids', 'M33 沒有合格的 ID：400 ids', none.text);
 }
 
+const J = (v) => JSON.stringify(v);
+// ===== M34 legs：一段走路／開車／大眾運輸各一次 computeRoutes（v1.113，Yolin 12-11 C5）=====
+{
+  nextDay();
+  const tk = G + '|' + TRIP;
+  const A = 'ChIJlegA00000001', B = 'ChIJlegB00000001', C = 'ChIJlegC00000001';
+  const R = 'https://routes.googleapis.com/directions/v2:computeRoutes';
+  const veh = (t) => ({ transitDetails: { transitLine: { vehicle: { type: t } } } });
+  let kinds = ['SUBWAY', 'BUS'];                        // 這一段的大眾運輸搭了什麼（各情境自己換）
+  upstream = (url, init) => {
+    if (url !== R) return defaultUpstream(url, init);
+    const b = JSON.parse(init.body);
+    if (b.travelMode === 'WALK') return ok({ routes: [{ duration: '2101s' }] });              // 35.02 分 → 36
+    if (b.travelMode === 'DRIVE') return ok({ routes: [{ duration: '600s' }] });             // 10 分
+    if (b.travelMode === 'TRANSIT') return b.origin.placeId === C ? ok({ routes: [{ duration: '1500s', legs: [{ steps: [{}, {}] }] }] }) : ok({ routes: [{ duration: '1320s', legs: [{ steps: [{}, ...kinds.map(veh)] }] }] });
+    return new Response('no', { status: 404 });
+  };
+  const c0 = calls.length, day0 = rlN('mapsday:' + tk), dev0 = rlN('mapsdev:' + tk + '|devLegMate01');
+  const dep = new Date(now + 2 * DAY).toISOString();
+  const r = await mateQ('devLegMate01', 'legs', { from: A, to: B, depart: dep });
+  const ups = calls.slice(c0);
+  const bodies = ups.map((u) => { try { return JSON.parse(u.body); } catch { return {}; } });
+  yes(r.status === 200 && ups.length === 3 && ups.every((u) => u.url === R && u.method === 'POST'), 'M34 旅伴也能查交通時間；一段 3 個 computeRoutes', r.status + ' ' + ups.length + ' ' + r.text.slice(0, 200));
+  yes(J(bodies.map((b) => b.travelMode)) === J(['WALK', 'DRIVE', 'TRANSIT']) && bodies.every((b) => b.origin && b.origin.placeId === A && b.destination && b.destination.placeId === B),
+    'M34 三種方式、起訖用 place ID', J(bodies.map((b) => [b.travelMode, b.origin, b.destination])));
+  yes(bodies.every((b) => !('routingPreference' in b) && !b.intermediates) && ups[0].headers['x-goog-fieldmask'] === 'routes.duration'
+    && ups[2].headers['x-goog-fieldmask'] === 'routes.duration,routes.legs.steps.transitDetails.transitLine.vehicle.type',
+    'M34 只用基本功能（不帶 TRAFFIC_AWARE、不帶中途點）；FieldMask 只要時間與車種（Essentials）', J(ups.map((u) => u.headers['x-goog-fieldmask'])));
+  yes(bodies[2].departureTime === dep && !('departureTime' in bodies[0]) && !('departureTime' in bodies[1]), 'M34 出發時間只帶給大眾運輸', J(bodies.map((b) => b.departureTime || '')));
+  const lg = r.j.leg || {};
+  yes(lg.walk === 36 && lg.car === 10 && lg.transit === 22 && lg.transitKind === 'train', 'M34 回三種的分鐘數（無條件進位）；有軌道就算鐵路', J(lg));
+  yes(rlN('mapslegs:' + tk) === 3 && rlN('mapsday:' + tk) === day0 && rlN('mapsdev:' + tk + '|devLegMate01') === dev0,
+    'M34 交通時間自己一格（這段算 3 次），不吃這趟每天與每支裝置的地圖額度', J({ legs: rlN('mapslegs:' + tk), day: rlN('mapsday:' + tk) - day0, dev: rlN('mapsdev:' + tk + '|devLegMate01') - dev0 }));
+  kinds = ['BUS'];
+  const rb = await mateQ('devLegMate01', 'legs', { from: B, to: A });
+  yes(rb.status === 200 && rb.j.leg && rb.j.leg.transitKind === 'bus', 'M34 只搭公車的算公車', rb.text.slice(0, 200));
+  const lastT = calls.slice(-1)[0] ? JSON.parse(calls.slice(-1)[0].body || '{}') : {};
+  yes(!('departureTime' in lastT), 'M34 沒給出發時間就不帶', J(lastT));
+  const rc = await mateQ('devLegMate01', 'legs', { from: C, to: A });
+  yes(rc.status === 200 && rc.j.leg && rc.j.leg.transit === null && rc.j.leg.transitKind === null && rc.j.leg.walk === 36, 'M34 大眾運輸查不到：那一種是 null、不捏造', rc.text.slice(0, 200));
+  upstream = null;
+  const past = await mateQ('devLegMate01', 'legs', { from: A, to: B, depart: new Date(now - DAY).toISOString() });
+  const lastP = JSON.parse(calls.slice(-1)[0].body || '{}');
+  yes(past.status === 200 && !('departureTime' in lastP), 'M34 過去的出發時間不送（Google 會拒）', J(lastP));
+  const same = await mateQ('devLegMate01', 'legs', { from: A, to: A });
+  const bad = await mateQ('devLegMate01', 'legs', { from: A, to: 'bad id!' });
+  yes(same.status === 400 && same.j.reason === 'leg' && bad.status === 400 && bad.j.reason === 'leg', 'M34 起訖一樣或 ID 不對：400 leg', same.text + ' ' + bad.text);
+  preset('mapslegs:' + tk, 298);
+  const c1 = calls.length;
+  const over = await mateQ('devLegMate01', 'legs', { from: A, to: B });
+  yes(over.status === 429 && over.j.reason === 'legs' && calls.length === c1, 'M34 這趟每天 300 次（100 段）到了：429 legs、不打上游', over.status + ' ' + over.text.slice(0, 160));
+}
+
 // ===== M16 CORS 允許 PATCH =====
 {
   const r = await worker.fetch(new Request('https://worker.test/maps/key?g=' + G, { method: 'OPTIONS' }), env, {});

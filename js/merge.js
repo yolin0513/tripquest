@@ -45,6 +45,11 @@ export const TRACKED = {
     // （theme／placeicon／generate 都靠它），Google 的寫這裡。**全新欄位**、自成一組；gplace 組名不改不刪（舊記錄的 _f 裡有它）。
     // 舊資料不改寫：讀 Google ID 一律經 js/maps.js 的 googlePlaceIdOf（讀的時候相容）。⚠ Worker 先部署。
     gpid: ['googlePlaceId'],
+    // v1.113（Yolin 2026-12-11 C5）：進站段的約略時間。**全新欄位**、自成一組（不塞進 leg 組：舊版客戶端不認得
+    // legMin，塞進 leg 會被當成整筆 LWW 的附帶欄位，跟方式錯配）。legMinOf＝「前一站 id>方式」，跟現在的 legFrom／legMode
+    // 對不上就不顯示（換了方式或重排，舊分鐘數不套上去）。legAutoFrom＝自動查過的那一段的前一站 id——查過就不再查，
+    // 使用者清掉也不會再被自動填回來。⚠ Worker 先部署。
+    legmin: ['legMin', 'legMinOf', 'legAutoFrom'],
   },
   trip: {
     title: ['title'],

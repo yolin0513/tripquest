@@ -51,15 +51,19 @@ const rand = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => 'A
 const KEY = 'AI' + 'za' + rand(35);          // 代理那把
 const JSKEY = 'AI' + 'za' + rand(35);        // 第二把（畫地圖用）
 const OWNER = rand(32);
-const G = 'grpGmSynth01', S = rand(22), TRIP = 'tripGmSynth01', TRIP_FREE = 'tripGmSynth02', TRIP_PID = 'tripGmSynth03';
+const G = 'grpGmSynth01', S = rand(22), TRIP = 'tripGmSynth01', TRIP_FREE = 'tripGmSynth02', TRIP_PID = 'tripGmSynth03', TRIP_LEG = 'tripGmSynth04';
 const C = { lat: 43.06, lng: 141.35 };
 const PA = 'ChIJgmSynthA0001', PB = 'ChIJgmSynthB0001', PC = 'ChIJgmSynthC0001';
+// v1.113 自動交通時間（GL 段）專用的一趟：只有這三站的 computeRoutes 有答案，別的行程的段上游回 404（只記「查過」、不帶方式、不重畫）
+// GL 那趟的日期：10 天後（Worker 只收未來 100 天內的出發時間；2031 年會被照規則拿掉）
+const LEGD = (() => { const d = new Date(Date.now() + 10 * 86400000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+const PL1 = 'ChIJgmLegA00001', PL2 = 'ChIJgmLegB00001', PL3 = 'ChIJgmLegC00001';
 // Google 的座標（上游回的）跟景點記錄裡的（免費地圖查的）故意差很多：分得出圖釘畫的是哪一份
 const GC = { [PA]: { lat: C.lat + 0.001, lng: C.lng + 0.001 }, [PB]: { lat: C.lat + 0.004, lng: C.lng + 0.006 }, [PC]: { lat: C.lat + 0.02, lng: C.lng - 0.01 } };
 const OSMC = { lat: C.lat - 0.05, lng: C.lng + 0.05 };
 const ins = db.prepare('INSERT INTO records (group_id, id, seq, type, updated_at, device_id, json) VALUES (?, ?, 1, ?, 0, ?, ?)');
 db.prepare('INSERT INTO groups (id, secret, seq, created_at) VALUES (?, ?, 0, 0)').run(G, S);
-for (const t of [TRIP, TRIP_FREE, TRIP_PID]) ins.run(G, t, 'trip', 'd', JSON.stringify({ id: t, type: 'trip' }));
+for (const t of [TRIP, TRIP_FREE, TRIP_PID, TRIP_LEG]) ins.run(G, t, 'trip', 'd', JSON.stringify({ id: t, type: 'trip' }));
 const env = { DB: d1, MAPS_KEK: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64') };
 
 // ---------- 假的上游 Google ----------
@@ -71,6 +75,14 @@ globalThis.fetch = async (url, init = {}) => {
   if (!u.includes('googleapis.com')) return realFetch(url, init);
   upCalls.push({ url: u, mask: (init.headers || {})['X-Goog-FieldMask'] || (init.headers || {})['x-goog-fieldmask'] || '' });
   if (u.endsWith('/places:searchText')) return gOk({ places: [{ id: 'ChIJgmTestKey001', displayName: { text: 'x' } }] });   // PUT /maps/key 的金鑰測試
+  if (u.endsWith('/directions/v2:computeRoutes')) {
+    const b = JSON.parse(init.body || '{}');
+    upCalls.push({ url: u, routes: 1, mode: b.travelMode, from: b.origin && b.origin.placeId, depart: b.departureTime || '' });
+    if (!b.origin || b.origin.placeId !== PL1) return new Response('no', { status: 404 });
+    if (b.travelMode === 'WALK') return gOk({ routes: [{ duration: '2101s' }] });     // 36 分
+    if (b.travelMode === 'DRIVE') return gOk({ routes: [{ duration: '600s' }] });     // 10 分
+    return gOk({ routes: [{ duration: '1320s', legs: [{ steps: [{ transitDetails: { transitLine: { vehicle: { type: 'BUS' } } } }] }] }] });   // 22 分、公車
+  }
   const m = u.match(/\/places\/([A-Za-z0-9_-]+)/);
   if (m && GC[m[1]]) return gOk({ id: m[1], location: { latitude: GC[m[1]].lat, longitude: GC[m[1]].lng } });
   return new Response('no', { status: 404 });
@@ -102,7 +114,7 @@ async function wire(page, who) {
         if (!p.startsWith('/maps/')) return req.respond({ status: 503, headers: cors, body: '{}' });
         const body = req.postData() || undefined;
         let op = ''; try { op = body ? (JSON.parse(body).op || '') : ''; } catch { /* noop */ }
-        mapsReqs.push({ who, method: req.method(), path: p, op });
+        mapsReqs.push({ who, method: req.method(), path: p, op, t: new URL(u).searchParams.get('t') });
         const res = await worker.fetch(new Request(u, { method: req.method(), headers: req.headers(), body }), env, {});
         const hdr = {}; res.headers.forEach((v, k) => { hdr[k] = v; });
         return req.respond({ status: res.status, headers: { ...cors, ...hdr }, body: await res.text() });
@@ -184,6 +196,8 @@ async function phone(who, { owner = false } = {}) {
     await trip(o.TRIP, { mapsShared: true, createdByDevice: o.owner ? (await import('./js/identity.js')).myDeviceId() : 'devOtherSynth' });
     await trip(o.TRIP_FREE, {});
     await trip(o.TRIP_PID, {});
+    await trip(o.TRIP_LEG, { mapsShared: true, createdByDevice: 'devOtherSynth', startDate: o.LEGD, endDate: o.LEGD });
+    await trip(o.TRIP_LEG + 'x', {});   // GL06：沒開共用、但兩站都有 Google 地點（有沒有擋才分得出來）
     let k = 0;
     const spot = (tripId, day, name, extra) => s.put({ id: `${tripId}-s${++k}`, type: 'spot', tripId, name, day, order: k, ...extra });
     await spot(o.TRIP, 1, '合成甲', { googlePlaceId: o.PA, lat: o.OSMC.lat, lng: o.OSMC.lng });
@@ -193,8 +207,15 @@ async function phone(who, { owner = false } = {}) {
     await spot(o.TRIP_FREE, 1, '合成免費甲', { lat: o.C.lat, lng: o.C.lng });
     await spot(o.TRIP_FREE, 1, '合成免費乙', { lat: o.C.lat + 0.01, lng: o.C.lng });
     await spot(o.TRIP_PID, 1, '合成配過甲', { googlePlaceId: o.PA, lat: o.C.lat, lng: o.C.lng });
+    // GL：L1→L2 要自動查；L2→L3 使用者已選鐵路（不查）；L3→L4 L4 沒有 Google 地點（不查）
+    await spot(o.TRIP_LEG, 1, '合成路甲', { id: o.TRIP_LEG + '-L1', googlePlaceId: o.PL1, startTime: '10:00', stayMin: 60 });
+    await spot(o.TRIP_LEG, 1, '合成路乙', { id: o.TRIP_LEG + '-L2', googlePlaceId: o.PL2 });
+    await spot(o.TRIP_LEG, 1, '合成路丙', { id: o.TRIP_LEG + '-L3', googlePlaceId: o.PL3, legFrom: o.TRIP_LEG + '-L2', legMode: 'train' });
+    await spot(o.TRIP_LEG, 1, '合成路丁', { id: o.TRIP_LEG + '-L4' });
+    await spot(o.TRIP_LEG + 'x', 1, '合成沒開甲', { googlePlaceId: o.PL1 });
+    await spot(o.TRIP_LEG + 'x', 1, '合成沒開乙', { googlePlaceId: o.PL2 });
     if (o.owner) { const ak = await import('./js/aikeys.js'); await ak.setTripKey(o.TRIP, { mapsKey: o.KEY }); await ak.setTripSecretFields(o.TRIP, { mapsOwner: o.OWNER }); }
-  }, { G, S, TRIP, TRIP_FREE, TRIP_PID, PA, PB, PC, OSMC, C, owner, KEY, OWNER });
+  }, { G, S, TRIP, TRIP_FREE, TRIP_PID, TRIP_LEG, PA, PB, PC, PL1, PL2, PL3, LEGD, OSMC, C, owner, KEY, OWNER });
   return page;
 }
 
@@ -242,6 +263,8 @@ try {
   // 伺服器：開行程者已經開了共用、存了第二把（直接打 Worker；開的那段畫面在 mapsuitest 驗過）
   const put1 = await wcall('PUT', '/maps/key', { key: KEY, owner: OWNER, capDay: 200, endDate: '2031-05-22' });
   const put2 = await wcall('PUT', '/maps/jskey', { key: JSKEY, owner: OWNER });
+  const put3 = await wcall('PUT', '/maps/key', { key: KEY, owner: OWNER, capDay: 200, endDate: '2031-05-22' }, TRIP_LEG);
+  yes(put3.status === 200, 'GL00 前置：交通時間那一趟也開了共用', put3.text);
   yes(put1.status === 200 && put2.status === 200 && !!jsRow(), 'GM00 前置：伺服器上共用開著、第二把存好', put1.text + ' ' + put2.text);
 
   // ================= 旅伴 B =================
@@ -393,6 +416,66 @@ try {
   await B.evaluate((h) => { location.hash = h; }, `#/trip/${TRIP}/settings`);
   await B.waitForSelector('.mp-mate', { timeout: 10000 }).catch(() => {});
   yes(await B.evaluate(() => document.querySelectorAll('.mp-terms a').length === 2), 'GM14 旅伴的卡上也有「使用 Google 地圖」那一行');
+
+
+  // ================= GL v1.113 自動帶交通方式與時間（Yolin 12-11 C5）=================
+  {
+    const legReq = (t) => mapsReqs.filter((r) => r.op === 'legs' && r.t === t).length;
+    const L = (n) => TRIP_LEG + '-L' + n;
+    const routesN = () => upCalls.filter((c) => c.routes && [PL1, PL2, PL3].includes(c.from)).length;
+    const r0 = routesN();
+    await B.evaluate((h) => { location.hash = h; }, `#/trip/${TRIP_LEG}/itinerary`);
+    await B.waitForSelector('.daycollapse', { timeout: 10000 });
+    await B.waitForFunction((id) => { const li = document.querySelector(`.tl-leg[data-spot="${id}"]`); return li && li.dataset.mode; }, { timeout: 10000 }, L(2)).catch(() => {});
+    await sleep(500);
+    const leg = (id) => B.evaluate((sid) => {
+      const li = document.querySelector(`.tl-leg[data-spot="${sid}"]`);
+      return li ? { mode: li.dataset.mode, btn: li.querySelector('.tl-leg-btn')?.textContent || '', min: li.querySelector('.tl-leg-min')?.textContent || '' } : null;
+    }, id);
+    const rec = (id) => B.evaluate(async (sid) => { const s = (await import('./js/store.js')).get(sid); return { legFrom: s.legFrom, legMode: s.legMode, legMin: s.legMin, legMinOf: s.legMinOf, legAutoFrom: s.legAutoFrom }; }, id);
+    const l2 = await leg(L(2));
+    yes(l2 && l2.mode === 'bus' && l2.min === '約 20 分', 'GL01 開行程分頁：沒設方式的那一段自動帶「最快」（走路 36 分不算、搭車不選 → 公車 22 分），顯示「約 20 分」', J(l2));
+    const r2 = await rec(L(2));
+    yes(r2.legFrom === L(1) && r2.legMode === 'bus' && r2.legMin === 20 && r2.legMinOf === L(1) + '>bus' && r2.legAutoFrom === L(1), 'GL01 存進到達站：方式＋四捨五入到 5 分的時間', J(r2));
+    const lt = await B.evaluate(async (t, k) => { const m = await (await import('./js/itinposter/index.js')).legTimesOf((await import('./js/store.js')).spotsOf(t)); const v = m.get(k); return v ? v.text : ''; }, TRIP_LEG, L(1) + '>' + L(2));
+    yes(r2.legMin === 20 && lt === '', 'GL01 行程海報／行程圖提示詞不放 Google 算的時間（存著的約略時間不帶出 App；投票定案）', J({ lt, legMin: r2.legMin }));
+    yes(legReq(TRIP_LEG) === 1 && routesN() - r0 === 3, 'GL02 只查了那一段（一次 legs、三個 computeRoutes）；已選鐵路的、沒有 Google 地點的不查', J({ legs: legReq(TRIP_LEG), routes: routesN() - r0 }));
+    const dep = upCalls.filter((c) => c.routes && c.from === PL1).map((c) => c.mode + ':' + c.depart);
+    const want = new Date(LEGD + 'T11:00:00').toISOString();   // 第一天 10:00 到、停 60 分 → 11:00 出發（瀏覽器跟這裡同一個時區）
+    yes(dep.includes('TRANSIT:' + want) && dep.includes('WALK:') && dep.includes('DRIVE:'), 'GL02 出發時間：前一站到達＋停留（第一天 11:00），只帶給大眾運輸', J({ dep, want }));
+    const l3 = await leg(L(3));
+    yes(l3 && l3.mode === 'train', 'GL02 使用者自己選的鐵路沒被蓋掉', J(l3));
+    // 改方式：選項上看得到另外兩種的約略時間；選走路就存走路的
+    await B.evaluate((sid) => document.querySelector(`.tl-leg[data-spot="${sid}"] .tl-leg-btn`).click(), L(2));
+    const alts = await B.evaluate((sid) => Object.fromEntries([...document.querySelectorAll(`.tl-leg[data-spot="${sid}"] .tl-leg-opt[data-mode]`)].map((b) => [b.dataset.mode, b.querySelector('.tl-leg-alt')?.textContent || ''])), L(2));
+    yes(alts.walk === '約 35 分' && alts.car === '約 10 分' && alts.bus === '約 20 分' && alts.train === '', 'GL03 「怎麼去」的選項上看得到查到的那幾種約略時間（沒查到的不寫）', J(alts));
+    await B.evaluate((sid) => document.querySelector(`.tl-leg[data-spot="${sid}"] .tl-leg-opt[data-mode="walk"]`).click(), L(2));
+    await sleep(600);
+    const w = await leg(L(2)), rw = await rec(L(2));
+    yes(w && w.mode === 'walk' && w.min === '約 35 分' && rw.legMin === 35 && rw.legMinOf === L(1) + '>walk', 'GL03 改成走路：存走路的約略時間', J({ w, rw }));
+    // 手改分鐘數
+    await B.evaluate((sid) => document.querySelector(`.tl-leg[data-spot="${sid}"] .tl-leg-btn`).click(), L(2));
+    await B.evaluate((sid) => { const i = document.querySelector(`.tl-leg[data-spot="${sid}"] .tl-leg-mininp`); i.value = '42'; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector(`.tl-leg[data-spot="${sid}"] .tl-leg-minsave`).click(); }, L(2));
+    await sleep(600);
+    const m = await leg(L(2)), rm = await rec(L(2));
+    yes(m && m.min === '約 42 分' && rm.legMin === 42 && rm.legMinOf === L(1) + '>walk', 'GL04 手改成 42 分：照他打的存、照他打的顯示', J({ m, rm }));
+    // 清除之後重新打開 App：不會再自動查、也不會被填回來
+    await B.evaluate((sid) => document.querySelector(`.tl-leg[data-spot="${sid}"] .tl-leg-btn`).click(), L(2));
+    await B.evaluate((sid) => document.querySelector(`.tl-leg[data-spot="${sid}"] .tl-leg-clear`).click(), L(2));
+    await sleep(600);
+    await B.reload({ waitUntil: 'networkidle0' });
+    await B.evaluate((h) => { location.hash = h; }, `#/trip/${TRIP_LEG}/itinerary`);
+    await B.waitForSelector('.daycollapse', { timeout: 10000 });
+    await sleep(1500);
+    const c = await leg(L(2)), rc = await rec(L(2));
+    yes(c && c.mode === '' && rc.legMode == null && rc.legMin == null && legReq(TRIP_LEG) === 1, 'GL05 清掉之後重開 App：不再自動查、不被填回來', J({ c, rc, legs: legReq(TRIP_LEG) }));
+    // 沒開共用、兩站都有 Google 地點的那一趟：打開行程分頁，一個交通時間請求都不能有
+    await B.evaluate((h) => { location.hash = h; }, `#/trip/${TRIP_LEG}x/itinerary`);
+    await B.waitForSelector('.daycollapse', { timeout: 10000 });
+    await sleep(1500);
+    const offRec = await B.evaluate(async (t) => (await import('./js/store.js')).spotsOf(t).map((s) => s.legAutoFrom || ''), TRIP_LEG + 'x');
+    yes(offRec.length === 2 && legReq(TRIP_LEG + 'x') === 0 && offRec.every((v) => v === ''), 'GL06 沒開 Google 共用的行程（兩站都有 Google 地點）：一個交通時間請求都沒有、也不記查過', J({ n: legReq(TRIP_LEG + 'x'), offRec }));
+  }
 
   // CSP：Maps JS 要的放寬（Yolin A 同意）
   const csp = await B.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || '');

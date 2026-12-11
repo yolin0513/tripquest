@@ -3011,3 +3011,10 @@ details[open] > .fold-arrow::after { transform: rotate(45deg); }
 .tm.is-google { background: #e8eaed; color: #202124; }
 .gm-list { margin: 6px 0 0; padding-left: 1.4em; line-height: 1.8; }
 .mp-terms a { color: inherit; text-decoration: underline; }
+
+/* v1.113 自動帶的交通時間：選項上另外兩種的約略時間、可以手改的分鐘數 */
+.tl-leg-alt { display: block; font-size: 12px; color: var(--muted); }
+.tl-leg-minedit { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.tl-leg-minlbl { color: var(--text); white-space: nowrap; }
+.tl-leg-mininp { width: 6em; min-height: 44px; }
+.tl-leg-minsave { min-height: 44px; min-width: 56px; }
