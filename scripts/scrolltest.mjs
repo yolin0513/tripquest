@@ -33,6 +33,15 @@ async function device({ reduceMotion = false } = {}) {
   await page.setViewport({ width: 390, height: 780 });
   if (reduceMotion) await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
   page.on('pageerror', (e) => { console.log('  [pageerror]', e.message); process.exitCode = 1; });
+  // 不打真網路（§5.6；跟 donemomenttest 同一種寫法）。2026-12-11 晚上：這支原本會去抓 fonts.googleapis.com／天氣，
+  // 每次載頁都等 networkidle0，外部字型一慢（實測 1.3～7.7 秒）就 30 秒逾時——v1.112.2 與 v1.113.0 兩版交替各跑 3 次都會卡。
+  const ORIGIN = `http://localhost:${WEB}`;
+  await page.setRequestInterception(true);
+  page.on('request', (req) => {
+    const u = req.url();
+    if (u.startsWith(ORIGIN) || /^(data|blob):/.test(u)) { req.continue().catch(() => {}); return; }
+    req.respond({ status: 503, contentType: 'text/plain', body: '' }).catch(() => {});
+  });
   await page.evaluateOnNewDocument(() => {
     window.__scrolls = [];
     window.addEventListener('scroll', () => window.__scrolls.push(Math.round(window.scrollY)), { passive: true });
