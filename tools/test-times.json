@@ -1,6 +1,6 @@
 {
   "affectedtest": {
-    "sec": 10.5,
+    "sec": 13.2,
     "at": "2026-12-11"
   },
   "validate-places": {
@@ -12,7 +12,7 @@
     "at": "2026-12-11"
   },
   "secret-leak-test": {
-    "sec": 6,
+    "sec": 4.8,
     "at": "2026-12-11"
   },
   "aitest": {
@@ -68,7 +68,7 @@
     "at": "2026-12-11"
   },
   "plantest": {
-    "sec": 20.9,
+    "sec": 22,
     "at": "2026-12-11"
   },
   "tabbartest": {
@@ -216,11 +216,11 @@
     "at": "2026-12-11"
   },
   "mapsuitest": {
-    "sec": 42.3,
+    "sec": 43.7,
     "at": "2026-12-11"
   },
   "pickertest": {
-    "sec": 30.6,
+    "sec": 31.5,
     "at": "2026-12-11"
   },
   "worktreeguardtest": {
@@ -288,7 +288,7 @@
     "at": "2026-12-11"
   },
   "guesstruthtest": {
-    "sec": 19.6,
+    "sec": 14.6,
     "at": "2026-12-11"
   },
   "guesscensustest": {
@@ -408,7 +408,7 @@
     "at": "2026-12-11"
   },
   "posetest": {
-    "sec": 44.6,
+    "sec": 45.1,
     "at": "2026-12-11"
   },
   "tabicontest": {
@@ -432,7 +432,7 @@
     "at": "2026-12-11"
   },
   "hinttrimtest": {
-    "sec": 0.1,
+    "sec": 0.2,
     "at": "2026-12-11"
   }
 }

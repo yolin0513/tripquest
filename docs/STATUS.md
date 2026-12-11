@@ -578,6 +578,16 @@
 
 ## 目前進行中／交接（給下一個接手的 Session）
 
+### 📌 2026-12-11 v1.108.0 批二：推薦景點（分支 `b2-1211`，接在 `b1b-1211` 之上、本機 commit、**沒推**；🔴 **動到 Worker：先部署 Worker、再推客戶端**）
+Yolin 09:25「做：…推薦景點…」；規格 SPEC_簡化排行程 §0-7、§11.3、§11.4-2／5。
+- **Worker**：新 op `recommend`（`workers/maps-upstream.mjs`＋`worker.mjs`）。Places Nearby Search、`rankPreference: POPULARITY`、`maxResultCount: 20`、半徑固定 1.5 公里（客戶端給的不採信）、四類 `RECOMMEND_TYPES`（景點＝tourist_attraction／museum／art_gallery／park／historical_landmark；美食＝restaurant；咖啡＝cafe／bakery；購物＝shopping_mall／department_store／gift_shop；沒有夜景）。拿回來照評論數重排。FieldMask 不要座標（跟 search 一樣：名稱、短地址、類型、評論數、評分；Nearby Search Enterprise 級）。
+  額度：跟 search 同一組——旅伴每人每天 20 次、這趟每天上限的八成都是 search＋recommend 合計（留兩成給 SOS）；旅伴可用（不在 OWNER_OPS）。類型名稱照 Places「Table A」寫的，**沒有對真的 Google 驗過**（寫錯一個整個請求會 400；推論）。
+- **客戶端**：`mapsproxy.recommend(tripId, cat, lat, lng)`（開行程者帶管理碼；被旅伴 20 次或八成擋下後，今天 search 與 recommend 都不再送）。找景點頁 `openRecommend()`：選一天 → 那天一站當中心（預設離那天中心最近的一站；只列有座標的站）→ 點一類才查（一站一類＝一次）；結果只在這次畫面的記憶體（同一站同一類不重查），已在行程裡的（googlePlaceId 相同）不列；加入跟搜尋結果同一條路（`googleRows` → 名稱＋place ID、座標問 Nominatim）。
+  入口兩個，都只在這趟開了 Google 共用時出現：找景點空白狀態「💡 沒有想法？看推薦景點 ›」；調整行程頁拖曳說明下面「💡 看推薦景點（排好的景點附近）」（規格寫「行程頁選單一項」，但行程頁沒有選單，放這裡是我的判斷，Yolin 可改）。舊 Worker（還沒部署）回 400 → 畫面講「暫時不能用（同步伺服器可能還沒更新）」。
+- 測試：mapsworkertest M30（假 Google；送的請求、重排、不回座標、半徑、四類以外 400、旅伴合計 20 次、八成也擋 recommend）123 項；mapsuitest U28／U28b～e（入口、點了才查、旅伴不帶管理碼、中心是選的站、評論多的在前、切回不重查、從列加入、調整行程入口、開行程者帶管理碼）56 項；另跑 mapsclienttest、pickertest、plantest、posetest、hinttrimtest、secret-leak-test、affectedtest、guesstruthtest，全綠。**沒跑**：全套。
+  突變 `mut_b2rec1211` 8 條（事前寫）全紅在預期。批二讓 5 條舊突變的 find 對到兩處或對不到（`mut_companion1210` 3 條、`mut_mapsproxy` 2 條），改成只對原本那一處、重跑都紅；`mut_mapsproxy` 那兩條另有連帶的紅（search 第一筆換人、參數不對），2026-12-09 的帳本就是這樣，不是這次造成的。
+- 沒做：「更新於 12/10 10:20」那種時間戳（結果只在記憶體，沒有要講的時間）。
+
 ### 📌 2026-12-11 上午 v1.107.1（分支 `b1b-1211`，接在 `b1-1211` 之上、本機 commit、**沒推**；Worker 沒動）
 Yolin 10:01 實測 v1.106.0 後親自寫（原話）：「請移除以下說明 1. 會自動帶入這支手機記住的Google金鑰，建好就能用 Google 找景點、找住宿。 2. 輸入名稱後按「搜尋」。這趟開了 Google 地圖共用，會先用 Google 找（依評論數排序，方便分辨同名的地方）；每搜一次算一次全行程共用的次數（旅伴每人每天最多 20 次）。 3. 直線相連，不是實際路線。 4. 必吃只列資料庫有的；天氣只寫約兩週內查得到的。 設定頁面中驚嘆號按了之後驚嘆號位子會往右移，應該固定在原位 以及Claude key 是否還沒有自動匯入？」
 批二（推薦景點）先停在 `b2-1211`（半成品 commit），做完這一版再回去。

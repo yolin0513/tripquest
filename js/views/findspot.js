@@ -338,7 +338,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
   function openRecommend() {
     const box = h('div', { class: 'fs-rec' });
     results.replaceChildren(box);
-    box.append(h('p', { class: 'form-hint fs-ghead fs-rechead' }, '推薦景點：排好的景點附近 1.5 公里內，Google 熱門的前 20 個、依評論數排'));
+    box.append(h('p', { class: 'form-hint fs-ghead fs-rechead' }, '推薦景點：附近 1.5 公里，評論多的在前'));
     if (!gOk) { box.append(h('p', { class: 'form-hint fs-recmsg' }, REC_TEXT.off)); return; }
     const withPos = (d) => store.spotsOf(tripId).filter((s) => (s.day || 1) === d && s.lat != null && s.lng != null);
     const days = [];
@@ -373,7 +373,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
         class: 'chip' + (k === curCat ? ' on' : ''), type: 'button', 'aria-pressed': String(k === curCat), dataset: { cat: k },
         onclick: () => runCat(k),
       }, label)));
-      foot.textContent = recUsed ? `這次開著 App 用了 ${recUsed} 次查詢（每點一類算一次）` : '點一類才查（每點一類算一次 Google 查詢）';
+      foot.textContent = recUsed ? `用了 ${recUsed} 次查詢` : '';
     }
     async function runCat(k) {
       curCat = k; drawCats();

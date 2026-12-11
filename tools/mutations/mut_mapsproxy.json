@@ -237,11 +237,11 @@
   },
   {
     "name": "地圖轉接：search 不排序",
-    "why": "（事前寫：2026-12-09）預期只紅 M26「search 依評論數排序」（以及因第一筆不同而連帶的「回類型與評論數」，推論）。",
+    "why": "（事前寫：2026-12-09）預期只紅 M26「search 依評論數排序」（以及因第一筆不同而連帶的「回類型與評論數」，推論）。（2026-12-11 錨點搬家：批二加了 recommend，原本的 find 對到兩處或對不到；改成只對原本那一處，行為不變、expect 不變。）",
     "expect": ["M26 search 依評論數排序"],
     "file": "workers/maps-upstream.mjs",
-    "find": "  out.sort((a, b) => b.reviews - a.reviews);",
-    "replace": "",
+    "find": "  out.sort((a, b) => b.reviews - a.reviews);\n  return { ok: true, units: 1, data: { results: out.slice(0, 10) } };",
+    "replace": "  return { ok: true, units: 1, data: { results: out.slice(0, 10) } };",
     "cmd": "node scripts/mapsworkertest.mjs"
   },
   {
@@ -273,11 +273,11 @@
   },
   {
     "name": "地圖：op 白名單兩道一起拿掉",
-    "why": "（事前寫：2026-12-09）op 由 handleMaps 與 clampArgs 兩道擋（互為備援，單拿一道是等價突變、不會紅，§5.12），這裡兩道一起拿掉。預期紅 M08「白名單外的 op」（UPSTREAM 沒有那個操作 → 例外 → 500）。",
+    "why": "（事前寫：2026-12-09）op 由 handleMaps 與 clampArgs 兩道擋（互為備援，單拿一道是等價突變、不會紅，§5.12），這裡兩道一起拿掉。預期紅 M08「白名單外的 op」（UPSTREAM 沒有那個操作 → 例外 → 500）。（2026-12-11 錨點搬家：批二加了 recommend，原本的 find 對到兩處或對不到；改成只對原本那一處，行為不變、expect 不變。）",
     "expect": ["M08 白名單外的 op"],
     "file": "workers/worker.mjs",
     "edits": [
-      { "find": "    if (op !== 'resolve' && op !== 'status' && op !== 'nearby' && op !== 'search') return mapsJson({ error: 'bad op', reason: 'op' }, 400);", "replace": "" },
+      { "find": "    if (op !== 'resolve' && op !== 'status' && op !== 'nearby' && op !== 'search' && op !== 'recommend') return mapsJson({ error: 'bad op', reason: 'op' }, 400);", "replace": "" },
       { "find": "  return { error: 'op' };\n}", "replace": "  return { args: {}, units: 1 };\n}" }
     ],
     "cmd": "node scripts/mapsworkertest.mjs"

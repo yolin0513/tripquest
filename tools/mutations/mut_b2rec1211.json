@@ -1,0 +1,96 @@
+[
+  {
+    "name": "b2rec1211 Worker：recommend 不算進 search 那組額度",
+    "why": "（事前寫：2026-12-11，跑之前）旅伴 20 次與這趟八成只看 search。預期紅 M30 三條：算進八成、跟 search 合計 20 次、到了八成要擋。",
+    "expect": [
+      "M30 recommend 算進",
+      "M30 旅伴可以用 recommend",
+      "M30 search＋recommend 到了八成"
+    ],
+    "file": "workers/worker.mjs",
+    "find": "    if (op === 'search' || op === 'recommend') {",
+    "replace": "    if (op === 'search') {",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "b2rec1211 Worker：recommend 不照評論數重排",
+    "why": "（事前寫：2026-12-11，跑之前）拿掉重排，照 Google 熱門度的順序回。預期紅 M30「再依評論數排」與「評分取一位小數」（第一筆換成別家）。",
+    "expect": [
+      "M30 recommend 拿回來再依評論數排",
+      "M30 recommend 不回座標"
+    ],
+    "file": "workers/maps-upstream.mjs",
+    "find": "    if (out.length >= 20) break;\n  }\n  out.sort((a, b) => b.reviews - a.reviews);\n  return { ok: true, units: 1, data: { results: out } };",
+    "replace": "    if (out.length >= 20) break;\n  }\n  return { ok: true, units: 1, data: { results: out } };",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "b2rec1211 Worker：recommend 跟 Google 要座標",
+    "why": "（事前寫：2026-12-11，跑之前）FieldMask 多了 places.location（Google 座標不准存、不准畫上 OSM）。預期只紅 M30 FieldMask。",
+    "expect": [
+      "M30 recommend 的 FieldMask"
+    ],
+    "file": "workers/maps-upstream.mjs",
+    "find": "const F_RECOMMEND = 'places.id,places.displayName,",
+    "replace": "const F_RECOMMEND = 'places.location,places.id,places.displayName,",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "b2rec1211 Worker：recommend 採信客戶端給的半徑",
+    "why": "（事前寫：2026-12-11，跑之前）半徑改成照客戶端給的。預期只紅 M30「送熱門前 20…半徑固定 1.5 公里」。",
+    "expect": [
+      "M30 recommend 送熱門前 20"
+    ],
+    "file": "workers/worker.mjs",
+    "find": "return { args: { cat: a.cat, lat: a.lat, lng: a.lng, radius: 1500 }, units: 1 };",
+    "replace": "return { args: { cat: a.cat, lat: a.lat, lng: a.lng, radius: Number(a.radius) || 1500 }, units: 1 };",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "b2rec1211 推薦景點：切回同一類又重查",
+    "why": "（事前寫：2026-12-11，跑之前）不看這次畫面的記憶體。預期只紅 U28b。",
+    "expect": [
+      "U28b"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "      let res = recCache.get(ck);",
+    "replace": "      let res = null;",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "b2rec1211 推薦景點：開行程者不帶管理碼",
+    "why": "（事前寫：2026-12-11，跑之前）開行程者的 recommend 會被 Worker 算成旅伴的 20 次。預期只紅 U28e。",
+    "expect": [
+      "U28e"
+    ],
+    "file": "js/mapsproxy.js",
+    "find": "(OWNER_OPS.has(op) || op === 'search' || op === 'recommend')",
+    "replace": "(OWNER_OPS.has(op) || op === 'search')",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "b2rec1211 推薦景點：找景點空白狀態沒有入口",
+    "why": "（事前寫：2026-12-11，跑之前）拿掉找景點空白狀態那顆。預期紅 U28 入口那條，後面靠它點進去的 U28 清單、U28b、U28c 連帶紅（同一條路）；U28d（從調整行程進）不紅。",
+    "expect": [
+      "U28 推薦景點：空白狀態",
+      "U28 推薦景點的清單",
+      "U28b",
+      "U28c"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "    if (gOk) box.append(h('button', { class: 'btn btn-soft btn-block fs-reclink'",
+    "replace": "    if (false) box.append(h('button', { class: 'btn btn-soft btn-block fs-reclink'",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "b2rec1211 推薦景點：調整行程頁沒有入口",
+    "why": "（事前寫：2026-12-11，跑之前）調整行程頁不放那顆。預期只紅 U28d。",
+    "expect": [
+      "U28d"
+    ],
+    "file": "js/views/plan.js",
+    "find": "    recSlot,",
+    "replace": "",
+    "cmd": "node scripts/mapsuitest.mjs"
+  }
+]

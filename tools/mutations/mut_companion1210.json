@@ -66,29 +66,29 @@
   },
   {
     "name": "1210 評分：不檢查範圍",
-    "why": "（事前寫：2026-12-10，跑之前）評分超出 0～5 也照回。預期只紅 M26「search 回評分」（假上游有一筆 rating 9）。",
+    "why": "（事前寫：2026-12-10，跑之前）評分超出 0～5 也照回。預期只紅 M26「search 回評分」（假上游有一筆 rating 9）。（2026-12-11 錨點搬家：批二加了 recommend，原本的 find 對到兩處或對不到；改成只對原本那一處，行為不變、expect 不變。）",
     "expect": ["M26 search 回評分"],
     "file": "workers/maps-upstream.mjs",
-    "find": "Number.isFinite(p.rating) && p.rating >= 0 && p.rating <= 5 ?",
-    "replace": "Number.isFinite(p.rating) ?",
+    "find": "Number.isFinite(p.rating) && p.rating >= 0 && p.rating <= 5 ? Math.round(p.rating * 10) / 10 : null,\n    });\n  }\n  out.sort((a, b) => b.reviews - a.reviews);\n  return { ok: true, units: 1, data: { results: out.slice(0, 10) } };",
+    "replace": "Number.isFinite(p.rating) ? Math.round(p.rating * 10) / 10 : null,\n    });\n  }\n  out.sort((a, b) => b.reviews - a.reviews);\n  return { ok: true, units: 1, data: { results: out.slice(0, 10) } };",
     "cmd": "node scripts/mapsworkertest.mjs"
   },
   {
     "name": "1210 評分：FieldMask 沒要 rating",
-    "why": "（事前寫：2026-12-10，跑之前）拿掉 places.rating。假上游不看 FieldMask 照樣回評分，所以預期只紅 M26「search 的 FieldMask」。",
+    "why": "（事前寫：2026-12-10，跑之前）拿掉 places.rating。假上游不看 FieldMask 照樣回評分，所以預期只紅 M26「search 的 FieldMask」。（2026-12-11 錨點搬家：批二加了 recommend，原本的 find 對到兩處或對不到；改成只對原本那一處，行為不變、expect 不變。）",
     "expect": ["M26 search 的 FieldMask"],
     "file": "workers/maps-upstream.mjs",
-    "find": ",places.userRatingCount,places.rating';",
-    "replace": ",places.userRatingCount';",
+    "find": "places.formattedAddress,places.types,places.userRatingCount,places.rating';",
+    "replace": "places.formattedAddress,places.types,places.userRatingCount';",
     "cmd": "node scripts/mapsworkertest.mjs"
   },
   {
     "name": "1210 客戶端：開行程者的 search 不帶管理碼",
-    "why": "（事前寫：2026-12-10，跑之前）只有 resolve／status 帶管理碼。開行程者的 search 會被 Worker 當成旅伴、算進 20 次。預期只紅 C13「開行程者的 search 帶管理碼」。",
+    "why": "（事前寫：2026-12-10，跑之前）只有 resolve／status 帶管理碼。開行程者的 search 會被 Worker 當成旅伴、算進 20 次。預期只紅 C13「開行程者的 search 帶管理碼」。（2026-12-11 錨點搬家：批二加了 recommend，原本的 find 對到兩處或對不到；改成只對原本那一處，行為不變、expect 不變。）",
     "expect": ["C13 開行程者的 search 帶管理碼"],
     "file": "js/mapsproxy.js",
-    "find": "(OWNER_OPS.has(op) || op === 'search')",
-    "replace": "OWNER_OPS.has(op)",
+    "find": "(OWNER_OPS.has(op) || op === 'search' || op === 'recommend')",
+    "replace": "(OWNER_OPS.has(op) || op === 'recommend')",
     "cmd": "node scripts/mapsclienttest.mjs"
   },
   {
