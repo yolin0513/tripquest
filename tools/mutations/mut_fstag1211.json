@@ -1,12 +1,12 @@
 [
   {
     "name": "1211 找景點：景點庫那一列又寫「📖 景點資料庫」",
-    "why": "（事前寫：2026-12-11，跑之前）預期紅 H4-5（不再多寫景點資料庫）。",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 H4-5（不再多寫景點資料庫）。2026-12-11 錨點搬家：免費地圖那筆的類別拿回來之後那一行改成「景點庫那筆才不放 tag」，改回「每一筆都放 tag」＝景點庫那一列又寫回來，預期照舊。",
     "expect": [
       "H4-5 找景點搜"
     ],
     "file": "js/views/findspot.js",
-    "find": "      const meta = [cand.fullName, dist",
+    "find": "      const meta = [cand.curated ? '' : cand.tag, cand.fullName, dist",
     "replace": "      const meta = [cand.tag, cand.fullName, dist",
     "cmd": "node scripts/guesstruthtest.mjs"
   },
