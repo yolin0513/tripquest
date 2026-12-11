@@ -79,12 +79,12 @@ export function toastDone(msg, moment) {
   const shown = msg;
   import('./peeks.js').then((pk) => {
     if (el.hidden || el.textContent !== shown) return;   // 已經換成別則提示（或已經收掉）：不補掛
-    // 一個畫面只放一張（規劃第 2 節）：頁面上已經有別張新姿勢（例：還沒排景點的「＋ 去安排景點」上的地圖）就只留字
+    // 一個畫面只放一張（規劃第 2 節）：頁面上已經有別張新姿勢（例：找景點搜不到時「手動輸入」上的湯圓）就只留字。
+    // 精靈走完沒有景點那一種，這一道與 js/views/findspot.js 的「沒有景點就不給 wizard」互為備援，單獨移除不保證紅；移除前確認另一道仍在
     if (document.querySelector('#app .pose-host > .gl-peek')) return;
     const pose = pk.pose(kind, 'c');
     pose.classList.add('toast-pose');
-    pose.dataset.moment = moment;
-    pose.style.pointerEvents = 'none';
+    pose.dataset.moment = moment;   // 不吃點擊寫在 CSS（#toast > .toast-pose），只寫一處
     mountPose(el, pose);
     pk.cheer(pose, { soft: true });
   }).catch(() => {});

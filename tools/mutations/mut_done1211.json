@@ -1,0 +1,110 @@
+[
+  {
+    "name": "done1211 完成時刻：住宿配錯圖（行李箱換成地圖）",
+    "why": "（事前寫：2026-12-11，跑之前）DONE_POSE 的 stay 改成 map。存好住宿時提示上緣是抱地圖那張。預期紅 DM01（kind 不是 suitcase）；寬度跟著那張算，其餘照過。DM05、DM06 用 stay 但不看 kind。",
+    "expect": ["DM01 "],
+    "file": "js/ui.js",
+    "find": "export const DONE_POSE = Object.freeze({ stay: 'suitcase', spot: 'map', wizard: 'star' });",
+    "replace": "export const DONE_POSE = Object.freeze({ stay: 'map', spot: 'map', wizard: 'star' });",
+    "cmd": "node scripts/donemomenttest.mjs"
+  },
+  {
+    "name": "done1211 完成時刻：圖吃點擊",
+    "why": "（事前寫：2026-12-11，跑之前）拿掉 #toast > .toast-pose 的 pointer-events: none（只寫在 CSS 一處）。圖蓋住的地方點不到底下。預期紅 DM02；DM04 也看 pe，一起紅。",
+    "expect": ["DM02 ", "DM04 "],
+    "file": "css/style.css",
+    "find": "#toast > .toast-pose { pointer-events: none; }",
+    "replace": "#toast > .toast-pose { pointer-events: auto; }",
+    "cmd": "node scripts/donemomenttest.mjs"
+  },
+  {
+    "name": "done1211 完成時刻：提示收掉時圖沒跟著拿掉",
+    "why": "（事前寫：2026-12-11，跑之前）收掉提示的計時器不再呼叫 donePoseOff。提示 hidden 了、圖和 pose-host 還留在 #toast 裡。預期紅 DM03。下一則提示開頭那一道照樣清（DM05 照過）。",
+    "expect": ["DM03 "],
+    "file": "js/ui.js",
+    "find": "    setTimeout(() => { el.hidden = true; donePoseOff(el); }, 250);",
+    "replace": "    setTimeout(() => { el.hidden = true; }, 250);",
+    "cmd": "node scripts/donemomenttest.mjs"
+  },
+  {
+    "name": "done1211 完成時刻：新提示來時上一張圖沒拿掉",
+    "why": "（事前寫：2026-12-11，跑之前）toast() 開頭不再呼叫 donePoseOff。textContent 會把圖（子元素）一起換掉，但 #toast 的 has-peek／pose-host class 留著（之後收掉時也找不到圖可拿、一直留著）。預期紅 DM05（它看宿主 class）。",
+    "expect": ["DM05 "],
+    "file": "js/ui.js",
+    "find": "  donePoseOff(el);   // 上一則帶吉祥物的提示（toastDone）還沒消失又來一則：牠跟著那一則走",
+    "replace": "  // (mut) 不清",
+    "cmd": "node scripts/donemomenttest.mjs"
+  },
+  {
+    "name": "done1211 完成時刻：減少動態效果照樣跳",
+    "why": "（事前寫：2026-12-11，跑之前）cheer() 不看減少動態效果。圖照樣出現、而且在動。預期紅 DM06。",
+    "expect": ["DM06 "],
+    "file": "js/peeks.js",
+    "find": "export function cheer(el, { soft = false, still = false, add = [] } = {}) {\n  if (reducedMotion()) return false;",
+    "replace": "export function cheer(el, { soft = false, still = false, add = [] } = {}) {\n  if (false) return false;",
+    "cmd": "node scripts/donemomenttest.mjs"
+  },
+  {
+    "name": "done1211 完成時刻：頁面上已經有別張新姿勢照樣掛",
+    "why": "（事前寫：2026-12-11，跑之前）拿掉 toastDone 裡「#app 已經有新姿勢就不掛」。找景點搜不到、手動輸入鈕上有湯圓時，提示又掛地圖。預期紅 DM09。DM08 另有 findspot 的那一道擋（沒有景點不給 wizard），預期照過。",
+    "expect": ["DM09 "],
+    "file": "js/ui.js",
+    "find": "    if (document.querySelector('#app .pose-host > .gl-peek')) return;",
+    "replace": "    if (false) return;",
+    "cmd": "node scripts/donemomenttest.mjs"
+  },
+  {
+    "name": "done1211 完成時刻：精靈完成沒接上",
+    "why": "（事前寫：2026-12-11，跑之前）精靈「完成，去看行程」不再呼叫 toastDone。預期紅 DM07（沒有星星、沒有字）、DM08（沒有「新旅程設定好了」）。",
+    "expect": ["DM07 ", "DM08 "],
+    "file": "js/views/findspot.js",
+    "find": "        if (setup) toastDone('新旅程設定好了', store.spotsOf(tripId).length ? 'wizard' : '');",
+    "replace": "        if (setup) void 0;",
+    "cmd": "node scripts/donemomenttest.mjs"
+  },
+  {
+    "name": "done1211 收合：路線圖預設收著",
+    "why": "（事前寫：2026-12-11，跑之前）mapFold 沒記過時預設收著。DF02 紅（預設要打開）；DF03 點一下變成打開、記成 1 → 紅；DF04 之後的狀態跟著反過來：DF04 重開是打開的 → 紅；DF05 點一下變收著 → 紅。預期紅 DF02、DF03、DF04、DF05。",
+    "expect": ["DF02 ", "DF03 ", "DF04 ", "DF05 "],
+    "file": "js/views/trip.js",
+    "find": "  const open = foldPref(FOLD_MAP_KEY, true);",
+    "replace": "  const open = foldPref(FOLD_MAP_KEY, false);",
+    "cmd": "node scripts/donemomenttest.mjs"
+  },
+  {
+    "name": "done1211 收合：路線圖收合沒記住",
+    "why": "（事前寫：2026-12-11，跑之前）toggle 不寫 localStorage。DF03 key 不是 0 → 紅；DF04 重開回到預設打開 → 紅；DF05 key 不是 1 → 紅。預期紅 DF03、DF04、DF05。",
+    "expect": ["DF03 ", "DF04 ", "DF05 "],
+    "file": "js/views/trip.js",
+    "find": "    try { localStorage.setItem(FOLD_MAP_KEY, det.open ? '1' : '0'); } catch { /* noop */ }",
+    "replace": "    // (mut) 不記",
+    "cmd": "node scripts/donemomenttest.mjs"
+  },
+  {
+    "name": "done1211 收合：收著也先建地圖",
+    "why": "（事前寫：2026-12-11，跑之前）不管開不開都先建地圖。DF04 要求收著時還沒建 → 紅。預期紅 DF04。",
+    "expect": ["DF04 "],
+    "file": "js/views/trip.js",
+    "find": "  if (open) ensure();\n  det.addEventListener('toggle', () => {\n    if (det.open) ensure();",
+    "replace": "  ensure();\n  det.addEventListener('toggle', () => {\n    if (det.open) ensure();",
+    "cmd": "node scripts/donemomenttest.mjs"
+  },
+  {
+    "name": "done1211 收合：旅途中旅途資訊照舊攤開",
+    "why": "（事前寫：2026-12-11，跑之前）midTrip 永遠 false。旅途中沒有那一列、旅途資訊卡攤開。預期紅 DF01、DF06（找不到那一列）。",
+    "expect": ["DF01 ", "DF06 "],
+    "file": "js/views/trip.js",
+    "find": "    const midTrip = !ended && dayForToday(t) > 0;",
+    "replace": "    const midTrip = false;",
+    "cmd": "node scripts/donemomenttest.mjs"
+  },
+  {
+    "name": "done1211 收合：旅途資訊打開沒記住",
+    "why": "（事前寫：2026-12-11，跑之前）infoFold 不寫 localStorage。DF06 重開回到收著 → 紅。預期紅 DF06。",
+    "expect": ["DF06 "],
+    "file": "js/views/trip.js",
+    "find": "  det.addEventListener('toggle', () => { try { localStorage.setItem(FOLD_INFO_KEY, det.open ? '1' : '0'); } catch { /* noop */ } });",
+    "replace": "  // (mut) 不記",
+    "cmd": "node scripts/donemomenttest.mjs"
+  }
+]

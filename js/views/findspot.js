@@ -101,7 +101,9 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       onclick: () => {
         navigate(setup ? `/trip/${tripId}/itinerary` : `/trip/${tripId}/plan`, setup ? { replace: true } : undefined);
         // 2026-12-11 (A) 完成時刻：設定精靈走完 → 星星（提示跨頁還在，扣在提示上緣）
-        // 一個景點都沒加就走完：行程分頁會放「＋ 去安排景點」上的地圖那張，這裡只給字（一個畫面一張）
+        // 一個景點都沒加就走完：行程分頁會放「＋ 去安排景點」上的地圖那張，這裡只給字（一個畫面一張）。
+        // 這一道與 js/ui.js toastDone 裡「頁面上已經有別張新姿勢就不掛」互為備援（行程分頁先畫好時兩道都擋），
+        // 單獨移除不保證任何測試紅（看行程分頁畫得快不快）；移除前要確認另一道仍在。兩道在不同檔，突變執行器一條只改一個檔，沒有合起來的突變（STATUS 寫明）
         if (setup) toastDone('新旅程設定好了', store.spotsOf(tripId).length ? 'wizard' : '');
       },
     }, setup ? '✔ 完成，去看行程' : '✔ 完成'),

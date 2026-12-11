@@ -15,6 +15,7 @@
 //   DM05 帶圖的提示還在、又來一則別的提示：圖跟著前一則走（新的那則沒有圖）
 //   DM06 減少動態效果：圖照樣出現，但整張圖沒有任何動畫在跑
 //   DM07 精靈第 3 步（有景點）按「✔ 完成，去看行程」：進行程分頁，提示「新旅程設定好了」上緣是星星（star）
+//   DM09 找景點搜不到（沒網路）：「手動輸入」上有湯圓搔頭（前置）→ 從那顆鈕加入：提示只有字（頁面上已經有一張新姿勢，一個畫面一張）
 //   DM08 精靈走完但一個景點都沒有：提示只有字；畫面上唯一的新姿勢是「＋ 去安排景點」上的地圖（一個畫面一張）
 //   DF01 旅途中（今天是第 2 天）的行程分頁：旅途資訊收成一列（預設收著、裡面是航班・住宿・待買那張卡）；只顯示今天那一天，別天收著
 //   DF02 今天那一天的「路線圖與播放」預設打開、地圖在
@@ -123,7 +124,8 @@ const waitPose = (page) => page.waitForFunction(() => document.querySelector('#t
   await page.evaluate(async () => { const u = await import('./js/ui.js'); u.toast('合成別則'); });
   await sleep(300);
   const r5 = await toastPose(page);
-  yes(!r5.has && r5.text === '合成別則', 'DM05 又來一則別的提示：圖跟著前一則走', J(r5));
+  r5.cls = await page.evaluate(() => document.getElementById('toast').className);
+  yes(!r5.has && r5.text === '合成別則' && !/pose-host|has-peek/.test(r5.cls), 'DM05 又來一則別的提示：圖跟著前一則走（宿主的 class 也拿掉）', J(r5));
 
   // DM06 減少動態效果
   await sleep(2800);
@@ -145,6 +147,19 @@ const waitPose = (page) => page.waitForFunction(() => document.querySelector('#t
   await waitPose(page);
   const r4 = await toastPose(page);
   yes(r4.has && r4.kind === 'map' && r4.text.includes('已加入「合成小店」') && r4.pe === 'none', 'DM04 加入景點：提示上緣是抱地圖的鬍鬍', J(r4));
+
+  // DM09 頁面上已經有別張新姿勢
+  await sleep(3000);
+  await page.evaluate(() => { const i = document.querySelector('.fs-bar input'); i.value = '合成無此地'; document.querySelector('.fs-bar button').click(); });
+  await page.waitForFunction(() => document.querySelector('.empty .fs-manual.pose-host'), { timeout: 15000 }).catch(() => {});
+  const pre9 = await page.evaluate(() => [...document.querySelectorAll('#app .pose-host > .gl-peek')].map((p) => p.getAttribute('data-peek')));
+  await page.evaluate(() => document.querySelector('.empty .fs-manual')?.click());
+  await page.waitForSelector('.fs-manual input', { timeout: 5000 }).catch(() => {});
+  await page.evaluate(() => [...document.querySelectorAll('.fs-manual .btn-primary')].find((b) => b.textContent.includes('加入'))?.click());
+  await page.waitForFunction(() => document.getElementById('toast').textContent.includes('合成無此地'), { timeout: 5000 }).catch(() => {});
+  await sleep(600);
+  const r9 = await toastPose(page);
+  yes(J(pre9) === J(['puzzle']) && !r9.has && r9.text.includes('已加入「合成無此地」'), 'DM09 頁面上已經有湯圓搔頭：加入後提示只有字', J({ pre9, r9 }));
   await ctx.close();
 }
 
