@@ -282,10 +282,14 @@ try {
   await openItin();
 
   // 二之二（v1.87.0；Yolin 看 v1.86.0 實機）：行程分頁那一天——行程內容（時間軸、怎麼去）在上、可以播放的路線圖在最下面
+  // 2026-12-11 下午起「路線圖與播放」預設收著：使用者點那一列打開（記在這支手機，後面幾段照樣開著）
+  const foldWas = await page.evaluate((dc) => { const f = document.querySelector(`${dc} .itin-mapfold`); if (!f) return null; const was = f.open; if (!was) f.querySelector(':scope > summary').click(); return was; }, DC);
+  await page.waitForFunction((dc) => !!document.querySelector(`${dc} .itin-mapfold[open] > .daymap`), { timeout: 8000 }, DC).catch(() => {});
+  console.log(`・二之二 點之前路線圖那一列 ${foldWas === null ? '找不到' : foldWas ? '已經開著' : '收著（點開）'}`);
   const ord = await page.evaluate((dc) => {
     const inner = document.querySelector(`${dc} .dc-inner`);
     if (!inner) return null;
-    // v1.109.0 起路線圖包在可收起的「路線圖與播放」裡（.itin-mapfold，預設打開）：最後一塊是那個收合、地圖在裡面
+    // v1.109.0 起路線圖包在可收起的「路線圖與播放」裡（.itin-mapfold；2026-12-11 下午起預設收著，上面先點開）：最後一塊是那個收合、地圖在裡面
     const tl = inner.querySelector(':scope > .timeline'), fold = inner.querySelector(':scope > .itin-mapfold'), map = fold && fold.querySelector(':scope > .daymap');
     return { tl: !!tl, map: !!map, tlFirst: !!tl && inner.firstElementChild === tl, mapLast: !!map && inner.lastElementChild === fold,
       above: !!tl && !!map && tl.getBoundingClientRect().bottom <= map.getBoundingClientRect().top + 1, play: !!map && !!map.querySelector('.dm-play') };
@@ -547,19 +551,27 @@ try {
     && userW.length === 2 && etaW.length === 4 && userW.every((w) => etaW.every((e) => Number(e) < Number(w)))
     && J(kept) === J([['10:00', null], ['', null], ['', null], ['16:00', null], ['', null], ['', null]]),
     `八之三 自己填的時間不被蓋掉（資料照舊、推出來的沒寫進去）、推算的「約…到」字比較細（自己填的 ${J(userW)}、推算的 ${J(etaW)}；資料 ${J(kept)}）`);
-  // 八之四（2026-12-11 守夜，SPEC v1.105「排順序入口搬到行程分頁」）：這天 6 站 → 行程分頁那天有「✨ 幫第 1 天排順序」；
-  // 點了進調整行程頁、直接出那天的排順序結果（建議順序的對話框，或「已經很順了」），網址不留 ?opt（返回不會再跳一次）；順序還沒改（要按套用才改）
-  const optBtn = await page.evaluate((dc) => document.querySelector(`${dc} .itin-opt`)?.textContent || '', DC);
+  // 八之四（2026-12-11 下午 Yolin「行程頁面不需要顯示『幫第 x 天排順序』，這個功能在調整行程裡就好」；改掉守夜那一版的「入口搬到行程分頁」）：
+  // 這天 6 站、那天的內容畫出來了（前置）→ 行程分頁那天沒有排順序的按鈕、整格沒有「排順序」幾個字；
+  // 按「調整每天的行程」進去 → 第 1 天那一列有「✨ 排順序」，點了出那天的建議順序（對話框，或「已經很順了」）；順序還沒改（要按套用才改）
+  const optHere = await page.evaluate((dc) => {
+    const body = document.querySelector(`${dc} .dc-body`);
+    return { body: !!body && body.querySelectorAll('.tl-item').length, btn: !!document.querySelector('#itin-pane-plan .itin-opt'),
+      text: [...document.querySelectorAll('#itin-pane-plan button')].some((b) => b.textContent.includes('排順序')) };
+  }, DC);
   const order0 = await page.evaluate(async (ids) => { const s = await import('./js/store.js'); return ids.map((id) => s.get(id).order); }, etaIds.ids);
-  await page.evaluate((dc) => document.querySelector(`${dc} .itin-opt`)?.click(), DC);
+  const toPlan = await page.$('#itin-pane-plan .itin-edit').then(async (b) => { if (!b) return { ok: false, why: '沒有「調整每天的行程」' }; await b.click(); return { ok: true }; });
+  const pdOpt = await page.waitForSelector('.plan-divider[data-day="1"] .pd-opt', { timeout: 10000 }).then(() => true, () => false);
+  const pdText = await page.evaluate(() => document.querySelector('.plan-divider[data-day="1"] .pd-opt')?.textContent || '');
+  await page.evaluate(() => document.querySelector('.plan-divider[data-day="1"] .pd-opt')?.click());
   const optSeen = await page.waitForFunction(() => {
     const m = document.querySelector('.modal-card .modal-title')?.textContent || '';
     const t = document.getElementById('toast')?.textContent || '';
     return location.hash.endsWith('/plan') && (m.includes('第 1 天的建議順序') || t.includes('已經很順')) ? (m || t) : false;
   }, { timeout: 15000 }).then((x) => x.jsonValue(), () => '');
   const order1 = await page.evaluate(async (ids) => { const s = await import('./js/store.js'); return ids.map((id) => s.get(id).order); }, etaIds.ids);
-  yes(optBtn.includes('幫第 1 天排順序') && !!optSeen && J(order0) === J(order1),
-    '八之四 行程分頁那天有「✨ 幫第 1 天排順序」：點了進調整行程頁、直接出那天的排順序結果，網址不留 ?opt、還沒按套用就不改順序', J({ optBtn, optSeen, order0, order1 }));
+  yes(optHere.body === 6 && !optHere.btn && !optHere.text && toPlan.ok && pdOpt && pdText.includes('排順序') && !!optSeen && J(order0) === J(order1),
+    '八之四 行程分頁那天（6 站）沒有排順序的按鈕；「調整每天的行程」裡第 1 天有「✨ 排順序」、點了出那天的建議順序、還沒按套用就不改順序', J({ optHere, toPlan, pdText, optSeen, order0, order1 }));
   await page.evaluate(() => [...document.querySelectorAll('.modal-card .btn')].find((b) => b.textContent.includes('先不要'))?.click());
   await page.goto(`${ORIGIN}/#/trip/${etaIds.tid}/itinerary`, { waitUntil: 'networkidle0' });
   await page.waitForSelector('.itin-page .itin-seg', { timeout: 10000 });

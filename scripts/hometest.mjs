@@ -525,8 +525,9 @@ try {
   ok = ok && await tabTo(page, '行程', '.itin-page');
   let L = ok ? await itinLayout(page) : null;
   yes(!!L && L.segFirst && L.on === '行程' && L.planShown && !L.memShown && L.days >= 1 && L.dayShown && L.planRows === 0
-    && L.infoBeforeDays && !L.infoFold && L.editBeforeDays,
-    `R2 旅程中：最上面一排「行程｜回顧」、預設亮「行程」；「行程」那一格是旅途資訊 → 調整每天的行程 → 每天的行程，裡面沒有回顧；「回顧」那一格藏著（${JSON.stringify(L)}）`);
+    && L.infoBeforeDays && L.infoFold && L.editBeforeDays,
+    // v1.109.0（2026-12-11 (B) 密度）起旅途中的旅途資訊收成一列（details.info-fold-mid），位置照舊在最上面；這條當時沒跟著改（那一版沒挑到 hometest），2026-12-11 下午補
+    `R2 旅程中：最上面一排「行程｜回顧」、預設亮「行程」；「行程」那一格是旅途資訊（收成一列）→ 調整每天的行程 → 每天的行程，裡面沒有回顧；「回顧」那一格藏著（${JSON.stringify(L)}）`);
   ok = ok && await segTo(page, '回顧');
   L = ok ? await itinLayout(page) : null;
   yes(!!L && L.on === '回顧' && L.memShown && !L.planShown && L.memRowShown && !L.top

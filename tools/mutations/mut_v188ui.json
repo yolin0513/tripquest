@@ -1,20 +1,20 @@
 [
   {
-    "name": "海報入口：行程分頁沒有那顆按鈕",
-    "why": "（事前寫 2026-11-14 14:40，跑之前）行程分頁「行程」那一格不放「做成行程海報」。測試從入口進不來時直接開那一頁、後面照樣量。預期只紅 P1a；P2a（空的一趟沒有按鈕）照樣綠。〔2026-11-18 12:3x 補 expect，**事後**：H2（帳本第 1668 次）多紅 P10b——之後才加的斷言（上一次第 1220 次 62 項時還沒有）。〕",
+    "name": "海報入口：旅程設定沒有那顆按鈕",
+    "why": "（事前寫 2026-11-14 14:40，跑之前）行程分頁「行程」那一格不放「做成行程海報」。測試從入口進不來時直接開那一頁、後面照樣量。預期只紅 P1a；P2a（空的一趟沒有按鈕）照樣綠。〔2026-11-18 12:3x 補 expect，**事後**：H2（帳本第 1668 次）多紅 P10b——之後才加的斷言（上一次第 1220 次 62 項時還沒有）。〕〔2026-12-11 下午 Yolin 改了這一處的行為（海報入口移到旅程設定），錨點與方向跟著改；用意不變〕",
     "expect": ["P1a 從首頁 → 底部「行程」", "P10b 開過行程分頁再按進海報"],
     "file": "js/views/trip.js",
-    "find": "      spots.length ? h('button', { class: 'btn btn-soft btn-block itin-poster-btn', onclick: () => navigate(`/trip/${tripId}/itinposter`) },",
-    "replace": "      false ? h('button', { class: 'btn btn-soft btn-block itin-poster-btn', onclick: () => navigate(`/trip/${tripId}/itinposter`) },",
+    "find": "    store.spotsOf(tripId).length ? h('button', { class: 'btn btn-soft btn-block itin-poster-btn', style: 'margin-top:14px',",
+    "replace": "    false ? h('button', { class: 'btn btn-soft btn-block itin-poster-btn', style: 'margin-top:14px',",
     "cmd": "node scripts/itinpostertest.mjs"
   },
   {
     "name": "海報入口：沒有景點的一趟也放按鈕",
-    "why": "（事前寫 2026-11-14 14:40，跑之前）沒有景點也放「做成行程海報」（按進去做不出東西）。預期只紅 P2a；P2b（直接開那一頁寫「還沒有排景點」）照樣綠。",
+    "why": "（事前寫 2026-11-14 14:40，跑之前）沒有景點也放「做成行程海報」（按進去做不出東西）。預期只紅 P2a；P2b（直接開那一頁寫「還沒有排景點」）照樣綠。〔2026-12-11 下午 Yolin 改了這一處的行為（海報入口移到旅程設定；P2a 改成看旅程設定），錨點與方向跟著改；用意不變〕",
     "expect": ["P2a 沒有景點的一趟"],
     "file": "js/views/trip.js",
-    "find": "      spots.length ? h('button', { class: 'btn btn-soft btn-block itin-poster-btn', onclick: () => navigate(`/trip/${tripId}/itinposter`) },",
-    "replace": "      true ? h('button', { class: 'btn btn-soft btn-block itin-poster-btn', onclick: () => navigate(`/trip/${tripId}/itinposter`) },",
+    "find": "    store.spotsOf(tripId).length ? h('button', { class: 'btn btn-soft btn-block itin-poster-btn', style: 'margin-top:14px',",
+    "replace": "    true ? h('button', { class: 'btn btn-soft btn-block itin-poster-btn', style: 'margin-top:14px',",
     "cmd": "node scripts/itinpostertest.mjs"
   },
   {

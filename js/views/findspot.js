@@ -354,9 +354,11 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     let curDay = days.includes(day) ? day : days[0];
     let curSpot = null;
     let curCat = '';
-    const dayRow = h('div', { class: 'fs-rec-days' });
+    // 2026-12-11 Yolin「天數及分類太醜、天數多會很亂」：天數改成下拉（跟「以哪一站為中心」同一種），天數再多也只佔一行；
+    // 類別改成設定頁那種分段鈕（.seg：等寬一列、選中的主色實心底、墨色字）
+    const daySel = h('select', { class: 'field fs-rec-day', 'aria-label': '哪一天' });
     const stopSel = h('select', { class: 'field fs-rec-stop', 'aria-label': '以哪一站為中心' });
-    const catRow = h('div', { class: 'fs-rec-cats' });
+    const catRow = h('div', { class: 'seg fs-rec-cats', role: 'radiogroup', 'aria-label': '找哪一類' });
     const list = h('div', { class: 'fs-rec-list' });
     const foot = h('p', { class: 'form-hint fs-rec-foot' });
     const nearestToMid = (arr) => {
@@ -364,20 +366,18 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       return arr.slice().sort((a, b) => haversine(a, mid) - haversine(b, mid))[0];
     };
     function drawDay() {
-      dayRow.replaceChildren(...days.map((d) => h('button', {
-        class: 'chip chip-sm' + (d === curDay ? ' on' : ''), type: 'button', 'aria-pressed': String(d === curDay),
-        onclick: () => { curDay = d; curSpot = null; curCat = ''; drawDay(); },
-      }, dayLabel(d))));
+      daySel.replaceChildren(...days.map((d) => h('option', { value: String(d), selected: d === curDay }, dayLabel(d))));
       const arr = withPos(curDay);
       curSpot = curSpot || nearestToMid(arr);
       stopSel.replaceChildren(...arr.map((s) => h('option', { value: s.id, selected: s.id === curSpot.id }, `${s.name} 附近`)));
       drawCats();
       list.replaceChildren();
     }
+    daySel.addEventListener('change', () => { curDay = Number(daySel.value); curSpot = null; curCat = ''; drawDay(); });
     stopSel.addEventListener('change', () => { curSpot = withPos(curDay).find((s) => s.id === stopSel.value) || curSpot; curCat = ''; drawCats(); list.replaceChildren(); });
     function drawCats() {
       catRow.replaceChildren(...REC_CATS.map(([k, label]) => h('button', {
-        class: 'chip' + (k === curCat ? ' on' : ''), type: 'button', 'aria-pressed': String(k === curCat), dataset: { cat: k },
+        class: k === curCat ? 'on' : '', type: 'button', role: 'radio', 'aria-checked': String(k === curCat), dataset: { cat: k },
         onclick: () => runCat(k),
       }, label)));
       foot.textContent = recUsed ? `用了 ${recUsed} 次查詢` : '';
@@ -407,7 +407,8 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       if (!show.length) { list.replaceChildren(h('p', { class: 'form-hint fs-recmsg' }, res.length ? `「${spot.name}」附近的${label}都已在行程裡。` : `Google 在「${spot.name}」附近 1.5 公里內沒有找到${label}。`)); return; }
       list.replaceChildren(...googleRows(show, `「${spot.name}」附近的${label}（依評論數排）：`));
     }
-    box.append(dayRow, h('label', {}, h('span', { class: 'form-label' }, '以哪一站為中心'), stopSel), catRow, list, foot);
+    box.append(h('label', { class: 'fs-rec-pick' }, h('span', { class: 'form-label' }, '哪一天'), daySel),
+      h('label', { class: 'fs-rec-pick' }, h('span', { class: 'form-label' }, '以哪一站為中心'), stopSel), catRow, list, foot);
     drawDay();
   }
 

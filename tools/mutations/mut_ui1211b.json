@@ -1,0 +1,80 @@
+[
+  {
+    "name": "ui1211b 推薦：類別不是分段鈕",
+    "why": "（事前寫：2026-12-11 下午，跑之前）類別那一列拿掉 seg（回到沒有樣式的一排按鈕）。預期紅 U31（seg、等寬、選中底色）。",
+    "expect": [
+      "U31 "
+    ],
+    "file": "js/views/findspot.js",
+    "find": "class: 'seg fs-rec-cats', role: 'radiogroup'",
+    "replace": "class: 'fs-rec-cats', role: 'radiogroup'",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "ui1211b 推薦：天數下拉只列第一天",
+    "why": "（事前寫：2026-12-11 下午，跑之前）天數下拉只放 days 的第一個。選項數不等於有座標景點的天數。預期紅 U31（mapsuitest 的行程至少兩天有座標景點；只有一天的話這條會沒紅，就是前置不成立）。〔第一次跑沒紅：mapsuitest 的行程只有第 1 天有座標景點（前置不成立，跟事前寫的一樣）。補 U31b：先放兩站到第 2、3 天再量；expect 改成 U31b——事後改〕",
+    "expect": [
+      "U31b "
+    ],
+    "file": "js/views/findspot.js",
+    "find": "daySel.replaceChildren(...days.map((d) =>",
+    "replace": "daySel.replaceChildren(...days.slice(0, 1).map((d) =>",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "ui1211b 推薦：沒選的類別字變灰",
+    "why": "（事前寫：2026-12-11 下午，跑之前）拿掉 .fs-rec-cats button 的 color: var(--text)（回到 .seg 的 muted）。預期紅 U31（沒選的不是墨色）。",
+    "expect": [
+      "U31 "
+    ],
+    "file": "css/style.css",
+    "find": ".fs-rec-cats button { padding: 10px 4px; white-space: nowrap; color: var(--text); }",
+    "replace": ".fs-rec-cats button { padding: 10px 4px; white-space: nowrap; }",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "ui1211b 收合列沒有箭頭",
+    "why": "（事前寫：2026-12-11 下午，跑之前）.fold-arrow::after 的 content 拿掉（不畫）。預期紅 DF02 與 DF08（箭頭量不到）。",
+    "expect": [
+      "DF02 ",
+      "DF08 "
+    ],
+    "file": "css/style.css",
+    "find": ".fold-arrow::after {\n  content: ''; margin-left: auto;",
+    "replace": ".fold-arrow::after {\n  margin-left: auto;",
+    "cmd": "node scripts/donemomenttest.mjs"
+  },
+  {
+    "name": "ui1211b 箭頭打開時不轉",
+    "why": "（事前寫：2026-12-11 下午，跑之前）打開時的箭頭角度改成跟收著一樣（-45°）。預期紅 DF03（打開要朝下 45°）。",
+    "expect": [
+      "DF03 "
+    ],
+    "file": "css/style.css",
+    "find": "details[open] > .fold-arrow::after { transform: rotate(45deg); }",
+    "replace": "details[open] > .fold-arrow::after { transform: rotate(-45deg); }",
+    "cmd": "node scripts/donemomenttest.mjs"
+  },
+  {
+    "name": "ui1211b 旅途資訊那一列沒有箭頭",
+    "why": "（事前寫：2026-12-11 下午，跑之前）旅途中的旅途資訊那一列 summary 拿掉 fold-arrow。預期只紅 DF08。",
+    "expect": [
+      "DF08 "
+    ],
+    "file": "js/views/trip.js",
+    "find": "h('summary', { class: 'info-fold-sum fold-arrow' }, '旅途資訊（航班・住宿・待買）'),\n    infoCard(tripId));",
+    "replace": "h('summary', { class: 'info-fold-sum' }, '旅途資訊（航班・住宿・待買）'),\n    infoCard(tripId));",
+    "cmd": "node scripts/donemomenttest.mjs"
+  },
+  {
+    "name": "ui1211b 行程頁又有海報入口",
+    "why": "（事前寫：2026-12-11 下午，跑之前）行程頁「調整每天的行程」下面放回「做成行程海報」。預期只紅 P1c。",
+    "expect": [
+      "P1c "
+    ],
+    "file": "js/views/trip.js",
+    "find": "      // 行程海報的入口 2026-12-11 Yolin「移到旅程設定內」：行程頁不再放（見 settings() 的「行程海報」那一列）\n",
+    "replace": "      spots.length ? h('button', { class: 'btn btn-soft btn-block itin-poster-btn', onclick: () => navigate(`/trip/${tripId}/itinposter`) }, '🗺️ 做成行程海報（圖片／PDF）') : null,\n",
+    "cmd": "node scripts/itinpostertest.mjs"
+  }
+]

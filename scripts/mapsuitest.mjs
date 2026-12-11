@@ -524,6 +524,43 @@ try {
   yes(u28.names[0] === '合成咖啡名店' && u28.names[1] === '合成咖啡小店' && u28.meta.includes('5200 則評論') && u28.meta.includes('★4.6')
       && u28.cats.join(',') === '景點,美食,咖啡,購物' && u28.head.includes('附近的咖啡'),
     'U28 推薦景點的清單：評論多的在前、顯示評分與評論數；類別只有景點、美食、咖啡、購物（沒有夜景）', J(u28));
+  // U31 推薦景點的選擇區（2026-12-11 下午 Yolin「天數及分類太醜，天數多會很亂」）：天數是一個下拉（選項＝有座標景點的那幾天）、
+  // 不再有一排天數膠囊；四個類別是一列等寬的分段鈕（同一列、寬度一樣、彼此不重疊、字不折行）；選中的只有「咖啡」一顆、
+  // 底色跟沒選的不同，沒選的字是一般墨色（不是連結的藍）；天數、中心站、類別三塊上下不重疊。390 寬與 320 寬各量一次
+  const u29m = () => Cp.evaluate(async (tid) => {
+    const s = await import('./js/store.js');
+    const daysWithPos = [...new Set(s.spotsOf(tid).filter((x) => x.lat != null && x.lng != null).map((x) => x.day || 1))].sort((a, b) => a - b);
+    const daySel = document.querySelector('.fs-rec .fs-rec-day');
+    const stop = document.querySelector('.fs-rec .fs-rec-stop');
+    const row = document.querySelector('.fs-rec .fs-rec-cats');
+    const bs = row ? [...row.querySelectorAll('button')] : [];
+    const rs = bs.map((b) => b.getBoundingClientRect());
+    const lines = bs.map((b) => { const r = document.createRange(); r.selectNodeContents(b); return [...r.getClientRects()].filter((q) => q.width > 0).length; });
+    const ink = (() => { const e = document.createElement('span'); e.style.color = 'var(--text)'; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; })();
+    const on = bs.filter((b) => b.getAttribute('aria-checked') === 'true');
+    const off = bs.filter((b) => b.getAttribute('aria-checked') !== 'true');
+    const boxes = [daySel?.closest('label'), stop?.closest('label'), row].map((e) => (e ? e.getBoundingClientRect() : null));
+    return {
+      vw: innerWidth, isSelect: daySel?.tagName === 'SELECT', opts: daySel ? [...daySel.options].map((o) => o.textContent) : [], daysWithPos,
+      chips: document.querySelectorAll('.fs-rec .fs-rec-days, .fs-rec-cats .chip, .fs-rec > button.chip').length, seg: !!row && row.classList.contains('seg'),
+      n: bs.length, sameRow: rs.every((r) => Math.abs(r.top - rs[0].top) < 1), widths: rs.map((r) => Math.round(r.width)),
+      apart: rs.every((r, i) => i === 0 || rs[i - 1].right <= r.left + 0.5), lines,
+      on: on.map((b) => b.dataset.cat), onBg: on[0] ? getComputedStyle(on[0]).backgroundColor : '', offBg: off.map((b) => getComputedStyle(b).backgroundColor),
+      offColor: off.map((b) => getComputedStyle(b).color), ink,
+      stacked: boxes.every(Boolean) && boxes[0].bottom <= boxes[1].top + 0.5 && boxes[1].bottom <= boxes[2].top + 0.5,
+    };
+  }, TRIP);
+  const u29ok = (m) => m.isSelect && m.opts.length === m.daysWithPos.length && m.opts.length > 0 && m.opts.every((t, i) => t.includes(`第 ${m.daysWithPos[i]} 天`))
+    && m.chips === 0 && m.seg && m.n === 4 && m.sameRow && Math.max(...m.widths) - Math.min(...m.widths) <= 1 && m.apart && m.lines.every((k) => k === 1)
+    && m.on.length === 1 && m.on[0] === 'cafe' && m.offBg.every((c) => c !== m.onBg) && m.offColor.every((c) => c === m.ink) && m.stacked;
+  const u29a = await u29m();
+  await Cp.setViewport({ width: 320, height: 700 });
+  await sleep(300);
+  const u29b = await u29m();
+  await Cp.setViewport({ width: 390, height: 844 });
+  await sleep(200);
+  yes(u29ok(u29a) && u29ok(u29b) && u29b.vw === 320,
+    'U31 推薦景點的選擇區：天數是下拉（沒有膠囊）、類別一列四格等寬不重疊不折行、選中的一顆底色不同、沒選的是墨色、三塊上下不重疊（390、320 寬）', J({ u29a, u29b }));
   await tap(Cp, '.fs-rec-cats button[data-cat="food"]');
   await wait(Cp, '.fs-rec-list .fs-grow', 8000);
   await sleep(300);
@@ -568,6 +605,28 @@ try {
   const ab = mapsReqs.filter((r) => r.who === 'A' && r.op === 'recommend').map((r) => { try { return JSON.parse(r.body); } catch { return {}; } }).pop() || {};
   yes(ownR.ok && ownR.n === 2 && countMaps('A', (r) => r.op === 'recommend') === ra0 + 1 && typeof ab.owner === 'string' && ab.owner.length > 8,
     'U28e 開行程者那台的 recommend 帶管理碼', J({ ownR, owner: typeof ab.owner }));
+  // U31b 天數多的時候（前置：這趟有 3 天有座標的景點——這裡先放兩站到第 2、3 天，量完拿掉）：天數下拉的選項＝那 3 天、照順序，
+  // 仍然只有一個下拉、只佔一列（不像以前的膠囊那樣折成好幾行）。從調整行程頁的「看推薦景點」同一條網址進（?rec=1），只打開、不點類別（不查）
+  const extraIds = await Cp.evaluate(async (o) => {
+    const s = await import('./js/store.js'); const { uuid } = await import('./js/ids.js');
+    const ids = [uuid(), uuid()];
+    await s.put({ id: ids[0], type: 'spot', tripId: o.TRIP, name: '合成第二天', day: 2, order: 50, lat: o.C.lat + 0.01, lng: o.C.lng });
+    await s.put({ id: ids[1], type: 'spot', tripId: o.TRIP, name: '合成第三天', day: 3, order: 51, lat: o.C.lat + 0.02, lng: o.C.lng });
+    return ids;
+  }, { TRIP, C });
+  await go(Cp, 'home'); await go(Cp, 'findspot?rec=1');
+  await wait(Cp, '.fs-rec .fs-rec-day', 8000);
+  const u31b = await Cp.evaluate(async (tid) => {
+    const s = await import('./js/store.js');
+    const daysWithPos = [...new Set(s.spotsOf(tid).filter((x) => x.lat != null && x.lng != null).map((x) => x.day || 1))].sort((a, b) => a - b);
+    const sel = document.querySelectorAll('.fs-rec .fs-rec-day');
+    const lab = sel[0] && sel[0].closest('label'), fld = sel[0] && sel[0].getBoundingClientRect();
+    return { daysWithPos, n: sel.length, opts: sel[0] ? [...sel[0].options].map((o) => o.textContent) : [], h: fld ? Math.round(fld.height) : 0,
+      oneRow: !!lab && [...lab.children].every((c) => c.getBoundingClientRect().height < 80) };
+  }, TRIP);
+  await Cp.evaluate(async (ids) => { const s = await import('./js/store.js'); for (const id of ids) await s.remove(id); }, extraIds);
+  yes(u31b.daysWithPos.length >= 3 && u31b.n === 1 && u31b.opts.length === u31b.daysWithPos.length && u31b.opts.every((t, i) => t.startsWith(`第 ${u31b.daysWithPos[i]} 天`)) && u31b.oneRow,
+    'U31b 天數多（3 天有景點）：天數仍是一個下拉、選項就是那幾天、照順序、只佔一列', J(u31b));
   // U30（2026-12-11 Yolin 實機：北海道神宮被標到旭川的美術館）：從 Google 的列加入時，免費地圖第一筆是別的市（比較近）、
   // 第二筆才是 Google 地址那個市 → 存第二筆的座標；Google 地址的市在免費地圖一筆都沒有（合成神宮二）→ 這站沒有座標，不拿別市那筆湊
   const addOne = async (q, nm) => {

@@ -2988,3 +2988,19 @@ button, .btn, [role="tab"], #tabbar a, #tabbar button {
 .itin-mapfold-sum { min-height: 44px; display: flex; align-items: center; gap: 8px; font-weight: 700; cursor: pointer; padding: 4px 2px; }
 .itin-mapfold[open] > .itin-mapfold-sum { margin-bottom: 6px; }
 .info-fold-mid { margin-bottom: 8px; }
+
+/* 2026-12-11 推薦景點的選擇區：天數、中心站兩個下拉上下排；類別是 .seg 分段鈕（四格等寬一列），跟上下留距離 */
+.fs-rec-pick { display: block; margin-top: 10px; }
+.fs-rec-pick .field { width: 100%; }
+.fs-rec-cats { margin: 14px 0 10px; }
+.fs-rec-cats button { padding: 10px 4px; white-space: nowrap; color: var(--text); }
+.fs-rec-cats button.on { color: var(--primary-ink); }
+/* 2026-12-11 下午：收合列右邊的小箭頭（路線圖與播放、旅途資訊）。收起朝右、展開朝下；summary 是 flex，瀏覽器自己的三角形不會出來 */
+.fold-arrow { list-style: none; }
+.fold-arrow::-webkit-details-marker { display: none; }
+.fold-arrow::after {
+  content: ''; margin-left: auto; width: 9px; height: 9px; flex: none;
+  border-right: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor;
+  transform: rotate(-45deg); transition: transform .15s ease-out; margin-right: 8px;
+}
+details[open] > .fold-arrow::after { transform: rotate(45deg); }

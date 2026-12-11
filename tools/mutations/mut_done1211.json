@@ -63,12 +63,12 @@
     "cmd": "node scripts/donemomenttest.mjs"
   },
   {
-    "name": "done1211 收合：路線圖預設收著",
-    "why": "（事前寫：2026-12-11，跑之前）mapFold 沒記過時預設收著。DF02 紅（預設要打開）；DF03 點一下變成打開、記成 1 → 紅；DF04 之後的狀態跟著反過來：DF04 重開是打開的 → 紅；DF05 點一下變收著 → 紅。預期紅 DF02、DF03、DF04、DF05。",
-    "expect": ["DF02 ", "DF03 ", "DF04 ", "DF05 "],
+    "name": "done1211 收合：路線圖預設打開",
+    "why": "（事前寫：2026-12-11，跑之前）mapFold 沒記過時預設收著。DF02 紅（預設要打開）；DF03 點一下變成打開、記成 1 → 紅；DF04 之後的狀態跟著反過來：DF04 重開是打開的 → 紅；DF05 點一下變收著 → 紅。預期紅 DF02、DF03、DF04、DF05。〔2026-12-11 下午 Yolin 改了這一處的行為（路線圖預設收起），錨點與方向跟著改；用意不變〕 新的預期：DF02 紅（預設要收著）；DF03 點一下變成收起也紅。",
+    "expect": ["DF02 ", "DF03 "],
     "file": "js/views/trip.js",
-    "find": "  const open = foldPref(FOLD_MAP_KEY, true);",
-    "replace": "  const open = foldPref(FOLD_MAP_KEY, false);",
+    "find": "const open = foldPref(FOLD_MAP_KEY, false);",
+    "replace": "const open = foldPref(FOLD_MAP_KEY, true);",
     "cmd": "node scripts/donemomenttest.mjs"
   },
   {

@@ -2039,9 +2039,8 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
       h('div', { class: 'section-label' }, '每天的行程'),
       h('button', { class: 'btn btn-soft btn-block itin-edit', onclick: () => navigate(`/trip/${tripId}/plan`) },
         spots.length ? '📅 調整每天的行程' : '＋ 去安排景點'),
-      // v1.88.0 行程海報（Yolin：放在行程頁籤的「行程」那一側；回顧那邊的海報不動）。沒有景點就不放（做不出東西）
-      spots.length ? h('button', { class: 'btn btn-soft btn-block itin-poster-btn', onclick: () => navigate(`/trip/${tripId}/itinposter`) },
-        '🗺️ 做成行程海報（圖片／PDF）') : null].filter(Boolean));
+      // 行程海報的入口 2026-12-11 Yolin「移到旅程設定內」：行程頁不再放（見 settings() 的「行程海報」那一列）
+    ].filter(Boolean));
     if (pk) {
       const go = planPane.querySelector('.itin-edit');
       if (go) { const el = pk.pose('map', 'c'); mountPose(go, el); if (poseOnce('map')) pk.cheer(el); }
@@ -2049,7 +2048,7 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
     if (spots.length || extraDays().length) planDays();
     if (ended) {
       planPane.append(h('details', { class: 'info-fold' },
-        h('summary', { class: 'info-fold-sum' }, '旅途資訊（航班・住宿・待買）'),
+        h('summary', { class: 'info-fold-sum fold-arrow' }, '旅途資訊（航班・住宿・待買）'),
         infoCard(tripId)));
     }
   }
@@ -2115,9 +2114,7 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
             h('div', { class: 'itin-stop' }, itinStopHead(s),
               spotTimes(s).stayMin ? h('span', { class: 'itin-stay' }, stayText(spotTimes(s).stayMin)) : null))),
           ...dayStays(tripId, dayIso(t, day)),
-          // 2026-12-11：排順序的入口也放在這裡（不用先進「調整每天的行程」再找那顆鈕）；3 站以上才有得排
-          ds.length >= 3 ? h('button', { class: 'btn btn-soft btn-block itin-opt', type: 'button',
-            onclick: () => navigate(`/trip/${tripId}/plan?opt=${day}`) }, `✨ 幫第 ${day} 天排順序`) : null,
+          // 「幫第 N 天排順序」2026-12-11 下午 Yolin：行程頁不需要，排順序只留在「調整每天的行程」裡（plan.js 那天的「✨ 排順序」）
           ds.length ? mapFold(() => dayMap(ds, tripId, day)) : null)));
       secs.set(day, sec);
       planPane.append(sec);
@@ -2137,9 +2134,10 @@ export const FOLD_INFO_KEY = 'tripquest.fold.info';
 function foldPref(key, dflt) {
   try { const v = localStorage.getItem(key); return v === '1' ? true : v === '0' ? false : dflt; } catch { return dflt; }
 }
+// 2026-12-11 下午 Yolin「路線圖播放預設關，但要有小箭頭」：沒記過的手機預設收起；記過的照它記的。箭頭寫在 CSS（.fold-arrow）
 function mapFold(build) {
-  const open = foldPref(FOLD_MAP_KEY, true);
-  const det = h('details', { class: 'itin-mapfold' }, h('summary', { class: 'itin-mapfold-sum' }, '路線圖與播放'));
+  const open = foldPref(FOLD_MAP_KEY, false);
+  const det = h('details', { class: 'itin-mapfold' }, h('summary', { class: 'itin-mapfold-sum fold-arrow' }, '路線圖與播放'));
   det.open = open;
   let built = false;
   const ensure = () => { if (!built) { built = true; det.append(build()); } };
@@ -2154,7 +2152,7 @@ function mapFold(build) {
 }
 function infoFold(tripId) {
   const det = h('details', { class: 'info-fold info-fold-mid' },
-    h('summary', { class: 'info-fold-sum' }, '旅途資訊（航班・住宿・待買）'),
+    h('summary', { class: 'info-fold-sum fold-arrow' }, '旅途資訊（航班・住宿・待買）'),
     infoCard(tripId));
   det.open = foldPref(FOLD_INFO_KEY, false);
   det.addEventListener('toggle', () => { try { localStorage.setItem(FOLD_INFO_KEY, det.open ? '1' : '0'); } catch { /* noop */ } });
@@ -2220,6 +2218,10 @@ export async function settings(tripId, { drawPage, setTop }) {
 
     settingRow('目的地國家（緊急電話用）', h('button', { class: 'btn btn-soft', onclick: () => pickCountry(tripId) },
       countryName(t.country) || '未設定')),
+
+    // 行程海報（v1.88.0 起在行程頁；2026-12-11 下午 Yolin「移到旅程設定內」）。沒有景點就不放（做不出東西）
+    store.spotsOf(tripId).length ? h('button', { class: 'btn btn-soft btn-block itin-poster-btn', style: 'margin-top:14px',
+      onclick: () => navigate(`/trip/${tripId}/itinposter`) }, '🗺️ 做成行程海報（圖片／PDF）') : null,
 
     h('div', { class: 'section-label', style: 'margin:22px 2px 8px' }, '旅伴與電話'),
     // 分享＝邀請旅伴加入，放在旅伴名單正上方（v1.59.1 從行程頁移來）

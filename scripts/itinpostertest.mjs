@@ -8,8 +8,9 @@
 //
 // 驗什麼：
 //   P0 前置：造好兩趟（一趟 3 天 6 站、5 站對上景點庫、出發日是 2 天後；一趟沒有景點）
-//   P1a 從首頁 → 底部「行程」→「行程」那一格 → 按「做成行程海報」進得來；P1b 進去之後底部亮的還是「行程」
-//   P2a 沒有景點的一趟沒有那顆按鈕；P2b 直接開海報那一頁寫「還沒有排景點」、沒有預覽
+//   P1a 從首頁 → 底部「行程」→「行程」那一格 → 頁首「⚙️ 設定」→ 旅程設定的「做成行程海報」進得來；P1b 進去之後底部亮的還是「行程」
+//   P1c 行程分頁「行程」那一格不再有那顆按鈕（2026-12-11 下午移到旅程設定）
+//   P2a 沒有景點的一趟：旅程設定裡沒有那顆按鈕；P2b 直接開海報那一頁寫「還沒有排景點」、沒有預覽
 //   P3a 預覽跟成品是同一份（同一份版面另外畫一張，逐像素相同），不是空白；P3b 每天一隻吉祥物真的畫出來了（v1.89）
 //   （v1.89）P3c 海報上的吉祥物沒有接縫：手掌的深色外框在邊線附近沒有夾在深色中間的一列淡線（量畫出來的像素；
 //         對照：App 的 peek() 分上下兩層的畫法，在同一個量法下量得到那條線；2026-11-20 起扣掉同一張圖拿掉裁切、
@@ -71,9 +72,10 @@ const browser = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox',
 // ---- 斷言：每一條有固定的編號與說明（突變的 expect 對開頭）；細節放括號裡 ----
 const LBL = Object.fromEntries([
   'P0 前置：造好兩趟（一趟 3 天 6 站、5 站對上景點庫、出發日是 2 天後；一趟沒有景點）',
-  'P1a 從首頁 → 底部「行程」→「行程」那一格 → 按「做成行程海報」進得來、預覽畫出來了',
+  'P1a 從首頁 → 底部「行程」→「行程」那一格 → 頁首「⚙️ 設定」→ 旅程設定按「做成行程海報」進得來、預覽畫出來了',
   'P1b 進了海報那一頁，底部亮的還是「行程」、只亮一格',
-  'P2a 沒有景點的一趟：「行程」那一格沒有「做成行程海報」（前置：那一格有內容）',
+  'P1c 行程分頁「行程」那一格不再有「做成行程海報」（前置：那一格有內容；2026-12-11 移到旅程設定）',
+  'P2a 沒有景點的一趟：旅程設定裡沒有「做成行程海報」（前置：設定頁畫出來了）',
   'P2b 沒有景點的一趟直接開海報那一頁：寫「還沒有排景點」、沒有預覽',
   'P3a 預覽跟成品是同一份：畫面上的預覽跟同一份版面另外畫的一張逐像素相同，而且不是空白',
   'P3b 吉祥物真的畫出來了：每天一隻（全部一張 3 天 3 隻），每一隻那一格裡跟底色不同的像素超過 5%',
@@ -409,7 +411,7 @@ async function open() {
 
 // 從首頁一路點到海報那一頁（使用者的路）。進不來就直接開那一頁（讓後面的照樣量到），回傳進不來的理由
 async function enterPoster(page, title, tid) {
-  let why = '';
+  let why = '', itinBtn = null;
   const ok = await (async () => {
     await page.goto(`${ORIGIN}/`, { waitUntil: 'networkidle0' });
     if (!await soft(page.waitForSelector('.trip-card', { timeout: 15000 }))) { why = '首頁沒有旅程卡'; return false; }
@@ -422,8 +424,14 @@ async function enterPoster(page, title, tid) {
     // v1.89：等行程那一格把「約幾點到」補上（路線服務的車程進了快取）再按海報——海報只讀快取，
     // 按得比車程回來還快，預覽與後面另外收的那一份會差在車程上（看行程的人也是先看到這些再去做海報）。等不到不算失敗
     await soft(page.waitForFunction(() => document.querySelectorAll('#itin-pane-plan .tl-eta').length > 0, { timeout: 8000 }));
-    const btn = await page.$('#itin-pane-plan .itin-poster-btn');
-    if (!btn) { why = '「行程」那一格沒有「做成行程海報」'; return false; }
+    itinBtn = !!await page.$('#itin-pane-plan .itin-poster-btn');
+    // 2026-12-11 下午 Yolin「做成行程海報移到旅程設定內」：從頁首的「⚙️ 設定」進旅程設定，再按那顆
+    if (!await soft(page.waitForFunction(() => { const b = document.getElementById('topActionBtn'); return b && !b.hidden && b.getAttribute('aria-label') === '旅程設定'; }, { timeout: 10000 }))) { why = '頁首沒有「旅程設定」'; return false; }
+    const gear = await userClick(page, await page.$('#topActionBtn'), '頁首的旅程設定');
+    if (!gear.ok) { why = gear.why; return false; }
+    if (!await soft(page.waitForSelector('.page.form .setting-row', { timeout: 15000 }))) { why = '沒進到旅程設定'; return false; }
+    const btn = await page.$('.page.form .itin-poster-btn');
+    if (!btn) { why = '旅程設定裡沒有「做成行程海報」'; return false; }
     const k = await userClick(page, btn, '「做成行程海報」');
     if (!k.ok) { why = k.why; return false; }
     return true;
@@ -435,7 +443,7 @@ async function enterPoster(page, title, tid) {
   }, { timeout: 20000 }));
   await sleep(300);
   const st = await page.evaluate(() => ({ hash: location.hash, active: [...document.querySelectorAll('#tabbar a.tab.active')].map((a) => a.textContent.trim()) }));
-  return { ok, why, drawn, ...st };
+  return { ok, why, drawn, itinBtn, ...st };
 }
 
 // 海報那一頁現在的狀態：版型、張數、第幾張、選中的格子、翻頁那一列
@@ -670,10 +678,11 @@ try {
   });
 
   // ================= P1 入口 =================
-  await section(['P1a', 'P1b'], async () => {
+  await section(['P1a', 'P1b', 'P1c'], async () => {
     const r = await enterPoster(page, TITLE, S.t);
     say('P1a', r.ok && r.drawn && r.hash === `#/trip/${S.t}/itinposter`, r.ok ? `網址 ${r.hash.replace(S.t, '<這一趟>')}` : `進不來：${r.why}`);
     say('P1b', r.drawn && r.active.length === 1 && r.active[0].includes('行程'), `亮的是 ${JSON.stringify(r.active)}`);
+    say('P1c', r.itinBtn === false, r.itinBtn === null ? '沒走到「行程」那一格' : `「行程」那一格${r.itinBtn ? '還有' : '沒有'}海報按鈕`);
   });
 
   // ================= P3 預覽＝成品、吉祥物 =================
@@ -1153,7 +1162,12 @@ try {
       eta: [...sec.querySelectorAll('li.tl-item > .tl-time')].map((x) => (x.classList.contains('tl-eta') ? x.textContent : '')),
       dur: [...sec.querySelectorAll('li.tl-leg')].map((li) => { const x = li.querySelector('.tl-leg-min'); return x ? x.textContent : ''; }),
     })));
-    const btn = await page.$('#itin-pane-plan .itin-poster-btn');
+    // 2026-12-11 下午：海報入口在旅程設定（頁首「⚙️ 設定」進去）
+    await soft(page.waitForFunction(() => { const b = document.getElementById('topActionBtn'); return b && !b.hidden && b.getAttribute('aria-label') === '旅程設定'; }, { timeout: 10000 }));
+    const gear = await page.$('#topActionBtn');
+    if (gear) await userClick(page, gear, '頁首的旅程設定');
+    await soft(page.waitForSelector('.page.form .itin-poster-btn', { timeout: 15000 }));
+    const btn = await page.$('.page.form .itin-poster-btn');
     const k = btn ? await userClick(page, btn, '「做成行程海報」') : { ok: false, why: '沒有按鈕' };
     await soft(page.waitForFunction(() => { const c = document.querySelector('.poster-canvas'); return !!c && c.width > 0; }, { timeout: 20000 }));
     await sleep(500);
@@ -1180,12 +1194,11 @@ try {
     await soft(page.waitForSelector('.trip-card', { timeout: 15000 }));
     let pre = await tap(page, '.trip-card', EMPTY);
     pre = pre && await soft(page.waitForSelector('.trip-home', { timeout: 15000 }));
-    pre = pre && await tap(page, '#tabbar a.tab', '行程');
-    pre = pre && await soft(page.waitForSelector('.itin-page .itin-seg', { timeout: 15000 }));
-    pre = pre && await tap(page, '.itin-seg button', '行程');
-    pre = pre && await soft(page.waitForSelector('#itin-pane-plan .itin-edit', { visible: true, timeout: 15000 }));
-    const a = await page.evaluate(() => ({ btn: !!document.querySelector('#itin-pane-plan .itin-poster-btn'), edit: (document.querySelector('#itin-pane-plan .itin-edit') || {}).textContent || '' }));
-    say('P2a', pre && !a.btn && a.edit.includes('去安排景點'), `「行程」那一格：${pre ? `有「${a.edit}」` : '沒進到'}、${a.btn ? '有' : '沒有'}海報按鈕`);
+    pre = pre && await soft(page.waitForFunction(() => { const b = document.getElementById('topActionBtn'); return b && !b.hidden && b.getAttribute('aria-label') === '旅程設定'; }, { timeout: 10000 }));
+    pre = pre && (await userClick(page, await page.$('#topActionBtn'), '頁首的旅程設定')).ok;
+    pre = pre && await soft(page.waitForSelector('.page.form .setting-row', { timeout: 15000 }));
+    const a = await page.evaluate(() => ({ btn: !!document.querySelector('.page.form .itin-poster-btn'), rows: document.querySelectorAll('.page.form .setting-row').length, hash: location.hash }));
+    say('P2a', pre && !a.btn && a.rows >= 3 && a.hash.endsWith('/settings'), `旅程設定：${pre ? `${a.rows} 列` : '沒進到'}、${a.btn ? '有' : '沒有'}海報按鈕`);
     await page.evaluate((t) => { location.hash = `#/trip/${t}/itinposter`; }, S.e);
     await soft(page.waitForFunction(() => /還沒有排景點/.test((document.querySelector('.page .empty') || {}).textContent || ''), { timeout: 15000 }));
     const b = await page.evaluate(() => ({ text: (document.querySelector('.page .empty') || {}).textContent || '', canvas: !!document.querySelector('.poster-canvas'), hash: location.hash }));

@@ -18,10 +18,11 @@
 //   DM09 找景點搜不到（沒網路）：「手動輸入」上有湯圓搔頭（前置）→ 從那顆鈕加入：提示只有字（頁面上已經有一張新姿勢，一個畫面一張）
 //   DM08 精靈走完但一個景點都沒有：提示只有字；畫面上唯一的新姿勢是「＋ 去安排景點」上的地圖（一個畫面一張）
 //   DF01 旅途中（今天是第 2 天）的行程分頁：旅途資訊收成一列（預設收著、裡面是航班・住宿・待買那張卡）；只顯示今天那一天，別天收著
-//   DF02 今天那一天的「路線圖與播放」預設打開、地圖在
-//   DF03 點「路線圖與播放」收起：地圖藏起來，記在這支手機（localStorage tripquest.fold.map＝0）
-//   DF04 重新打開 App 再進來：路線圖照樣收著、還沒建地圖（收著不建）；別天的那一份也收著
-//   DF05 再點打開：地圖這時才建出來；記成 1
+//   DF02 今天那一天的「路線圖與播放」預設收著（2026-12-11 下午 Yolin「預設關、要有小箭頭」）、還沒建地圖、右邊有箭頭（朝右）
+//   DF03 點一下打開：地圖這時才建出來、看得到，記在這支手機（localStorage tripquest.fold.map＝1）；別天跟著開；箭頭轉成朝下
+//   DF04 重新打開 App 再進來：照記住的（打開、地圖在）
+//   DF05 再點收起：地圖藏起來、記成 0
+//   DF08 旅途資訊那一列也有同一種箭頭（收著朝右）
 //   DF06 打開旅途資訊那一列 → 重新打開 App：照樣打開（記住）
 //   DF07 出發前：旅途資訊照舊攤開（沒有那一列收合）；底部導覽列照舊五格
 import { spawn } from 'node:child_process';
@@ -210,26 +211,38 @@ const waitPose = (page) => page.waitForFunction(() => document.querySelector('#t
       allMf: [...document.querySelectorAll('.itin-mapfold')].map((x) => x.open),
       key: localStorage.getItem('tripquest.fold.map'), ikey: localStorage.getItem('tripquest.fold.info'),
       tabs: document.querySelectorAll('#tabbar .tab, #tabbar button, #tabbar a').length,
+      // 箭頭：summary 的 ::after 有畫（content 不是 none、有框線）＋轉的角度（收著 -45°＝朝右、打開 45°＝朝下）
+      arrow: arrowOf(mf && mf.querySelector(':scope > summary')), iarrow: arrowOf(fold && fold.querySelector(':scope > summary')),
     };
+    function arrowOf(sum) {
+      if (!sum) return null;
+      const a = getComputedStyle(sum, '::after');
+      if (a.content === 'none' || a.content === 'normal' || !(parseFloat(a.borderRightWidth) > 0)) return 'none';
+      const m = /matrix\(([^,]+),\s*([^,]+)/.exec(a.transform || '');
+      return m ? Math.round(Math.atan2(Number(m[2]), Number(m[1])) * 180 / Math.PI) : 'none';
+    }
   });
   await goItin();
   const s1 = await st();
   const onlyToday = s1.days.filter((d) => d.shown).map((d) => d.day);
   yes(s1.fold && !s1.foldOpen && s1.foldCard && s1.looseCard === 0 && J(onlyToday) === J(['2']),
     'DF01 旅途中：旅途資訊收成一列（預設收著）；只顯示今天（第 2 天），別天收著', J(s1));
-  yes(s1.mf && s1.mfOpen && s1.mapBuilt && s1.mapShown, 'DF02 今天的「路線圖與播放」預設打開、地圖在', J(s1));
+  yes(s1.mf && !s1.mfOpen && !s1.mapBuilt && s1.key === null && s1.allMf.length >= 2 && s1.allMf.every((x) => !x) && s1.arrow === -45,
+    'DF02 今天的「路線圖與播放」預設收著、還沒建地圖、右邊有朝右的箭頭', J(s1));
+  yes(s1.iarrow === -45, 'DF08 旅途資訊那一列也有同一種箭頭（收著朝右）', J({ iarrow: s1.iarrow }));
   await page.evaluate(() => document.querySelector('.itin-day.open .itin-mapfold-sum')?.click());
-  await sleep(300);
+  await sleep(500);
   const s3 = await st();
-  yes(!s3.mfOpen && !s3.mapShown && s3.key === '0' && s3.allMf.every((x) => !x), 'DF03 點一下收起：地圖藏起來、記成 0、別天跟著收', J(s3));
+  yes(s3.mfOpen && s3.mapBuilt && s3.mapShown && s3.key === '1' && s3.allMf.every((x) => x) && s3.arrow === 45,
+    'DF03 點一下打開：地圖這時才建、看得到、記成 1、別天跟著開、箭頭朝下', J(s3));
   await page.reload({ waitUntil: 'networkidle0' });
   await goItin();
   const s4 = await st();
-  yes(s4.mf && !s4.mfOpen && !s4.mapBuilt && s4.allMf.length >= 2 && s4.allMf.every((x) => !x), 'DF04 重新打開 App：照樣收著、收著不建地圖', J(s4));
+  yes(s4.mf && s4.mfOpen && s4.mapBuilt && s4.mapShown, 'DF04 重新打開 App：照記住的打開、地圖在', J(s4));
   await page.evaluate(() => document.querySelector('.itin-day.open .itin-mapfold-sum')?.click());
-  await sleep(400);
+  await sleep(300);
   const s5 = await st();
-  yes(s5.mfOpen && s5.mapBuilt && s5.mapShown && s5.key === '1', 'DF05 再點打開：地圖這時才建、記成 1', J(s5));
+  yes(!s5.mfOpen && !s5.mapShown && s5.key === '0', 'DF05 再點收起：地圖藏起來、記成 0', J(s5));
   await page.evaluate(() => document.querySelector('.info-fold-mid > summary')?.click());
   await sleep(200);
   await page.reload({ waitUntil: 'networkidle0' });

@@ -67,6 +67,9 @@ try {
   // 後面回首頁再回來（location.hash）時不再點：同一個分頁階段記得剛剛看的是「行程」（sessionStorage）
   await page.waitForSelector('.itin-seg button', { timeout: 10000 });
   for (const b of await page.$$('.itin-seg button')) if ((await b.evaluate((e) => e.textContent)) === '行程') { await b.click(); break; }
+  // 2026-12-11 下午起「路線圖與播放」預設收著：點那一列打開（使用者的路；記在這支手機，後面回來照樣開著）
+  await page.waitForSelector('.daycollapse.open .itin-mapfold > summary', { timeout: 10000 });
+  await page.click('.daycollapse.open .itin-mapfold > summary');
   await page.waitForSelector('.daycollapse.open .dm-player', { timeout: 10000 });
   // 等背景重畫停下（地圖元素連續 2.5 秒沒被換掉）
   for (let k = 0; k < 6; k++) {

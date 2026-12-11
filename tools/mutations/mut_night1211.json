@@ -190,14 +190,14 @@
     "done": "^交通方式等三組欄位：\\d+ 項通過"
   },
   {
-    "name": "1211d 行程分頁：沒有排順序鈕",
-    "why": "（事前寫：2026-12-11，跑之前）預期紅 八之四。",
+    "name": "1211d 行程分頁：又有排順序鈕",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 八之四。〔2026-12-11 下午 Yolin 改了這一處的行為（行程頁不放排順序，只留在調整行程），錨點與方向跟著改；用意不變〕 新的預期：八之四紅（行程分頁那天不該有排順序的按鈕）。",
     "expect": [
-      "八之四"
+      "八之四 行程分頁那天"
     ],
     "file": "js/views/trip.js",
-    "find": "          ds.length >= 3 ? h('button', { class: 'btn btn-soft btn-block itin-opt'",
-    "replace": "          ds.length >= 99 ? h('button', { class: 'btn btn-soft btn-block itin-opt'",
+    "find": "          // 「幫第 N 天排順序」2026-12-11 下午 Yolin：行程頁不需要，排順序只留在「調整每天的行程」裡（plan.js 那天的「✨ 排順序」）\n",
+    "replace": "          ds.length >= 3 ? h('button', { class: 'btn btn-soft btn-block itin-opt', type: 'button', onclick: () => navigate(`/trip/${tripId}/plan?opt=${day}`) }, `✨ 幫第 ${day} 天排順序`) : null,\n",
     "cmd": "node scripts/legviewtest.mjs",
     "done": "^交通方式畫面：\\d+ 項通過"
   },
