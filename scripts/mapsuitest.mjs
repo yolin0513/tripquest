@@ -83,6 +83,12 @@ globalThis.fetch = async (url, init = {}) => {
         { id: 'ChIJuiStar00002', displayName: { text: '合成星野度假村' }, formattedAddress: '合成市 2 號', types: ['lodging'], userRatingCount: 900, rating: 4.36 },
       ] });
     }
+    // U30（2026-12-11 北海道神宮被標到旭川）：Google 回的地址在「合成札市」
+    if (String(body.textQuery || '').includes('合成神宮')) {
+      const two = String(body.textQuery).includes('二');
+      return gOk({ places: [{ id: two ? 'ChIJuiShrine002' : 'ChIJuiShrine001', displayName: { text: two ? '合成神宮二' : '合成神宮' },
+        formattedAddress: two ? '日本〒000-0000 北海道合成函市元町1' : '日本〒000-0000 北海道合成札市中央區宮ヶ丘1', userRatingCount: 800 }] });
+    }
     return gOk({ places: [{ id: 'ChIJuiTest00001', displayName: { text: body.textQuery || 'x' } }] });
   }
   if (u.endsWith('/places:searchNearby') && body.rankPreference === 'POPULARITY') {
@@ -164,6 +170,12 @@ async function wire(page, who) {
       }
       if (u.startsWith('https://geo.test/')) {
         geoHits.push({ who, q: new URL(u).searchParams.get('q') || '' });
+        // U30：免費地圖對「合成神宮…」第一筆回別的市的美術館（離行程中心比較近），第二筆才是合成札市的神宮
+        if ((new URL(u).searchParams.get('q') || '').includes('合成神宮')) {
+          return req.respond({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify([
+            { lat: String(C.lat + 0.01), lon: String(C.lng + 0.01), display_name: '合成道立旭美術館, 神楽, 合成旭市, 北海道', category: 'tourism', type: 'museum', address: {} },
+            { lat: String(C.lat + 1), lon: String(C.lng + 1), display_name: '合成神宮, 宮ケ丘, 中央区, 合成札市, 北海道', category: 'amenity', type: 'place_of_worship', address: {} }]) });
+        }
         return req.respond({ status: 200, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify([
           { lat: String(C.lat), lon: String(C.lng), display_name: '合成北野OSM, 合成市', category: 'amenity', type: 'school', address: {} }]) });
       }
@@ -556,6 +568,30 @@ try {
   const ab = mapsReqs.filter((r) => r.who === 'A' && r.op === 'recommend').map((r) => { try { return JSON.parse(r.body); } catch { return {}; } }).pop() || {};
   yes(ownR.ok && ownR.n === 2 && countMaps('A', (r) => r.op === 'recommend') === ra0 + 1 && typeof ab.owner === 'string' && ab.owner.length > 8,
     'U28e 開行程者那台的 recommend 帶管理碼', J({ ownR, owner: typeof ab.owner }));
+  // U30（2026-12-11 Yolin 實機：北海道神宮被標到旭川的美術館）：從 Google 的列加入時，免費地圖第一筆是別的市（比較近）、
+  // 第二筆才是 Google 地址那個市 → 存第二筆的座標；Google 地址的市在免費地圖一筆都沒有（合成神宮二）→ 這站沒有座標，不拿別市那筆湊
+  const addOne = async (q, nm) => {
+    await findOn(Cp, q);
+    const ok = await Cp.evaluate((n) => {
+      const row = [...document.querySelectorAll('.fs-results .fs-grow')].find((r) => r.querySelector('.fs-name')?.textContent === n);
+      const b = row && row.querySelector('.fs-add'); if (!b) return false; b.click();
+      const go = [...row.querySelectorAll('.fs-panel .btn')].find((x) => x.textContent.includes('加入')); if (!go) return false; go.click(); return true;
+    }, nm);
+    let sp = null;
+    for (const t0 = Date.now(); Date.now() - t0 < 10000;) {
+      sp = await Cp.evaluate(async (o) => { const s = await import('./js/store.js'); const x = s.spotsOf(o.tid).find((y) => y.name === o.nm); return x ? { lat: x.lat ?? null, lng: x.lng ?? null, gp: x.googlePlaceId || '' } : null; }, { tid: TRIP, nm });
+      if (sp) break; await sleep(200);
+    }
+    return { ok, sp };
+  };
+  const g30a = geoHits.length;
+  const u30 = await addOne('合成神宮', '合成神宮');
+  const q30 = geoHits.slice(g30a).map((x) => x.q);
+  yes(u30.ok && u30.sp && Math.abs(u30.sp.lat - (C.lat + 1)) < 1e-4 && Math.abs(u30.sp.lng - (C.lng + 1)) < 1e-4 && q30.some((q) => q.includes('合成神宮') && q.includes('合成札市')),
+    'U30 Google 加入的景點：免費地圖帶「名字＋Google 地址的市」去查，挑地址是那個市的那一筆（不挑比較近的別市那筆）', J({ ...u30, q30 }));
+  const u30b = await addOne('合成神宮二', '合成神宮二');
+  yes(u30b.ok && u30b.sp && u30b.sp.lat == null && u30b.sp.gp === 'ChIJuiShrine002',
+    'U30b Google 地址的市在免費地圖的候選裡都沒有：這站沒有座標（存 place ID），不拿別市那筆湊', J(u30b));
 
   // U17 旅伴今天 20 次用完（Worker 回 429 mate）：退回免費地圖、講出是「你今天的 20 次」；這次畫面之後的搜尋不再先問 Google
   // （直接在假 D1 預置這支手機的旅伴計數：連按 21 次會先撞到每分鐘 20 次那一層）

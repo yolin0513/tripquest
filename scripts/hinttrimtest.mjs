@@ -72,7 +72,7 @@ const cache = new Map();
 const read = (f) => { if (!cache.has(f)) { try { cache.set(f, fs.readFileSync(path.join(ROOT, f), 'utf8')); } catch { cache.set(f, null); } } return cache.get(f); };
 const nShrink = rows.filter((r) => r.result === '縮').length, nDel = rows.length - nShrink;
 const nY = rows.filter((r) => r.yolin).length;
-yes(nY === 9, `母體：Yolin 2026-12-11 點名刪的片段 ${nY} 條（四段說明，要 9 條）`);
+yes(nY === 31, `母體：Yolin 2026-12-11 點名刪的片段 ${nY} 條（10:01 四段說明 9 條＋10:30 設定頁 22 條）`);
 yes(rows.length >= 100 && nShrink > 0 && nDel > 0, `母體：decided.tsv 縮 ${nShrink} 條、刪 ${nDel} 條、牽涉 ${new Set(rows.map((r) => r.file)).size} 支檔（要有 100 條以上，否則母體讀壞了）`);
 const bad = check(rows, read);
 const by = (k) => bad.filter((x) => x.kind === k);

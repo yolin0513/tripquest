@@ -1,4 +1,4 @@
-import { keepOriginals, originalUsage, dropOriginals } from '../photoexport.js';
+import { originalUsage, dropOriginals } from '../photoexport.js';
 import * as store from '../store.js';
 import { h, toast, confirmDialog, promptDialog, modal, fmtBytes, mountPose } from '../ui.js';
 import { navigate, refreshPage } from '../router.js';
@@ -28,7 +28,7 @@ async function closeAllMapsShares() {
   }
   if (!left.length) return true;
   return confirmDialog(
-    `這幾趟的 Google 地圖全行程共用，伺服器上那一份還沒刪到（連不上同步伺服器）：\n${left.join('、')}\n\n現在清掉的話，那幾份要等行程結束後幾天（最多 60 天）才會自動刪除，期間沒有人能關掉。要繼續嗎？`,
+    `連不上伺服器，這幾趟的 Google 共用還沒關：${left.join('、')}。照樣清除？`,
     { danger: true, okLabel: '還是清除' });
 }
 
@@ -59,7 +59,7 @@ export default async function settings({ drawPage, setTop }) {
   const orig = await originalUsage();
   const origLine = orig.count
     ? `現在留著 ${orig.count} 張原始檔，佔 ${fmtBytes(orig.bytes)}。`
-    : (keepOriginals() ? '目前還沒有留下任何原始檔（只對打開之後拍的照片有效）。' : '');
+    : '';
 
   const bundleInput = h('input', { type: 'file', accept: '.json,application/json', hidden: true });
   bundleInput.addEventListener('change', async () => {
@@ -91,10 +91,9 @@ export default async function settings({ drawPage, setTop }) {
 
     h('label', { class: 'switch-row' },
       h('div', {}, h('div', { style: 'font-weight:700' }, '減少動態效果'),
-        h('div', { class: 'form-hint' }, '不撒彩帶、不彈跳、換頁直接切換。'),
         // 系統已經說要減少：這個開關關掉也不會恢復動畫。不講的話，他勾掉之後畫面照樣不動，會以為開關壞了。
         systemReducesMotion()
-          ? h('div', { class: 'form-hint' }, '系統已開「減少動態效果」，這裡關了也照系統。')
+          ? h('div', { class: 'form-hint' }, '系統已開，以系統為準。')
           : null),
       checkbox(prefs.reduceMotion === true, (on) => { setPref('reduceMotion', on); })),
 
@@ -111,16 +110,15 @@ export default async function settings({ drawPage, setTop }) {
         if (v) { await setMyName(v); toast('已更新'); refreshPage(); }
       } }, myName())),
     h('div', { class: 'setting-row' },
-      h('div', {}, h('span', { style: 'font-weight:700' }, '居住地'),
-        h('div', { class: 'form-hint' }, '用來算「比家裡冷幾度」。')),
-      h('button', { class: 'btn btn-soft', onclick: () => pickHome(settings) },
+      h('span', { style: 'font-weight:700' }, '居住地'),
+      h('button', { class: 'btn btn-soft', onclick: () => pickHome(refreshPage) },
         (getHome() && getHome().name) || '未設定')),
 
     // ---- 緊急聯絡人 ----
     h('div', { class: 'section-label' }, '緊急聯絡人'),
     h('div', { class: 'card about' },
-      h('p', { class: 'sm muted' }, '「🆘」會用到。只存這支手機，不同步。'),
-      emergencyContactEditor(settings),
+      h('p', { class: 'sm muted' }, '只存這支手機。'),
+      emergencyContactEditor(refreshPage),
       h('button', { class: 'btn btn-danger btn-block', style: 'margin-top:10px', onclick: () => navigate('/sos') }, '🆘 打開緊急求助畫面'),
     ),
 
@@ -131,16 +129,11 @@ export default async function settings({ drawPage, setTop }) {
     h('div', { class: 'section-label' }, '照片品質'),
     h('label', { class: 'switch-row' },
       h('div', {}, h('div', { style: 'font-weight:700' }, '連原始檔一起留著'),
-        h('div', { class: 'form-hint' },
-          '照片平常壓到 1600px（約 300KB）。打開後新拍的會多留原始檔，'
-          + '匯出可拿原畫質，空間約變 10 倍。'
-          + '只留這支手機，不同步、不進備份。'),
+        h('div', { class: 'form-hint' }, '匯出可拿原畫質，空間約 10 倍。'),
         h('div', { class: 'form-hint' }, origLine)),
       checkbox(prefs.keepOriginal === true, (on) => { setPref('keepOriginal', on); refreshPage(); })),
     orig.count ? h('button', { class: 'btn btn-ghost btn-block', onclick: async () => {
-      const ok = await confirmDialog(`要刪掉已經留下來的 ${orig.count} 張原始檔嗎？可以空出 ${fmtBytes(orig.bytes)}。
-
-壓縮過的那份（1600px）會留著，照片不會不見。`, { danger: true, okLabel: '刪掉原始檔' });
+      const ok = await confirmDialog(`刪掉 ${orig.count} 張原始檔？壓縮版會留著。`, { danger: true, okLabel: '刪掉原始檔' });
       if (!ok) return;
       const r = await dropOriginals();
       toast(`已刪掉 ${r.count} 張原始檔，空出 ${fmtBytes(r.freed)}`);
@@ -153,8 +146,8 @@ export default async function settings({ drawPage, setTop }) {
       h('div', { class: 'storage-bar' }, h('i', { style: `width:${usedPct}%` })),
       h('div', { class: 'sm muted' }, `已用 ${fmtBytes(est.usage)}${est.quota ? ` / 約 ${fmtBytes(est.quota)}` : ''}`),
       h('div', { class: 'form-hint' }, persisted
-        ? '✓ 系統已答應保留資料，不會自動清除。'
-        : '⚠ iOS 久沒開，資料約 7 天後可能被清掉——請加到主畫面並常匯出備份。'),
+        ? '✓ 資料會保留。'
+        : '⚠ 久沒開可能被清掉，請加到主畫面。'),
       !persisted ? h('button', { class: 'btn btn-soft', onclick: async () => {
         const ok = await requestPersist();
         toast(ok ? '好了，資料會被保留' : '系統沒答應，請先把 App 加到主畫面');
@@ -166,15 +159,15 @@ export default async function settings({ drawPage, setTop }) {
     h('div', { class: 'section-label' }, '和旅伴同步'),
     h('div', { class: 'card about' },
       syncEnabled()
-        ? h('p', { class: 'sm' }, '✅ 已開啟。你和旅伴的行程、任務、照片、按讚留言會自動互相同步，不用做任何設定。')
-        : h('p', { class: 'sm' }, '⚠️ 單機模式，照片不會同步給旅伴。可用「匯出 / 匯入備份」交換照片。'),
+        ? h('p', { class: 'sm' }, '✅ 自動和旅伴同步。')
+        : h('p', { class: 'sm' }, '⚠️ 單機模式，不會同步。'),
       syncEnabled() && pending.total
         ? h('p', { class: 'tag tag-todo', style: 'display:inline-block' }, `📤 還有 ${pending.blobs} 張照片正在上傳`)
         : null,
       // v1.73.1：「再也送不出去」的項目以前被算進 pending.total，
       // 那個數字永遠不會歸零；現在分開講，因為它需要的是不同的動作。
       syncEnabled() && pending.dead
-        ? h('p', { class: 'tag tag-er', style: 'display:inline-block' }, `⚠️ 有 ${pending.dead} 項傳不出去（在行程頁上方有說明）`)
+        ? h('p', { class: 'tag tag-er', style: 'display:inline-block' }, `⚠️ ${pending.dead} 項傳不出去`)
         : null,
       h('div', { class: 'stack', style: 'margin-top:10px' },
         syncEnabled() ? h('button', { class: 'btn btn-primary btn-block', onclick: async () => {
@@ -184,33 +177,30 @@ export default async function settings({ drawPage, setTop }) {
           refreshPage();
         } }, '🔄 立即同步一次') : null,
       ),
-      h('p', { class: 'form-hint' }, '照片只有你們這群人看得到。'),
       // 進階：一般使用者不需要動，收在摺疊裡避免誤觸把正常運作的同步改壞
-      advancedSyncRow(settings),
+      advancedSyncRow(refreshPage),
     ),
 
     // ---- 我的身分 ----
     h('div', { class: 'section-label' }, '我的身分'),
     h('div', { class: 'card about' },
-      h('p', { class: 'sm' }, `你是「${myName()}」。換手機用下面的備份卡認回照片。`),
       h('button', { class: 'btn btn-soft btn-block', onclick: showIdentityCard }, '🪪 顯示 / 儲存我的身分備份卡'),
-      h('button', { class: 'btn btn-ghost btn-block', onclick: () => restoreIdentityCard(settings) }, '從備份卡還原（換新手機時）'),
+      h('button', { class: 'btn btn-ghost btn-block', onclick: () => restoreIdentityCard(refreshPage) }, '從備份卡還原（換新手機時）'),
     ),
 
     // ---- 加入 / 匯入 ----
     h('div', { class: 'section-label' }, '加入 / 匯入'),
-    h('button', { class: 'btn btn-soft btn-block', onclick: () => joinByCode(settings) }, '🔗 用邀請連結加入旅伴的旅程'),
-    removedTripsCard(settings),
+    h('button', { class: 'btn btn-soft btn-block', onclick: () => joinByCode(refreshPage) }, '🔗 用邀請連結加入旅伴的旅程'),
+    removedTripsCard(refreshPage),
     h('button', { class: 'btn btn-soft btn-block', onclick: () => bundleInput.click() }, '📥 匯入備份檔（.tripquest.json）'),
     bundleInput,
 
     // ---- AI（進階、可選）----
     h('div', { class: 'section-label' }, 'AI 加值功能'),
     h('div', { class: 'card about' },
-      h('p', { class: 'sm muted' }, 'AI 由各行程建立者在「旅程設定」用自己的金鑰開。金鑰只存那台手機（開 Google 全行程共用時會加密存一份在伺服器）。'),
       aiSpendBox(),
       h('button', { class: 'btn btn-danger btn-block', onclick: async () => {
-        if (await confirmDialog('清除這台手機上「所有行程」的 AI 金鑰？\n\n本機刪除不等於停用，擔心外流請到供應商網站停用。', { danger: true, okLabel: '全部清除' })) {
+        if (await confirmDialog('清除所有行程的 AI 金鑰？外流的話要到供應商停用。', { danger: true, okLabel: '全部清除' })) {
           if (!(await closeAllMapsShares())) return;
           await wipeAllTripKeys(); toast('已清除所有 AI 金鑰');
         }
@@ -223,15 +213,14 @@ export default async function settings({ drawPage, setTop }) {
       // 2026-11-13 起「關於」卡最上面站設定頁那一隻吉祥物（見 js/glyphs.js 的 MASCOT_SPOT）；
       // 新姿勢起改坐在「畫面顏色」那一排上（見檔頭），這裡只在圖載不到時站
       pk ? null : h('div', { class: 'about-mascot' }, mascot(MASCOT_SPOT.settings, 96)),
-      h('p', { class: 'sm' }, 'TripQuest 旅圖任務 — 不需帳號。同步時照片會存一份到共用伺服器。'),
-      h('p', { class: 'form-hint' }, '景點示意圖來自 zh.wikipedia.org（只送景點名稱）。'),
-      // v1.92.0（Yolin 2026-11-16，功能研究的建議）：景點類型圖示是 ChatGPT 生的，照實寫
-      h('p', { class: 'form-hint' }, '部分插圖以 ChatGPT 生成。'),
+      h('p', { class: 'sm' }, 'TripQuest 旅圖任務'),
+      // v1.92.0（Yolin 2026-11-16）：插圖是 ChatGPT 生的，照實寫；示意圖的出處（維基）也留著。2026-12-11 合成一行
+      h('p', { class: 'form-hint' }, '示意圖來自 zh.wikipedia.org；部分插圖以 ChatGPT 生成。'),
     ),
 
     h('div', { class: 'danger-zone' },
       h('button', { class: 'btn btn-danger btn-block', onclick: async () => {
-        if (await confirmDialog('清除所有旅程與照片？無法復原，建議先匯出備份。', { danger: true, okLabel: '全部清除' })) {
+        if (await confirmDialog('清除所有旅程與照片？無法復原。', { danger: true, okLabel: '全部清除' })) {
           // 管理碼也在要清的資料裡：先關伺服器上的 Google 地圖共用（統籌 2026-12-09 先定、待 Yolin 確認）
           if (!(await closeAllMapsShares())) return;
           await wipeAll();
@@ -269,7 +258,6 @@ function advancedSyncRow(refresh) {
   const body = h('div', { hidden: true, style: 'margin-top:10px' },
     h('p', { class: 'form-hint' }, `目前使用：${modeLabel()}`),
     h('button', { class: 'btn btn-ghost btn-block', onclick: () => configureSync(refresh) }, '更改同步伺服器'),
-    h('p', { class: 'form-hint' }, '不用動這裡，改錯會停止同步。'),
   );
   const toggle = h('button', {
     class: 'btn btn-ghost sm-btn', style: 'width:100%',
@@ -301,9 +289,8 @@ function aiSpendBox() {
       return;
     }
     box.replaceChildren(
-      h('div', { class: 'section-label', style: 'margin:4px 0' }, `這台手機的 AI 花費（合計約 $${total.toFixed(3)}）`),
+      h('div', { class: 'section-label', style: 'margin:4px 0' }, `AI 花費（約 $${total.toFixed(3)}）`),
       ...rows,
-      h('p', { class: 'form-hint' }, '費用由供應商計，這裡是估算；上限請到供應商 Billing 設。'),
     );
   })();
   return box;
@@ -314,7 +301,7 @@ async function pickHome(refresh) {
   actions.push({ label: '用目前位置（GPS）', value: '__gps' });
   actions.push({ label: '清除', value: '__clear' });
   actions.push({ label: '取消', value: null });
-  const pick = await modal({ title: '居住地', body: h('p', { class: 'sm muted' }, '選一個離你家最近的城市就好。'), actions });
+  const pick = await modal({ title: '居住地', actions });
   if (!pick) return;
   if (pick === '__clear') { setHome(null); toast('已清除'); return refresh(); }
   if (pick === '__gps') {
@@ -377,7 +364,7 @@ function removedTripsCard(refresh) {
     const db = await import('../db.js');
     const kept = (await db.metaGet('removedGroups')) || [];
     if (!kept.length) return;
-    box.append(h('p', { class: 'form-hint', style: 'margin:8px 2px 2px' }, '從這台手機移除過的旅程：'));
+    box.append(h('p', { class: 'form-hint', style: 'margin:8px 2px 2px' }, '移除過的旅程：'));
     for (const it of kept) {
       box.append(h('div', { class: 'setting-row' },
         h('span', { style: 'font-weight:700' }, it.title || '旅程'),
@@ -400,7 +387,7 @@ function removedTripsCard(refresh) {
           }, '加回來'),
           h('button', {
             class: 'btn btn-ghost', onclick: async () => {
-              if (!(await confirmDialog(`要徹底忘掉「${it.title || '這趟旅程'}」嗎？之後只能請旅伴重新傳邀請連結。`, { danger: true, okLabel: '忘掉' }))) return;
+              if (!(await confirmDialog(`忘掉「${it.title || '這趟旅程'}」？之後要請旅伴重傳邀請。`, { danger: true, okLabel: '忘掉' }))) return;
               const rest = ((await db.metaGet('removedGroups')) || []).filter((x) => x.groupId !== it.groupId);
               await db.metaSet('removedGroups', rest);
               refresh();

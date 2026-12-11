@@ -16,7 +16,7 @@
 import * as store from '../store.js';
 import { h, toast, modal, hintMore, mountPose } from '../ui.js';
 import { navigate } from '../router.js';
-import { geocodeSearch, geoTypeLabel } from '../geocode.js';
+import { geocodeSearch, geoTypeLabel, cityOfAddr, placeMatches } from '../geocode.js';
 import { searchPlaces, generateForTrip, placeHierarchy, placesOfCity, loadPlaceLookup } from '../quests/generate.js';
 import { haversine, fmtDist } from '../geo.js';
 import { stayOptions } from '../spottime.js';
@@ -482,12 +482,13 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     return [head, ...rows];
   }
   async function nominatimFor(g) {
-    // 先用「名稱＋地址」，再只用地址；都問不到就沒有座標（導航改用 place ID）
-    for (const q of [`${g.name} ${g.addr}`.trim(), g.addr].filter(Boolean)) {
-      const hits = await geocodeSearch(q, { limit: 1, near: centroid() }).catch(() => null);
-      if (hits && hits[0] && hits[0].lat != null) return { lat: hits[0].lat, lng: hits[0].lng };
-    }
-    return null;
+    // 2026-12-11（北海道神宮被標到旭川，見 js/geocode.js 的 placeMatches）：名字＋Google 地址裡的市町村去查，
+    // 候選裡挑「地址有同一個市町村」的那一筆（抽不出市町村就挑名字對得上的）；都沒有就沒有座標（導航改用 place ID）
+    const city = cityOfAddr(g.addr);
+    const q = [g.name, city].filter(Boolean).join(' ');
+    const hits = await geocodeSearch(q, { limit: 5, near: centroid() }).catch(() => null);
+    const hit = (hits || []).find((x) => x.lat != null && placeMatches(x, g.name, city));
+    return hit ? { lat: hit.lat, lng: hit.lng } : null;
   }
 
   // 底部面板：面板與半透明底都掛在那一列裡（一次只開一個：開新的先關掉別列的）

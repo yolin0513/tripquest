@@ -9,3 +9,26 @@ js/realmap.js	不是實際路線
 js/overmap.js	不是實際路線
 js/views/itinposter.js	必吃只列資料庫有的
 js/views/itinposter.js	天氣只寫約兩週內
+# 2026-12-11 10:30 Yolin：「App 設定頁面的說明文字也要精簡」（全域設定頁再砍一輪）
+js/views/settings.js	不撒彩帶
+js/views/settings.js	這裡關了也照系統
+js/views/settings.js	比家裡冷幾度
+js/views/settings.js	「🆘」會用到
+js/views/settings.js	照片平常壓到 1600px
+js/views/settings.js	只對打開之後拍的照片有效
+js/views/settings.js	系統已答應保留資料
+js/views/settings.js	iOS 久沒開
+js/views/settings.js	你和旅伴的行程、任務、照片
+js/views/settings.js	可用「匯出 / 匯入備份」交換照片
+js/views/settings.js	照片只有你們這群人看得到
+js/views/settings.js	換手機用下面的備份卡認回照片
+js/views/settings.js	AI 由各行程建立者
+js/views/settings.js	本機刪除不等於停用
+js/views/settings.js	不需帳號。同步時照片
+js/views/settings.js	只送景點名稱
+js/views/settings.js	建議先匯出備份
+js/views/settings.js	改錯會停止同步
+js/views/settings.js	上限請到供應商 Billing 設
+js/views/settings.js	離你家最近的城市
+js/views/settings.js	只能請旅伴重新傳邀請連結
+js/views/settings.js	最多 60 天

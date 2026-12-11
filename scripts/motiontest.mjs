@@ -120,7 +120,7 @@ async function toSettings(page) {
   await page.waitForFunction(() => location.hash === '#/settings' && document.querySelector('label.switch-row'));
   return ok;
 }
-const SYS_HINT = '系統已開「減少動態效果」';   // 2026-12-11 提示字精簡後的字（原「手機系統已經設定…」）
+const SYS_HINT = '系統已開，以系統為準';   // 2026-12-11 10:30 設定頁再精簡（原「系統已開「減少動態效果」，這裡關了也照系統」）
 
 try {
   // ---- R1 對照組 ----

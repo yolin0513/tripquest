@@ -662,6 +662,30 @@ try {
     'C06 還沒排景點的那天也畫出來：第 3 天只有「今晚住 合成民宿」、寫「還沒安排」；第 4 天只有回程航班', J({ d3: d['3'], d4: d['4'] }));
   yes(d['5'] && d['5'].meta.includes('還沒安排') && d['5'].flight.length === 0 && d['5'].stay.length === 0 && Object.keys(d).length === 5,
     'C07 5 天的行程 5 天都列出來：第 5 天什麼都沒有也在、寫「還沒安排」', J({ days: Object.keys(d), d5: d['5'] }));
+  // H05（2026-12-11 10:30 Yolin：「設定頁面的徹底忘記功能按了之後畫面沒有刷新，確定刪除後還會顯示在頁面上」）：
+  // 設定頁「從這台手機移除過的旅程」兩筆，按第一筆的「徹底忘掉」→ 確定 → 不重新整理，畫面就只剩另一筆；存的清單也只剩那一筆
+  // （原因：重畫用的是設定頁函式本身、沒帶參數，一呼叫就丟例外；同頁其他「改完重畫」的地方是同一個寫法）
+  const h05 = await page.evaluate(async () => {
+    const db = await import('./js/db.js');
+    await db.metaSet('removedGroups', [{ groupId: 'g-h05-a', secret: 'x', title: '合成忘掉甲', tripId: 't-a' }, { groupId: 'g-h05-b', secret: 'y', title: '合成忘掉乙', tripId: 't-b' }]);
+    location.hash = '#/'; await new Promise((r) => setTimeout(r, 600));
+    location.hash = '#/settings';
+    const names = () => [...document.querySelectorAll('#view .setting-row')].map((r) => r.firstElementChild?.textContent || '').filter((t) => t.startsWith('合成忘掉'));
+    for (let i = 0; i < 40 && names().length < 2; i++) await new Promise((r) => setTimeout(r, 150));
+    const before = names();
+    window.__h05 = 1;
+    const row = [...document.querySelectorAll('#view .setting-row')].find((r) => r.firstElementChild?.textContent === '合成忘掉甲');
+    [...(row?.querySelectorAll('button') || [])].find((b) => b.textContent.includes('徹底忘掉'))?.click();
+    await new Promise((r) => setTimeout(r, 300));
+    [...document.querySelectorAll('.modal-card button')].find((b) => b.textContent.trim() === '忘掉')?.click();
+    for (let i = 0; i < 30 && names().includes('合成忘掉甲'); i++) await new Promise((r) => setTimeout(r, 150));
+    const after = names();
+    const kept = ((await db.metaGet('removedGroups')) || []).map((x) => x.title);
+    await db.metaSet('removedGroups', []);
+    return { before, after, kept, sameDoc: window.__h05 === 1 };
+  });
+  yes(h05.before.length === 2 && h05.after.length === 1 && h05.after[0] === '合成忘掉乙' && h05.kept.length === 1 && h05.kept[0] === '合成忘掉乙' && h05.sameDoc,
+    'H05 設定頁「徹底忘掉」確定後畫面立刻少那一筆（不用重新整理），存的清單也真的刪了', J(h05));
   // M01（2026-12-10 12:16 定案 3）：建立者就是旅伴名單裡的「我」——兩位以上旅伴也不再問「這是誰的手機」；名單裡沒有「我」才問（對照）
   const m01 = await page.evaluate(async () => {
     const s = await import('./js/store.js'); const { uuid } = await import('./js/ids.js'); const c = await import('./js/claim.js');

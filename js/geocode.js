@@ -54,6 +54,28 @@ export function cleanName(raw) {
   return s.length >= 2 ? s : null;
 }
 
+// 2026-12-11 Yolin 實機：用 Google 加的「北海道神宮」被標到旭川的「北海道立旭川美術館」（離札幌 140 公里）。
+// 實測 Nominatim：只查「北海道神宮」，不論只查周圍或查全世界，第一筆都是旭川美術館（中文名字被拆成單字去比，
+// 「北海道」「神」「宮」都對得上旭川那一帶的地址）；查「北海道神宮 札幌市」才回真的神宮。
+// 所以 Google 選的景點：名字＋Google 地址裡的市町村一起查，回來那一筆的地址也要有同一個市町村；
+// 地址抽不出市町村時，那一筆的名字要跟景點名字對得上（一個含另一個）。兩個都不成立＝這站沒有位置（寧可沒有，也不要錯的）。
+// Google 的地址只在加入的當下拿來查與核對，不存（存的只有名稱與 place ID）。
+const nrm = (s) => String(s || '').replace(/[\s,，、]/g, '').replace(/區/g, '区').replace(/臺/g, '台').replace(/縣/g, '県').toLowerCase();
+export function cityOfAddr(addr) {
+  let s = String(addr || '').replace(/〒?\s*\d{3}-?\d{4}/g, '').replace(/\s+/g, '');
+  s = s.replace(/^(日本|台灣|臺灣|中華民國|韓國|南韓|大韓民國)/, '').replace(/^[、,，]+/, '').replace(/^\d{3,6}/, '');
+  s = s.replace(/^(北海道|東京都|京都府|大阪府|[^\d市町村縣県]{2,3}[縣県])/, '');
+  s = s.replace(/^[^\d市町村]{1,4}郡/, '');
+  const m = /^([^\d]{1,6}?[市町村鎮鄉])/.exec(s);
+  return m ? m[1] : '';
+}
+export function placeMatches(hit, name, city) {
+  if (!hit) return false;
+  if (city) return nrm(hit.addr || hit.fullName).includes(nrm(city));
+  const a = nrm(hit.name), b = nrm(name);
+  return a.length >= 2 && b.length >= 2 && (a.includes(b) || b.includes(a));
+}
+
 // 單一查詢（有快取）。回 {lat,lng,label} 或 null。
 export async function geocodeQuery(q) {
   const key = 'geo:v1:' + q;
@@ -150,6 +172,8 @@ async function nominatimRaw(query, { limit, near, bounded = false }) {
         return {
           name: String(hit.display_name || '').split(',')[0].trim() || String(hit.name || query),
           fullName: area,
+          // 整串地址（2026-12-11：Google 選的景點用來核對「是不是那個市町村」，見 placeMatches）；只在畫面與 30 天查詢快取裡，不存進景點
+          addr: String(hit.display_name || ''),
           lat: +(+hit.lat).toFixed(5), lng: +(+hit.lon).toFixed(5),
           // `format=jsonv2` 回的欄位叫 `category`，不是 `class`（`class` 是 format=json 的名字）。
           // 一直讀 `hit.class` 的結果是 `cls` 永遠空字串：rankHits 給景點類的 +1 從來沒加過，
@@ -216,7 +240,7 @@ export async function geocodeSearch(q, { limit = 5, region = '', near = null } =
   const query = [cleanName(q) || String(q).trim(), region].filter(Boolean).join(' ');
   if (!query.trim()) return [];
   const nearKey = near ? `${near.lat.toFixed(0)},${near.lng.toFixed(0)}` : '';   // 行程中心粗到 1 度，中心稍微漂移不重查
-  const key = 'geo:s4:' + limit + ':' + query + ':' + nearKey;      // s4：改成先查周圍（s3 的快取可能是全世界的結果）
+  const key = 'geo:s5:' + limit + ':' + query + ':' + nearKey;      // s5：結果多帶整串地址 addr（s4 的快取沒有，核對不了）
   const cached = await db.metaGet(key);
   if (cached && Date.now() - cached.ts < 30 * 86400000) return cached.list || [];
   const raw = await nearFirst(query, { limit, near });

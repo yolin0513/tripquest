@@ -1,0 +1,59 @@
+[
+  {
+    "name": "fix1211c 定位：Google 加的景點又直接拿免費地圖第一筆",
+    "why": "（事前寫：2026-12-11，跑之前）拿掉「地址要有同一個市」的核對，回到拿第一筆。第一筆是別市的美術館 → U30 存錯座標；U30b 也拿別市那筆湊。預期紅 U30、U30b。",
+    "expect": [
+      "U30 ",
+      "U30b "
+    ],
+    "file": "js/views/findspot.js",
+    "find": "    const hit = (hits || []).find((x) => x.lat != null && placeMatches(x, g.name, city));",
+    "replace": "    const hit = (hits || []).find((x) => x.lat != null);",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "fix1211c 定位：查座標又只帶名字、不帶市",
+    "why": "（事前寫：2026-12-11，跑之前）查詢字串只剩名字（真的 Nominatim 只查名字會回旅川美術館）。核對還在，所以座標照樣挑對；U30 另外驗查詢字串要有市，應該紅。預期只紅 U30。",
+    "expect": [
+      "U30 "
+    ],
+    "file": "js/views/findspot.js",
+    "find": "    const q = [g.name, city].filter(Boolean).join(' ');",
+    "replace": "    const q = g.name;",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "fix1211c 定位：Google 地址抽不出市",
+    "why": "（事前寫：2026-12-11，跑之前）cityOfAddr 一律回空字串：查詢不帶市（U30 紅），核對退到「名字對得上」——合成神宮二 含 合成神宮 → 拿了別市那筆（U30b 紅）。預期紅 U30、U30b。",
+    "expect": [
+      "U30 ",
+      "U30b "
+    ],
+    "file": "js/geocode.js",
+    "find": "  return m ? m[1] : '';\n}",
+    "replace": "  return m ? '' : '';\n}",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "fix1211c 設定頁：徹底忘掉之後又用設定頁函式本身重畫",
+    "why": "（事前寫：2026-12-11，跑之前）改回原本的寫法（重畫＝呼叫 settings() 不帶參數 → 丟例外、畫面不動）。預期只紅 H05。",
+    "expect": [
+      "H05 "
+    ],
+    "file": "js/views/settings.js",
+    "find": "    removedTripsCard(refreshPage),",
+    "replace": "    removedTripsCard(settings),",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "fix1211c 設定頁：照片原始檔那段長說明又回來",
+    "why": "（事前寫：2026-12-11，跑之前）放回「照片平常壓到 1600px…」。yolin-del.tsv 要抓到。預期只紅「刪掉或縮掉的長句沒有回來」。",
+    "expect": [
+      "提示字精簡：刪掉或縮掉的長句沒有回來"
+    ],
+    "file": "js/views/settings.js",
+    "find": "        h('div', { class: 'form-hint' }, '匯出可拿原畫質，空間約 10 倍。'),",
+    "replace": "        h('div', { class: 'form-hint' }, '照片平常壓到 1600px（約 300KB）。匯出可拿原畫質，空間約 10 倍。'),",
+    "cmd": "node scripts/hinttrimtest.mjs"
+  }
+]
