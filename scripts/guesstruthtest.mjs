@@ -206,11 +206,12 @@ try {
   await page.waitForFunction(() => [...document.querySelectorAll('.fs-results .fs-name')].some((x) => x.textContent.startsWith('梧棲漁港')), { timeout: 8000 });
   const fsRow = await page.evaluate(() => {
     const r = [...document.querySelectorAll('.fs-results .fs-row')].find((x) => (x.querySelector('.fs-name')?.textContent || '').startsWith('梧棲漁港'));
-    return { text: r ? r.textContent : '', imgs: r ? r.querySelectorAll('img').length : -1 };
+    return { text: r ? r.textContent : '', imgs: r ? r.querySelectorAll('img').length : -1, crow: !!r && r.classList.contains('fs-crow') };
   });
   // 「📸 有任務」貼紙（2026-12-10 定案順序 6）是固定標籤、每筆景點庫都一樣，不是照名字猜的符號：一併扣掉，但要真的有
-  yes(fsRow.text.includes('景點資料庫') && fsRow.text.includes('📸 有任務') && fsRow.imgs === 0 && !/[\u{1F300}-\u{1FAFF}]/u.test(fsRow.text.replace('📖', '').replace('📸 有任務', '')),
-    `H4-5 找景點搜「梧棲」：梧棲漁港那一列標「景點資料庫」、有「📸 有任務」貼紙、沒有圖示、除了這兩個標籤沒有任何符號（不會露出照名字猜的）`, JSON.stringify(fsRow));
+  // 2026-12-11 起那一列不再寫「📖 景點資料庫」（跟「📸 有任務」重複），改看列的 fs-crow
+  yes(fsRow.crow && !fsRow.text.includes('景點資料庫') && fsRow.text.includes('📸 有任務') && fsRow.imgs === 0 && !/[\u{1F300}-\u{1FAFF}]/u.test(fsRow.text.replace('📸 有任務', '')),
+    `H4-5 找景點搜「梧棲」：梧棲漁港那一列是景點庫那筆（fs-crow）、有「📸 有任務」貼紙、不再多寫「景點資料庫」、沒有圖示、除了貼紙沒有任何符號（不會露出照名字猜的）`, JSON.stringify(fsRow));
 
   // ---------- H5（v1.94.0）：舊行程存著照名字配的符號——畫面上一律從景點庫重算（js/placeicon.js 的 spotMark／placeEmojiForSpot） ----------
   // Dispatch 2026-11-16「顯示時重算（甲）、不改寫存著的資料」＋「打卡改成中性、不顯示主題小標」＋「景點類型圖示接到其餘畫面」。

@@ -409,9 +409,11 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     into.replaceChildren(...list.map((cand) => {
       const dist = c ? haversine(c, cand) : null;
       // outside：行程周圍查不到、從全世界找來的（js/geocode.js 的 nearFirst）——講明很遠，免得以為是附近那間
-      const meta = [cand.tag, cand.fullName, dist != null ? `${cand.outside ? '⚠️ 離行程很遠，' : ''}離行程約 ${fmtDist(dist)}` : (cand.outside ? '⚠️ 離行程很遠' : '')]
+      // 2026-12-11 提示字精簡（協調者決定，Yolin 可推翻）：景點庫那筆不再寫「📖 景點資料庫」——旁邊的「📸 有任務」已經說明了，同一件事只說一次。
+      // 列本身標 fs-crow（測試與樣式用），不靠字
+      const meta = [cand.fullName, dist != null ? `${cand.outside ? '⚠️ 離行程很遠，' : ''}離行程約 ${fmtDist(dist)}` : (cand.outside ? '⚠️ 離行程很遠' : '')]
         .filter(Boolean).join('｜');
-      const row = h('div', { class: 'fs-row' });
+      const row = h('div', { class: cand.curated ? 'fs-row fs-crow' : 'fs-row' });
       const addBtn = h('button', { class: 'btn btn-primary fs-add', onclick: () => togglePanel() }, '＋ 加入');
       const head = h('div', { class: 'fs-head' },
         h('div', { class: 'fs-main' },

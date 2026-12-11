@@ -1,0 +1,35 @@
+[
+  {
+    "name": "1211 找景點：景點庫那一列又寫「📖 景點資料庫」",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 H4-5（不再多寫景點資料庫）。",
+    "expect": [
+      "H4-5 找景點搜"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "      const meta = [cand.fullName, dist",
+    "replace": "      const meta = [cand.tag, cand.fullName, dist",
+    "cmd": "node scripts/guesstruthtest.mjs"
+  },
+  {
+    "name": "1211 找景點：景點庫那一列沒標 fs-crow",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 H4-5。",
+    "expect": [
+      "H4-5 找景點搜"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "      const row = h('div', { class: cand.curated ? 'fs-row fs-crow' : 'fs-row' });",
+    "replace": "      const row = h('div', { class: 'fs-row' });",
+    "cmd": "node scripts/guesstruthtest.mjs"
+  },
+  {
+    "name": "1211 找景點：免費地圖的列也標 fs-crow",
+    "why": "（事前寫：2026-12-11，跑之前）預期紅 B02（免費地圖那幾筆不該是景點庫）。",
+    "expect": [
+      "B02 景點庫那幾筆"
+    ],
+    "file": "js/views/findspot.js",
+    "find": "      const row = h('div', { class: cand.curated ? 'fs-row fs-crow' : 'fs-row' });",
+    "replace": "      const row = h('div', { class: 'fs-row fs-crow' });",
+    "cmd": "node scripts/pickertest.mjs"
+  }
+]

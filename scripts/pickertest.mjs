@@ -224,7 +224,7 @@ try {
     'B01 「加入」是底部面板（固定在畫面底、有半透明底、標題是景點名）；「第 1 天・12/26」；按取消收起', J(b01));
   // B02：景點庫那幾筆有「📸 有任務」貼紙、免費地圖那幾筆沒有。上面「星野」的結果都是免費地圖的（沒有景點庫那筆），
   // 所以另外看還沒打字時的清單（那裡全是景點庫）——兩邊都要有，才分得出「有貼紙」是看 curated
-  const b02osm = await page.evaluate(() => [...document.querySelectorAll('.fs-results .fs-row')].map((r) => ({ cur: (r.querySelector('.fs-meta')?.textContent || '').includes('景點資料庫'), tag: !!r.querySelector('.fs-quest') })));
+  const b02osm = await page.evaluate(() => [...document.querySelectorAll('.fs-results .fs-row')].map((r) => ({ cur: r.classList.contains('fs-crow'), tag: !!r.querySelector('.fs-quest') })));
   await page.evaluate((t) => { location.hash = `#/trip/${t}/findspot?day=2`; }, old.tid);
   await page.waitForSelector('.fs-bar input');
   await waitEmpty();
