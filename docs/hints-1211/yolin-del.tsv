@@ -9,7 +9,7 @@ js/realmap.js	不是實際路線
 js/overmap.js	不是實際路線
 js/views/itinposter.js	必吃只列資料庫有的
 js/views/itinposter.js	天氣只寫約兩週內
-# 2026-12-11 10:30 Yolin：「App 設定頁面的說明文字也要精簡」（全域設定頁再砍一輪）
+# 2026-12-11 10:30 Yolin：「App 設定頁面的說明文字也要精簡」（全域設定頁再砍一輪）。要求是 Yolin 的；下面砍哪幾句是我（開發 Session）挑的、他可以推翻
 js/views/settings.js	不撒彩帶
 js/views/settings.js	這裡關了也照系統
 js/views/settings.js	比家裡冷幾度
@@ -31,4 +31,3 @@ js/views/settings.js	改錯會停止同步
 js/views/settings.js	上限請到供應商 Billing 設
 js/views/settings.js	離你家最近的城市
 js/views/settings.js	只能請旅伴重新傳邀請連結
-js/views/settings.js	最多 60 天

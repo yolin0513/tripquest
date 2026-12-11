@@ -28,7 +28,7 @@ async function closeAllMapsShares() {
   }
   if (!left.length) return true;
   return confirmDialog(
-    `連不上伺服器，這幾趟的 Google 共用還沒關：${left.join('、')}。照樣清除？`,
+    `連不上伺服器，這幾趟的 Google 共用還沒關：${left.join('、')}。\n照樣清除的話，伺服器那份要等最多 60 天才會自動刪，期間沒人關得掉。`,
     { danger: true, okLabel: '還是清除' });
 }
 
