@@ -285,8 +285,9 @@ try {
   const ord = await page.evaluate((dc) => {
     const inner = document.querySelector(`${dc} .dc-inner`);
     if (!inner) return null;
-    const tl = inner.querySelector(':scope > .timeline'), map = inner.querySelector(':scope > .daymap');
-    return { tl: !!tl, map: !!map, tlFirst: !!tl && inner.firstElementChild === tl, mapLast: !!map && inner.lastElementChild === map,
+    // v1.109.0 起路線圖包在可收起的「路線圖與播放」裡（.itin-mapfold，預設打開）：最後一塊是那個收合、地圖在裡面
+    const tl = inner.querySelector(':scope > .timeline'), fold = inner.querySelector(':scope > .itin-mapfold'), map = fold && fold.querySelector(':scope > .daymap');
+    return { tl: !!tl, map: !!map, tlFirst: !!tl && inner.firstElementChild === tl, mapLast: !!map && inner.lastElementChild === fold,
       above: !!tl && !!map && tl.getBoundingClientRect().bottom <= map.getBoundingClientRect().top + 1, play: !!map && !!map.querySelector('.dm-play') };
   }, DC);
   yes(!!ord && ord.tl && ord.map && ord.tlFirst && ord.mapLast && ord.above && ord.play,
