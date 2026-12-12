@@ -13,7 +13,40 @@
 // 純函式：輸入是記錄，測試在 node 裡直接跑（scripts/artprompttest.mjs）。
 
 import { LEG_LABEL, LEG_MODES } from './legs.js';
+import { storedLegMin } from './autolegs.js';
 
+// v1.116.2（12-12 第一次真的照 1.0 節跑，看出四件事；協調者排進這一版）：
+//   1. 地圖範圍：以前寫「map of (日本)」→ 畫整個國家。改成「這個國家裡、下面這些地點所在的那一塊」；
+//      景點有自己的座標（景點庫、免費地圖來的，記錄裡的 lat/lng）時再附經緯度範圍。**Google 的座標不用**——
+//      條款只准畫在 Google 地圖上（gcoords.js 檔頭），這裡也根本拿不到（gcoords 不在記錄裡）。
+//   2. 同一個地點只畫一景：place ID 一樣、或座標相距 150 公尺內、或名字一樣的併成一列（括號裡兩個名字都列）。
+//      同一個城市的幾站畫成一群（寫一句通則，交給生圖照真實位置排）。
+//   3. 交通時間跟行程頁一致：行程頁先寫存著的約略時間、沒有才寫路線服務算的。存著的是自動查的（Google）就不能帶出 App
+//      （投票定案、gmaptest GL01）——那一段只寫方式、不寫時間，免得寫出一個跟畫面不一樣的數字；使用者自己填的照寫。
+//   4. 空白區不寫死在右邊：照座標範圍的長寬決定（南北長 → 右側；東西長 → 地圖下方）；沒有座標就把兩種都寫給生圖去挑。
+const CLOSE_M = 150;
+const distM = (a, b) => {
+  const R0 = 6371000, toR = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * toR, dLng = (b.lng - a.lng) * toR;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * toR) * Math.cos(b.lat * toR) * Math.sin(dLng / 2) ** 2;
+  return 2 * R0 * Math.asin(Math.sqrt(x));
+};
+const hasXY = (p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lng);
+const pidOf = (p) => (p && (p.googlePlaceId || p.placeId)) || '';
+const nameKey = (n) => String(n || '').replace(/\s+/g, '').toLowerCase();
+const sameSpot = (a, b) => (pidOf(a) && pidOf(a) === pidOf(b))
+  || (hasXY(a) && hasXY(b) && distM(a, b) <= CLOSE_M)
+  || (nameKey(a.name) && nameKey(a.name) === nameKey(b.name));
+const fmtMin = (v) => { const hh = Math.floor(v / 60), mm = v % 60; return hh ? `${hh} 小時${mm ? ` ${mm} 分` : ''}` : `${mm} 分`; };   // 同 trip.js 的 fmtLegMin
+// 這一段寫什麼時間：跟行程頁 fillLegMinutes 同一個順序（存著的優先、再來路線服務）；自動查的（Google）不帶出 App
+export function legTimeText(prev, s, legTimes) {
+  const v = storedLegMin(prev, s);
+  if (v != null) return s.legAutoFrom === prev.id ? '' : `約 ${fmtMin(v)}`;
+  const lt = legTimes.get(`${prev.id}>${s.id}`);
+  return lt && lt.text ? clean(lt.text) : '';
+}
+
+const clean = (s) => String(s == null ? '' : s).replace(/[\r\n\t]+/g, ' ').trim();
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 // 北半球（行程幾乎都在台灣、日本）；南半球的季節反過來——App 不知道緯度就照北半球寫，交給 Claude 看資料表再改
 export function seasonOf(month) {           // month：1～12
@@ -22,7 +55,6 @@ export function seasonOf(month) {           // month：1～12
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const dayCount = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000) + 1;
-const clean = (s) => String(s == null ? '' : s).replace(/[\r\n\t]+/g, ' ').trim();
 
 // trip：行程記錄；place：目的地的名字（新行程不存 region——create.js 12-10 起不問城市——呼叫端給國家名）；
 // spots：這趟的景點（已排好：天、順序）；stays：住宿記錄；timeOf(spot) → 'HH:MM' 或 ''；
@@ -56,23 +88,52 @@ export function buildArtPrompt({ trip, place = '', spots = [], stays = [], timeO
   // ---------- ① 無字背景的提示詞 ----------
   const scenes = [];
   const drawnStay = new Set();                 // 同一間住好幾晚只畫一景
+  const places = [];                           // 去重後的景點：{ rep, names: [...] }，照第一次出現的順序
+  for (let d = 1; d <= days; d++) for (const s of byDay.get(d) || []) {
+    if (!clean(s.name)) continue;
+    const hit = places.find((p) => p.all.some((x) => sameSpot(x, s)));
+    if (hit) { hit.all.push(s); if (!hit.names.includes(clean(s.name))) hit.names.push(clean(s.name)); }
+    else places.push({ all: [s], names: [clean(s.name)], day: d });
+  }
+  const sceneOf = (p) => `- (${p.names.join(' / ')}): a small watercolor scene of what this place looks like. Draw only the scenery; never write the name.`;
   for (let d = 1; d <= days; d++) {
-    for (const s of byDay.get(d) || []) if (clean(s.name)) scenes.push(`- (${clean(s.name)}): a small watercolor scene of what this place looks like. Draw only the scenery; never write the name.`);
+    for (const p of places.filter((x) => x.day === d)) scenes.push(sceneOf(p));
     if (nightStay.get(d) && !drawnStay.has(nightStay.get(d)) && drawnStay.add(nightStay.get(d))) scenes.push(`- (${nightStay.get(d)}): a small watercolor scene of this hotel or inn and its surroundings, drawn a little larger than the others because it is an important stop of this trip. Every wall and sign is blank.`);
   }
   for (const n of undated) if (!drawnStay.has(n) && drawnStay.add(n)) scenes.push(`- (${n}): a small watercolor scene of this hotel or inn. Every wall and sign is blank.`);
+  // 景點自己的座標（記錄裡的 lat/lng；Google 的座標不在記錄裡、也不用）
+  const xy = spots.filter(hasXY);
+  let bbox = null;
+  if (xy.length >= 2) {
+    const la = xy.map((p) => p.lat), ln = xy.map((p) => p.lng);
+    bbox = { s: Math.min(...la), n: Math.max(...la), w: Math.min(...ln), e: Math.max(...ln) };
+  }
+  // 南北長還是東西長（公里比）；沒有座標就是 null
+  const shape = bbox ? ((bbox.e - bbox.w) * Math.cos(((bbox.n + bbox.s) / 2) * Math.PI / 180) > (bbox.n - bbox.s) * 1.2 ? 'wide' : 'tall') : null;
+  const f1 = (v) => v.toFixed(1);
+  const areaHint = bbox ? ` (roughly latitude ${f1(bbox.s)}° to ${f1(bbox.n)}°, longitude ${f1(bbox.w)}° to ${f1(bbox.e)}°)` : '';
+  const mapWhat = region
+    ? `only the part of (${region}) where the places listed below are${areaHint}, not the whole country`
+    : `the area where the places listed below are${areaHint}`;
+  const boxes = days ? `${days} day boxes` : 'the day boxes';
+  const MAP_TALL = `2. MAP: ${mapWhat}, seen from directly above, north at the top, with its real overall shape, from about 6% to 78% of the width and from about 18% to 72% of the height.`;
+  const EMPTY_TALL = `3. EMPTY AREA kept plain (no pictures, no characters), big enough for ${boxes}: the right side from 78% to 100% of the width and from 15% to 72% of the height.`;
+  const MAP_WIDE = `2. MAP: ${mapWhat}, seen from directly above, north at the top, with its real overall shape, from about 4% to 96% of the width and from about 16% to 54% of the height.`;
+  const EMPTY_WIDE = `3. EMPTY AREA kept plain (no pictures, no characters), big enough for ${boxes}: the full width from 56% to 80% of the height.`;
+  const layout = shape === 'tall' ? [MAP_TALL, EMPTY_TALL] : shape === 'wide' ? [MAP_WIDE, EMPTY_WIDE] : [
+    `2-3. MAP AND EMPTY AREA: pick the layout that fits the real shape of the map area. If the area is taller than wide: ${MAP_TALL.slice(8)} ${EMPTY_TALL.slice(3)} If the area is wider than tall: ${MAP_WIDE.slice(8)} ${EMPTY_WIDE.slice(3)}`,
+  ];
   const p1 = [
-    `A cozy hand-painted watercolor illustrated map of ${region ? `(${region})` : 'the trip area'}, made as the background of a travel poster for a ${days ? days + '-day ' : ''}${season ? season + ' ' : ''}trip${month ? ' in ' + MONTHS[month - 1] : ''}. Portrait orientation, 2:3 (taller than wide). This picture is the background of the poster: the title, labels, route lines and boxes will be added on top of it later. So it has no text at all, and it keeps the empty areas described below.`,
+    `A cozy hand-painted watercolor illustrated map of ${region ? `a part of (${region})` : 'the trip area'}, made as the background of a travel poster for a ${days ? days + '-day ' : ''}${season ? season + ' ' : ''}trip${month ? ' in ' + MONTHS[month - 1] : ''}. Portrait orientation, 2:3 (taller than wide). This picture is the background of the poster: the title, labels, route lines and boxes will be added on top of it later. So it has no text at all, and it keeps the empty areas described below.`,
     '',
     `STYLE: soft watercolor washes on warm cream paper, loose thin ink outlines, gentle pastel colors${season ? `, ${season} light` : ''}, a cheerful picture-book feeling.`,
     '',
     'LAYOUT (positions are percentages of the picture, measured from the top-left corner):',
     '1. TOP BAND, the top 14% of the picture, full width: plain pale sky. The middle of this band is completely empty.',
-    `2. MAP: the trip area seen from directly above, north at the top, with its real overall shape, from about 6% to 78% of the width and from about 18% to 72% of the height.`,
-    '3. EMPTY AREAS kept plain (no pictures, no characters): the right side from 78% to 100% of the width and from 15% to 72% of the height.',
+    ...layout,
     `4. BOTTOM BAND, the bottom 20% of the picture, full width: a wide ${season ? season + ' ' : ''}landscape seen from the side, built only from the kinds of scenery in the places listed below. No characters in this band.`,
     '',
-    'SCENES ON THE MAP: small watercolor vignettes painted directly on the land, each in roughly the real position of the place. The names in brackets only tell you where each scene goes; never write them.',
+    'SCENES ON THE MAP: small watercolor vignettes painted directly on the land, each in roughly the real position of the place. Places in the same city are painted as one small cluster of scenes close together. The names in brackets only tell you where each scene goes; never write them. A line with two names separated by " / " is one place with two names: paint it once.',
     ...scenes,
     '',
     `NOT ALLOWED ANYWHERE: Absolutely no text of any kind: no letters, no words, no numbers, no Chinese or Japanese characters, no place names, no labels, no title, no legend, no compass rose, no scale bar, no signature, no watermark; every sign, wall, bowl and plate is blank. No boxes, frames, borders, banners, ribbons, flags, pins or markers. No roads, paths, railways, route lines, dotted lines or arrows anywhere. No people.${season === 'summer' ? ' No snow anywhere and no white mountain tops.' : ''}`,
@@ -92,8 +153,8 @@ export function buildArtPrompt({ trip, place = '', spots = [], stays = [], timeO
       const prev = i > 0 ? list[i - 1] : null;
       const mode = prev && s.legFrom === prev.id && LEG_MODES.includes(s.legMode) ? LEG_LABEL[s.legMode] : '';
       const tm = clean(timeOf(s));
-      const lt = mode && prev ? legTimes.get(`${prev.id}>${s.id}`) : null;
-      rows.push(`  ${i + 1}. ${clean(s.name) || '（沒有名字）'}${tm ? `　${tm}` : ''}${mode ? `　（從上一站：${mode}${lt && lt.text ? ' ' + clean(lt.text) : ''}）` : ''}`);
+      const lt = mode && prev ? legTimeText(prev, s, legTimes) : '';
+      rows.push(`  ${i + 1}. ${clean(s.name) || '（沒有名字）'}${tm ? `　${tm}` : ''}${mode ? `　（從上一站：${mode}${lt ? ' ' + lt : ''}）` : ''}`);
     });
     if (nightStay.get(d)) rows.push(`  住宿：${nightStay.get(d)}`);
   }

@@ -43,7 +43,57 @@ yes(seasonOf(12) === 'winter' && seasonOf(1) === 'winter' && seasonOf(4) === 'sp
 yes(/No snow anywhere/.test(p1) && !/No snow/.test(buildArtPrompt({ trip: { ...trip, startDate: '2031-01-10', endDate: '2031-01-12' }, spots, stays })), 'AP07 夏天才禁止雪，冬天不禁');
 yes(d1.includes('2. 合成運河　14:30　（從上一站：走路 約 12 分）'), 'AP08 ② 有時間、交通方式、路線服務算過的交通時間的照寫', d1);
 yes(d2.includes('1. 合成花田') && !d2.includes('搭車') && d2.includes('（從上一站：鐵路 約 40 分）'), 'AP08 ② 交通方式只在「從上一站」對得上時寫（每天第一站、對不上的不寫）', d2);
-yes(p2.includes('標題：合成夏日小旅行') && p2.includes('目的地：合成道') && p1.includes('map of (合成道)'), 'AP09 標題；目的地用呼叫端給的名字（行程沒存 region）', p1.slice(0, 120));
+yes(p2.includes('標題：合成夏日小旅行') && p2.includes('目的地：合成道') && p1.includes('map of a part of (合成道)'), 'AP09 標題；目的地用呼叫端給的名字（行程沒存 region）', p1.slice(0, 120));
+
+// ---------- v1.116.2：12-12 第一次真的跑看出來的四件 ----------
+// AP13 地圖範圍：不畫整個國家，只畫這些地點所在的那一塊
+yes(p1.includes('only the part of (合成道) where the places listed below are') && p1.includes('not the whole country') && !p1.includes('map of (合成道)'),
+  'AP13 地圖範圍寫成「這個國家裡、這些地點所在的那一塊」，不是整個國家', p1.slice(0, 400));
+// AP14 同一個地點只畫一景：同一個 place ID（兩種叫法）、同名兩次、座標相距 150 公尺內；不同地點照樣分開
+const dupSpots = [
+  { id: 'q1', day: 1, name: '合成鐘樓', googlePlaceId: 'ChIJsynthClock0001' },
+  { id: 'q2', day: 1, name: '合成公園' },
+  { id: 'q3', day: 2, name: '合成鐘塔', googlePlaceId: 'ChIJsynthClock0001' },        // 同一個 place ID、另一種叫法
+  { id: 'q4', day: 2, name: '合成公園' },                                            // 同名第二次
+  { id: 'q5', day: 2, name: '合成甲橋', lat: 43.0, lng: 141.0 },
+  { id: 'q6', day: 3, name: '合成乙橋', lat: 43.0009, lng: 141.0 },                  // 相距約 100 公尺
+  { id: 'q7', day: 3, name: '合成丙站', lat: 43.05, lng: 141.0 },                    // 相距約 5.5 公里：不同地點
+];
+const dp1 = buildArtPrompt({ trip, place: '合成道', spots: dupSpots, stays: [] }).split(/^① |^② /m)[1] || '';
+const cnt = (t, n) => t.split(n).length - 1;
+yes(cnt(dp1, '(合成鐘樓 / 合成鐘塔)') === 1 && cnt(dp1, '合成鐘塔') === 1, 'AP14 同一個 place ID 的兩種叫法併成一景（括號裡兩個名字）', dp1.split('SCENES')[1]);
+yes(cnt(dp1, '(合成公園)') === 1, 'AP14 同一個地點排了兩天，只畫一景', String(cnt(dp1, '(合成公園)')));
+yes(cnt(dp1, '(合成甲橋 / 合成乙橋)') === 1, 'AP14 座標相距 150 公尺內的併成一景', dp1.split('SCENES')[1]);
+yes(cnt(dp1, '(合成丙站)') === 1 && /\(合成[^)]*\): a small watercolor scene/.test(dp1) && (dp1.match(/^- \(/gm) || []).length === 4,
+  'AP14 對照：不同地點照樣各一景（7 站 → 4 景）', String((dp1.match(/^- \(/gm) || []).length));
+yes(/same city are painted as one small cluster/.test(dp1) && /paint it once/.test(dp1), 'AP14 同一個城市畫成一群、兩個名字的那一列只畫一次（寫給生圖的通則）');
+// AP15 交通時間跟行程頁一致：存著的優先；自動查的（Google）不帶出 App、也不改寫路線服務的數字；自己填的照寫
+const legSpots = [
+  { id: 'm1', day: 1, name: '合成一' },
+  { id: 'm2', day: 1, name: '合成二', legFrom: 'm1', legMode: 'walk', legMin: 135, legMinOf: 'm1>walk', legAutoFrom: 'm1' },   // 自動查的
+  { id: 'm3', day: 1, name: '合成三', legFrom: 'm2', legMode: 'car', legMin: 65, legMinOf: 'm2>car' },                        // 自己填的
+  { id: 'm4', day: 1, name: '合成四', legFrom: 'm3', legMode: 'car' },                                                        // 沒存
+  { id: 'm5', day: 1, name: '合成五', legFrom: 'm4', legMode: 'walk', legMin: 20, legMinOf: 'm4>car' },                       // 存的是另一種方式的：不算
+];
+const lt2 = new Map([['m1>m2', { text: '約 14 分' }], ['m3>m4', { text: '約 9 分' }], ['m4>m5', { text: '約 7 分' }]]);
+const lp2 = buildArtPrompt({ trip, place: '合成道', spots: legSpots, stays: [], legTimes: lt2 }).split(/^① |^② /m)[2] || '';
+yes(lp2.includes('2. 合成二　（從上一站：走路）') && !lp2.includes('約 14 分') && !lp2.includes('2 小時 15 分'),
+  'AP15 存著的是自動查的（Google）：只寫方式，不寫 Google 的時間、也不寫一個跟畫面不一樣的路線服務數字', lp2);
+yes(lp2.includes('3. 合成三　（從上一站：搭車 約 1 小時 5 分）'), 'AP15 使用者自己填的約略時間照寫（跟行程頁同一個寫法）', lp2);
+yes(lp2.includes('4. 合成四　（從上一站：搭車 約 9 分）') && lp2.includes('5. 合成五　（從上一站：走路 約 7 分）'),
+  'AP15 沒存（或存的是另一種方式的）才用路線服務算的', lp2);
+// AP16 空白區照地圖的長寬：南北長 → 右側；東西長 → 地圖下方；沒有座標 → 兩種都寫給生圖挑
+const tallP = buildArtPrompt({ trip, place: '合成道', spots: [{ id: 'x1', day: 1, name: '合成北', lat: 45, lng: 141 }, { id: 'x2', day: 1, name: '合成南', lat: 42, lng: 141.5 }], stays: [] });
+const wideP = buildArtPrompt({ trip, place: '合成道', spots: [{ id: 'y1', day: 1, name: '合成西', lat: 35, lng: 133 }, { id: 'y2', day: 1, name: '合成東', lat: 35.5, lng: 139.5 }], stays: [] });
+const noP = buildArtPrompt({ trip, place: '合成道', spots: [{ id: 'z1', day: 1, name: '合成谷', googlePlaceId: 'ChIJsynthOnly00001' }], stays: [] });
+const RIGHT = 'the right side from 78% to 100% of the width', BELOW = 'the full width from 56% to 80% of the height';
+yes(tallP.includes(RIGHT) && !tallP.includes(BELOW), 'AP16 南北長的地圖：空白區在右側', tallP.split('LAYOUT')[1]?.slice(0, 600));
+yes(wideP.includes(BELOW) && !wideP.includes(RIGHT), 'AP16 東西長的地圖：空白區在地圖下方（不寫死右側）', wideP.split('LAYOUT')[1]?.slice(0, 600));
+yes(noP.includes(RIGHT) && noP.includes(BELOW) && /pick the layout that fits the real shape/.test(noP), 'AP16 沒有座標：兩種版面都寫、交給生圖照實際形狀挑', noP.split('LAYOUT')[1]?.slice(0, 600));
+yes(/big enough for 3 day boxes/.test(out), 'AP16 空白區要裝得下的框數＝天數', out.split('LAYOUT')[1]?.slice(0, 600));
+// AP17 有景點自己的座標才附經緯度範圍；只有 Google 地點（座標不在記錄裡）就不附
+yes(tallP.includes('roughly latitude 42.0° to 45.0°, longitude 141.0° to 141.5°') && !noP.includes('roughly latitude'),
+  'AP17 經緯度範圍只從記錄裡的座標算（Google 的座標不用）', tallP.slice(0, 500));
 yes(p2.includes('住宿（不在行程日期內）：合成機場旅館（2031-08-01～2031-08-02）'), 'AP12 ② 日期不在行程裡的住宿照實列出、不默默丟掉');
 // 人名不放：buildArtPrompt 根本不收旅伴資料（參數只有行程、景點、住宿、時間），結構上帶不進去——不為它寫斷言（會恆真）
 // 沒日期的行程：照景點的天數、寫明沒填
