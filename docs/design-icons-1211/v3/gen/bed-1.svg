@@ -1,11 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
-<!-- 高直床頭、厚藍床墊、奶油枕頭與兩隻短腳 -->
-<path d="M7 12Q7 10 9 10H12V32H7Z" fill="#fff6e6" stroke="#fffaf0" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M7 12Q7 10 9 10H12V32H7Z" fill="#fff6e6" stroke="#3e3a39" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M12 21H42Q44 21 44 23V32H12Z" fill="#cfe6f2" stroke="#fffaf0" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M12 21H42Q44 21 44 23V32H12Z" fill="#cfe6f2" stroke="#3e3a39" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M14 19Q14 16 17 16H22Q24 16 24 19V21H14Z" fill="#fff6e6" stroke="#fffaf0" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M14 19Q14 16 17 16H22Q24 16 24 19V21H14Z" fill="#fff6e6" stroke="#3e3a39" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M13 35V38M40 35V38" fill="none" stroke="#fffaf0" stroke-width="7.5" stroke-linecap="round"/>
-<path d="M13 35V38M40 35V38" fill="none" stroke="#3e3a39" stroke-width="3.5" stroke-linecap="round"/>
+<!-- 直立平頂飯店以雙排黃窗和中央拱門呈現建築外觀 -->
+<path d="M10 5H38V44H10Z" fill="#fff6e6" stroke="#fffaf0" stroke-width="7.5" stroke-linejoin="round"/>
+<path d="M10 5H38V44H10Z" fill="#fff6e6" stroke="#3e3a39" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M10 5H38V12H10Z" fill="#f6d77a" stroke="#fffaf0" stroke-width="7.5" stroke-linejoin="round"/>
+<path d="M10 5H38V12H10Z" fill="#f6d77a" stroke="#3e3a39" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M15 17H21V23H15ZM27 17H33V23H27ZM15 27H21V33H15ZM27 27H33V33H27Z" fill="#f6d77a"/>
+<path d="M20 44V37Q20 34 23 34H25Q28 34 28 37V44Z" fill="#cfe6f2" stroke="#fffaf0" stroke-width="7.5" stroke-linejoin="round"/>
+<path d="M20 44V37Q20 34 23 34H25Q28 34 28 37V44Z" fill="#cfe6f2" stroke="#3e3a39" stroke-width="3.5" stroke-linejoin="round"/>
 </svg>

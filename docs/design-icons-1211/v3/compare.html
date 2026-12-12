@@ -5,7 +5,7 @@
   h1 { font-size: 17px; margin: 0 0 4px; }
   h2 { font-size: 14px; margin: 14px 0 6px; }
   .note { font-size: 12px; opacity: .8; margin: 0 0 10px; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
   .btn { justify-content: flex-start; gap: 6px; min-height: 44px; font-size: 15px; text-align: left; padding-left: 12px; padding-right: 8px; }
   .ic { display: inline-flex; flex: none; color: var(--text); }
   .ic svg { width: 100%; height: 100%; display: block; }
@@ -16,7 +16,7 @@
   .opt .btn { flex: 1; min-width: 0; }
 </style></head><body>
 <h1 id="title"></h1>
-<p class="note">方向 B。上面三項是重做的候選（各 3 個，Codex 只看文字需求、沒看任何舊稿）：按鈕裡 20px，下面是 28／48px。下面 12 個是 B 原樣、沒動。只是提案，App 還沒改。</p>
+<p class="note">方向 B。上面三項是重做的候選（住宿 4 個、其他各 3 個，Codex 只看文字需求、沒看任何舊稿）：按鈕裡 20px，下面是 28／48px。下面 12 個是 B 原樣、沒動。只是提案，App 還沒改。</p>
 <div id="cands"></div>
 <h2>其餘 12 個（B）</h2>
 <div class="grid" id="rest"></div>
@@ -41,7 +41,7 @@
   const out = [];
   for (const [k, label] of NEW) {
     const cells = [];
-    for (const n of [1, 2, 3]) {
+    for (const n of (k === 'bed' ? [1, 2, 3, 4] : [1, 2, 3])) {
       const s = await load(`gen/${k}-${n}.svg`);
       cells.push(`<div class="cand"><div class="lab">候選 ${n}</div><button class="btn btn-soft">${ic(s, 20)} ${label}</button><div class="sizes">${ic(s, 20)}${ic(s, 28)}${ic(s, 48)}</div></div>`);
     }

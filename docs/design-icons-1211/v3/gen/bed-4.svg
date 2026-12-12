@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<!-- 寬門框上方的扇形雨棚與兩盞圓燈構成飯店入口 -->
+<path d="M7 9Q7 7 9 7H39Q41 7 41 9V13C39 13 37 14 36 17C35 14 33 13 31 13C29 13 27 14 26 17C25 14 23 13 21 13C19 13 17 14 16 17C15 14 13 13 11 13C9 13 8 13 7 13Z" fill="#fffaf0" stroke="#fffaf0" stroke-width="7.5" stroke-linejoin="round"/>
+<path d="M7 9Q7 7 9 7H39Q41 7 41 9V13C39 13 37 14 36 17C35 14 33 13 31 13C29 13 27 14 26 17C25 14 23 13 21 13C19 13 17 14 16 17C15 14 13 13 11 13C9 13 8 13 7 13Z" fill="#f6d77a" stroke="#3e3a39" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M13 42V23Q13 19 17 19H31Q35 19 35 23V42Z" fill="#fff6e6" stroke="#fffaf0" stroke-width="7.5" stroke-linejoin="round"/>
+<path d="M13 42V23Q13 19 17 19H31Q35 19 35 23V42Z" fill="#fff6e6" stroke="#3e3a39" stroke-width="3.5" stroke-linejoin="round"/>
+<circle cx="8.5" cy="23" r="2" fill="#fffaf0" stroke="#fffaf0" stroke-width="6.5"/>
+<circle cx="8.5" cy="23" r="2" fill="#f6d77a" stroke="#3e3a39" stroke-width="2.5"/>
+<circle cx="39.5" cy="23" r="2" fill="#fffaf0" stroke="#fffaf0" stroke-width="6.5"/>
+<circle cx="39.5" cy="23" r="2" fill="#f6d77a" stroke="#3e3a39" stroke-width="2.5"/>
+</svg>

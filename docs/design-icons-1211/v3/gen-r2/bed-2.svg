@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<!-- 圓弧床頭搭配綠床墊與小圓枕，保持側面簡潔 -->
+<path d="M6 31V15Q6 11 10 11H12V32H6Z" fill="#cfe8c4" stroke="#fffaf0" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M6 31V15Q6 11 10 11H12V32H6Z" fill="#cfe8c4" stroke="#3e3a39" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M12 22H42Q44 22 44 24V32H12Z" fill="#cfe8c4" stroke="#fffaf0" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M12 22H42Q44 22 44 24V32H12Z" fill="#cfe8c4" stroke="#3e3a39" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="18" cy="19" r="3.5" fill="#fff6e6" stroke="#fffaf0" stroke-width="7.5"/>
+<circle cx="18" cy="19" r="3.5" fill="#fff6e6" stroke="#3e3a39" stroke-width="3.5"/>
+<path d="M13 35V38M40 35V38" fill="none" stroke="#fffaf0" stroke-width="7.5" stroke-linecap="round"/>
+<path d="M13 35V38M40 35V38" fill="none" stroke="#3e3a39" stroke-width="3.5" stroke-linecap="round"/>
+</svg>

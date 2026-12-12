@@ -1,0 +1,13 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<!-- 小旅館正面以兩排窗、中央入口和雨遮辨識住宿 -->
+<path d="M8 19L24 8L40 19V41H8Z" fill="#fff6e6" stroke="#fffaf0" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M8 19L24 8L40 19V41H8Z" fill="#fff6e6" stroke="#3e3a39" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M8 19L24 8L40 19" fill="none" stroke="#cfe6f2" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M13 23H18V28H13ZM30 23H35V28H30ZM13 31H18V36H13ZM30 31H35V36H30Z" fill="#cfe6f2" stroke="#fffaf0" stroke-width="6.5" stroke-linejoin="round"/>
+<path d="M13 23H18V28H13ZM30 23H35V28H30ZM13 31H18V36H13ZM30 31H35V36H30Z" fill="#cfe6f2" stroke="#3e3a39" stroke-width="2.5" stroke-linejoin="round"/>
+<path d="M21 31Q21 29 23 29H25Q27 29 27 31V41H21Z" fill="#cfe6f2" stroke="#fffaf0" stroke-width="7.5" stroke-linejoin="round"/>
+<path d="M21 31Q21 29 23 29H25Q27 29 27 31V41H21Z" fill="#cfe6f2" stroke="#3e3a39" stroke-width="3" stroke-linejoin="round"/>
+<path d="M19 29H29L28 31H20Z" fill="#cfe6f2" stroke="#fffaf0" stroke-width="6.5" stroke-linejoin="round"/>
+<path d="M19 29H29L28 31H20Z" fill="#cfe6f2" stroke="#3e3a39" stroke-width="2.5" stroke-linejoin="round"/>
+</svg>
+
