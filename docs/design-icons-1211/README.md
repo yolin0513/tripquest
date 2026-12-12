@@ -48,3 +48,13 @@
 - `BRIEF.md`：給 Codex 的指令（獨立出稿，沒看我的意見）。
 - `codex/`：Codex 出的 15 個 SVG。
 - `compare.html`、`compare-light.png`、`compare-dark.png`：對照圖，左邊現在的表情符號、右邊草稿，放在 App 真的會出現的樣子（按鈕、列表列）裡，和紙與深色兩個主題各一張。
+
+## 第二版（2026-12-12，Yolin 否決第一版：「太醜太歪了……可以配合我們的吉祥物特色」）
+
+在 `v2/`。這次讓 Codex 主導設計：附上吉祥物總表（`v2/ref-mascots.png`，由 `v2/ref.html` 用 App 自己的 `js/glyphs.js`、`js/tabicons.js` 畫出來）與第一版對照圖，出兩個方向各 15 個：
+- **A 圓潤線稿**（`v2/codex/a/`）：24×24、單色跟著字、線寬 2。
+- **B 帶吉祥物點綴**（`v2/codex/b/`）：48×48、奶油白／淡色填色＋墨線，深色背景上有白外圈；月曆、購物袋、齒輪有小臉，行李箱有兔耳，相機有折耳，定位針有冠羽，床有熊頭。
+
+我看過、退回兩輪（brief 在 `v2/BRIEF-r2.md`、`v2/BRIEF-r3.md`；那兩輪的成品留在 `v2/codex-r1/`、`v2/codex-r2/` 與 `v2/compare-r1-light.png`、`v2/compare-r2-light.png`）：第一輪 B 只是加色、看不出吉祥物，飛機、地圖、海報、連結、找附近在 20px 太擠；第二輪簡化過頭（飛機像紙飛機、B 的顏色不見）。第三輪是現在的 `v2/codex/`，對照圖 `v2/compare2-light.png`、`v2/compare2-dark.png`（`node docs/design-icons-1211/v2/shoot.mjs "compare.html:compare2-light.png" "compare.html?theme=dark:compare2-dark.png"`）。
+- 我看到的還不完美：飛機 20px 仍偏複雜；B 的吉祥物元素在按鈕裡（20px）只看得出月曆、購物袋、行李箱、定位針，相機的耳朵與齒輪的臉要 28px 以上才看得出；A 的床有點像椅子。
+- Codex 說沒有參考現成圖示（它的說法，無法證實）；設計說明在 `v2/codex/DESIGN.md`。

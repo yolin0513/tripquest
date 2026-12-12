@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<!-- 定位針與小商店：奶油淡彩、白色識別邊與墨色輪廓。 -->
+<g transform="scale(2)" fill="none" stroke="#fffaf2" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 20s5-5.2 5-9a5 5 0 1 0-10 0c0 3.8 5 9 5 9Zm0-7a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM17 15h5v5h-5zM16.5 15 17.5 13h4l1 2"/></g>
+<g transform="scale(2)"><path d="M10 18s-4-4.3-4-7a4 4 0 1 1 8 0c0 2.7-4 7-4 7Z" fill="#f4e6cf"/><rect x="17.5" y="15.5" width="4" height="4" fill="#f4cf72"/></g>
+<g transform="scale(2)" fill="none" stroke="#3e3a39" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 20s5-5.2 5-9a5 5 0 1 0-10 0c0 3.8 5 9 5 9Zm0-7a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM17 15h5v5h-5zM16.5 15 17.5 13h4l1 2"/></g>
+</svg>

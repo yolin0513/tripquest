@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+<!-- 手機加號：圓角手機與獨立懸置的加號明確分開。 -->
+<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3.2h10.3c.8 0 1.4.6 1.4 1.4v15c0 .8-.6 1.4-1.4 1.4H4c-.8 0-1.4-.6-1.4-1.4v-15c0-.8.6-1.4 1.4-1.4Z"/><path d="M6.5 6h5.3"/><path d="M8.1 18.2h2.1"/><path d="M20.4 10.2v7.1M17 13.8h6.8"/></g>
+</svg>

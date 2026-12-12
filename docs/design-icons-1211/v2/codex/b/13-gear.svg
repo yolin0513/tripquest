@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<!-- 笑臉齒輪：奶油淡彩、白色識別邊與墨色輪廓。 -->
+<g transform="scale(2)" fill="none" stroke="#fffaf2" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4l.6 2.2 1.7 1 2.2-.6 2 3.4-1.6 1.7v2l1.6 1.7-2 3.4-2.2-.6-1.7 1L14 21h-4l-.6-2.2-1.7-1-2.2.6-2-3.4 1.6-1.7v-2L3.5 9.6l2-3.4 2.2.6 1.7-1z"/><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M10.8 11.5h.1M13.1 11.5h.1M10.8 13q1.2 1 2.4 0"/></g>
+<g transform="scale(2)"><circle cx="12" cy="12" r="2.2" fill="#f4e6cf"/><circle cx="11.3" cy="11.5" r=".3" fill="#3e3a39"/><circle cx="12.8" cy="11.5" r=".3" fill="#3e3a39"/><path d="M11.1 12.7q.9.8 1.8 0" fill="none" stroke="#f3aeb9" stroke-width=".5"/></g>
+<g transform="scale(2)" fill="none" stroke="#3e3a39" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4l.6 2.2 1.7 1 2.2-.6 2 3.4-1.6 1.7v2l1.6 1.7-2 3.4-2.2-.6-1.7 1L14 21h-4l-.6-2.2-1.7-1-2.2.6-2-3.4 1.6-1.7v-2L3.5 9.6l2-3.4 2.2.6 1.7-1z"/><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"/><path d="M10.8 11.5h.1M13.1 11.5h.1M10.8 13q1.2 1 2.4 0"/></g>
+</svg>

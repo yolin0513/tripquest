@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+<!-- camera: second round, simplified for 20px. -->
+<g fill="none" stroke="#fffaf2" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h4l1.5-2h7L17 8h4v12H3zM12 10a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/></g><g fill="none" stroke="#3e3a39" stroke-width="2.05" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h4l1.5-2h7L17 8h4v12H3zM12 10a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/><path d="m7 7 1-2q1-1 2 0l1 2"/></g>
+</svg>

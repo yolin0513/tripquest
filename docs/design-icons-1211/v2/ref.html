@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-Hant" data-theme="washi"><head><meta charset="utf-8">
+<link rel="stylesheet" href="../../../css/style.css">
+<style>
+  body { padding: 16px; margin: 0; width: 900px; }
+  h2 { font-size: 16px; margin: 14px 0 6px; }
+  .row { display: flex; gap: 18px; align-items: flex-end; flex-wrap: wrap; }
+  .cell { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; }
+  .btnrow { display: flex; gap: 10px; }
+</style></head><body>
+<h2>六隻吉祥物（雪納瑞、白兔、白熊、玄鳳鸚鵡、鷹、山雀）</h2>
+<div class="row" id="m"></div>
+<h2>底部分頁頭像（30px、48px）</h2>
+<div class="row" id="t"></div>
+<h2>現有的功能圖示：拍照、從相簿選（功能形狀當主體，吉祥物從邊上探出來；30px、64px）</h2>
+<div class="row" id="i"></div>
+<script type="module">
+  import { mascot, MASCOT_KINDS, photoIcon } from '../../../js/glyphs.js';
+  import { tabBadge, TAB_MASCOT } from '../../../js/tabicons.js';
+  const cell = (el, label) => { const d = document.createElement('div'); d.className = 'cell'; d.append(el, label); return d; };
+  for (const k of MASCOT_KINDS) document.getElementById('m').append(cell(mascot(k, 130), k));
+  for (const [lab, k] of Object.entries(TAB_MASCOT)) {
+    const d = document.createElement('div'); d.className = 'btnrow'; d.append(tabBadge(k, 30), tabBadge(k, 48));
+    document.getElementById('t').append(cell(d, lab));
+  }
+  for (const k of ['cam', 'lib']) {
+    const d = document.createElement('div'); d.className = 'btnrow'; d.append(photoIcon(k, 30), photoIcon(k, 64));
+    document.getElementById('i').append(cell(d, k));
+  }
+  document.body.dataset.ready = '1';
+</script>
+</body></html>

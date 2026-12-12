@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<!-- 笑臉月曆：奶油淡彩、白色識別邊與墨色輪廓。 -->
+<g transform="scale(2)" fill="none" stroke="#fffaf2" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v15H4zM8 3v5m8-5v5M4 10h16"/><path d="M8 14.2h.1M16 14.2h.1M9.5 17q2.5 2.5 5 0"/></g>
+<g transform="scale(2)"><path d="M5 7h14v13H5z" fill="#f4e6cf"/><circle cx="8" cy="16.5" r="1.05" fill="#f3aeb9"/><circle cx="16" cy="16.5" r="1.05" fill="#f3aeb9"/><circle cx="10.5" cy="14.1" r=".55" fill="#3e3a39"/><circle cx="13.5" cy="14.1" r=".55" fill="#3e3a39"/><path d="M10.2 17q1.8 1.9 3.6 0" fill="none" stroke="#3e3a39" stroke-width="1" stroke-linecap="round"/></g>
+<g transform="scale(2)" fill="none" stroke="#3e3a39" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v15H4zM8 3v5m8-5v5M4 10h16"/><path d="M8 14.2h.1M16 14.2h.1M9.5 17q2.5 2.5 5 0"/></g>
+</svg>

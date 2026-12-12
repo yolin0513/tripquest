@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+<!-- 相機：鏡頭置中、快門頂台突出，鏡頭外圈留有厚度。 -->
+<g fill="none" stroke="#fffaf2" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.1h4l1.6-2.3h6.8L17 8.1h4v11.2H3V8.1Z"/><path d="M16.1 6.8h2.2"/><path d="M14.6 13.8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z"/></g>
+<path d="M3.8 9h3.7l1.6-2.2h5.8L17 9h3.2v9.5H3.8Z" fill="#f4e6cf" stroke="none"/><circle cx="11.1" cy="13.8" r="2.6" fill="#d9eff4" stroke="none"/>
+<g fill="none" stroke="#3e3a39" stroke-width="2.05" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.1h4l1.6-2.3h6.8L17 8.1h4v11.2H3V8.1Z"/><path d="M16.1 6.8h2.2"/><path d="M14.6 13.8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z"/><path d="M17.6 10.5h.1"/></g>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<!-- 兩個交疊膠囊鏈環：奶油淡彩、白色識別邊與墨色輪廓。 -->
+<g transform="scale(2) rotate(-45 12 12)" fill="none" stroke="#fffaf2" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.3" y="11" width="10" height="5.6" rx="2.4"/><rect x="10.7" y="7.4" width="10" height="5.6" rx="2.4"/></g>
+<g transform="scale(2) rotate(-45 12 12)"><rect x="3.5" y="11.2" width="9.6" height="5.2" rx="2.2" fill="#f4e6cf"/><rect x="5.3" y="12.5" width="6" height="2.6" rx="1" fill="#fffaf2"/><rect x="10.9" y="7.6" width="9.6" height="5.2" rx="2.2" fill="#d9eff4"/><rect x="12.7" y="8.9" width="6" height="2.6" rx="1" fill="#fffaf2"/></g>
+<g transform="scale(2) rotate(-45 12 12)" fill="none" stroke="#3e3a39" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.3" y="11" width="10" height="5.6" rx="2.4"/><rect x="10.7" y="7.4" width="10" height="5.6" rx="2.4"/></g>
+</svg>

@@ -599,6 +599,7 @@
 - **全套第一次（Yolin 18:14 許可，355ac5d）：第 9 支 scrolltest 紅**（page.goto 30 秒逾時）。交替實跑：v1.112.2（a6fdb7a）也紅 3/5、v1.113.0 紅 5/7——不是這版的問題；這支測試會連 fonts.googleapis.com，實測當時 1.3～7.7 秒，每次載頁等 networkidle0 就逾時。改成跟 donemomenttest 一樣不打真網路（外部請求回 503），連跑 3 次 39/39 綠。只改測試、不動程式。
 - **全套完成（b272404，TripQuest-full）：113 支都綠，分段跑完**。網路時好時壞（實測 fonts.gstatic.com 連線有時 3 秒、一次卡 23 秒），鏈碰到紅就停：#1–#13 一段綠；#14 installtest 載頁逾時 → 單獨重跑 74/74 綠；#14–#22 綠、#23 recapcardtest 載頁逾時 → 單獨重跑綠；#24–#76 綠、#77 itinviewtest 載頁逾時 → 單獨重跑綠；#78–#113 綠。三支紅都只有 Navigation timeout、沒有斷言失敗。log：`.logs/full-v1130b.log`、`full-v1130c.log`、`seg-1.log`、`seg-2.log`、`rerun-*.log`。
   - **後續建議**：約 45 支瀏覽器測試沒擋外部網路，網路一慢就隨機紅；應該全部改成像 donemomenttest 一樣不打真網路（§5.6）。
+- **已上線**：2026-12-11 21:17（台北）由推送專用的 session 推上線（協調者轉述）。12-12 早上唯讀確認：`origin/main` = 1437043、線上 `sw.js` VERSION = tripquest-v1.113.0、Worker `/health` 回 ok。Yolin 還沒回報真機實測。
 - **依據**：Yolin「5同意自動查一次，顯示最快的方式和時間，你可以手動改掉」＋15:27 C5（存方式＋四捨五入 5 分、顯示「約」、可手改、不重查）。規格 `docs/SPEC_Google地圖全面化.md` 第 3 節＋最上面 ★★。協調者 16:2x：C5 已定案，直接動工。
 - **做了什麼**：
   - Worker 新操作 `legs`（`workers/maps-upstream.mjs`）：一段兩個 place ID，走路／開車／大眾運輸各一次 `computeRoutes`（不帶 TRAFFIC_AWARE、不帶中途點＝Essentials；FieldMask 只要時間與車種）；大眾運輸照車種對應：有軌道＝鐵路、只有公車＝公車、渡輪＝船，只有走路的「大眾運輸」當成查不到。出發時間只帶給大眾運輸、只收未來 100 天內。

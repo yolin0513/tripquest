@@ -1,0 +1,49 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
+<link rel="stylesheet" href="../../../css/style.css">
+<style>
+  body { padding: 14px; margin: 0; width: 900px; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  .note { font-size: 12px; opacity: .8; margin: 0 0 10px; }
+  .head, .pair { display: grid; grid-template-columns: 200px 1fr 1fr; gap: 8px; align-items: center; margin-bottom: 6px; }
+  .head div { font-size: 13px; font-weight: 700; }
+  .btn { justify-content: flex-start; gap: 6px; min-height: 44px; font-size: 15px; text-align: left; padding-left: 12px; padding-right: 8px; }
+  .emo { font-size: 18px; line-height: 1; }
+  .ic { display: inline-flex; flex: none; color: var(--text); }
+  .ic svg { width: 100%; height: 100%; display: block; }
+  .opt { display: flex; align-items: center; gap: 8px; }
+  .opt .btn { flex: 1; min-width: 0; }
+  .sizes { display: flex; gap: 6px; align-items: flex-end; flex: none; }
+</style></head><body>
+<h1 id="title"></h1>
+<p class="note">左：現在的表情符號；中：方向 A「圓潤線稿」；右：方向 B「帶吉祥物點綴」。按鈕裡是 20px，旁邊是同一個圖示 28／48px。只是提案，App 還沒改。</p>
+<div class="head"><div>現在</div><div>A 圓潤線稿</div><div>B 帶吉祥物點綴</div></div>
+<div id="rows"></div>
+<script type="module">
+  const ITEMS = [
+    ['01-plane', '✈️', '航班・2 段'], ['02-bed', '🏨', '住宿・3 間'], ['03-bag', '🛒', '待買清單'],
+    ['04-calendar', '📅', '調整每天的行程'], ['05-map', '🗺️', '每天的行程'], ['06-poster', '🗺️', '做成行程海報'],
+    ['07-camera', '📷', '拍照片或從相簿選'], ['08-pin', '📍', '我現在的位置'], ['09-search', '🔍', '搜尋'],
+    ['10-link', '🔗', '把任務分享給旅伴'], ['11-phone-add', '📲', '放到主畫面'], ['12-share', '📤', '存成圖片'],
+    ['13-gear', '⚙️', '進階設定'], ['14-suitcase', '🗺️', '我的旅程'], ['15-nearby', '🅿️', '找附近'],
+  ];
+  const theme = new URLSearchParams(location.search).get('theme') || 'washi';
+  if (theme === 'washi') document.documentElement.dataset.theme = 'washi';
+  document.getElementById('title').textContent = `批四第二版草稿（${theme === 'washi' ? '和紙主題' : '深色主題'}）`;
+  const load = async (dir, f) => {
+    const r = await fetch(`codex/${dir}/${f}.svg`);
+    if (!r.ok) throw new Error(`少了 ${dir}/${f}.svg`);
+    const s = (await r.text()).replace(/<!--[\s\S]*?-->/g, '').replace(/<\?xml[^>]*>/, '').trim();
+    if (/<script|<image|href=|<style|<text|\bid=/i.test(s)) throw new Error(`${dir}/${f}.svg 有不准用的元素`);
+    return s;
+  };
+  const ic = (s, px) => `<span class="ic" style="width:${px}px;height:${px}px">${s}</span>`;
+  const rows = [];
+  for (const [f, emo, label] of ITEMS) {
+    const a = await load('a', f), b = await load('b', f);
+    const opt = (s) => `<div class="opt"><button class="btn btn-soft">${ic(s, 20)} ${label}</button><div class="sizes">${ic(s, 28)}${ic(s, 48)}</div></div>`;
+    rows.push(`<div class="pair"><button class="btn btn-soft"><span class="emo">${emo}</span> ${label}</button>${opt(a)}${opt(b)}</div>`);
+  }
+  document.getElementById('rows').innerHTML = rows.join('');
+  document.body.dataset.ready = '1';
+</script>
+</body></html>

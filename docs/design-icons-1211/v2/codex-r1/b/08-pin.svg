@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+<!-- 定位針：圓頭水滴針內嵌清楚的小定位孔。 -->
+<g fill="none" stroke="#fffaf2" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c-1.5-2-7.2-7.6-7.2-12A7.2 7.2 0 1 1 19.2 9c0 4.4-5.7 10-7.2 12Z"/><path d="M14.7 9a2.7 2.7 0 1 1-5.4 0 2.7 2.7 0 0 1 5.4 0Z"/></g>
+<path d="M12 5.2a3.8 3.8 0 0 0-3.8 3.8c0 2.1 2.4 5.3 3.8 6.9 1.4-1.6 3.8-4.8 3.8-6.9A3.8 3.8 0 0 0 12 5.2Z" fill="#f4dce0" stroke="none"/>
+<g fill="none" stroke="#3e3a39" stroke-width="2.05" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c-1.5-2-7.2-7.6-7.2-12A7.2 7.2 0 1 1 19.2 9c0 4.4-5.7 10-7.2 12Z"/><path d="M14.7 9a2.7 2.7 0 1 1-5.4 0 2.7 2.7 0 0 1 5.4 0Z"/></g>
+</svg>

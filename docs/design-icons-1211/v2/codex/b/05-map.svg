@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<!-- 三折頁地圖：奶油淡彩、白色識別邊與墨色輪廓。 -->
+<g transform="scale(2)" fill="none" stroke="#fffaf2" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5 8.8 4l6.4 2 5.8-2v14l-5.8 2-6.4-2L3 20zM8.8 4v14m6.4-12v14"/></g>
+<g transform="scale(2)"><path d="m4 6.3 4-1v11.9l-4 1.2Zm6-.1 4.2 1.3v11.8L10 18Zm6 .9 4-1.4v11.2l-4 1.4Z" fill="#d9eff4"/></g>
+<g transform="scale(2)" fill="none" stroke="#3e3a39" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5 8.8 4l6.4 2 5.8-2v14l-5.8 2-6.4-2L3 20zM8.8 4v14m6.4-12v14"/></g>
+</svg>
