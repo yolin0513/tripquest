@@ -588,6 +588,7 @@
   - **gmaptest 的 GM13（貼第二把金鑰）紅過 3 次，是我這版的測試弄出來的、已修**：GS00 在同一個群組多開一趟共用（多一次 PUT /maps/key），Worker 限每群組每分鐘 3 次，GM13 前面那次重開若落在同一分鐘就被擋成 429、那趟沒開成（加了診斷才看到卡上 toast「要先開啟這趟的 Google 地圖共用」）。改成排順序那一趟放在另一個合成群組（grpGmSynth02），修完連跑 3 次都綠。程式（App、Worker）沒動。
 - **實測**：新突變 mut_sort1216 6 條紅在預期、非預期 0（`.logs/mut-sort1216b.log`）。run-affected 對 f018453 挑 45 支：前 39 支綠，第 40 支 placeicontest 紅——預覽清單那一行（spotMark）多了一處、登記制抓到；兩種排法改共用 `optList`、登記改成新那一行，placeicontest 104 項綠。之後再跑 gmaptest、legviewtest、plantest、routetest（這四支會開排順序預覽）＋沒跑到的 placeicontest～donemomenttest，10 支綠 270 秒（`.logs/v1160-aff3.log`）。**這不是全套**：鏈 115 支，這版跑了 47 支。
 - **推送**：只改客戶端（Worker、merge.js 沒動），跟 v1.115.0 一起推（b13-sort 接在 b12-icons 之上，快轉）。
+- **已上線（v1.115.0＋v1.116.0 一起）**：Yolin 2026-12-12 12:41（台北）說「116已上線」。唯讀確認：`origin/main` = 73f52fb、線上 `sw.js` VERSION = tripquest-v1.116.0。真機還沒回報。
 
 ### 📌 2026-12-12 上午 v1.115.0 批四：按鈕、列表裡的系統表情符號換成介面小圖示（分支 `b12-icons`，接在線上 v1.114.0（`78c9b71`）之上；本機 commit、**沒推**；Worker 沒動）
 
