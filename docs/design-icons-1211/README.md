@@ -58,3 +58,10 @@
 我看過、退回兩輪（brief 在 `v2/BRIEF-r2.md`、`v2/BRIEF-r3.md`；那兩輪的成品留在 `v2/codex-r1/`、`v2/codex-r2/` 與 `v2/compare-r1-light.png`、`v2/compare-r2-light.png`）：第一輪 B 只是加色、看不出吉祥物，飛機、地圖、海報、連結、找附近在 20px 太擠；第二輪簡化過頭（飛機像紙飛機、B 的顏色不見）。第三輪是現在的 `v2/codex/`，對照圖 `v2/compare2-light.png`、`v2/compare2-dark.png`（`node docs/design-icons-1211/v2/shoot.mjs "compare.html:compare2-light.png" "compare.html?theme=dark:compare2-dark.png"`）。
 - 我看到的還不完美：飛機 20px 仍偏複雜；B 的吉祥物元素在按鈕裡（20px）只看得出月曆、購物袋、行李箱、定位針，相機的耳朵與齒輪的臉要 28px 以上才看得出；A 的床有點像椅子。
 - Codex 說沒有參考現成圖示（它的說法，無法證實）；設計說明在 `v2/codex/DESIGN.md`。
+
+## 第三版：B 方向，重做航班、住宿、調整行程（2026-12-12）
+
+Yolin 12-12 09:17（協調者轉述原話）：「B方案，但航班、住宿、調整每天行程這三項的圖示要改，現在飛機變形了、床不像床、行程有表情看起來蠻奇怪的，請讓Codex自己生成，不要給我們產出後的給他參考」。
+- 在 `v3/gen/`：Codex 在這個空資料夾裡跑，**只給文字需求**（`v3/gen/BRIEF.md`），沒附任何圖（舊稿、吉祥物總表都沒給），風格靠文字描述（奶油白／淡色填色＋墨線、白外圈、不要臉）。每項 3 個候選。
+- 第一輪（留在 `v3/gen-r1/`）：月曆可用；飛機三個都是純側面、一條扁條，床零件太多。第二輪我只用文字回饋（`v3/gen/BRIEF-2.md`）：飛機改俯視、床減到 3～4 個部件。
+- 對照圖 `v3/compare-light.png`、`v3/compare-dark.png`（`node docs/design-icons-1211/v2/shoot.mjs "../v3/compare.html:../v3/compare-light.png" "../v3/compare.html?theme=dark:../v3/compare-dark.png"`）。其餘 12 個照 B（`v2/codex/b/`）沒動；相機耳朵、齒輪臉看不清的問題這輪沒改，等 Yolin 選完一起處理。

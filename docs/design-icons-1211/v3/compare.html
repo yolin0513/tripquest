@@ -1,0 +1,59 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
+<link rel="stylesheet" href="../../../css/style.css">
+<style>
+  body { padding: 14px; margin: 0; width: 900px; }
+  h1 { font-size: 17px; margin: 0 0 4px; }
+  h2 { font-size: 14px; margin: 14px 0 6px; }
+  .note { font-size: 12px; opacity: .8; margin: 0 0 10px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .btn { justify-content: flex-start; gap: 6px; min-height: 44px; font-size: 15px; text-align: left; padding-left: 12px; padding-right: 8px; }
+  .ic { display: inline-flex; flex: none; color: var(--text); }
+  .ic svg { width: 100%; height: 100%; display: block; }
+  .cand { display: flex; flex-direction: column; gap: 6px; }
+  .cand .lab { font-size: 12px; font-weight: 700; }
+  .sizes { display: flex; gap: 8px; align-items: flex-end; }
+  .opt { display: flex; align-items: center; gap: 8px; }
+  .opt .btn { flex: 1; min-width: 0; }
+</style></head><body>
+<h1 id="title"></h1>
+<p class="note">方向 B。上面三項是重做的候選（各 3 個，Codex 只看文字需求、沒看任何舊稿）：按鈕裡 20px，下面是 28／48px。下面 12 個是 B 原樣、沒動。只是提案，App 還沒改。</p>
+<div id="cands"></div>
+<h2>其餘 12 個（B）</h2>
+<div class="grid" id="rest"></div>
+<script type="module">
+  const NEW = [['plane', '航班・2 段'], ['bed', '住宿・3 間'], ['cal', '調整每天的行程']];
+  const REST = [
+    ['03-bag', '待買清單'], ['05-map', '每天的行程'], ['06-poster', '做成行程海報'], ['07-camera', '拍照片或從相簿選'],
+    ['08-pin', '我現在的位置'], ['09-search', '搜尋'], ['10-link', '把任務分享給旅伴'], ['11-phone-add', '放到主畫面'],
+    ['12-share', '存成圖片'], ['13-gear', '進階設定'], ['14-suitcase', '我的旅程'], ['15-nearby', '找附近'],
+  ];
+  const theme = new URLSearchParams(location.search).get('theme') || 'washi';
+  if (theme === 'washi') document.documentElement.dataset.theme = 'washi';
+  document.getElementById('title').textContent = `批四圖示 B 方向：重做航班、住宿、調整行程（${theme === 'washi' ? '和紙主題' : '深色主題'}）`;
+  const load = async (url) => {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('少了 ' + url);
+    const s = (await r.text()).replace(/<!--[\s\S]*?-->/g, '').replace(/<\?xml[^>]*>/, '').trim();
+    if (/<script|<image|href=|<style|<text|\bid=/i.test(s)) throw new Error(url + ' 有不准用的元素');
+    return s;
+  };
+  const ic = (s, px) => `<span class="ic" style="width:${px}px;height:${px}px">${s}</span>`;
+  const out = [];
+  for (const [k, label] of NEW) {
+    const cells = [];
+    for (const n of [1, 2, 3]) {
+      const s = await load(`gen/${k}-${n}.svg`);
+      cells.push(`<div class="cand"><div class="lab">候選 ${n}</div><button class="btn btn-soft">${ic(s, 20)} ${label}</button><div class="sizes">${ic(s, 20)}${ic(s, 28)}${ic(s, 48)}</div></div>`);
+    }
+    out.push(`<h2>${label}</h2><div class="grid">${cells.join('')}</div>`);
+  }
+  document.getElementById('cands').innerHTML = out.join('');
+  const rest = [];
+  for (const [f, label] of REST) {
+    const s = await load(`../v2/codex/b/${f}.svg`);
+    rest.push(`<div class="opt"><button class="btn btn-soft">${ic(s, 20)} ${label}</button><div class="sizes">${ic(s, 28)}</div></div>`);
+  }
+  document.getElementById('rest').innerHTML = rest.join('');
+  document.body.dataset.ready = '1';
+</script>
+</body></html>

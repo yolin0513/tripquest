@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<!-- 藍色床頭尾板、平直黃色被褥和奶油白枕 -->
+<path d="M7 13Q7 11 9 11H12V31H7Z" fill="#cfe6f2" stroke="#fffaf0" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 13Q7 11 9 11H12V31H7Z" fill="#cfe6f2" stroke="#3e3a39" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M39 20H41V31H39Z" fill="#cfe6f2" stroke="#fffaf0" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M39 20H41V31H39Z" fill="#cfe6f2" stroke="#3e3a39" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M11 24H39V31H11Z" fill="#fff6e6" stroke="#fffaf0" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M11 24H39V31H11Z" fill="#fff6e6" stroke="#3e3a39" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M13 18Q13 16 16 16H21Q23 16 23 18V23H13Z" fill="#fff6e6" stroke="#fffaf0" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M13 18Q13 16 16 16H21Q23 16 23 18V23H13Z" fill="#fff6e6" stroke="#3e3a39" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M23 24H39V30H23Z" fill="#cfe6f2" stroke="#fffaf0" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M23 24H39V30H23Z" fill="#cfe6f2" stroke="#3e3a39" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M12 34V38M36 34V38" fill="none" stroke="#fffaf0" stroke-width="7.5" stroke-linecap="round"/><path d="M12 34V38M36 34V38" fill="none" stroke="#3e3a39" stroke-width="3.5" stroke-linecap="round"/>
+</svg>

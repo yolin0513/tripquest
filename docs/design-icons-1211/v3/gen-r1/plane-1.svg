@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<!-- 水平側視客機，淡藍主翼和三枚機窗 -->
+<path d="M24 24 15 16 11 16 12 19 19 26Z" fill="#cfe6f2" stroke="#fffaf0" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 24 15 16 11 16 12 19 19 26Z" fill="#cfe6f2" stroke="#3e3a39" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M9 25 7 22 8 21 13 24ZM10 25 7 19 8 19 15 24Z" fill="#cfe6f2" stroke="#fffaf0" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 25 7 22 8 21 13 24ZM10 25 7 19 8 19 15 24Z" fill="#cfe6f2" stroke="#3e3a39" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M7 25C12 23.5 18 23.5 25 23L40 21.5Q40.5 21 41 23.5Q41.5 25.5 40 26L25 27.5Q12 28.5 7 27Z" fill="#fff6e6" stroke="#fffaf0" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M7 25C12 23.5 18 23.5 25 23L40 21.5Q40.5 21 41 23.5Q41.5 25.5 40 26L25 27.5Q12 28.5 7 27Z" fill="#fff6e6" stroke="#3e3a39" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="21" cy="25.2" r=".9" fill="#3e3a39"/><circle cx="25" cy="25" r=".9" fill="#3e3a39"/><circle cx="29" cy="24.7" r=".9" fill="#3e3a39"/>
+</svg>
