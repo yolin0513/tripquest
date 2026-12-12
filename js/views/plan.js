@@ -6,7 +6,8 @@
 // 調整只改 spot 的 day / order，任務與照片掛在 spotId 上，進度完全跟著走。
 
 import { spotTimes, dayStartOf, DAY_START_DEFAULT } from '../spottime.js';
-import { travelMatrix, chainTimes, timeConflicts, suggestOrder, longHaul, fmtMin, fmtRange, fmtDur } from '../route.js';
+import { travelMatrix, estimateSec, chainTimes, timeConflicts, suggestOrder, longHaul, fmtMin, fmtRange, fmtDur } from '../route.js';
+import { googlePlaceIdOf } from '../maps.js';
 import { loadThemes } from '../theme.js';
 import * as store from '../store.js';
 import { h, mount, toast, promptDialog, confirmDialog, modal, nth } from '../ui.js';
@@ -395,6 +396,7 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
     const spots = store.spotsOf(tripId);
     const days = totalDays();
     let anyEst = false, anyOsrm = false;
+    let anyStored = false, anyCalc = false;          // v1.116.0：實際畫出來的移動小標是哪一種（有開 Google 的行程照這個講）
     const noCoordDays = [];
     for (let d = 1; d <= days; d++) {
       const inDay = spots.filter((x) => (x.day || 1) === d).sort((a, b) => (a.order || 0) - (b.order || 0));
@@ -424,9 +426,11 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
               : `✈️ 跨區移動（直線約 ${c.longHaul.km} 公里）— 通常搭飛機或高鐵／新幹線，交通請自行安排`));
         } else if (i > 0 && c.travel != null && c.stored) {
           // v1.114：存著的約略時間（交通方式是使用者的或自動帶的），照行程分頁那一句講
+          anyStored = true;
           const md = legModeOf(inDay[i - 1], inDay[i]);
           row.prepend(h('div', { class: 'plan-travel-note stored' }, `↓ ${md ? LEG_LABEL[md] + ' ' : ''}約 ${fmtDur(c.travel)}`));
         } else if (i > 0 && c.travel != null) {
+          anyCalc = true;
           const tr = (TRANSIT.get(tKey(tripId, d)) || { legs: new Map() }).legs.get(c.id);
           if (tr) {
             // 大眾運輸是「實際班次」，開車是「估算」—— 兩個要看得出差別，不能混成一句
@@ -521,7 +525,15 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
 
     const note = list.querySelector('.plan-src-note');
     note?.remove();
-    if (anyEst || anyOsrm) {
+    const calcSrc = anyEst && !anyOsrm ? '用直線距離' : '依開放路網（OSRM）';
+    if (gTrip) {
+      // v1.116.0：有開 Google 的行程，移動時間多半是加入時自動查的約略時間——舊那句「粗略估計、不含大眾運輸」會誤導
+      const msg = anyStored && anyCalc
+        ? `標了交通方式的是自動查的約略時間；其餘是${calcSrc}粗略估計的。`
+        : anyStored ? '移動時間是自動查的約略時間，可以在行程分頁的「怎麼去」修改。'
+          : anyCalc ? `移動時間是${calcSrc}粗略估計的，不含大眾運輸、等車、塞車。` : '';
+      if (msg) list.append(h('p', { class: 'form-hint plan-src-note' }, msg));
+    } else if (anyEst || anyOsrm) {
       list.append(h('p', { class: 'form-hint plan-src-note' },
         `移動時間是${anyEst && !anyOsrm ? '用直線距離' : '依開放路網（OSRM）'}粗略估計的，`
         + '不含大眾運輸、等車、塞車。'));
@@ -767,12 +779,17 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
     })[reason] || '查詢失敗（' + reason + '）';
   }
 
+  // 建議順序的清單（兩種排法共用；placeicontest 登記的那一處）
+  const optList = (seq) => h('ol', { class: 'opt-list' }, ...seq.map((sp) => h('li', {},
+    sp.pinned ? '📌 ' : '', spotMark(sp, placeLookupSync()), ' ', sp.name)));
+
   // 「✨ 排順序」：最近鄰 + 2-opt，📌 不動；永遠先預覽、按套用才寫入
   async function suggestDay(d) {
     const inDay = store.spotsOf(tripId).filter((x) => (x.day || 1) === d).sort((a, b) => (a.order || 0) - (b.order || 0));
+    if (gTrip) return suggestDayGoogle(d, inDay);
     const noCoord = inDay.filter((x) => x.lat == null || x.lng == null).length;
     if (noCoord) {
-      toast(gTrip ? '這趟用 Google 地圖，自動排順序還不能用' : `還有 ${noCoord} 個景點沒有座標 —— 先按「📍 自動找出景點位置」再排`, 4200);
+      toast(`還有 ${noCoord} 個景點沒有座標 —— 先按「📍 自動找出景點位置」再排`, 4200);
       return;
     }
     const m = await dayMatrix(inDay);
@@ -799,8 +816,7 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
             : `總移動約 ${fmtDur(sb.sec)} → ${fmtDur(sa.sec)}（粗略估計）`),
         sa.far ? h('p', { class: 'plan-eta warn', style: 'margin:0 0 8px' },
           '⚠ 這一天有跨區移動，可能安排得太滿 —— 交通方式與時間請自行確認。') : null,
-        h('ol', { class: 'opt-list' }, ...seq.map((sp) => h('li', {},
-          sp.pinned ? '📌 ' : '', spotMark(sp, placeLookupSync()), ' ', sp.name))),
+        optList(seq),
         h('p', { class: 'form-hint' }, '📌 釘住的不會動。'),
       ),
       actions: [
@@ -813,6 +829,78 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
       if (seq[i].order !== i) await store.patch(seq[i].id, { order: i });
     }
     toast('已套用，時間有衝突的會標 ⚠');
+    draw();
+  }
+
+  // v1.116.0：有開 Google 的行程也能排順序（Yolin 願景四點之一）。
+  // 座標用這支手機暫存的 Google 座標（js/gcoords.js，30 天內；缺的先向 Worker 既有的 coords 取）。
+  // 條款的界線：座標只在這支手機的記憶體裡算直線距離（route.js 的 estimateSec）——
+  //   不送去 OSRM 等第三方路網、不寫進景點記錄、不畫在免費地圖上；寫回的只有使用者按「套用」後的先後順序。
+  // 沒有 Google 地點、或這次取不到座標的站，當成釘住、維持原位，預覽裡點名說明。
+  async function suggestDayGoogle(d, inDay) {
+    const pids = inDay.map((s) => googlePlaceIdOf(s));
+    let coords = new Map();
+    if (pids.some(Boolean)) {
+      try {
+        const [gcMod, mpMod] = await Promise.all([import('../gcoords.js'), import('../mapsproxy.js')]);
+        const mp = await mpMod.live();
+        ({ coords } = await gcMod.live().ensure(pids.filter(Boolean), (ids) => mp.coords(tripId, ids)));
+      } catch { coords = new Map(); }
+    }
+    const pos = pids.map((p) => (p && coords.get(p)) || null);
+    const okN = pos.filter(Boolean).length;
+    const stay = inDay.filter((_, i) => !pos[i]);
+    if (okN < 2) {
+      toast(navigator.onLine === false
+        ? '沒有網路，取不到景點位置 —— 連上網路再排'
+        : '這一天有位置的景點不到兩個，排不了順序', 4200);
+      return;
+    }
+    const n = inDay.length;
+    const sec = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) =>
+      (i !== j && pos[i] && pos[j]) ? estimateSec(pos[i], pos[j], dayMode()) : 0));
+    const virt = inDay.map((s, i) => ({ pinned: !!s.pinned || !pos[i] }));
+    const r = suggestOrder(virt, { sec });
+    if (!r.changed) {
+      toast(stay.length ? `目前的順序已經很順了（${stay.length} 個沒位置的站沒算進去）` : '目前的順序已經很順了，不用改');
+      return;
+    }
+    const seq = r.order.map((i) => inDay[i]);
+    const legStats = (ord) => {
+      let s = 0, far = 0;
+      for (let i = 1; i < ord.length; i++) {
+        const a = pos[ord[i - 1]], b = pos[ord[i]];
+        if (!a || !b) continue;
+        const t = sec[ord[i - 1]][ord[i]];
+        if (longHaul(a, b, t)) far++; else s += t;
+      }
+      return { sec: s, far };
+    };
+    const sb = legStats(inDay.map((_, i) => i)), sa = legStats(r.order);
+    const ok = await modal({
+      title: `第 ${d} 天的建議順序`,
+      body: h('div', {},
+        h('p', { class: 'sm muted opt-sum', style: 'margin:0 0 8px' },
+          sa.far
+            ? `跨區以外的移動約 ${fmtDur(sa.sec)}（照直線距離粗估，另有 ${sa.far} 段跨區移動未計）`
+            : `總移動約 ${fmtDur(sb.sec)} → ${fmtDur(sa.sec)}（照直線距離粗估）`),
+        sa.far ? h('p', { class: 'plan-eta warn', style: 'margin:0 0 8px' },
+          '⚠ 這一天有跨區移動，可能安排得太滿 —— 交通方式與時間請自行確認。') : null,
+        optList(seq),
+        h('p', { class: 'form-hint' }, '📌 釘住的不會動。'),
+        stay.length ? h('p', { class: 'form-hint opt-stay' },
+          `${stay.map((s) => `「${s.name}」`).join('、')}沒有 Google 地點或這次取不到位置，維持原位、沒算進移動時間。`) : null,
+      ),
+      actions: [
+        { label: '先不要', value: false },
+        { label: '套用這個順序', value: true, primary: true },
+      ],
+    });
+    if (!ok) return;
+    for (let i = 0; i < seq.length; i++) {
+      if (seq[i].order !== i) await store.patch(seq[i].id, { order: i });
+    }
+    toast('已套用，交通時間要重新查的段，打開行程分頁會自動補');
     draw();
   }
 

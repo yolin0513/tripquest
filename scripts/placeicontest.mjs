@@ -474,7 +474,7 @@ export const REGISTRY = [
   { file: 'js/views/trip.js', needle: "h('span', { class: 'tn-name' }, spotMark(s, placeLookupSync()), ' ', s.name));", kind: 'home', why: '主頁「今天接下來」（v1.94.0）' },
   { file: 'js/views/trip.js', needle: "h('span', { class: 'here-pick-emoji' }, spotMark(s, lookup)),", kind: 'here', why: '「換一站」選現在在哪一站（v1.94.0；pickHereSpot 先載好景點庫）' },
   { file: 'js/views/plan.js', needle: "h('div', { class: 'plan-name' }, spotMark(s, placeLookupSync()), ' ', s.name),", kind: 'plan', why: '調整行程每一列（v1.94.0；plan() 先載好景點庫）' },
-  { file: 'js/views/plan.js', needle: "sp.pinned ? '📌 ' : '', spotMark(sp, placeLookupSync()), ' ', sp.name))),", kind: 'plan', why: '調整行程「建議順序」對話框（v1.94.0）' },
+  { file: 'js/views/plan.js', needle: "sp.pinned ? '📌 ' : '', spotMark(sp, placeLookupSync()), ' ', sp.name)));", kind: 'plan', why: '調整行程「建議順序」對話框（v1.94.0；v1.116.0 兩種排法共用 optList）' },
   { file: 'js/itinposter/layout.js', needle: "export const HEADER_ART = { src: './media/art/d/poster-header.jpg'", kind: 'poster-art', why: '行程海報「全部一張」的頁首插圖（v1.93.0；登記在 manifest 的組 D、只准海報）' },
 ];
 

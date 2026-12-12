@@ -51,19 +51,27 @@ const rand = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => 'A
 const KEY = 'AI' + 'za' + rand(35);          // 代理那把
 const JSKEY = 'AI' + 'za' + rand(35);        // 第二把（畫地圖用）
 const OWNER = rand(32);
-const G = 'grpGmSynth01', S = rand(22), TRIP = 'tripGmSynth01', TRIP_FREE = 'tripGmSynth02', TRIP_PID = 'tripGmSynth03', TRIP_LEG = 'tripGmSynth04';
+const G = 'grpGmSynth01', S = rand(22), TRIP = 'tripGmSynth01', TRIP_FREE = 'tripGmSynth02', TRIP_PID = 'tripGmSynth03', TRIP_LEG = 'tripGmSynth04', TRIP_SORT = 'tripGmSynth05';
+// 排順序那一趟放在另一個群組：Worker 的 PUT /maps/key 每群組每分鐘 3 次，同一個群組再多開一趟共用，
+// 後面 GM13 之前那次重開（同一分鐘內第 4 次）會被擋成 429、那趟沒開成（實際紅過 3 次：卡上 toast「要先開啟這趟的 Google 地圖共用」）
+const G2 = 'grpGmSynth02', S2 = rand(22);
 const C = { lat: 43.06, lng: 141.35 };
 const PA = 'ChIJgmSynthA0001', PB = 'ChIJgmSynthB0001', PC = 'ChIJgmSynthC0001';
 // v1.113 自動交通時間（GL 段）專用的一趟：只有這三站的 computeRoutes 有答案，別的行程的段上游回 404（只記「查過」、不帶方式、不重畫）
 // GL 那趟的日期：10 天後（Worker 只收未來 100 天內的出發時間；2031 年會被照規則拿掉）
 const LEGD = (() => { const d = new Date(Date.now() + 10 * 86400000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
 const PL1 = 'ChIJgmLegA00001', PL2 = 'ChIJgmLegB00001', PL3 = 'ChIJgmLegC00001';
+// v1.116.0 排順序（GS 段）：四個 Google 地點排在一條東西向的線上，位置 0、3、1、2（每格約 1 公里）→ 照記錄的順序是來回跑
+const PS = ['ChIJgmSortP0001', 'ChIJgmSortP0003', 'ChIJgmSortP0001b', 'ChIJgmSortP0002'];
 // Google 的座標（上游回的）跟景點記錄裡的（免費地圖查的）故意差很多：分得出圖釘畫的是哪一份
 const GC = { [PA]: { lat: C.lat + 0.001, lng: C.lng + 0.001 }, [PB]: { lat: C.lat + 0.004, lng: C.lng + 0.006 }, [PC]: { lat: C.lat + 0.02, lng: C.lng - 0.01 } };
+[0, 3, 1, 2].forEach((x, i) => { GC[PS[i]] = { lat: C.lat + 0.03, lng: C.lng + 0.01 * x }; });
 const OSMC = { lat: C.lat - 0.05, lng: C.lng + 0.05 };
 const ins = db.prepare('INSERT INTO records (group_id, id, seq, type, updated_at, device_id, json) VALUES (?, ?, 1, ?, 0, ?, ?)');
 db.prepare('INSERT INTO groups (id, secret, seq, created_at) VALUES (?, ?, 0, 0)').run(G, S);
 for (const t of [TRIP, TRIP_FREE, TRIP_PID, TRIP_LEG]) ins.run(G, t, 'trip', 'd', JSON.stringify({ id: t, type: 'trip' }));
+db.prepare('INSERT INTO groups (id, secret, seq, created_at) VALUES (?, ?, 0, 0)').run(G2, S2);
+ins.run(G2, TRIP_SORT, 'trip', 'd', JSON.stringify({ id: TRIP_SORT, type: 'trip' }));
 const env = { DB: d1, MAPS_KEK: Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64') };
 
 // ---------- 假的上游 Google ----------
@@ -90,9 +98,9 @@ globalThis.fetch = async (url, init = {}) => {
 const coordCalls = () => upCalls.filter((c) => /\/places\/ChIJgmSynth/.test(c.url)).length;
 
 const worker = (await import(new URL('../workers/worker.mjs', import.meta.url))).default;
-async function wcall(method, path, body, t = TRIP) {
-  const res = await worker.fetch(new Request(`https://worker.test${path}?g=${G}&t=${t}`, {
-    method, headers: { authorization: 'Bearer ' + S, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined,
+async function wcall(method, path, body, t = TRIP, g = G, sec = S) {
+  const res = await worker.fetch(new Request(`https://worker.test${path}?g=${g}&t=${t}`, {
+    method, headers: { authorization: 'Bearer ' + sec, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined,
   }), env, {});
   return { status: res.status, text: await res.text() };
 }
@@ -197,6 +205,8 @@ async function phone(who, { owner = false } = {}) {
     await trip(o.TRIP_FREE, {});
     await trip(o.TRIP_PID, {});
     await trip(o.TRIP_LEG, { mapsShared: true, createdByDevice: 'devOtherSynth', startDate: o.LEGD, endDate: o.LEGD });
+    await s.put({ id: o.G2, type: 'group', name: '合成群組二', syncSecret: o.S2 });
+    await trip(o.TRIP_SORT, { groupId: o.G2, mapsShared: true, createdByDevice: 'devOtherSynth' });
     await trip(o.TRIP_LEG + 'x', {});   // GL06：沒開共用、但兩站都有 Google 地點（有沒有擋才分得出來）
     let k = 0;
     const spot = (tripId, day, name, extra) => s.put({ id: `${tripId}-s${++k}`, type: 'spot', tripId, name, day, order: k, ...extra });
@@ -212,10 +222,13 @@ async function phone(who, { owner = false } = {}) {
     await spot(o.TRIP_LEG, 1, '合成路乙', { id: o.TRIP_LEG + '-L2', googlePlaceId: o.PL2 });
     await spot(o.TRIP_LEG, 1, '合成路丙', { id: o.TRIP_LEG + '-L3', googlePlaceId: o.PL3, legFrom: o.TRIP_LEG + '-L2', legMode: 'train' });
     await spot(o.TRIP_LEG, 1, '合成路丁', { id: o.TRIP_LEG + '-L4' });
+    // GS：第 1 天 位置 0、3、1、2 的四個 Google 地點＋最後一站沒有 Google 地點（維持原位）
+    for (const [i, nm] of ['合成排零', '合成排三', '合成排一', '合成排二'].entries()) await spot(o.TRIP_SORT, 1, nm, { id: `${o.TRIP_SORT}-S${i}`, googlePlaceId: o.PS[i], order: i });
+    await spot(o.TRIP_SORT, 1, '合成排沒地點', { id: `${o.TRIP_SORT}-S4`, order: 4 });
     await spot(o.TRIP_LEG + 'x', 1, '合成沒開甲', { googlePlaceId: o.PL1 });
     await spot(o.TRIP_LEG + 'x', 1, '合成沒開乙', { googlePlaceId: o.PL2 });
     if (o.owner) { const ak = await import('./js/aikeys.js'); await ak.setTripKey(o.TRIP, { mapsKey: o.KEY }); await ak.setTripSecretFields(o.TRIP, { mapsOwner: o.OWNER }); }
-  }, { G, S, TRIP, TRIP_FREE, TRIP_PID, TRIP_LEG, PA, PB, PC, PL1, PL2, PL3, LEGD, OSMC, C, owner, KEY, OWNER });
+  }, { G, S, TRIP, TRIP_FREE, TRIP_PID, TRIP_LEG, TRIP_SORT, G2, S2, PS, PA, PB, PC, PL1, PL2, PL3, LEGD, OSMC, C, owner, KEY, OWNER });
   return page;
 }
 
@@ -265,6 +278,8 @@ try {
   const put2 = await wcall('PUT', '/maps/jskey', { key: JSKEY, owner: OWNER });
   const put3 = await wcall('PUT', '/maps/key', { key: KEY, owner: OWNER, capDay: 200, endDate: '2031-05-22' }, TRIP_LEG);
   yes(put3.status === 200, 'GL00 前置：交通時間那一趟也開了共用', put3.text);
+  const put4 = await wcall('PUT', '/maps/key', { key: KEY, owner: OWNER, capDay: 200, endDate: '2031-05-22' }, TRIP_SORT, G2, S2);
+  yes(put4.status === 200, 'GS00 前置：排順序那一趟也開了共用', put4.text);
   yes(put1.status === 200 && put2.status === 200 && !!jsRow(), 'GM00 前置：伺服器上共用開著、第二把存好', put1.text + ' ' + put2.text);
 
   // ================= 旅伴 B =================
@@ -391,8 +406,9 @@ try {
   await A.waitForSelector('.mp-js-set', { timeout: 8000 }).catch(() => {});
   await pasteJs(JSKEY);
   await A.waitForSelector('.mp-js .mono', { timeout: 8000 }).catch(() => {});
-  const card1 = await A.evaluate(() => ({ mask: document.querySelector('.mp-js .mono')?.textContent || '', page: document.body.textContent }));
-  yes(!!jsRow() && card1.mask.includes('…') && !card1.page.includes(JSKEY), 'GM13 貼第二把：伺服器存好、卡上只顯示遮罩', J({ row: jsRow(), mask: card1.mask }));
+  const card1 = await A.evaluate(() => ({ mask: document.querySelector('.mp-js .mono')?.textContent || '', page: document.body.textContent, toast: document.getElementById('toast')?.textContent || '' }));
+  yes(!!jsRow() && card1.mask.includes('…') && !card1.page.includes(JSKEY), 'GM13 貼第二把：伺服器存好、卡上只顯示遮罩',
+    J({ row: jsRow(), mask: card1.mask, toast: card1.toast, puts: mapsReqs.filter((r) => r.who === 'A' && r.path === '/maps/jskey').length }));
 
   // GM17 旅程設定的「複製行程圖提示詞」（v1.112.1）：按下去複製的是這趟的提示詞＋資料表
   const ap = await A.evaluate(async () => {
@@ -447,6 +463,9 @@ try {
       return row ? { eta: row.querySelector('.plan-eta')?.textContent || '', note: row.querySelector('.plan-travel-note')?.textContent || '' } : null;
     }, L(2));
     yes(pl && pl.eta.includes('11:20') && pl.note.includes('公車') && pl.note.includes('20 分'), 'GL07 規劃頁：下一站幾點到用存著的約略時間（約 11:20 到；移動那一句寫公車 約 20 分）', J(pl));
+    // v1.116.0：說明那一句照實講「自動查的約略時間」，不再寫「粗略估計、不含大眾運輸」（那段是 Google 查的公車）
+    const srcG = await B.evaluate(() => [...document.querySelectorAll('.plan-src-note')].map((x) => x.textContent).join('｜'));
+    yes(srcG.includes('自動查的約略時間') && !srcG.includes('不含大眾運輸') && !srcG.includes('OSRM'), 'GL10 有開 Google 的行程：規劃頁說移動時間是自動查的約略時間（不寫粗略估計、不含大眾運輸）', J(srcG));
     await B.evaluate((h) => { location.hash = h; }, `#/trip/${TRIP_LEG}/itinerary`);
     await B.waitForSelector('.daycollapse', { timeout: 10000 });
     await sleep(500);
@@ -500,6 +519,29 @@ try {
     await B.waitForSelector('.plan-src-note', { timeout: 10000 }).catch(() => {});
     const pNote = await B.evaluate(() => [...document.querySelectorAll('.plan-src-note')].map((x) => x.textContent).join('｜'));
     yes(!pG.some((x) => x.includes('自動找出景點位置')) && !pNote.includes('自動找出'), 'GL09 有開 Google 的行程：規劃頁沒有「📍 自動找出景點位置」、也沒有叫人去按它的字（這趟有站沒座標）', J({ pNote, nNote: pNote ? pNote.split('｜').length : 0 }));
+  }
+
+  // ---------- v1.116.0 排順序（GS） ----------
+  {
+    const sid = (i) => `${TRIP_SORT}-S${i}`;
+    const before = blocked.length, coord0 = mapsReqs.filter((r) => r.who === 'B' && r.op === 'coords' && r.t === TRIP_SORT).length;
+    await B.evaluate((h) => { location.hash = h; }, `#/trip/${TRIP_SORT}/plan`);
+    await B.waitForSelector('.plan-divider[data-day="1"] .pd-opt', { timeout: 10000 }).catch(() => {});
+    await B.evaluate(() => [...document.querySelectorAll('.plan-divider[data-day="1"] .pd-opt')].find((b) => b.textContent.includes('排順序'))?.click());
+    await B.waitForSelector('.opt-list', { timeout: 10000 }).catch(() => {});
+    const pv = await B.evaluate(() => ({
+      list: [...document.querySelectorAll('.opt-list li')].map((li) => li.textContent.trim().split(' ').pop()),
+      stay: document.querySelector('.opt-stay')?.textContent || '', sum: document.querySelector('.opt-sum')?.textContent || '',
+    }));
+    yes(J(pv.list) === J(['合成排零', '合成排一', '合成排二', '合成排三', '合成排沒地點']), 'GS01 有開 Google 的行程也能排順序：照 Google 座標排成 0、1、2、3，沒有 Google 地點的那站留在原位（最後）', J(pv));
+    yes(pv.stay.includes('合成排沒地點') && pv.stay.includes('維持原位') && pv.sum.includes('直線距離'), 'GS02 預覽點名沒位置的站維持原位、移動時間寫明是照直線距離粗估', J(pv));
+    const coordN = mapsReqs.filter((r) => r.who === 'B' && r.op === 'coords' && r.t === TRIP_SORT).length - coord0;
+    const osrm = blocked.slice(before).filter((u) => /osrm|router\./i.test(u));
+    yes(coordN >= 1 && osrm.length === 0 && blocked.length - before === 0, 'GS03 座標是向同步伺服器的 coords 取的，沒有送去 OSRM 或其他外站', J({ coordN, osrm, other: blocked.slice(before) }));
+    await B.evaluate(() => [...document.querySelectorAll('#modalRoot .modal-actions button')].find((b) => b.textContent.includes('套用這個順序'))?.click());
+    await sleep(800);
+    const rs = await B.evaluate(async (ids) => { const s = await import('./js/store.js'); return ids.map((id) => { const r = s.get(id); return { o: r.order, lat: r.lat ?? null }; }); }, [0, 1, 2, 3, 4].map(sid));
+    yes(J(rs.map((r) => r.o)) === J([0, 3, 1, 2, 4]) && rs.every((r) => r.lat === null), 'GS04 按套用：只改先後順序（排三移到第 4、排一排二往前、沒地點的不動），Google 座標沒寫進景點記錄', J(rs));
   }
 
   // CSP：Maps JS 要的放寬（Yolin A 同意）

@@ -5,7 +5,8 @@
 //   · 只存在**這支手機**的 localStorage（一個鍵 tripquest.gcoord），**不寫進任何記錄、不同步、不進匯出與備份**
 //     （匯出只讀 IndexedDB 的 records；這裡不在那裡）。
 //   · 每筆帶取得時間；讀的時候超過 30 天的當作沒有、順手刪掉；寫的時候也清一次。
-//   · 拿到的座標**不准**拿去畫在免費地圖（OSM）、示意圖、海報上——呼叫端只有 js/gmapengine.js 那條路。
+//   · 拿到的座標**不准**拿去畫在免費地圖（OSM）、示意圖、海報上——呼叫端只有 js/gmapengine.js 那條路，
+//     加上 v1.116.0 調整行程頁的「排順序」（js/views/plan.js 的 suggestDayGoogle：只在記憶體裡算直線距離、不送第三方、不寫進記錄）。
 // 依賴用參數注入（storage、now、fetchCoords），測試在 node 裡直接跑。
 
 export const GCOORD_KEY = 'tripquest.gcoord';

@@ -1,0 +1,56 @@
+[
+  {
+    "name": "sort1216 Google 行程照舊不能排順序",
+    "why": "（事前寫：2026-12-12 上午 v1.116.0，測試寫好、突變跑之前）有開 Google 的行程按排順序又回到「還不能用」。預期紅 GS01～GS04（沒有預覽、沒取座標、沒套用）。",
+    "expect": ["GS01 ", "GS02 ", "GS03 ", "GS04 "],
+    "file": "js/views/plan.js",
+    "find": "    if (gTrip) return suggestDayGoogle(d, inDay);",
+    "replace": "    if (gTrip) { toast('這趟用 Google 地圖，自動排順序還不能用', 4200); return; }",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "sort1216 沒位置的站也跟著被排",
+    "why": "（事前寫：2026-12-12 上午 v1.116.0，跑之前）沒有 Google 地點的站不再當成釘住：它跟誰的距離都是 0，最近鄰會把它拉到前面。預期紅 GS01（預覽順序）、GS04（套用後的順序）。",
+    "expect": ["GS01 ", "GS04 "],
+    "file": "js/views/plan.js",
+    "find": "    const virt = inDay.map((s, i) => ({ pinned: !!s.pinned || !pos[i] }));",
+    "replace": "    const virt = inDay.map((s) => ({ pinned: !!s.pinned }));",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "sort1216 Google 座標送去 OSRM",
+    "why": "（事前寫：2026-12-12 上午 v1.116.0，跑之前）排之前把 Google 座標送去開放路網要矩陣（條款界線：Google 座標不給第三方）。預期只紅 GS03（測試裡外站一律擋下並記錄）。",
+    "expect": ["GS03 "],
+    "file": "js/views/plan.js",
+    "find": "    const r = suggestOrder(virt, { sec });",
+    "replace": "    await travelMatrix(pos.filter(Boolean), 'drive').catch(() => null);\n    const r = suggestOrder(virt, { sec });",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "sort1216 套用時把 Google 座標寫進景點",
+    "why": "（事前寫：2026-12-12 上午 v1.116.0，跑之前）套用順序時連 Google 的緯度一起寫進景點記錄（會同步、超過 30 天）。預期只紅 GS04。",
+    "expect": ["GS04 "],
+    "file": "js/views/plan.js",
+    "find": "      if (seq[i].order !== i) await store.patch(seq[i].id, { order: i });\n    }\n    toast('已套用，交通時間要重新查的段",
+    "replace": "      if (seq[i].order !== i) await store.patch(seq[i].id, { order: i, lat: pos[r.order[i]] ? pos[r.order[i]].lat : undefined });\n    }\n    toast('已套用，交通時間要重新查的段",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "sort1216 預覽不說哪幾站維持原位",
+    "why": "（事前寫：2026-12-12 上午 v1.116.0，跑之前）預覽拿掉「沒有 Google 地點，維持原位」那句。預期只紅 GS02。",
+    "expect": ["GS02 "],
+    "file": "js/views/plan.js",
+    "find": "        stay.length ? h('p', { class: 'form-hint opt-stay' },",
+    "replace": "        false ? h('p', { class: 'form-hint opt-stay' },",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "sort1216 規劃頁說明照舊寫粗略估計",
+    "why": "（事前寫：2026-12-12 上午 v1.116.0，跑之前）有開 Google 的行程也走舊的那句「粗略估計、不含大眾運輸」。預期只紅 GL10。",
+    "expect": ["GL10 "],
+    "file": "js/views/plan.js",
+    "find": "    if (gTrip) {\n      // v1.116.0：有開 Google 的行程",
+    "replace": "    if (false) {\n      // v1.116.0：有開 Google 的行程",
+    "cmd": "node scripts/gmaptest.mjs"
+  }
+]
