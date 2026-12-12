@@ -293,6 +293,8 @@ try {
     stillOsm: !(document.querySelector('.nl-count') || {}).textContent?.includes('Google'),
     cards: document.querySelectorAll('.nl-card').length,
     btn: document.querySelector('.nl-google')?.textContent.trim(),
+    // v1.115.0 批四：按鈕的放大鏡是圖示（js/uiicons.js）——復原時要整顆重畫（replaceChildren），只改 textContent 會把圖示洗掉
+    btnIcon: !!document.querySelector('.nl-google .ui-ic-search svg'),
     btnDisabled: document.querySelector('.nl-google')?.disabled,
   }));
   placeMode = 'ok';
@@ -303,7 +305,7 @@ try {
     `金鑰被拒時講得出「怎麼了、去哪裡調」：「${denied.toast}」`);
   yes(denied.toast.includes('先用免費的資料'), '而且講明現在看到的是免費資料，不是查不到');
   yes(denied.stillOsm && denied.cards > 0, `被拒之後照樣看得到原本的地圖資料（${denied.cards} 張卡）—— 免費路徑不受影響`);
-  yes(denied.btn === '🔍 用 Google 再查一次' && !denied.btnDisabled, `按鈕復原、可以再試（「${denied.btn}」）`);
+  yes(denied.btn === '用 Google 再查一次' && denied.btnIcon && !denied.btnDisabled, `按鈕復原、可以再試（「${denied.btn}」、放大鏡圖示 ${denied.btnIcon ? '在' : '不見了'}）`);
   yes(/dir\/.*destination=24\.6|destination=24\.6/.test(decodeURIComponent(first.href)), `導航用座標不用店名：${decodeURIComponent(first.href).slice(-28)}`);
   yes(/^\d+ (公尺|公里)/.test(first.dist.trim()) && !first.dist.includes('往'), `只顯示距離、不顯示方位：「${first.dist.trim()}」`);
   // 門檻 2026-11-12 從 16 降到 13（Yolin 放棄長輩路線）：16 是照長輩「結果要大字」訂的；13 是全 App 一般文字的底線。

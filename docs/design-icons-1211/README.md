@@ -65,3 +65,12 @@ Yolin 12-12 09:17（協調者轉述原話）：「B方案，但航班、住宿�
 - 在 `v3/gen/`：Codex 在這個空資料夾裡跑，**只給文字需求**（`v3/gen/BRIEF.md`），沒附任何圖（舊稿、吉祥物總表都沒給），風格靠文字描述（奶油白／淡色填色＋墨線、白外圈、不要臉）。每項 3 個候選。
 - 第一輪（留在 `v3/gen-r1/`）：月曆可用；飛機三個都是純側面、一條扁條，床零件太多。第二輪我只用文字回饋（`v3/gen/BRIEF-2.md`）：飛機改俯視、床減到 3～4 個部件。
 - 對照圖 `v3/compare-light.png`、`v3/compare-dark.png`（`node docs/design-icons-1211/v2/shoot.mjs "../v3/compare.html:../v3/compare-light.png" "../v3/compare.html?theme=dark:../v3/compare-dark.png"`）。其餘 12 個照 B（`v2/codex/b/`）沒動；相機耳朵、齒輪臉看不清的問題這輪沒改，等 Yolin 選完一起處理。
+
+## 定案、換進 App（2026-12-12，v1.115.0）
+
+Yolin 12-12 09:41：「住宿再改，不要用床當作圖示了……只有一張床很像病床」→ 住宿第三、四輪只給文字（`v3/gen/BRIEF-3.md`、`BRIEF-4.md`），出飯店大樓、溫泉、日式旅館、飯店門口四個候選（第三輪的大樓留在 `v3/gen-r2/bed-1-r3.svg`）。
+Yolin 12-12 09:47：「三項都選1」＝飛機 1（斜飛俯視）、住宿 1（飯店大樓）、調整行程 1（月曆）。
+- **正本**：`v3/final/*.svg`（15 個）。`js/uiicons.js` 由 `v3/final/build-module.mjs` 產生（`node docs/design-icons-1211/v3/final/build-module.mjs`），要改圖改 SVG 再跑一次。
+- **相機、齒輪我手調過**（Yolin 沒看過這兩個的新樣子，回報另列）：相機的折耳在 20px 看不出來 → 機身放大、兩隻小折耳放左右上角、灰色加深；齒輪的臉在 20px 看不出來 → 中間的洞放大成一張臉、眼睛與腮紅加大。前後對照 `v3/final/tune-light.png`、`tune-dark.png`（`node docs/design-icons-1211/v2/shoot.mjs "../v3/final/tune.html:../v3/final/tune-light.png" "../v3/final/tune.html?theme=dark:../v3/final/tune-dark.png"`）。第一次調相機時把耳朵畫成往上立的大三角，看起來像貓耳、整個變成一個盒子，重畫成現在的小折耳。
+- **換掉的地方**：上面的表全部，另外住宿卡地址前面的 📍（`stays.js`，跟住宿卡同一張、順手換）、緊急頁「改用 Google 的結果」（`sos.js`，跟找附近同一顆字）。換法：`iconText(名字, 字)`＝[圖示, 字]，圖示 aria-hidden；原本用 `textContent =` 換字的（進階設定、Google 找不到後復原）改成 `replaceChildren`，不然圖示會被洗掉。
+- **沒換、照舊是表情符號的**（不在表上，要不要換另外問）：交通方式（`legs.js`）；回顧分享圖（畫布上的字，`recap.js` 畫圖那段）；徽章、分帳類別、景點類型符號（資料）；`<option>` 裡的「📍 我的目前位置」（選單放不了圖）；說明文字裡提到按鈕的那幾句；還有幾顆同類的按鈕：「🔍 搜尋景點加入」「🔍 查位置」「📍 讓家人看到我在哪」「📍 現在這一站／下一站」「📍 幫景點配 Google 地點」「🗺️ 用這支手機的 Google 金鑰…」「🗺️ 改用免費地圖找」「📤 還有 N 張照片正在上傳」「🔗 分享邀請連結」「⚙️」（調整行程頁每站的小設定鈕）「🅿️ 車位數是…」「🧳 出門提醒」。

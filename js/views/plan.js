@@ -10,6 +10,7 @@ import { travelMatrix, chainTimes, timeConflicts, suggestOrder, longHaul, fmtMin
 import { loadThemes } from '../theme.js';
 import * as store from '../store.js';
 import { h, mount, toast, promptDialog, confirmDialog, modal, nth } from '../ui.js';
+import { iconText } from '../uiicons.js';
 import { navigate, refreshPage } from '../router.js';
 import { uuid } from '../ids.js';
 import { toISO, parseISO } from '../daterange.js';
@@ -109,7 +110,7 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
         refreshPage();
       } catch (e) { ov.remove(); toast('查詢失敗：' + e.message); }
     },
-  }, `📍 自動找出景點位置（還有 ${missingGeo} 個沒有）`) : null;
+  }, ...iconText('pin', `自動找出景點位置（還有 ${missingGeo} 個沒有）`)) : null;
 
   // 推薦景點的第二個入口（§11.3「行程頁選單一項」；這頁沒有選單，放在拖曳說明下面）：這趟開了 Google 共用、而且有排了位置的景點才出現
   const recSlot = h('span', { hidden: true });
@@ -186,7 +187,7 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
       h('button', { class: 'btn btn-soft', onclick: addDay }, '＋ 加一天'),
       h('button', { class: 'btn btn-ghost', onclick: removeLastDay }, '－ 減一天'),
     ));
-    list.append(h('button', { class: 'btn btn-soft btn-block', style: 'margin-top:8px', onclick: exportText }, '📤 匯出成文字'));
+    list.append(h('button', { class: 'btn btn-soft btn-block', style: 'margin-top:8px', onclick: exportText }, ...iconText('share', '匯出成文字')));
     list.append(h('button', {
       class: 'btn btn-primary btn-block btn-big', style: 'margin-top:18px',
       onclick: () => navigate(`/trip/${tripId}`),      // 同上：寫「回旅程」就要真的回旅程頁

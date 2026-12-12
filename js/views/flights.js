@@ -4,6 +4,7 @@
 
 import * as store from '../store.js';
 import { h, mount, toast, confirmDialog, hintMore } from '../ui.js';
+import { uiIcon } from '../uiicons.js';
 import { flightsOf, flightCountdown, checkFlight, saveFlight, removeFlight } from '../flights.js';
 import { datePickField } from '../daterange.js';
 import { wizardBar, wizardNav } from '../wizard.js';
@@ -40,7 +41,7 @@ export default async function flightsView(tripId, { drawPage, setTop, query = {}
       const cd = flightCountdown(f);
       return h('article', { class: 'fl-card', dataset: { id: f.id } },
         h('div', { class: 'fl-head' },
-          h('span', { class: 'fl-ic', 'aria-hidden': 'true' }, '✈️'),
+          h('span', { class: 'fl-ic', 'aria-hidden': 'true' }, uiIcon('plane', 24)),
           h('h3', { class: 'fl-no' }, f.flightNo || '（沒填班號）'),
           h('button', { class: 'btn btn-soft fl-edit', type: 'button', onclick: () => openForm(f) }, '修改')),
         cd ? h('p', { class: 'fl-cd', role: 'status' }, cd) : null,

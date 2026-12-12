@@ -2,6 +2,7 @@
 
 import * as store from '../store.js';
 import { h, toast, avatar, spinnerBox, qty, mountPose } from '../ui.js';
+import { uiIcon, iconText } from '../uiicons.js';
 import { navigate } from '../router.js';
 import { hashHue } from '../ids.js';
 import { blobURL } from '../photos.js';
@@ -53,8 +54,8 @@ export default async function recap(tripId, { drawPage, setTop }) {
 
   // 大數字
   const nums = h('div', { class: 'recap-nums' },
-    num('📷', r.photoCount, '張照片'),
-    num('📍', r.spotCount, '個地方'),
+    num(uiIcon('camera', 24), r.photoCount, '張照片'),
+    num(uiIcon('pin', 24), r.spotCount, '個地方'),
     num('✅', `${r.doneCount}/${r.questTotal}`, '個任務'),
     r.distanceKm >= 0.1 ? num('👣', r.distanceKm, '公里') : null,
     r.interactions != null ? num('💬', r.interactions, '次互動') : null,   // null＝行程裡有舊式讚、數不準（recap.js）
@@ -123,7 +124,7 @@ export default async function recap(tripId, { drawPage, setTop }) {
 
   // 動作 —— 只留這一頁自己的事（影片與海報在「回顧」分頁本來就有入口，不重複放）
   out.append(h('div', { class: 'stack', style: 'margin-top:22px' },
-    h('button', { class: 'btn btn-primary btn-block btn-big', onclick: () => exportCard(tripId, r, ai) }, '📤 存成圖片 / 分享'),
+    h('button', { class: 'btn btn-primary btn-block btn-big', onclick: () => exportCard(tripId, r, ai) }, ...iconText('share', '存成圖片 / 分享')),
   ));
 
   page.replaceChildren(out);

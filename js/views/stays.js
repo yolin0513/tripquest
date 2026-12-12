@@ -4,6 +4,7 @@
 
 import * as store from '../store.js';
 import { h, mount, toast, toastDone, confirmDialog } from '../ui.js';
+import { uiIcon } from '../uiicons.js';
 import { staysOf, nightsOf, tripNights, checkStay, saveStay, removeStay, normDate } from '../stays.js';
 import { datePickField, nw } from '../daterange.js';
 import { wizardBar, wizardNav } from '../wizard.js';
@@ -38,12 +39,12 @@ export default async function staysView(tripId, { drawPage, setTop, query = {} }
       const where = tn == null ? '' : (tn.inTrip ? (tn.from === tn.to ? `行程第 ${tn.from} 晚` : `行程第 ${tn.from}～${tn.to} 晚`) : '不在行程日期內');
       return h('article', { class: 'stay-card' + (tn && !tn.inTrip ? ' is-out' : ''), dataset: { id: s.id } },
         h('div', { class: 'stay-head' },
-          h('span', { class: 'stay-ic', 'aria-hidden': 'true' }, '🏨'),
+          h('span', { class: 'stay-ic', 'aria-hidden': 'true' }, uiIcon('hotel', 24)),
           h('h3', { class: 'stay-name' }, s.name),
           h('button', { class: 'btn btn-soft stay-edit', type: 'button', onclick: () => openForm(s) }, '修改')),
         h('p', { class: 'stay-dates' }, ...dates, n ? h('b', { class: 'stay-n nw' }, `・${n} 晚`) : null),
         where ? h('p', { class: 'stay-where' + (tn.inTrip ? '' : ' is-out') }, where) : null,
-        s.address ? h('p', { class: 'stay-addr' }, '📍 ', s.address, ' ',
+        s.address ? h('p', { class: 'stay-addr' }, uiIcon('pin', 18, true), s.address, ' ',
           h('a', { class: 'stay-map', href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address)}`, target: '_blank', rel: 'noopener' }, '開地圖')) : null,
         s.note ? h('p', { class: 'stay-note' }, s.note) : null);
     }));

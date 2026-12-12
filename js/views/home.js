@@ -1,5 +1,6 @@
 import * as store from '../store.js';
 import { h, ring, fmtDate, avatar, toast, mountPose } from '../ui.js';
+import { iconText } from '../uiicons.js';
 import { navigate, refreshPage } from '../router.js';
 import { hashHue } from '../ids.js';
 import { isStandalone, shouldOfferInstall } from '../install.js';
@@ -40,7 +41,7 @@ export default async function home({ fresh = false, drawPage, setTop }) {
 
     justInstalledEmpty
       ? h('div', { class: 'join-hint' },
-          h('div', { class: 'join-hint-t' }, '🔗 旅伴給你邀請連結了嗎？'),
+          h('div', { class: 'join-hint-t' }, ...iconText('link', '旅伴給你邀請連結了嗎？')),
           h('p', { class: 'join-hint-p' }, '瀏覽器加入的旅程要在這裡再貼一次連結。'),
           h('button', { class: 'btn btn-primary btn-block btn-big', onclick: joinFromLink }, '貼上邀請連結'),
         )
@@ -61,7 +62,7 @@ export default async function home({ fresh = false, drawPage, setTop }) {
 
     justInstalledEmpty
       ? null
-      : h('button', { class: 'btn btn-ghost btn-block', onclick: joinFromLink }, '🔗 用邀請連結加入旅伴的旅程'),
+      : h('button', { class: 'btn btn-ghost btn-block', onclick: joinFromLink }, ...iconText('link', '用邀請連結加入旅伴的旅程')),
 
     // 還沒裝成 App 的話，在首頁給一個不吵的入口（可以永久關掉）
     (!std && shouldOfferInstall())
@@ -72,7 +73,7 @@ export default async function home({ fresh = false, drawPage, setTop }) {
             await openInstallGuide({ after: '裝好之後，主畫面就會有 TripQuest 的圖示。' });
             refreshPage();
           },
-        }, '📲 把 TripQuest 放到主畫面')
+        }, ...iconText('phoneAdd', '把 TripQuest 放到主畫面'))
       : null,
   );
   if (pk) {

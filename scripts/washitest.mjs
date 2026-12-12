@@ -231,14 +231,14 @@ try {
     const b = document.getElementById('topActionBtn'); const br = b.getBoundingClientRect();
     return { label: c.querySelector('.today-label')?.textContent, time: tm?.textContent || '', fs: tm ? parseFloat(getComputedStyle(tm).fontSize) : 0,
       root: parseFloat(getComputedStyle(document.documentElement).fontSize), nav: !!c.querySelector('.nextstn-btn, .nextstn-plain'),
-      shot: c.querySelector('.today-shot')?.textContent || '', top: b.textContent, aria: b.getAttribute('aria-label'), bw: br.width, bh: br.height };
+      shot: c.querySelector('.today-shot')?.textContent || '', top: b.textContent, gear: !!b.querySelector('.ui-ic-gear svg'), aria: b.getAttribute('aria-label'), bw: br.width, bh: br.height };
   });
   yes(tc.label === '下一站' && tc.time === '09:30' && tc.fs >= tc.root * 1.6 - 0.01,
     `W10 今天主角卡：「${tc.label} ${tc.time}」、時間是大字（${tc.fs}px＝字級的 ${(tc.fs / tc.root).toFixed(2)} 倍，要 ≥ 1.6）`);
   // v1.84.0：「拍照解任務」拿掉（Yolin：主頁不放任務的跳轉，拍照就在每一列任務上）——卡裡只剩帶路與換一站。
   // 原本這裡還驗「點拍照解任務 → 換回那一天、展開、捲到那一站」，那顆鈕與它的捲動一起拿掉，兩條突變跟著退場（STATUS v1.84.0）
   yes(tc.nav && tc.shot === '', `W10 卡裡有帶路，沒有「拍照解任務」（${tc.shot || '沒有'}）`);
-  yes(tc.top === '⚙️設定' && tc.aria === '旅程設定' && tc.bw >= 56 && tc.bh >= 44,
+  yes(tc.top === '設定' && tc.gear && tc.aria === '旅程設定' && tc.bw >= 56 && tc.bh >= 44,
     `W10 頁首右上是有字的按鈕「${tc.top}」（讀出「${tc.aria}」、${Math.round(tc.bw)}×${Math.round(tc.bh)}，觸控 ≥ 44 沒動）`);
 
   // ---- W5 舊版存的偏好（2026-11-12 拿掉高對比與特大字之後；原本的「和紙＋高對比」隨模式拿掉） ----

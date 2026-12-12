@@ -1,0 +1,150 @@
+[
+  {
+    "name": "uiicon1212 進階設定點了之後圖示被洗掉",
+    "why": "（事前寫：2026-12-12 上午，uiicontest 寫好、突變跑之前）設定頁「進階設定」點下去改回用 textContent 換字：字對、齒輪不見。預期只紅兩輪的 UI11（點開之後那一次）。",
+    "expect": [
+      "［和紙］ UI11",
+      "［深色］ UI11"
+    ],
+    "file": "js/views/settings.js",
+    "find": "toggle.replaceChildren(...iconText('gear', body.hidden ? '進階設定' : '收起進階設定'));",
+    "replace": "toggle.textContent = body.hidden ? '進階設定' : '收起進階設定';",
+    "cmd": "node scripts/uiicontest.mjs"
+  },
+  {
+    "name": "uiicon1212 首頁層兩格照舊把名字當字",
+    "why": "（事前寫：2026-12-12 上午，跑之前）tabItem 不認圖示名字，首頁層兩格的 .ti 裡變成「suitcase」「gear」幾個英文字。預期只紅兩輪的 UI10。",
+    "expect": [
+      "［和紙］ UI10",
+      "［深色］ UI10"
+    ],
+    "file": "js/app.js",
+    "find": "    ti = h('span', { class: 'ti' }, UI_ICON_NAMES.includes(icon) ? uiIcon(icon, active ? 30 : 26) : icon);",
+    "replace": "    ti = h('span', { class: 'ti' }, icon);",
+    "cmd": "node scripts/uiicontest.mjs"
+  },
+  {
+    "name": "uiicon1212 首頁層兩格亮著那格沒放大",
+    "why": "（事前寫：2026-12-12 上午，跑之前）首頁層兩格不管亮不亮都 26px。預期只紅兩輪的 UI10（量 px 那一半）。",
+    "expect": [
+      "［和紙］ UI10",
+      "［深色］ UI10"
+    ],
+    "file": "js/app.js",
+    "find": "uiIcon(icon, active ? 30 : 26)",
+    "replace": "uiIcon(icon, 26)",
+    "cmd": "node scripts/uiicontest.mjs"
+  },
+  {
+    "name": "uiicon1212 頁首右上的設定照舊把名字當字",
+    "why": "（事前寫：2026-12-12 上午，跑之前）setTop 不認圖示名字，頁首右上寫成「gear設定」。預期只紅兩輪的 UI20。",
+    "expect": [
+      "［和紙］ UI20",
+      "［深色］ UI20"
+    ],
+    "file": "js/app.js",
+    "find": "UI_ICON_NAMES.includes(action.icon) ? uiIcon(action.icon, 22) : (action.icon || '＋')",
+    "replace": "(action.icon || '＋')",
+    "cmd": "node scripts/uiicontest.mjs"
+  },
+  {
+    "name": "uiicon1212 選好日期之後日期鈕變回表情符號",
+    "why": "（事前寫：2026-12-12 上午，跑之前）建旅程頁的日期鈕選好日期、重畫那一支（has-val）照舊放 📅。選之前那一支沒動。預期只紅兩輪的 UI30（選好之後那一半），UI02 不紅（舊原文登記的是另一種寫法）。",
+    "expect": [
+      "［和紙］ UI30",
+      "［深色］ UI30"
+    ],
+    "file": "js/daterange.js",
+    "find": "        h('span', { class: 'drb-icon' }, uiIcon('calendar', 24)),\n        h('span', { class: 'drb-val' }, rangeLabel(state.start, state.end)),",
+    "replace": "        h('span', { class: 'drb-icon' }, '📅'),\n        h('span', { class: 'drb-val' }, rangeLabel(state.start, state.end)),",
+    "cmd": "node scripts/uiicontest.mjs"
+  },
+  {
+    "name": "uiicon1212 飛機少了奶油白外框",
+    "why": "（事前寫：2026-12-12 上午，跑之前）js/uiicons.js 的飛機，最底下那層奶油白外框的線寬從 7.5 改成 3.5（跟墨線一樣細）＝深色主題上看不到輪廓。預期只紅 UI03。",
+    "expect": [
+      "UI03"
+    ],
+    "file": "js/uiicons.js",
+    "find": "21 9Z\" fill=\"#cfe6f2\" stroke=\"#fffaf0\" stroke-width=\"7.5\"",
+    "replace": "21 9Z\" fill=\"#cfe6f2\" stroke=\"#fffaf0\" stroke-width=\"3.5\"",
+    "cmd": "node scripts/uiicontest.mjs"
+  },
+  {
+    "name": "uiicon1212 旅途資訊的航班列換回表情符號",
+    "why": "（事前寫：2026-12-12 上午，跑之前；靜態那一半 10:4x 拆去 uiiconscan、這條只看畫面）行程分頁旅途資訊的航班列換回「✈️ 航班」。預期只紅兩輪的 UI21。",
+    "expect": [
+      "［和紙］ UI21",
+      "［深色］ UI21"
+    ],
+    "file": "js/views/trip.js",
+    "find": "row('fl-entry', iconText('plane', '航班'), flSub, 'flights'),",
+    "replace": "row('fl-entry', '✈️ 航班', flSub, 'flights'),",
+    "cmd": "node scripts/uiicontest.mjs"
+  },
+  {
+    "name": "uiicon1212 住宿卡的圖示名字打錯",
+    "why": "（事前寫：2026-12-12 上午，跑之前；靜態那一半 10:4x 拆去 uiiconscan、這條只看畫面）住宿卡寫成 uiIcon('hotle', 24)：沒有這個圖示會丟例外、整張住宿頁畫不出來。預期只紅兩輪的 UI22（住宿卡找不到）。",
+    "expect": [
+      "［和紙］ UI22",
+      "［深色］ UI22"
+    ],
+    "file": "js/views/stays.js",
+    "find": "uiIcon('hotel', 24)",
+    "replace": "uiIcon('hotle', 24)",
+    "cmd": "node scripts/uiicontest.mjs"
+  },
+  {
+    "name": "uiicon1212 掃描：航班列換回表情符號",
+    "why": "（事前寫：2026-12-12 10:4x，uiiconscan 拆出來之後、跑之前）同「旅途資訊的航班列換回表情符號」那一處，舊原文又出現。預期只紅 UI02。",
+    "expect": [
+      "UI02"
+    ],
+    "file": "js/views/trip.js",
+    "find": "row('fl-entry', iconText('plane', '航班'), flSub, 'flights'),",
+    "replace": "row('fl-entry', '✈️ 航班', flSub, 'flights'),",
+    "cmd": "node scripts/uiiconscan.mjs"
+  },
+  {
+    "name": "uiicon1212 掃描：圖示名字打錯",
+    "why": "（事前寫：2026-12-12 10:4x，uiiconscan 拆出來之後、跑之前）同「住宿卡的圖示名字打錯」那一處。預期只紅 UI01。",
+    "expect": [
+      "UI01"
+    ],
+    "file": "js/views/stays.js",
+    "find": "uiIcon('hotel', 24)",
+    "replace": "uiIcon('hotle', 24)",
+    "cmd": "node scripts/uiiconscan.mjs"
+  },
+  {
+    "name": "uiicon1212 航班卡的飛機沒放大",
+    "why": "（事前寫：2026-12-12 上午，跑之前）航班頁航班卡的飛機用 20px（應 24px，跟原本 1.4rem 的表情符號一樣大）。預期只紅兩輪的 UI22。",
+    "expect": [
+      "［和紙］ UI22",
+      "［深色］ UI22"
+    ],
+    "file": "js/views/flights.js",
+    "find": "uiIcon('plane', 24)",
+    "replace": "uiIcon('plane', 20)",
+    "cmd": "node scripts/uiicontest.mjs"
+  },
+  {
+    "name": "uiicon1212 Google 再查一次被拒之後放大鏡不見",
+    "why": "（事前寫：2026-12-12 上午，跑之前）找附近的「用 Google 再查一次」失敗後改回只換 textContent：字對、放大鏡圖示被洗掉。兩條復原路（額度、被拒）一起改。預期只紅 nearbytest「按鈕復原」那一條。",
+    "expect": [
+      "按鈕復原"
+    ],
+    "file": "js/views/nearby.js",
+    "edits": [
+      {
+        "find": "這個月的查詢次數用完了（${budget.used}/${budget.cap}）`);\n      if (btn) { btn.disabled = false; btn.replaceChildren(...iconText('search', '用 Google 再查一次')); }",
+        "replace": "這個月的查詢次數用完了（${budget.used}/${budget.cap}）`);\n      if (btn) { btn.disabled = false; btn.textContent = '用 Google 再查一次'; }"
+      },
+      {
+        "find": "          : placesErr(r.reason));\n      if (btn) { btn.disabled = false; btn.replaceChildren(...iconText('search', '用 Google 再查一次')); }",
+        "replace": "          : placesErr(r.reason));\n      if (btn) { btn.disabled = false; btn.textContent = '用 Google 再查一次'; }"
+      }
+    ],
+    "cmd": "node scripts/nearbytest.mjs"
+  }
+]

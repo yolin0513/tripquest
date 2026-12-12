@@ -3018,3 +3018,8 @@ details[open] > .fold-arrow::after { transform: rotate(45deg); }
 .tl-leg-minlbl { color: var(--text); white-space: nowrap; }
 .tl-leg-mininp { width: 6em; min-height: 44px; }
 .tl-leg-minsave { min-height: 44px; min-width: 56px; }
+/* v1.115.0 批四介面小圖示（js/uiicons.js）：按鈕、列表裡跟字並排，取代原本「表情符號＋空格」。
+   圖的墨線、填色、奶油白外圈都寫在 SVG 裡（兩個主題都看得到輪廓），所以不跟字的顏色走。 */
+.ui-ic { display: inline-flex; flex: none; line-height: 0; vertical-align: -0.3em; }
+.ui-ic > svg { display: block; }
+.ui-ic-lead { margin-right: 0.35em; }

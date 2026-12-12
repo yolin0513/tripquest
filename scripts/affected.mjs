@@ -25,6 +25,8 @@ BASELINE.push('matchinputtest');
 BASELINE.push('nullinserttest');
 // placeicontest：誰用到景點類型圖示都要登記、圖檔都要在離線清單（新的一處可能出現在任何一支 js；同 themetrusttest 的理由，v1.92.0）
 BASELINE.push('placeicontest');
+// uiiconscan：介面小圖示的名字都要登記、換掉的舊表情符號不殘留（新的一處可能出現在任何一支 js；同 placeicontest 的理由，v1.115.0）
+BASELINE.push('uiiconscan');
 // ---------- 放大器（R4） ----------
 // imgtest：案例 ②（v1.41）就是 trip.js 的畫面結構改動讓它紅的（修訂 1-C）
 export const AMP_A_TESTS = ['layouttest', 'tabbartest', 'scrolltest', 'densitytest', 'recapcardtest', 'screenshots', 'tagtest', 'walltest', 'imgtest'];

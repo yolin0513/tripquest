@@ -3,6 +3,7 @@
 
 import * as store from '../store.js';
 import { h, toast, mount, avatar } from '../ui.js';
+import { iconText } from '../uiicons.js';
 import { back } from '../router.js';
 import { currentPosition, reverseGeocode, navUrl, mapUrl, fmtDist, lastKnown, haversine } from '../geo.js';
 import { activeMemberId } from '../claim.js';
@@ -46,7 +47,7 @@ export default async function sos(tripId, { drawPage, setTop }) {
             c.phone ? h('span', { class: 'sos-call' }, '📞 撥號') : null)))
       : h('p', { class: 'sos-none' }, '還沒有可聯絡的人。到「設定 → 緊急聯絡人」或這趟旅程的旅伴清單裡填上電話。'),
     h('div', { class: 'sos-loc-wrap' },
-      h('div', { class: 'sos-loc-title' }, '📍 我現在的位置'),
+      h('div', { class: 'sos-loc-title' }, ...iconText('pin', '我現在的位置')),
       locLine),
   );
   page.append(helpCard);
@@ -184,7 +185,7 @@ function drawLocLine(el, pos, geo) {
     h('div', { class: 'sos-coord' }, coordTxt,
       pos.stale ? h('span', { class: 'tag tag-todo' }, `${age} 分鐘前的位置`) : null),
     h('div', { class: 'sos-loc-btns' },
-      h('a', { class: 'btn btn-soft', href: mapUrl(pos.lat, pos.lng), target: '_blank', rel: 'noopener' }, '🗺️ 打開地圖'),
+      h('a', { class: 'btn btn-soft', href: mapUrl(pos.lat, pos.lng), target: '_blank', rel: 'noopener' }, ...iconText('map', '打開地圖')),
       h('button', {
         class: 'btn btn-soft',
         onclick: async () => {
@@ -294,7 +295,7 @@ async function drawNearbyOsm(box, pos, spot, osmP, notice, tripId) {
       wrap.append(h('button', {
         class: 'btn btn-soft btn-block sos-proxy-back', style: 'margin-top:6px',
         onclick: () => { const ph = h('p', { class: 'muted' }, '…'); wrap.replaceWith(ph); drawNearby(box, pos, tripId, ph); },
-      }, '🔍 改用 Google 的結果'));
+      }, ...iconText('search', '改用 Google 的結果')));
     }
   } catch { /* 沒有代理就沒有這顆鈕 */ }
   spot.replaceWith(wrap);

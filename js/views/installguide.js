@@ -10,6 +10,7 @@
 // 再給一句「找不到就請家人幫忙」的退路。
 
 import { h, modal, toast } from '../ui.js';
+import { uiIcon } from '../uiicons.js';
 import { platform, canPromptInstall, promptInstall, dismissGuide, ICONS } from '../install.js';
 
 // 每一份教學最後都給一句退路。長輩找不到按鈕時最需要的不是更多說明，
@@ -107,7 +108,7 @@ export async function openInstallGuide({ why = '', after = '' } = {}) {
 export function installBanner({ onOpen, onClose }) {
   const p = platform();
   const bar = h('div', { class: 'ig-banner' },
-    h('span', { class: 'ig-banner-ic' }, '📲'),
+    h('span', { class: 'ig-banner-ic' }, uiIcon('phoneAdd', 24)),
     h('span', { class: 'ig-banner-txt' },
       h('b', {}, '把 TripQuest 放到主畫面'),
       h('span', { class: 'sm muted' }, !p.canInstall ? `現在是用 ${p.label} 開的，要先換到${p.os === 'ios' ? ' Safari' : '瀏覽器'}` : '一按就開，資料也較不會丟')),

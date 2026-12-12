@@ -1,5 +1,6 @@
 import * as store from '../store.js';
 import { h, toast, confirmDialog, fmtBytes, modal, qty } from '../ui.js';
+import { iconText } from '../uiicons.js';
 import { navigate } from '../router.js';
 import {
   createPlayer, buildAlbumPage, recordVideo, videoSupported,
@@ -296,7 +297,7 @@ export default async function album(tripId, { drawPage, setTop }) {
       shareBox.replaceChildren(
         h('p', { class: 'share-live' }, '✅ 已經有分享網址了'),
         h('div', { class: 'share-url' }, info.url),
-        h('button', { class: 'btn btn-primary btn-block btn-big', onclick: () => copyLink(info.url) }, '📤 傳給家人'),
+        h('button', { class: 'btn btn-primary btn-block btn-big', onclick: () => copyLink(info.url) }, ...iconText('share', '傳給家人')),
         h('div', { class: 'row2' },
           h('button', { class: 'btn btn-soft', onclick: doPublish }, '重新產生'),
           h('button', { class: 'btn btn-ghost', onclick: doUnpublish }, '收回連結'),
@@ -309,7 +310,7 @@ export default async function album(tripId, { drawPage, setTop }) {
           class: 'btn btn-soft btn-block btn-big',
           disabled: !canPublish(),
           onclick: doPublish,
-        }, '🔗 產生分享網址（最推薦）'),
+        }, ...iconText('link', '產生分享網址（最推薦）')),
         h('p', { class: 'form-hint' }, canPublish()
           ? '照片放到你自己的雲端空間，家人點網址就能看，手機電腦都不會卡。網址是一長串亂碼，只有你傳給的人才知道；隨時可以收回。'
           : '要先到「設定 → 多人同步」設定好，才能產生分享網址。'),

@@ -3,6 +3,7 @@
 import { route, setNotFound, startRouter, navigate, currentRoute, back, resetHistory, bootLoading, setTopbar } from './router.js';
 import * as store from './store.js';
 import { mount, h, toast, smoothScrollTo } from './ui.js';
+import { uiIcon, UI_ICON_NAMES } from './uiicons.js';
 import { apply as applyPrefs } from './prefs.js';
 import { initIdentity } from './identity.js';
 import { mascotHead, reducedMotion } from './glyphs.js';
@@ -73,7 +74,7 @@ function setTop({ title, back = true, action = null }) {
     topActionBtn.hidden = false;
     // 2026-11-13 頁首右上改成有字的按鈕（風格提案第 11 項）：圖示＋短字；讀螢幕的軟體照舊讀完整的 label
     topActionBtn.replaceChildren(
-      h('span', { 'aria-hidden': 'true' }, action.icon || '＋'),
+      h('span', { 'aria-hidden': 'true' }, UI_ICON_NAMES.includes(action.icon) ? uiIcon(action.icon, 22) : (action.icon || '＋')),
       h('span', { class: 'top-act-text', 'aria-hidden': 'true' }, action.short || action.label || ''));
     topActionBtn.setAttribute('aria-label', action.label || '');
   } else {
@@ -109,7 +110,8 @@ function tabItem(icon, label, href, active) {
     if (active && tabHop) b.classList.add('tab-hop');
     ti = h('span', { class: 'ti ti-mc' }, b);
   } else {
-    ti = h('span', { class: 'ti' }, icon);
+    // v1.115.0 批四：首頁層兩格（我的旅程、設定）換成介面圖示（js/uiicons.js）；不是圖示名字的照舊當字
+    ti = h('span', { class: 'ti' }, UI_ICON_NAMES.includes(icon) ? uiIcon(icon, active ? 30 : 26) : icon);
   }
   const el = h('a', { class: 'tab' + (active ? ' active' : ''), href: '#' + href }, ti, h('span', {}, label));
   // 已經在這一頁時再按同一個分頁 → 回到最上面。
@@ -170,8 +172,8 @@ function renderTabs() {
     const home = p === '/' || p === '/new' || p === '/join';
     if (!tabsFor(`top|${home ? 'home' : p === '/settings' ? 'settings' : ''}`, '')) return;
     mount(tabbar,
-      tabItem('🗺️', '我的旅程', '/', home),
-      tabItem('⚙️', '設定', '/settings', p === '/settings'),
+      tabItem('suitcase', '我的旅程', '/', home),
+      tabItem('gear', '設定', '/settings', p === '/settings'),
     );
   }
   tabHop = false;

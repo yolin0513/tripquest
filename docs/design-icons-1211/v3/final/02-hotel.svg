@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<!-- 直立平頂飯店以雙排黃窗和中央拱門呈現建築外觀 -->
+<path d="M10 5H38V44H10Z" fill="#fff6e6" stroke="#fffaf0" stroke-width="7.5" stroke-linejoin="round"/>
+<path d="M10 5H38V44H10Z" fill="#fff6e6" stroke="#3e3a39" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M10 5H38V12H10Z" fill="#f6d77a" stroke="#fffaf0" stroke-width="7.5" stroke-linejoin="round"/>
+<path d="M10 5H38V12H10Z" fill="#f6d77a" stroke="#3e3a39" stroke-width="3.5" stroke-linejoin="round"/>
+<path d="M15 17H21V23H15ZM27 17H33V23H27ZM15 27H21V33H15ZM27 27H33V33H27Z" fill="#f6d77a"/>
+<path d="M20 44V37Q20 34 23 34H25Q28 34 28 37V44Z" fill="#cfe6f2" stroke="#fffaf0" stroke-width="7.5" stroke-linejoin="round"/>
+<path d="M20 44V37Q20 34 23 34H25Q28 34 28 37V44Z" fill="#cfe6f2" stroke="#3e3a39" stroke-width="3.5" stroke-linejoin="round"/>
+</svg>

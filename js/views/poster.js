@@ -1,5 +1,6 @@
 import * as store from '../store.js';
 import { h, toast, qty } from '../ui.js';
+import { iconText } from '../uiicons.js';
 import { navigate } from '../router.js';
 import { renderPreview, renderPoster, presetList, warmPosterAi } from '../poster/index.js';
 import { downloadBlob, nativeShare } from '../share.js';
@@ -97,7 +98,7 @@ export default async function poster(tripId, { drawPage, setTop }) {
     styleRow,
 
     h('div', { class: 'section-label' }, '產生'),
-    h('button', { class: 'btn btn-primary btn-block btn-big', onclick: () => doExport('share') }, '📤 存成圖片 / 傳給家人'),
+    h('button', { class: 'btn btn-primary btn-block btn-big', onclick: () => doExport('share') }, ...iconText('share', '存成圖片 / 傳給家人')),
     h('button', { class: 'btn btn-soft btn-block', onclick: () => doExport('print') }, '🖨️ 存高解析度（列印用）'),
     h('p', { class: 'form-hint center' }, '沒拍的用維基百科公開圖片。'),
     h('p', { class: 'form-hint center' }, '沒填時間的站只寫名字。'),

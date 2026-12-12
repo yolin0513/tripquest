@@ -1,6 +1,7 @@
 import { originalUsage, dropOriginals } from '../photoexport.js';
 import * as store from '../store.js';
 import { h, toast, confirmDialog, promptDialog, modal, fmtBytes, mountPose } from '../ui.js';
+import { iconText } from '../uiicons.js';
 import { navigate, refreshPage } from '../router.js';
 import { estimate, isPersisted, requestPersist, wipeAll } from '../db.js';
 import { importBundle, importShareCode, joinInvite, parseInviteText } from '../share.js';
@@ -190,7 +191,7 @@ export default async function settings({ drawPage, setTop }) {
 
     // ---- 加入 / 匯入 ----
     h('div', { class: 'section-label' }, '加入 / 匯入'),
-    h('button', { class: 'btn btn-soft btn-block', onclick: () => joinByCode(refreshPage) }, '🔗 用邀請連結加入旅伴的旅程'),
+    h('button', { class: 'btn btn-soft btn-block', onclick: () => joinByCode(refreshPage) }, ...iconText('link', '用邀請連結加入旅伴的旅程')),
     removedTripsCard(refreshPage),
     h('button', { class: 'btn btn-soft btn-block', onclick: () => bundleInput.click() }, '📥 匯入備份檔（.tripquest.json）'),
     bundleInput,
@@ -261,8 +262,8 @@ function advancedSyncRow(refresh) {
   );
   const toggle = h('button', {
     class: 'btn btn-ghost sm-btn', style: 'width:100%',
-    onclick: () => { body.hidden = !body.hidden; toggle.textContent = body.hidden ? '⚙️ 進階設定' : '⚙️ 收起進階設定'; },
-  }, '⚙️ 進階設定');
+    onclick: () => { body.hidden = !body.hidden; toggle.replaceChildren(...iconText('gear', body.hidden ? '進階設定' : '收起進階設定')); },
+  }, ...iconText('gear', '進階設定'));
   wrap.append(toggle, body);
   return wrap;
 }

@@ -20,7 +20,7 @@
 //   sharp 不是 Chromium、只看餘裕）——五格 0～0.33px（棉棉 0.33：一邊耳朵不對稱、把線條的鏡射軸拉偏一個裝置畫素；身體 path 本身對 100 對稱）、
 //   對照組 −1.5px、Yolin 看到的那個偏移 1.6～1.8px。原本訂 0.5／−1.2，棉棉與對照組都只剩 0.2～0.3px 餘裕、Chromium 的抗鋸齒差一格就翻，放寬到 0.7／−1.0；
 //   兩邊仍隔得開（置中 ≤ 0.7、偏 10 單位 ≥ 1.0）。
-//   TI09 首頁那一層（我的旅程、設定）照舊是表情符號、沒有頭像（3.12：不在這次的範圍）
+//   TI09 首頁那一層（我的旅程、設定）沒有吉祥物頭像（3.12：不在這次的範圍）；v1.115.0 起是批四的介面圖示（行李箱、齒輪，js/uiicons.js）
 //   TI10 切到別格（含從首頁點旅程卡進來）：新亮的那一隻跳一下——動畫真的起跑（等 ready、之後動畫時間有走或已經播完）、只動 transform；
 //        其他四格沒有動畫（五次切換每一次都要）
 //   TI11 同一格裡進子頁面（行程 →「調整每天的行程」，還是行程那一格）：分頁列沒重畫（亮著的還是同一個元素）、沒有正在跑的動畫；
@@ -267,9 +267,9 @@ try {
 
     // TI09 首頁那一層
     await soft(page.waitForSelector('.trip-card', { timeout: 15000 }));
-    const top = await page.evaluate(() => [...document.querySelectorAll('#tabbar .tab')].map((a) => ({ label: a.textContent.replace(/[^一-龥]/g, ''), ti: (a.querySelector('.ti')?.textContent || '').trim(), svg: !!a.querySelector('svg') })));
-    yes(top.length === 2 && top[0].label === '我的旅程' && top[1].label === '設定' && top.every((t) => !t.svg && t.ti.length > 0),
-      `${tag} TI09 首頁那一層照舊是表情符號、沒有頭像（${top.map((t) => `${t.label}：${t.svg ? '有 svg' : t.ti || '空'}`).join('、') || '沒有分頁'}）`);
+    const top = await page.evaluate(() => [...document.querySelectorAll('#tabbar .tab')].map((a) => ({ label: a.textContent.replace(/[^一-龥]/g, ''), mc: !!a.querySelector('.ti-mc, .tab-badge'), ic: a.querySelector('.ti .ui-ic')?.dataset.icon || '' })));
+    yes(top.length === 2 && top[0].label === '我的旅程' && top[1].label === '設定' && top.every((t) => !t.mc) && top[0].ic === 'suitcase' && top[1].ic === 'gear',
+      `${tag} TI09 首頁那一層沒有頭像、是介面圖示（${top.map((t) => `${t.label}：${t.mc ? '有頭像' : t.ic || '沒圖示'}`).join('、') || '沒有分頁'}）`);
 
     // 從旅程卡進來（主頁亮）→ 依序點任務、行程、照片、分帳：每一次量跳、量五格
     const visits = {}, hops = {};

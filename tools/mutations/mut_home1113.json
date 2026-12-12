@@ -195,7 +195,7 @@
       "H8 主頁點「找附近」"
     ],
     "file": "js/views/trip.js",
-    "find": "      h('button', { class: 'btn btn-soft btn-block', onclick: () => navigate(`/trip/${tripId}/nearby`) }, '🅿️ 找附近：停車場・廁所・超商'),",
+    "find": "      h('button', { class: 'btn btn-soft btn-block', onclick: () => navigate(`/trip/${tripId}/nearby`) }, ...iconText('nearby', '找附近：停車場・廁所・超商')),",
     "replace": "      null,",
     "cmd": "node scripts/hometest.mjs"
   },
@@ -330,8 +330,8 @@
       "C6 出發前"
     ],
     "file": "js/views/trip.js",
-    "find": "`🛒 待買還有 ${buyCounts(tripId).left} 項沒買`",
-    "replace": "`🛒 待買還有 ${buyCounts(tripId).total} 項沒買`",
+    "find": "`待買還有 ${buyCounts(tripId).left} 項沒買`",
+    "replace": "`待買還有 ${buyCounts(tripId).total} 項沒買`",
     "cmd": "node scripts/hometest.mjs"
   },
   {

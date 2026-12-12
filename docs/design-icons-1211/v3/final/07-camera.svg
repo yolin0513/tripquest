@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<!-- 雪納瑞折耳相機（2026-12-12 微調：機身放大、觀景窗凸起保留，兩隻小折耳放在左右上角、灰色加深，20px 才分得出是耳朵；原稿 v2/codex/b/07-camera.svg） -->
+<g transform="scale(2)" fill="none" stroke="#fffaf2" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18v11H3zM8.5 10l1.3-2.3h4.4l1.3 2.3"/><path d="M3.4 10.6 3.6 6.4l4 3"/><path d="M20.6 10.6l-.2-4.2-4 3"/></g>
+<g transform="scale(2)"><path d="M3.4 10.6 3.6 6.4l4 3z" fill="#a8a29c"/><path d="m20.6 10.6-.2-4.2-4 3z" fill="#a8a29c"/><path d="M4 11h16v9H4z" fill="#f4e6cf"/><circle cx="12" cy="15.5" r="3.4" fill="#d9eff4"/></g>
+<g transform="scale(2)" fill="none" stroke="#3e3a39" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10h18v11H3zM8.5 10l1.3-2.3h4.4l1.3 2.3"/><circle cx="12" cy="15.5" r="3.4"/><path d="M3.4 10.6 3.6 6.4l4 3"/><path d="M20.6 10.6l-.2-4.2-4 3"/></g>
+</svg>

@@ -15,6 +15,7 @@
 
 import * as store from '../store.js';
 import { h, toast, toastDone, modal, hintMore, mountPose } from '../ui.js';
+import { iconText } from '../uiicons.js';
 import { navigate } from '../router.js';
 import { geocodeSearch, geoTypeLabel, cityOfAddr, placeMatches } from '../geocode.js';
 import { searchPlaces, generateForTrip, placeHierarchy, placesOfCity, loadPlaceLookup } from '../quests/generate.js';
@@ -52,7 +53,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     enterkeyhint: 'search',
   });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } });
-  const searchBtn = h('button', { class: 'btn btn-primary', onclick: doSearch }, '🔍 搜尋');
+  const searchBtn = h('button', { class: 'btn btn-primary', onclick: doSearch }, ...iconText('search', '搜尋'));
   const results = h('div', { class: 'fs-results' });
   const addedLine = h('p', { class: 'form-hint center', hidden: true });
   let addedCount = 0;
@@ -418,14 +419,14 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
   else drawCuratedEmpty().catch(() => {});
   function googleBtn(q) {
     return h('button', { class: 'btn btn-soft btn-block fs-google', style: 'margin-top:8px', onclick: (e) => googleSearch(q, e.currentTarget) },
-      `🔍 用 Google 找「${q}」`);
+      ...iconText('search', `用 Google 找「${q}」`));
   }
   async function googleSearch(q, btn) {
     btn.disabled = true; btn.textContent = 'Google 搜尋中…';
     const r = await mp.search(tripId, q, centroid());
     if (!r.ok) {
       const { fallbackNotice } = await import('../mapsproxy.js');
-      btn.disabled = false; btn.textContent = `🔍 用 Google 找「${q}」`;
+      btn.disabled = false; btn.replaceChildren(...iconText('search', `用 Google 找「${q}」`));
       toast(fallbackNotice(r.reason) || 'Google 搜尋暫時不能用');
       return;
     }
@@ -471,7 +472,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     const url = mapsLookUrl(look);
     return h('div', { class: 'fs-acts' }, addBtn,
       url ? h('a', { class: 'btn btn-soft fs-gmap', href: url, target: '_blank', rel: 'noopener',
-        'aria-label': `在 Google 地圖看「${look.name}」的照片與評論` }, '🗺️ 地圖') : null);
+        'aria-label': `在 Google 地圖看「${look.name}」的照片與評論` }, ...iconText('map', '地圖')) : null);
   }
   function googleRows(list, headText = 'Google 的結果（依評論數排序）：') {
     const head = hintMore(headText, '', { cls: 'form-hint fs-ghead' });

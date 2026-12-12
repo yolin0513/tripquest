@@ -1,4 +1,5 @@
 import { h, toast, spinnerBox, modal, confirmDialog, mountPose } from '../ui.js';
+import { iconText } from '../uiicons.js';
 import { navigate } from '../router.js';
 import { importShareCode, peekShareCode, peekInvite, joinInvite, parseShortInvite, parseInviteText, fetchInviteSummary } from '../share.js';
 import { ensureMember } from '../claim.js';
@@ -104,7 +105,7 @@ export default async function join(query, { drawPage, setTop }) {
     const byDay = new Map();
     for (const x of pv) { if (!byDay.has(x.d)) byDay.set(x.d, []); byDay.get(x.d).push(x.n); }
     return h('div', { class: 'join-preview' },
-      fmtDates(inf.dates) ? h('div', {}, '📅 ' + fmtDates(inf.dates)) : null,
+      fmtDates(inf.dates) ? h('div', {}, ...iconText('calendar', fmtDates(inf.dates))) : null,
       (inf.who || []).length ? h('div', { style: 'margin-top:4px' }, '👥 ' + inf.who.join('、') + (inf.members > inf.who.length ? ` 等 ${inf.members} 人` : '')) : null,
       ...[...byDay.keys()].sort((a, b) => a - b).slice(0, 3).map((d) => h('div', {},
         h('div', { class: 'jp-day' }, `第 ${d} 天`),
@@ -125,7 +126,7 @@ export default async function join(query, { drawPage, setTop }) {
   };
 
   const installFirst = h('div', { class: 'join-install' },
-    h('div', { class: 'join-install-t' }, '📲 iPhone 請先把 App 加到主畫面'),
+    h('div', { class: 'join-install-t' }, ...iconText('phoneAdd', 'iPhone 請先把 App 加到主畫面')),
     h('p', { class: 'join-install-p' },
       'iPhone 規定：主畫面的 App 跟 Safari 的資料是分開的。'
       + '如果現在直接在這裡加入，之後從主畫面打開會看不到這個旅程。'),
@@ -166,7 +167,7 @@ export default async function join(query, { drawPage, setTop }) {
       ? h('button', {
           class: 'btn btn-ghost btn-block',
           onclick: () => openInstallGuide({ after: '裝好之後，主畫面就會有 TripQuest 的圖示。' }),
-        }, '📲 順便把 App 放到主畫面')
+        }, ...iconText('phoneAdd', '順便把 App 放到主畫面'))
       : null,
 
     h('button', { class: 'btn btn-ghost btn-block', onclick: () => navigate('/') }, '先不要'),

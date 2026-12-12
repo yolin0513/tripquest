@@ -12,6 +12,7 @@
 
 import * as store from '../store.js';
 import { h, mount } from '../ui.js';
+import { iconText } from '../uiicons.js';
 import { currentPosition, navUrl, fmtDist } from '../geo.js';
 import { nearbyLife, LIFE } from '../nearby.js';
 import { nearbyParkingGoogle, placesErr } from '../places.js';
@@ -155,11 +156,11 @@ export default async function nearbyView(tripId, { drawPage, setTop }) {
       // 全行程共用中、使用者自己切回地圖資料：給一顆切回 Google 的鈕
       (proxyOn(kind) && useOsm) ? h('button', {
         class: 'btn btn-soft btn-block nl-proxy-back', style: 'margin-top:6px', onclick: () => { useOsm = false; refresh(); },
-      }, '🔍 改用 Google 的結果') : null,
+      }, ...iconText('search', '改用 Google 的結果')) : null,
       // 直連的「再查一次」（只有貼了金鑰的那台）：共用開著時 Google 已經是第一順位，不再多一條 Google 路
       (!useG && kind === 'parking' && mapsKey && !proxyOn(kind)) ? h('button', {
         class: 'btn btn-soft btn-block nl-google', style: 'margin-top:6px', onclick: googleAgain,
-      }, '🔍 用 Google 再查一次') : null,
+      }, ...iconText('search', '用 Google 再查一次')) : null,
       h('button', { class: 'btn btn-ghost btn-block', style: 'margin-top:6px', onclick: () => refresh({ fresh: true }) }, '🔄 重新整理'),
     );
   }
@@ -175,7 +176,7 @@ export default async function nearbyView(tripId, { drawPage, setTop }) {
     if (!budget.ok) {
       const { toast } = await import('../ui.js');
       toast(budget.noKey ? '還沒設定地圖金鑰' : `這個月的查詢次數用完了（${budget.used}/${budget.cap}）`);
-      if (btn) { btn.disabled = false; btn.textContent = '🔍 用 Google 再查一次'; }
+      if (btn) { btn.disabled = false; btn.replaceChildren(...iconText('search', '用 Google 再查一次')); }
       return;
     }
     const my = gen;
@@ -193,7 +194,7 @@ export default async function nearbyView(tripId, { drawPage, setTop }) {
         toast(r.reason === 'key' || r.reason === 'billing'
           ? 'Google 查詢暫時不能用（旅程設定那邊要調一下），先用免費的資料'
           : placesErr(r.reason));
-      if (btn) { btn.disabled = false; btn.textContent = '🔍 用 Google 再查一次'; }
+      if (btn) { btn.disabled = false; btn.replaceChildren(...iconText('search', '用 Google 再查一次')); }
       return;
     }
     gResults = r.results

@@ -1,0 +1,31 @@
+<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
+<link rel="stylesheet" href="../../../../css/style.css">
+<style>
+  body { padding: 14px; margin: 0; width: 900px; }
+  h1 { font-size: 17px; margin: 0 0 8px; }
+  .row { display: flex; gap: 18px; align-items: center; margin: 8px 0; }
+  .lab { width: 150px; font-size: 13px; font-weight: 700; }
+  .btn { justify-content: flex-start; gap: 6px; min-height: 44px; font-size: 15px; padding-left: 12px; width: 230px; }
+  .ic { display: inline-flex; flex: none; }
+  .ic svg { width: 100%; height: 100%; display: block; }
+  .pair { display: flex; gap: 8px; align-items: flex-end; }
+</style></head><body>
+<h1 id="title"></h1>
+<div id="out"></div>
+<script type="module">
+  const theme = new URLSearchParams(location.search).get('theme') || 'washi';
+  if (theme === 'washi') document.documentElement.dataset.theme = 'washi';
+  document.getElementById('title').textContent = `相機、齒輪微調前後（${theme === 'washi' ? '和紙' : '深色'}）`;
+  const load = async (u) => (await (await fetch(u)).text()).replace(/<!--[\s\S]*?-->/g, '').trim();
+  const ic = (s, px) => `<span class="ic" style="width:${px}px;height:${px}px">${s}</span>`;
+  const rows = [];
+  for (const [f, label] of [['07-camera', '拍照片或從相簿選'], ['13-gear', '進階設定']]) {
+    for (const [tag, url] of [['原稿 B', `../../v2/codex/b/${f}.svg`], ['微調後', `${f}.svg`]]) {
+      const s = await load(url);
+      rows.push(`<div class="row"><div class="lab">${label}｜${tag}</div><button class="btn btn-soft">${ic(s, 20)} ${label}</button><button class="btn btn-primary">${ic(s, 20)} ${label}</button><div class="pair">${ic(s, 20)}${ic(s, 28)}${ic(s, 48)}</div></div>`);
+    }
+  }
+  document.getElementById('out').innerHTML = rows.join('');
+  document.body.dataset.ready = '1';
+</script>
+</body></html>

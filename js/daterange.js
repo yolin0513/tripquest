@@ -3,6 +3,7 @@
 // 點同一天兩下 = 單日行程。大格子、大箭頭、即時顯示「共 N 天 M 夜」。
 
 import { h } from './ui.js';
+import { uiIcon } from './uiicons.js';
 
 const P2 = (n) => String(n).padStart(2, '0');
 // 一段字不在中間斷行（中文字之間瀏覽器隨處可斷，nbsp 擋不住，只能包一層 nowrap）
@@ -155,14 +156,14 @@ export function dateRangeField(state, onChange) {
     if (state.start) {
       btn.classList.add('has-val');
       btn.replaceChildren(
-        h('span', { class: 'drb-icon' }, '📅'),
+        h('span', { class: 'drb-icon' }, uiIcon('calendar', 24)),
         h('span', { class: 'drb-val' }, rangeLabel(state.start, state.end)),
         h('span', { class: 'drb-edit' }, '更改'),
       );
     } else {
       btn.classList.remove('has-val');
       btn.replaceChildren(
-        h('span', { class: 'drb-icon' }, '📅'),
+        h('span', { class: 'drb-icon' }, uiIcon('calendar', 24)),
         h('span', { class: 'drb-placeholder' }, '點這裡選日期'),
       );
     }
@@ -192,7 +193,7 @@ export function datePickField(v, k, { kEnd = null, mark = null, busy = null, tit
       ? `${a ? mdLabel(a) : '？'} → ${b ? mdLabel(b) : '？'}` + (a && b && nightsDays(a, b) ? `・${nightsDays(a, b).nights}\u00a0晚` : '')
       : mdLabel(a);
     btn.classList.toggle('has-val', !!txt);
-    btn.replaceChildren(h('span', { class: 'drb-icon' }, '📅'),
+    btn.replaceChildren(h('span', { class: 'drb-icon' }, uiIcon('calendar', 24)),
       txt ? h('span', { class: 'drb-val' }, txt) : h('span', { class: 'drb-placeholder' }, placeholder));
     hs.value = v[k] || ''; if (he) he.value = v[kEnd] || '';
   };

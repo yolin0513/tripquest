@@ -629,7 +629,7 @@ try {
   // 待買（出發前）
   hk = await openTrip(page, 'H還沒出發');
   const cB = hk ? await homeLayout(page) : null;
-  yes(!!cB && cB.buy === '🛒 待買還有 2 項沒買' && cB.buyAfterCard && cB.buyBeforeTools,
+  yes(!!cB && cB.buy === '待買還有 2 項沒買' && cB.buyAfterCard && cB.buyBeforeTools,
     `C6 出發前：「${cB ? cB.buy || '沒有' : '沒讀到'}」（三項裡一項買好了）、在下一站卡後面、小工具前面（${JSON.stringify(cB && { buyAfterCard: cB.buyAfterCard, buyBeforeTools: cB.buyBeforeTools })}）`);
   hk = hk && await tap(page, '.trip-home .th-buy', '待買還有')
     && await soft(page.waitForFunction(() => /\/buy$/.test(location.hash) && document.querySelector('.buy-input'), { timeout: 15000 }));
@@ -722,7 +722,7 @@ try {
   nk = await openTrip(page, 'H還沒出發');
   N = nk ? await homeExtra(page) : null;
   const wantRoute = preNames.length > 1 ? `${preNames[0]} → ${preNames[preNames.length - 1]}` : null;
-  yes(preNames.length === 3 && !!N && !!N.plan && N.plan.title === '🗺️ 每天的行程' && N.plan.days.length === 1
+  yes(preNames.length === 3 && !!N && !!N.plan && N.plan.title === '每天的行程' && N.plan.days.length === 1
     && N.plan.days[0].n === '第 1 天' && N.plan.days[0].d === md(3) && N.plan.days[0].r === wantRoute && N.plan.more === null
     && N.planAfterCard && N.planBeforeTools && N.flight === null && !N.nums,
     `N8 出發前：「每天的行程」預覽一列「${N && N.plan ? N.plan.days.map((d) => `${d.n} ${d.d} ${d.r}`).join('／') : '沒有'}」（要「第 1 天 ${md(3)} ${wantRoute}」）、在下一站卡後面、小工具前面；沒有航班就不放航班（${N ? N.flight : '?'}）`);
@@ -739,7 +739,7 @@ try {
     `N9 七天的旅程：預覽只列前 5 天、多的寫「還有 2 天」（${N && N.plan ? N.plan.days.map((d) => `${d.n}｜${d.d}｜${d.r}`).join('／') : '沒有'}；${N && N.plan ? N.plan.more : ''}）`);
   nk = await openTrip(page, 'C都買好了');
   N = nk ? await homeExtra(page) : null;
-  yes(!!N && N.flight === '✈️ 航班・ZZ123 還有 3 天起飛' && N.flightAfterPlan && N.flightBeforeTools,
+  yes(!!N && N.flight === '航班・ZZ123 還有 3 天起飛' && N.flightAfterPlan && N.flightBeforeTools,
     `N10 出發前有航班：「${N ? N.flight || '沒有' : '沒讀到'}」、在行程預覽後面、小工具前面（${JSON.stringify(N && { flightAfterPlan: N.flightAfterPlan, flightBeforeTools: N.flightBeforeTools })}）`);
 
   console.log('\n主頁與回顧測試結束');

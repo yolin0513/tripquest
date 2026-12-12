@@ -198,8 +198,8 @@
       "N10 出發前有航班"
     ],
     "file": "js/views/trip.js",
-    "find": "    `✈️ 航班・${nf.flightNo ? nf.flightNo + ' ' : ''}${flightCountdown(nf)}`);",
-    "replace": "    `✈️ 航班・${flightCountdown(nf)}`);",
+    "find": "    ...iconText('plane', `航班・${nf.flightNo ? nf.flightNo + ' ' : ''}${flightCountdown(nf)}`));",
+    "replace": "    ...iconText('plane', `航班・${flightCountdown(nf)}`));",
     "cmd": "node scripts/hometest.mjs"
   },
   {

@@ -37,6 +37,8 @@ SCAN_ONLY.push('matchinputtest');
 SCAN_ONLY.push('nullinserttest');
 // placeicontest：掃整個 js/ 找誰用到景點類型圖示（v1.92.0；同上，算涵蓋會悶住放大器 D）
 SCAN_ONLY.push('placeicontest');
+// uiiconscan：掃整個 js/ 找 uiIcon／iconText 的名字與舊表情符號原文（v1.115.0；同上，算涵蓋會悶住放大器 D）
+SCAN_ONLY.push('uiiconscan');
 
 export const ROOT = fileURLToPath(new URL('..', import.meta.url));
 

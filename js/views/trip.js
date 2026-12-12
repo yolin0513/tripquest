@@ -1,5 +1,6 @@
 import * as store from '../store.js';
 import { h, toast, mount, confirmDialog, promptDialog, modal, fmtDate, avatar, smoothScrollTo, KIND_META, qty, mountPeek, mountPose, unmountPeek, hintMore } from '../ui.js';
+import { uiIcon, iconText } from '../uiicons.js';
 import { navigate, back, navRestoredScroll, refreshPage } from '../router.js';
 import { getPrefs } from '../prefs.js';
 import { uuid, hashHue, deviceId } from '../ids.js';
@@ -124,7 +125,7 @@ export default async function trip(tripId, { fresh = false, drawPage, setTop } =
 
   setTop({
     title: t.title,
-    action: { icon: '⚙️', label: '旅程設定', short: '設定', onClick: () => navigate(`/trip/${tripId}/settings`) },
+    action: { icon: 'gear', label: '旅程設定', short: '設定', onClick: () => navigate(`/trip/${tripId}/settings`) },
   });
 
   const prog = store.tripProgress(tripId);
@@ -530,7 +531,7 @@ function planPreview(tripId, t, spots) {
   const dayNums = [...byDay.keys()].sort((a, b) => a - b);
   const shown = dayNums.slice(0, 5);
   return h('button', { class: 'th-plan', type: 'button', onclick: () => navigate(`/trip/${tripId}/itinerary`) },
-    h('span', { class: 'th-sec-t' }, '🗺️ 每天的行程'),
+    h('span', { class: 'th-sec-t' }, ...iconText('map', '每天的行程')),
     ...shown.map((d) => h('span', { class: 'thp-day' },
       h('span', { class: 'thp-n' }, `第 ${d} 天`),
       dayDate(t, d) ? h('span', { class: 'thp-d' }, dayDate(t, d)) : null,
@@ -543,7 +544,7 @@ function flightRow(tripId) {
   const nf = nextFlight(tripId);
   if (!nf) return null;
   return h('button', { class: 'btn btn-soft btn-block th-flight', onclick: () => navigate(`/trip/${tripId}/flights`) },
-    `✈️ 航班・${nf.flightNo ? nf.flightNo + ' ' : ''}${flightCountdown(nf)}`);
+    ...iconText('plane', `航班・${nf.flightNo ? nf.flightNo + ' ' : ''}${flightCountdown(nf)}`));
 }
 
 // 同步的旅程、還沒說「我是誰」→ 提示（點一下就好，非強制）
@@ -577,7 +578,7 @@ export async function tripHome(tripId, { fresh = false, drawPage, setTop } = {})
   await loadPlaceLookup().catch(() => {});
   setTop({
     title: t.title,
-    action: { icon: '⚙️', label: '旅程設定', short: '設定', onClick: () => navigate(`/trip/${tripId}/settings`) },
+    action: { icon: 'gear', label: '旅程設定', short: '設定', onClick: () => navigate(`/trip/${tripId}/settings`) },
   });
   const spots = store.spotsOf(tripId);
   const members = store.membersOf(t.groupId);
@@ -694,7 +695,7 @@ export async function tripHome(tripId, { fresh = false, drawPage, setTop } = {})
       s.address ? h('span', { class: 'th-stay-s' }, s.address) : null))),
     // 出發前：待買還剩幾項（規劃 5.1「出發前」；0 項或沒有清單就不出現），點了到待買清單（行程分頁裡）
     cd && buyCounts(tripId).left > 0 ? h('button', { class: 'btn btn-soft btn-block th-buy', onclick: () => navigate(`/trip/${tripId}/buy`) },
-      `🛒 待買還有 ${buyCounts(tripId).left} 項沒買`) : null,
+      ...iconText('bag', `待買還有 ${buyCounts(tripId).left} 項沒買`)) : null,
     // 照片列（背景載縮圖，fillShots 填進來；一張都載不到就是空的）
     shotsSlot,
     // 結束後：還有幾筆帳沒結清（背景算，fillUnsettled 填進來；結清了就是空的）
@@ -703,7 +704,7 @@ export async function tripHome(tripId, { fresh = false, drawPage, setTop } = {})
     // v1.87.0 旅伴列（頭像＋「N/M 位已加入」）搬進旅程設定「旅伴與電話」的名單（memberEditor）；Yolin 看 v1.86.0 實機。
     // 有人新加入、旅伴還看不到你這兩張通知照舊在主頁最上面（那是要你現在知道的事）。
     h('div', { class: 'stack th-tools' },
-      h('button', { class: 'btn btn-soft btn-block', onclick: () => navigate(`/trip/${tripId}/nearby`) }, '🅿️ 找附近：停車場・廁所・超商'),
+      h('button', { class: 'btn btn-soft btn-block', onclick: () => navigate(`/trip/${tripId}/nearby`) }, ...iconText('nearby', '找附近：停車場・廁所・超商')),
       ended ? h('button', { class: 'btn btn-soft btn-block th-photos', onclick: () => navigate(`/trip/${tripId}/people`) }, '📸 看大家的照片') : null,
       posBanner(tripId)),
   );
@@ -814,7 +815,7 @@ function dayFlights(tripId, iso) {
   const out = [];
   for (const f of flightsOf(tripId)) {
     const no = f.flightNo ? f.flightNo + ' ' : '';
-    if (f.depDate === iso) out.push(h('p', { class: 'itin-extra itin-flight' }, `✈️ ${no}起飛${f.depTime ? ' ' + f.depTime : ''}${f.depPlace ? '・' + f.depPlace : ''}`));
+    if (f.depDate === iso) out.push(h('p', { class: 'itin-extra itin-flight' }, uiIcon('plane', 20, true), `${no}起飛${f.depTime ? ' ' + f.depTime : ''}${f.depPlace ? '・' + f.depPlace : ''}`));
     if (f.arrDate === iso) out.push(h('p', { class: 'itin-extra itin-flight' }, `🛬 ${no}抵達${f.arrTime ? ' ' + f.arrTime : ''}${f.arrPlace ? '・' + f.arrPlace : ''}`));
   }
   return out;
@@ -823,7 +824,7 @@ function dayStays(tripId, iso) {
   if (!iso) return [];
   return staysOf(tripId).filter((s) => s.checkIn && (s.checkOut ? s.checkIn <= iso && iso < s.checkOut : s.checkIn === iso))
     .map((s) => h('a', { class: 'itin-extra itin-stay-night', target: '_blank', rel: 'noopener',
-      href: stayMapUrl(s, 'search') }, `🏨 今晚住 ${s.name}`));
+      href: stayMapUrl(s, 'search') }, ...iconText('hotel', `今晚住 ${s.name}`)));
 }
 
 // 行程有幾天（開始到結束，含頭尾）；缺日期或倒過來就 0
@@ -1013,13 +1014,13 @@ function infoCard(tripId) {
   const { total, left } = buyCounts(tripId);
   const buySub = total === 0 ? '' : (left === 0 ? '・全部買齊了' : `・還有 ${left} 項沒買`);
   const n = staysOf(tripId).length;
-  // 右邊的「›」用偽元素畫（css .info-row::after）：按鈕的字照舊是「✈️ 航班・…」，讀螢幕的軟體也不會多念一個符號
+  // 右邊的「›」用偽元素畫（css .info-row::after）：按鈕的字是「（圖示）航班・…」（v1.115.0 起圖示是 js/uiicons.js、aria-hidden），讀螢幕的軟體也不會多念一個符號
   const row = (cls, name, sub, path) => h('button', { class: 'info-row ' + cls, type: 'button', onclick: () => navigate(`/trip/${tripId}/${path}`) },
     h('span', { class: 'info-name' }, name), sub ? h('span', { class: 'info-sub' }, sub) : null);
   return h('div', { class: 'info-card' },
-    row('fl-entry', '✈️ 航班', flSub, 'flights'),
-    row('stay-entry', '🏨 住宿', n ? `・${n} 間` : '', 'stays'),
-    row('buy-entry', '🛒 待買清單', buySub, 'buy'));
+    row('fl-entry', iconText('plane', '航班'), flSub, 'flights'),
+    row('stay-entry', iconText('hotel', '住宿'), n ? `・${n} 間` : '', 'stays'),
+    row('buy-entry', iconText('bag', '待買清單'), buySub, 'buy'));
 }
 
 // 當日地圖（查看路線；js/realmap.js）：有座標的站才畫得上去，沒座標的在圖下列出來；沒網路退回示意圖（js/daymap.js）。
@@ -1678,7 +1679,7 @@ function spotMapButton(s) {
     class: 'qc-map', href: url, target: '_blank', rel: 'noopener',
     'aria-label': `導航到「${s.name}」`, title: `導航到「${s.name}」`,
     onclick: (e) => e.stopPropagation(),
-  }, h('span', { class: 'qc-map-ic' }, '🗺️'), h('span', { class: 'qc-map-t' }, '導航'));
+  }, h('span', { class: 'qc-map-ic' }, uiIcon('map', 18)), h('span', { class: 'qc-map-t' }, '導航'));
 }
 
 // 任務列：收合是一列（約 88px），點一下才展開大圖與說明。
@@ -2052,7 +2053,7 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
   // v1.92.0 站卡的類型圖示要從景點庫重算（js/placeicon.js）；載不到 → placeLookupSync 回 null → 不畫圖示、照原本的表情符號
   await loadThemes().catch(() => {});
   await loadPlaceLookup().catch(() => {});
-  setTop({ title: t.title, action: { icon: '⚙️', label: '旅程設定', short: '設定', onClick: () => navigate(`/trip/${tripId}/settings`) } });
+  setTop({ title: t.title, action: { icon: 'gear', label: '旅程設定', short: '設定', onClick: () => navigate(`/trip/${tripId}/settings`) } });
   const spots = store.spotsOf(tripId);
   const byDay = new Map();
   for (const s of spots) { const d = s.day || 1; if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(s); }
@@ -2127,7 +2128,7 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
       midTrip ? infoFold(tripId) : null,
       h('div', { class: 'section-label' }, '每天的行程'),
       h('button', { class: 'btn btn-soft btn-block itin-edit', onclick: () => navigate(`/trip/${tripId}/plan`) },
-        spots.length ? '📅 調整每天的行程' : '＋ 去安排景點'),
+        ...(spots.length ? iconText('calendar', '調整每天的行程') : ['＋ 去安排景點'])),
       // 行程海報的入口 2026-12-11 Yolin「移到旅程設定內」：行程頁不再放（見 settings() 的「行程海報」那一列）
     ].filter(Boolean));
     if (pk) {
@@ -2292,7 +2293,7 @@ export async function settings(tripId, { drawPage, setTop }) {
 
   // v1.100.0 第 3 格（Yolin 2026-11-19 13:3x「全照建議」）：鬍鬍掛著相機揮手，立在「🔗 把任務分享給旅伴」上緣（靠右）；
   // 這次開 App 第一次進這一頁揮一次（poseOnce）。圖載不到：照舊只有按鈕。
-  const shareBtn = h('button', { class: 'btn btn-primary btn-block', onclick: () => doShare(tripId) }, '🔗 把任務分享給旅伴');
+  const shareBtn = h('button', { class: 'btn btn-primary btn-block', onclick: () => doShare(tripId) }, ...iconText('link', '把任務分享給旅伴'));
   const pk = await import('../peeks.js').catch(() => null);
   drawPage(h('div', { class: 'page form' },
     settingRow('旅程名稱', h('button', { class: 'btn btn-soft', onclick: async () => {
@@ -2310,7 +2311,7 @@ export async function settings(tripId, { drawPage, setTop }) {
 
     // 行程海報（v1.88.0 起在行程頁；2026-12-11 下午 Yolin「移到旅程設定內」）。沒有景點就不放（做不出東西）
     store.spotsOf(tripId).length ? h('button', { class: 'btn btn-soft btn-block itin-poster-btn', style: 'margin-top:14px',
-      onclick: () => navigate(`/trip/${tripId}/itinposter`) }, '🗺️ 做成行程海報（圖片／PDF）') : null,
+      onclick: () => navigate(`/trip/${tripId}/itinposter`) }, ...iconText('poster', '做成行程海報（圖片／PDF）')) : null,
     // v1.112.1（Yolin 2026-12-11 15:32）：精美行程圖由 Claude 在電腦上生——這顆只把提示詞＋疊字用的資料表複製起來，貼到討論串
     store.spotsOf(tripId).length ? h('button', { class: 'btn btn-soft btn-block art-prompt-btn', style: 'margin-top:8px',
       onclick: () => copyArtPrompt(tripId) }, '📋 複製行程圖提示詞') : null,

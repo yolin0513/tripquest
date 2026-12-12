@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<!-- 玄鳳冠羽定位針：奶油淡彩、白色識別邊與墨色輪廓。 -->
+<g transform="scale(2)" fill="none" stroke="#fffaf2" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 23s7-7.2 7-12a7 7 0 1 0-14 0c0 4.8 7 12 7 12Z M12 12a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8Z"/><path d="M8.8 5.3 8 2.1l3 2.1L12.3 1l1.2 3.2L16 2.5l-.5 3"/></g>
+<g transform="scale(2)"><path d="M12 21.2S6 15 6 11a6 6 0 1 1 12 0c0 4-6 10.2-6 10.2Z" fill="#f4e6cf"/><circle cx="12" cy="9.5" r="2" fill="#d9eff4"/><path d="M8.8 5.3 8 2.1l3 2.1L12.3 1l1.2 3.2L16 2.5l-.5 3Z" fill="#f4cf72"/></g>
+<g transform="scale(2)" fill="none" stroke="#3e3a39" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 23s7-7.2 7-12a7 7 0 1 0-14 0c0 4.8 7 12 7 12Z M12 12a2.4 2.4 0 1 0 0-4.8 2.4 2.4 0 0 0 0 4.8Z"/><path d="M8.8 5.3 8 2.1l3 2.1L12.3 1l1.2 3.2L16 2.5l-.5 3"/></g>
+</svg>

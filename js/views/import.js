@@ -11,6 +11,7 @@
 // 這個函式的區域變數裡，流程結束就沒了，不進 IndexedDB、不進快取、不上傳到同步後端。
 
 import { h, modal, toast } from '../ui.js';
+import { uiIcon } from '../uiicons.js';
 import { parseItinerary, fromRows, annotate, fmtTime } from '../itinerary.js';
 import { stayOptions } from '../spottime.js';
 
@@ -65,7 +66,7 @@ function pickSource() {
         h('div', { class: 'modal-body' },
           h('p', { class: 'sm muted', style: 'margin:0 0 14px' }, '把行程表變成拍照任務。'),
           big('⌨️', '直接打字或貼上', '最單純，不用網路也能用', 'text'),
-          big('📷', '拍照片或從相簿選', '需要 AI 辨識文字，會先問過你', 'photo'),
+          big(uiIcon('camera', 28), '拍照片或從相簿選', '需要 AI 辨識文字，會先問過你', 'photo'),
           big('📄', '選 PDF 檔', '需要 AI 辨識文字，會先問過你', 'pdf'),
         ),
         h('div', { class: 'modal-actions' }, h('button', { class: 'btn', onclick: () => close(null) }, '取消')),

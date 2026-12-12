@@ -235,7 +235,7 @@ async function buy() {
   yes(it.on === '行程', `行程分頁：底部亮的是「行程」（亮著：${it.on || '沒有'}）`);
   yes(it.cards === 1 && it.rows === 3, `航班／住宿／待買合成一張卡（${it.cards} 張卡、${it.rows} 列）`);
   let entry = await page.$eval('.buy-entry', (e) => e.textContent);
-  yes(entry === '🛒 待買清單', `一項都沒有：入口只寫名字、不寫 0 項（${entry}）`);
+  yes(entry === '待買清單', `一項都沒有：入口只寫名字、不寫 0 項（${entry}）`);
   await clickText(page, '.buy-entry', '待買清單');   // 像使用者一樣點：已結束的行程摺疊區在頁尾，page.click 會點到蓋在上面的底部分頁列
   await page.waitForSelector('.buy-input', { timeout: 8000 });
   const sum0 = await page.$eval('.buy-sum', (e) => e.textContent);
@@ -296,7 +296,7 @@ async function buy() {
   yes(rec.deleted === true && rec.f && rec.f.text > 0 && rec.f.done > 0, `資料：刪除是墓碑、_f 有 text／done 兩組（${JSON.stringify(rec)}）`);
   await blankOk(page, '待買清單（有勾、有沒勾、沒寫是誰勾的）');
   entry = await backToTrip(page, tid, '.buy-entry');
-  yes(entry === '🛒 待買清單・還有 1 項沒買', `重新載入後回行程頁：入口寫還有幾項（${entry}）`);
+  yes(entry === '待買清單・還有 1 項沒買', `重新載入後回行程頁：入口寫還有幾項（${entry}）`);
   await page.close();
 }
 
@@ -308,7 +308,7 @@ async function stays() {
   await page.goto(`http://localhost:${WEB}/#/trip/${tid}`, { waitUntil: 'networkidle0' });
   await toItin(page, '.stay-entry');
   let entry = await page.$eval('.stay-entry', (e) => e.textContent);
-  yes(entry === '🏨 住宿', `一間都沒有：入口只寫名字（${entry}）`);
+  yes(entry === '住宿', `一間都沒有：入口只寫名字（${entry}）`);
   await clickText(page, '.stay-entry', '住宿');
   await page.waitForSelector('.stay-addbtn', { timeout: 8000 });
   yes((await page.$eval('.stay-list', (e) => e.textContent)) === '還沒加住宿。', '空的時候照實寫「還沒加住宿」');
@@ -369,7 +369,7 @@ async function stays() {
   const rec = await page.evaluate(async (id) => { const s = await import('./js/store.js'); const r = s.getRaw(id); return { deleted: r.deleted, f: Object.keys(r._f || {}).sort().join(',') }; }, o.id);
   yes(rec.deleted === true && rec.f === 'addr,dates,name,note', `資料：墓碑、_f 有四組（${JSON.stringify(rec)}）`);
   entry = await backToTrip(page, tid, '.stay-entry');
-  yes(entry === '🏨 住宿・2 間', `重新載入後行程頁入口寫 2 間（${entry}）`);
+  yes(entry === '住宿・2 間', `重新載入後行程頁入口寫 2 間（${entry}）`);
   await page.close();
 }
 
@@ -381,7 +381,7 @@ async function flights() {
   await page.goto(`http://localhost:${WEB}/#/trip/${tid}`, { waitUntil: 'networkidle0' });
   await toItin(page, '.fl-entry');
   let entry = await page.$eval('.fl-entry', (e) => e.textContent);
-  yes(entry === '✈️ 航班', `一班都沒有：入口只寫名字（${entry}）`);
+  yes(entry === '航班', `一班都沒有：入口只寫名字（${entry}）`);
   await clickText(page, '.fl-entry', '航班');
   await page.waitForSelector('.fl-addbtn', { timeout: 8000 });
   yes((await page.$eval('.fl-list', (e) => e.textContent)) === '還沒加航班。', '空的時候照實寫「還沒加航班」');
@@ -444,7 +444,7 @@ async function flights() {
   const rec = await page.evaluate(async (id) => { const s = await import('./js/store.js'); const r = s.getRaw(id); return { deleted: r.deleted, f: Object.keys(r._f || {}).sort().join(',') }; }, past.id);
   yes(rec.deleted === true && rec.f === 'arr,dep,no,note', `資料：墓碑、_f 有四組（${JSON.stringify(rec)}）`);
   entry = await backToTrip(page, tid, '.fl-entry');
-  yes(entry === '✈️ 航班・XX 102 明天起飛', `行程頁入口寫下一班的倒數（${entry}）`);
+  yes(entry === '航班・XX 102 明天起飛', `行程頁入口寫下一班的倒數（${entry}）`);
   await page.close();
 }
 
