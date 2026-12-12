@@ -95,6 +95,19 @@ yes(/big enough for 3 day boxes/.test(out), 'AP16 空白區要裝得下的框數
 yes(tallP.includes('roughly latitude 42.0° to 45.0°, longitude 141.0° to 141.5°') && !noP.includes('roughly latitude'),
   'AP17 經緯度範圍只從記錄裡的座標算（Google 的座標不用）', tallP.slice(0, 500));
 yes(p2.includes('住宿（不在行程日期內）：合成機場旅館（2031-08-01～2031-08-02）'), 'AP12 ② 日期不在行程裡的住宿照實列出、不默默丟掉');
+// ---------- v1.117.0：兩種版面都給（Yolin 12-12 16:56）：③ 沿路示意版放在 ② 後面，① ② 不變 ----------
+const p3 = out.split(/^③ .*$/m)[1] || '';
+yes(p3.length > 0 && out.indexOf('\n③ 沿路示意版') > out.indexOf('\n② 疊字用的'), 'AP18 ③ 沿路示意版的背景提示詞在 ② 後面（① ② 的切法不變）', out.slice(-200));
+yes(p3.includes('Day 1 area: (合成港町), (合成運河), (合成溫泉旅館') && p3.includes('Day 2 area: (合成花田), (合成湖).') && p3.split('合成溫泉旅館').length - 1 === 1 && p3.includes('(合成青年旅館: a hotel or inn)'),
+  'AP18 ③ 每天一區、照天數由上到下列景點與住宿（同一間只列一次、沒日期的列在最後）', p3.split('SCENES')[1]?.slice(0, 700));
+const dp3 = buildArtPrompt({ trip, place: '合成道', spots: dupSpots, stays: [] }).split(/^③ .*$/m)[1] || '';
+yes(dp3.split('合成公園').length - 1 === 1 && dp3.includes('(合成鐘樓 / 合成鐘塔)'), 'AP18 ③ 同一個地點只列一次（跟 ① 同一套去重）', dp3.split('SCENES')[1]?.slice(0, 500));
+yes(/It is NOT a real map/.test(p3) && /layout guide/.test(p3) && /about 4% of the picture's height \(about 60 pixels tall/.test(p3) && /Absolutely no text of any kind/.test(p3) && /No roads, paths/.test(p3),
+  'AP19 ③ 寫明是示意圖、照版面示意圖留空、角色寫小（4%／60 像素的經驗值）、不准畫字和路', p3.slice(0, 300));
+const dupOut = buildArtPrompt({ trip, place: '合成道', spots: dupSpots, stays: [] });
+yes(dupOut.includes('同一個地點排在不同天的：3 個。') && out.includes('同一個地點排在不同天的：0 個。') && /路線交錯少用 ①、交錯多用 ③/.test(out),
+  'AP20 開頭寫兩種版面怎麼挑，附一個事實：同一個地點排在不同天的有幾個', dupOut.slice(0, 300));
+
 // 人名不放：buildArtPrompt 根本不收旅伴資料（參數只有行程、景點、住宿、時間），結構上帶不進去——不為它寫斷言（會恆真）
 // 沒日期的行程：照景點的天數、寫明沒填
 const nd = buildArtPrompt({ trip: { title: '合成', region: '' }, spots, stays: [] });

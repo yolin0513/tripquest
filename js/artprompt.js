@@ -24,6 +24,11 @@ import { storedLegMin } from './autolegs.js';
 //   3. 交通時間跟行程頁一致：行程頁先寫存著的約略時間、沒有才寫路線服務算的。存著的是自動查的（Google）就不能帶出 App
 //      （投票定案、gmaptest GL01）——那一段只寫方式、不寫時間，免得寫出一個跟畫面不一樣的數字；使用者自己填的照寫。
 //   4. 空白區不寫死在右邊：照座標範圍的長寬決定（南北長 → 右側；東西長 → 地圖下方）；沒有座標就把兩種都寫給生圖去挑。
+// v1.117.0（Yolin 12-12 16:56：「請也保留著那個做法，但路線要換新的表示方式，細虛線不好看」）：兩種版面都給。
+//   ① 真實地圖版（v1.116.2 的做法，一字不改）；③ 沿路示意版（新增：路照天數蛇行、景沿路排，12-12 poster3 的做法）。
+//   ③ 放在 ② 後面，① ② 的內容與切法不變（artprompttest 的 AP01～AP17 原樣照過）。
+//   挑哪一張由 Claude 生圖時看行程形狀決定：路線交錯少用 ①、交錯多用 ③、拿不準兩張都出——App 只附一個事實
+//   （同一個地點排在不同天的有幾個），不替使用者猜。兩種的疊字都用 scripts/art-poster.mjs（粗彩色路，不用細虛線）。
 const CLOSE_M = 150;
 const distM = (a, b) => {
   const R0 = 6371000, toR = Math.PI / 180;
@@ -139,6 +144,34 @@ export function buildArtPrompt({ trip, place = '', spots = [], stays = [], timeO
     `NOT ALLOWED ANYWHERE: Absolutely no text of any kind: no letters, no words, no numbers, no Chinese or Japanese characters, no place names, no labels, no title, no legend, no compass rose, no scale bar, no signature, no watermark; every sign, wall, bowl and plate is blank. No boxes, frames, borders, banners, ribbons, flags, pins or markers. No roads, paths, railways, route lines, dotted lines or arrows anywhere. No people.${season === 'summer' ? ' No snow anywhere and no white mountain tops.' : ''}`,
   ];
 
+  // ---------- ③ 沿路示意版的無字背景（一天一區、由上到下；版面示意圖由 scripts/art-poster.mjs guide 產生） ----------
+  const dayScenes = [];
+  const drawnStay3 = new Set();
+  for (let d = 1; d <= days; d++) {
+    const names = places.filter((x) => x.day === d).map((x) => `(${x.names.join(' / ')})`);
+    const st = nightStay.get(d);
+    if (st && !drawnStay3.has(st) && drawnStay3.add(st)) names.push(`(${st}: the hotel or inn, a little larger than the others)`);
+    if (names.length) dayScenes.push(`   - Day ${d} area: ${names.join(', ')}.`);
+  }
+  for (const n of undated) if (!drawnStay3.has(n) && drawnStay3.add(n)) dayScenes.push(`   - Somewhere along the way: (${n}: a hotel or inn).`);
+  const revisit = places.filter((p) => new Set(p.all.map((x) => x.day || 1)).size > 1).length;
+  const p3 = [
+    `A cozy hand-painted watercolor illustrated travel picture of ${region ? `a trip in (${region})` : 'the trip'}, made as the background of a travel poster for a ${days ? days + '-day ' : ''}${season ? season + ' ' : ''}trip${month ? ' in ' + MONTHS[month - 1] : ''}. Portrait orientation, 2:3 (taller than wide). It is NOT a real map: it is a schematic picture where one wide winding road (added later, not painted now) runs from the top to the bottom day by day, and the scenes of each day sit beside that day's part of the road. This picture is only the background: the road, the title, the day badges and the itinerary cards will all be added on top of it later. So it has no text at all, no road, and it keeps the plain areas exactly where the layout guide shows them.`,
+    '',
+    'LAYOUT GUIDE: one more uploaded image is a flat color layout guide at the same size and shape. It is NOT a picture to copy. In the guide: light blue = sky; green rounded areas = the only places where scenes and characters are painted; grey band = where the road will be drawn later, so keep it plain flat ground; cream areas = where itinerary cards will be placed later, so keep them plain flat ground; dark green at the bottom = the bottom landscape band. Follow the guide\'s positions closely, but do not copy its flat colors, its shapes\' edges or its grey band: the finished picture shows no visible zones, no outlines around the areas and no road.',
+    '',
+    `STYLE: soft watercolor washes on warm cream paper, loose thin ink outlines, gentle pastel colors${season ? `, ${season} light` : ''}, a cheerful picture-book feeling. The plain areas are smooth and quiet, with at most a few tiny plants right at their edges.`,
+    '',
+    'LAYOUT (it matches the guide):',
+    '1. SKY, the top 11.5% of the picture, full width: plain pale sky. The middle stays empty.',
+    '2. SCENES, painted only inside the green areas of the guide, one area per day from the top to the bottom in day order. The names in brackets only tell you what each scene is; never write them. A name with " / " is one place with two names: paint it once. Every scene is a small, compact vignette that fits completely inside its area with a margin around it: nothing of a scene, not even a tree top, a roof or a character, reaches outside its area. Any characters are small: each only about 4% of the picture\'s height (about 60 pixels tall in a 1536-pixel-tall picture), all the same size, each appearing only once.',
+    ...dayScenes,
+    '3. PLAIN AREAS, everything else between the sky and the bottom band (the grey band and the cream areas of the guide): plain smooth ground, nothing on it.',
+    `4. BOTTOM BAND, the bottom 9% of the picture, full width: a soft ${season ? season + ' ' : ''}landscape seen from the side, built only from the kinds of scenery in the places above. No characters in this band.`,
+    '',
+    p1.at(-1),
+  ];
+
   // ---------- ② 疊字用的行程資料表 ----------
   const rows = [];
   rows.push(`標題：${clean(t.title) || '（沒有標題）'}`);
@@ -162,7 +195,9 @@ export function buildArtPrompt({ trip, place = '', spots = [], stays = [], timeO
   if (outside.length) { rows.push(''); rows.push(`住宿（不在行程日期內）：${outside.join('、')}`); }
 
   return [
-    '【TripQuest 行程圖委託】請照 docs/ART_行程海報生圖流程.md 第 1.0 節：用 ① 生無字背景（codex），再照 ② 疊字。',
+    '【TripQuest 行程圖委託】請照 docs/ART_行程海報生圖流程.md 第 1.0、1.1 節：生無字背景（codex），再照 ② 疊字（scripts/art-poster.mjs，粗彩色路）。',
+    '兩種版面：① 真實地圖版（照真實位置）、③ 沿路示意版（路照天數蛇行、景沿路排）。路線交錯少用 ①、交錯多用 ③，拿不準兩張都出。',
+    `同一個地點排在不同天的：${revisit} 個。`,
     '交通時間只寫路線服務算過的（「約」）；沒寫的照交通方式另查，或不放。',
     '',
     '① 無字背景的提示詞（英文）',
@@ -173,6 +208,11 @@ export function buildArtPrompt({ trip, place = '', spots = [], stays = [], timeO
     '② 疊字用的行程資料表（海報上的字只從這裡讀）',
     '-----',
     ...rows,
+    '-----',
+    '',
+    '③ 沿路示意版的無字背景提示詞（英文；另附版面示意圖：node scripts/art-poster.mjs guide <spec.json>）',
+    '-----',
+    ...p3,
     '-----',
   ].join('\n');
 }

@@ -12,13 +12,19 @@
   },
   {
     "name": "art1112 只送前幾站",
-    "why": "（事前寫：2026-12-11 傍晚 v1.112.1，跑之前）① 每天只放第一站（舊的「景點太多不送」想法）。預期紅 AP02 ① 那條。",
+    "why": "（事前寫：2026-12-11 傍晚 v1.112.1，跑之前）① 每天只放第一站（舊的「景點太多不送」想法）。預期紅 AP02 ① 那條。 〔v1.117.0 改錨點（事前寫，跑之前）：v1.116.2 把這段改成去重的 places，舊的 find 對不上（mutlint 抓到死掉的突變）；改成每天只取第一站餵進去重。預期改成：AP02 ①、AP14 同一個地點排了兩天、AP14 座標相距、AP14 對照、AP18 ③ 每天一區、AP18 ③ 同一個地點〕 〔事後補（實跑後）：AP20 也紅——每天只取第一站，「同一個地點排在不同天的」個數跟著變〕",
     "expect": [
-      "AP02 ① 列出全部景點名"
+      "AP02 ① 列出全部景點名",
+      "AP14 同一個地點排了兩天",
+      "AP14 座標相距",
+      "AP14 對照",
+      "AP18 ③ 每天一區",
+      "AP18 ③ 同一個地點",
+      "AP20 "
     ],
     "file": "js/artprompt.js",
-    "find": "    for (const s of byDay.get(d) || []) if (clean(s.name)) scenes.push(",
-    "replace": "    for (const s of (byDay.get(d) || []).slice(0, 1)) if (clean(s.name)) scenes.push(",
+    "find": "  for (let d = 1; d <= days; d++) for (const s of byDay.get(d) || []) {",
+    "replace": "  for (let d = 1; d <= days; d++) for (const s of (byDay.get(d) || []).slice(0, 1)) {",
     "cmd": "node scripts/artprompttest.mjs"
   },
   {
@@ -78,14 +84,15 @@
   },
   {
     "name": "art1112 交通時間不讀",
-    "why": "（事前寫：2026-12-11 晚上 v1.112.2 修正那一輪，跑之前）不讀 legTimes。預期紅 AP08 兩條（都帶了約幾分）。",
+    "why": "（事前寫：2026-12-11 晚上 v1.112.2 修正那一輪，跑之前）不讀 legTimes。預期紅 AP08 兩條（都帶了約幾分）。 〔v1.117.0 改錨點（事前寫，跑之前）：v1.116.2 把讀 legTimes 搬進 legTimeText，舊的 find 對不上；改成 legTimeText 裡那一行。預期多一條 AP15 沒存才用路線服務算的〕",
     "expect": [
       "AP08 ② 有時間",
-      "AP08 ② 交通方式只在"
+      "AP08 ② 交通方式只在",
+      "AP15 沒存"
     ],
     "file": "js/artprompt.js",
-    "find": "const lt = mode && prev ? legTimes.get(",
-    "replace": "const lt = false && prev ? legTimes.get(",
+    "find": "  const lt = legTimes.get(",
+    "replace": "  const lt = false && legTimes.get(",
     "cmd": "node scripts/artprompttest.mjs"
   }
 ]

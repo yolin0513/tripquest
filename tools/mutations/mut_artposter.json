@@ -1,0 +1,101 @@
+[
+  {
+    "name": "artposter 車道不分開",
+    "why": "（事前寫：2026-12-12 傍晚 v1.117.0，跑之前）同一段被幾天走過都畫在同一條線上（偏移一律 0）。預期紅 PT04 車道。",
+    "expect": ["PT04 車道"],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "const us = users.get(kk), off = (us.indexOf(k) - (us.length - 1) / 2) * lane;",
+    "replace": "const us = users.get(kk), off = 0 * (us.indexOf(k) - (us.length - 1) / 2) * lane;",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "artposter 回程不倒過來",
+    "why": "（事前寫：2026-12-12 傍晚 v1.117.0，跑之前；取代原本那條「同一天來回分兩條」——那條改壞的是去重，但車道位置用 indexOf 取第一次出現，重複登記不改變偏移，是等價突變，實跑沒紅、已刪）反方向走的那段不把點倒過來（路的方向、箭頭都錯）。預期紅 PT04 同一天來回、PT04 繞路。〔事後改（第二次實跑後）：PT04 繞路沒紅——那條的反方向是在 bends 的寫法上，走的方向剛好跟字典序一致，沒走到倒過來那一支；拿掉這一項〕",
+    "expect": ["PT04 同一天來回"],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "return c0 === a ? pts : pts.reverse();",
+    "replace": "return pts;",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "artposter 交通一律換行",
+    "why": "（事前寫：2026-12-12 傍晚 v1.117.0，跑之前）交通方式不放站名後面、一律換行。預期紅 PT03 交通同一行。",
+    "expect": ["PT03 交通同一行"],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "const inline = !!legS && nl.length === 1",
+    "replace": "const inline = false && !!legS && nl.length === 1",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "artposter 不分兩欄",
+    "why": "（事前寫：2026-12-12 傍晚 v1.117.0，跑之前）欄數被忽略、永遠一欄。預期紅 PT03 兩欄。",
+    "expect": ["PT03 兩欄"],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "const colW = (w - 8) / cols, per = Math.ceil(d.spots.length / cols);",
+    "replace": "const colW = (w - 8) / 1, per = Math.ceil(d.spots.length / 1);",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "artposter 徽章互疊不擋",
+    "why": "（事前寫：2026-12-12 傍晚 v1.117.0，跑之前；第一次實跑測試崩潰——buildPoster 對照組沒過就丟例外，改成回 ok=false、照樣印報告後重跑，預期改成下面這樣）G 永遠回空。預期紅 PT01（對照組）、PT05 合成版面（對照組沒過 → 不出圖）、PT06 G 兩條、PT08 入口：全過。〔事後補（第二次實跑後）：PT08 入口：檢查沒過 也紅——它比對報告裡 G 那一行點名徽章 1×2，G 關掉就沒有那一行〕",
+    "expect": ["PT01 ", "PT05 合成版面", "PT06 G 徽章疊徽章", "PT06 G 徽章疊住宿", "PT08 入口：全過", "PT08 入口：檢查沒過"],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "if (j > i && over(a.box, b.box)) o.push(`${a.name}×${b.name}`);",
+    "replace": "if (false && j > i && over(a.box, b.box)) o.push(`${a.name}×${b.name}`);",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "artposter 路寬不算",
+    "why": "（事前寫：2026-12-12 傍晚 v1.117.0，跑之前）E、F 只看中線、不算路寬。預期紅 PT06 E 路寬。",
+    "expect": ["PT06 E 路寬"],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "const pad = ROAD / 2 + 3.5;",
+    "replace": "const pad = 0;",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "artposter 同一點住兩晚畫兩個",
+    "why": "（事前寫：2026-12-12 傍晚 v1.117.0，跑之前；第一次實跑測試崩潰在 PT08 刪檔，改成 force 刪後重跑；預期補上：兩個小房子疊在一起 G 也會擋，所以合成版面與入口那兩條也紅）小房子不去重。預期紅 PT05 同一個點連住兩晚、PT05 合成版面、PT08 入口：全過。",
+    "expect": ["PT05 同一個點連住兩晚", "PT05 合成版面", "PT08 入口：全過"],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "for (const s of stayPts) if (!houses.some((h) => Math.hypot(h.at[0] - s.at[0], h.at[1] - s.at[1]) < 2)) houses.push(s);",
+    "replace": "for (const s of stayPts) houses.push(s);",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "artposter 沒過也寫成品",
+    "why": "（事前寫：2026-12-12 傍晚 v1.117.0，跑之前）入口檢查沒過照樣寫成品。預期紅 PT08 入口：檢查沒過。〔事後補（第二次實跑後）：PT08 --draft 那條也紅——上一條把成品寫出來了，下一條檢查「沒有成品檔」跟著不成立〕",
+    "expect": ["PT08 入口：檢查沒過", "PT08 入口：--draft"],
+    "file": "scripts/art-poster.mjs",
+    "find": "if (!r.ok) { console.log('✗ 檢查沒過，不寫圖'); process.exit(3); }",
+    "replace": "if (!r.ok) { console.log('檢查沒過'); }",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "artposter 箭頭疊成 X",
+    "why": "（事前寫：2026-12-12 傍晚 v1.117.0 第二輪，跑之前；看 poster4 放大圖發現第 2 天來回那段的箭頭疊成 X 後加的）箭頭不管離得多近都畫。預期紅 PT05 同一天來回：箭頭。",
+    "expect": ["PT05 同一天來回：箭頭"],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "if (arrowAt.some((o) => Math.hypot(o[0] - p[0], o[1] - p[1]) < ROAD * 2.5)) continue;",
+    "replace": "if (false && arrowAt.some((o) => Math.hypot(o[0] - p[0], o[1] - p[1]) < ROAD * 2.5)) continue;",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "artposter 點名壓路不擋",
+    "why": "（事前寫：2026-12-12 傍晚 v1.117.0 第二輪，跑之前；poster4 的「旭山動物園」壓在路上、沒有檢查抓到後加的）F 只看標題與框、不看點名。預期紅 PT06 F 點名壓在路上。",
+    "expect": ["PT06 F 點名壓在路上"],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "F: checkPathHits(allPts, [...rects, ...labels], [...rectNames, ...labels.map((_, k) => `點名${k + 1}`)], pad),",
+    "replace": "F: checkPathHits(allPts, rects, rectNames, pad),",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "artposter 繞路反方向不認",
+    "why": "（事前寫：2026-12-12 傍晚 v1.117.0，跑之前）bends 只認一個方向的寫法。預期紅 PT04 繞路。",
+    "expect": ["PT04 繞路"],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "const bd = bends[kk] || (Array.isArray(rv?.[0]) ? [...rv].reverse() : rv);",
+    "replace": "const bd = bends[kk];",
+    "cmd": "node scripts/artpostertest.mjs"
+  }
+]

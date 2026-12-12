@@ -1,0 +1,38 @@
+[
+  {
+    "name": "art117 ③ 不列每天的景",
+    "why": "（事前寫：2026-12-12 傍晚 v1.117.0，跑之前）③ 的每天一區整段不出現。預期紅 AP18 每天一區、AP18 同一個地點只列一次。",
+    "expect": ["AP18 ③ 每天一區", "AP18 ③ 同一個地點只列一次"],
+    "file": "js/artprompt.js",
+    "find": "    if (names.length) dayScenes.push(`   - Day ${d} area: ${names.join(', ')}.`);",
+    "replace": "    if (false && names.length) dayScenes.push(`   - Day ${d} area: ${names.join(', ')}.`);",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art117 回訪數一律 0",
+    "why": "（事前寫：2026-12-12 傍晚 v1.117.0，跑之前）「同一個地點排在不同天的」永遠寫 0。預期紅 AP20。",
+    "expect": ["AP20 "],
+    "file": "js/artprompt.js",
+    "find": "const revisit = places.filter((p) => new Set(p.all.map((x) => x.day || 1)).size > 1).length;",
+    "replace": "const revisit = 0 * places.filter((p) => new Set(p.all.map((x) => x.day || 1)).size > 1).length;",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art117 角色寫大",
+    "why": "（事前寫：2026-12-12 傍晚 v1.117.0，跑之前）角色大小改回 8%（12-12 前兩次生圖畫太大的那種）。預期紅 AP19。",
+    "expect": ["AP19 "],
+    "file": "js/artprompt.js",
+    "find": "each only about 4% of the picture\\'s height (about 60 pixels tall",
+    "replace": "each only about 8% of the picture\\'s height (about 120 pixels tall",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art117 ③ 整塊不輸出",
+    "why": "（事前寫：2026-12-12 傍晚 v1.117.0，跑之前）③ 那一塊不輸出。預期紅 AP18 ③ 沿路示意版、AP18 每天一區、AP18 同一個地點、AP19。",
+    "expect": ["AP18 ③ 沿路示意版", "AP18 ③ 每天一區", "AP18 ③ 同一個地點", "AP19 "],
+    "file": "js/artprompt.js",
+    "find": "    '③ 沿路示意版的無字背景提示詞（英文；另附版面示意圖：node scripts/art-poster.mjs guide <spec.json>）',\n    '-----',\n    ...p3,\n    '-----',\n",
+    "replace": "",
+    "cmd": "node scripts/artprompttest.mjs"
+  }
+]
