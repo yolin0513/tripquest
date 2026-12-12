@@ -255,6 +255,35 @@ try {
   }
   await tabA.close(); await tabB.close();
 
+  // ================= v1.116.1：別的分頁換好之後，這一頁沒按更新、直接換頁 =================
+  // 實機（12-12）：舊 app.js 還在跑、換頁時動態載入拿到新版 trip.js，頁首露出圖示名字「gear 設定」。
+  // 換頁要直接重載成新版，不能讓舊程式載入新畫面。這一頁開在目前的版本（E，上一段換好的），新版是 H。
+  const tabG = await browser.newPage();
+  await tabG.setViewport({ width: 390, height: 844 });
+  await tabG.goto(BASE, { waitUntil: 'networkidle0' });
+  await tabG.waitForSelector('.hero');
+  await tabG.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await tabG.evaluate(() => {
+    try { sessionStorage.setItem('tripquest.autoUpdated', '1'); } catch {}
+    window.dispatchEvent(new Event('pointerdown'));
+  });
+  VERSION = 'H';
+  const tabH = await browser.newPage();
+  await tabH.setViewport({ width: 390, height: 844 });
+  await tabH.goto(BASE, { waitUntil: 'networkidle0' });
+  await tabH.waitForSelector('.hero');
+  await sleep(8000);
+  const gBefore = await readTab(tabG);
+  if (gBefore.build === 'E' && gBefore.bar) ok('前置：這一頁還是舊版 E、出現更新提示（新版 SW 已經由別的分頁啟用）');
+  else fail('前置不成立（要舊版＋提示）：' + JSON.stringify(gBefore));
+  const navDone = tabG.waitForNavigation({ waitUntil: 'networkidle0', timeout: 20000 }).then(() => true, () => false);
+  await tabG.evaluate(() => { location.hash = '#/new'; });
+  const reloaded = await navDone;
+  const gAfter = await readTab(tabG);
+  if (reloaded && gAfter.build === 'H') ok('沒按更新就換頁：整頁重載成新版 H（不讓舊程式載入新畫面）');
+  else fail('換頁之後還是舊程式：' + JSON.stringify({ reloaded, gAfter }));
+  await tabG.close(); await tabH.close();
+
   // ================= 逾時保護：SW 叫不動時也要能完成 =================
   STUBBORN = true;
   VERSION = 'F';

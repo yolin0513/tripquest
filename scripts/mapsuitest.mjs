@@ -162,7 +162,10 @@ async function wire(page, who) {
         }
         const res = await worker.fetch(new Request(u, { method: req.method(), headers: req.headers(), body }), env, {});
         const hdr = {}; res.headers.forEach((v, k) => { hdr[k] = v; });
-        return req.respond({ status: res.status, headers: { ...cors, ...hdr }, body: await res.text() });
+        const txt = await res.text();
+        mapsReqs[mapsReqs.length - 1].status = res.status;
+        if (res.status >= 400 && p.startsWith('/maps')) mapsReqs[mapsReqs.length - 1].err = txt.slice(0, 120);
+        return req.respond({ status: res.status, headers: { ...cors, ...hdr }, body: txt });
       }
       if (/overpass/.test(u)) {
         return req.respond({ status: 200, headers: { ...cors, 'content-type': 'application/json' },
@@ -340,6 +343,19 @@ try {
   const bq = mapsReqs.filter((r) => r.who === 'B' && r.path === '/maps/q');
   yes(nbB.some((n) => n.includes('合成停車場G')) && bq.length >= 1 && bq.every((r) => r.op === 'nearby' && !r.body.includes('"owner"')),
     'U05 旅伴沒貼任何金鑰：找附近照樣拿到 Google 的；送出的只有 nearby、不帶管理碼', J({ nbB, bq: bq.map((r) => r.op) }));
+  // U05b（v1.116.1）：廁所的地圖資料查不到（合成 OSM 沒有廁所）→ 改列 Google 的便利商店當備援，標明「通常可以借廁所」
+  const ty0 = nearbyTypes().length;
+  await B.evaluate(() => [...document.querySelectorAll('.nl-cat')].find((x) => x.textContent.includes('廁所'))?.click());
+  await B.waitForSelector('.nl-toilet-alt', { timeout: 15000 }).catch(() => {});
+  const tB = await B.evaluate(() => ({
+    alt: document.querySelector('.nl-toilet-alt')?.textContent || '', count: document.querySelector('.nl-proxy')?.textContent || '',
+    names: [...document.querySelectorAll('.nl-name')].map((x) => x.textContent),
+  }));
+  const tyT = nearbyTypes().slice(ty0);
+  yes(tB.alt.includes('便利商店') && tB.alt.includes('借廁所') && tB.count.includes('便利商店') && tB.names.length >= 1 && J(tyT) === J(['convenience_store']),
+    'U05b 廁所查不到：改列 Google 的便利商店、標明通常可以借廁所（上游只查了便利商店一次）', J({ tB, tyT }));
+  // U05b 多用了一次這趟的每分鐘額度（20 次），不清掉的話後面 U18 那一分鐘會撞到 429 minute（實測）——跟 U18 前清 mapsput 同一種做法
+  await env.DB.prepare("DELETE FROM rl WHERE k LIKE 'mapsmin:%'").run();
 
   // ================= A 關閉 =================
   await go(A, 'home'); await go(A, 'settings');
@@ -821,7 +837,7 @@ try {
     }, TRIP);
     if (otaru && otaru.gp) break; await sleep(200);
   }
-  yes(hasResolve && dlg && rows.some((x) => x.includes('小樽運河')), 'U18 P1 待配清單列出景點庫的景點（以前看 placeId 有沒有值，景點庫的從來不會列進來）', J({ hasResolve, dlg, rows }));
+  yes(hasResolve && dlg && rows.some((x) => x.includes('小樽運河')), 'U18 P1 待配清單列出景點庫的景點（以前看 placeId 有沒有值，景點庫的從來不會列進來）', J({ errs: mapsReqs.filter((r) => r.err).slice(-3).map((r) => r.who + ' ' + r.op + ' ' + r.status + ' ' + r.err), hasResolve, dlg, rows }));
   yes(otaru && otaru.gp === 'ChIJuiTest00001' && otaru.pid === 'sap-otaru', 'U18 P1 存進 googlePlaceId、景點庫編號 placeId 不動', J(otaru));
 
   // U15（v1.103，SPEC_簡化排行程 §13-1）：開這趟的手機有 Google 金鑰（裝置金鑰）、這趟還沒開共用 →

@@ -578,6 +578,18 @@
 
 ## 目前進行中／交接（給下一個接手的 Session）
 
+### 📌 2026-12-12 下午 v1.116.1 實機回報三件：頁首「gear 設定」、找附近的廁所查不到、旭川市→旭山動物園走路 2 小時 15 分（分支 `b14-fix`，接在 `b13-sort`（817def1）之上；本機 commit、不推）
+- **依據**：Yolin 12-12 14:08（頁首露出「gear 設定」；旭川市→旭山動物園預估怪）、14:12（長按不用改了、保留；找附近的廁所很多次查不到，其他三類都有）。協調者轉達，原本的 (C) 長按已取消，這一版沒動長按。
+- **gear（推論，沒有在實機上重現）**：現行 `app.js` 的 setTop 認得圖示名字（實測 curl 線上檔案確認）。只有舊的 `app.js`（v1.114 以前）會把 `action.icon` 當字印出來。推論：他的手機在換版空窗——別的分頁或背景已經換成新 SW、這一頁沒按更新、還跑著舊 `app.js`；換頁時路由器動態載入的畫面檔是新版快取裡的 `trip.js`，傳 `'gear'` 給舊的 setTop。
+  - **修法兩道**：(1) `app.js` setupUpdates：controllerchange 時沒重載（使用者正在用）就掛一次性 hashchange，換頁那一刻整頁重載成新版；留在原頁不打斷。(2) `trip.js` 三處 `action.icon` 改給 `uiIcon('gear', 22)` 畫好的節點，新舊 app.js 都畫得出來。
+  - **測試**：updatetest 新一段（舊版 E＋提示、別的分頁換成 H、這一頁改 hash → 必須整頁重載成 H）；uiiconscan 新 UI03（js/views 的 `action: { icon:` 不准是圖示名字字串，數到 5 處、對照組 1）。
+- **廁所（實測根因的一半＋推論的一半）**：廁所的查詢用了鍵的正則 `[~"^toilets"~"."]`（要掃所有鍵、沒有索引）。Overpass 逾時時照樣回 HTTP 200、`remark` 寫 runtime error、`elements` 空的——舊程式把它當成「這附近沒有廁所」，還存進快取 24 小時。這台連不到 Overpass（兩個鏡像都 ETIMEDOUT），所以「線上真的逾時」是推論；程式行為（200＋remark 當成 0 筆並快取）是讀程式確認、測試重現的。
+  - **修法**：`js/nearby.js` 廁所改用兩個有索引的確切鍵 `[toilets]`、`["toilets:wheelchair"]`（加上原本的 amenity=toilets）；remark 有 runtime error／timed out／out of memory 就換下一個鏡像、都不行就是「查不到（服務可能正忙）＋再試一次」；**0 筆不寫快取**。`js/views/nearby.js`：廁所查不到（0 筆或失敗）而這趟有開 Google 共用 → 查一次 Google 的便利商店列出來，上面一句「……通常可以借廁所，進去先問店員」。Google 的廁所沒有對應類型，Worker 沒動。
+  - **測試**：nearbytest N40（逾時 200＋runtime error：給再試一次、不說查不到廁所、不存快取）、N41（查詢不用正則鍵）、N42（真的 0 筆照實說、不存快取）；mapsuitest U05b（廁所查不到 → Google 便利商店備援、上游只查 convenience_store 一次）。U05b 多用一次這趟的每分鐘額度，後面 U18 撞到 429 minute（實測），U05b 之後清 `mapsmin:` 計數（同 U18 前清 `mapsput:` 的做法）；mapsReqs 多記 status 與錯誤訊息方便診斷。
+- **旭川市→旭山動物園走路 2h15（推論，沒改程式）**：自動交通（`autolegs.js` pickLeg）不會選超過 30 分鐘的走路；回顧圖的指令寫「搭車 約 14 分」代表當時 legMode 是 car。推論是之後在「怎麼去」手動選了走路，走路時間照實算是 2h15。11:55 沒有「約」字＝使用者設的固定時間，不是算錯。要問 Yolin 是不是自己點了走路。
+- **突變**（`mut1161.mjs`，scratchpad、一次性）：M1 換頁不重載→紅 updatetest「換頁之後還是舊程式」；M2 remark 不檢查→紅 N40；M3 回到正則鍵→紅 N41；M4 空結果也存→紅 N42；M5 拿掉便利商店備援→紅 U05b。5/5 紅在預期、每條只紅 1 條。UI03 用 HEAD 的舊 trip.js 跑→紅（3 處 'gear'）。
+- **推送**：只改客戶端（Worker、merge.js 沒動）。
+
 ### 📌 2026-12-12 上午 v1.116.0 有開 Google 的行程也能排順序＋規劃頁說明句照實講（分支 `b13-sort`，接在 `b12-icons`（v1.115.0，f018453，還沒推）之上；本機 commit、**沒推**；Worker 沒動）
 - **依據**：協調者 12-12 上午交辦兩個已知缺口：(1) 自動排序是 Yolin 願景四點之一，不能在 Google 行程裡失效——用手機暫存的 Google 座標（30 天內），缺的先取再排，取不到的維持原位並說明；要動 Worker 或有條款疑慮先回報。(2) 調整行程頁「移動時間是粗略估計的」在 Google 行程改成符合現況的短句或拿掉。
 - **(1) 做法**（`js/views/plan.js` 的 `suggestDayGoogle`）：那天每站的 place ID → `gcoords.ensure`（本機有、沒過期就用；缺的走 Worker **既有**的 `coords` 操作取，跟畫 Google 地圖同一條、同一份暫存）→ 只在記憶體裡用 `route.js` 的 `estimateSec`（直線距離×係數）算矩陣 → 原本的 `suggestOrder`（最近鄰＋2-opt）。沒有 Google 地點、或這次取不到座標的站當成釘住、維持原位，預覽點名；有位置的不到兩站就說排不了（沒網路另一句）。套用只寫 `order`。

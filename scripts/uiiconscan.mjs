@@ -44,4 +44,17 @@ const left = jsFiles.flatMap((f) => leftIn(fs.readFileSync(f, 'utf8')).map((o) =
 yes(OLD.length >= 30 && left.length === 0 && ctrlOld.length === 1,
   `UI02 換掉的那幾處沒有殘留舊的表情符號原文（登記 ${OLD.length} 條、殘留 ${J(left)}；對照組抓到 ${ctrlOld.length} 條）`);
 
+// UI03（v1.116.1）：畫面檔交給 setTop 的 action.icon 不准是「圖示名字」字串——要直接給 uiIcon(...) 畫好的節點。
+// 實機 12-12：換版空窗時舊 app.js（還不認得圖示名字）配上新 trip.js，頁首露出「gear 設定」；給節點的話新舊 app.js 都畫得出來。
+// 母體：js/views 底下每一個 `action: { icon: …` ；前置 ≥ 3（trip.js 三處）；對照組：一段寫成名字字串的合成程式碼必須被抓到。
+const ACT = /action:\s*\{\s*icon:\s*('[^']*'|[^,}]+)/g;
+const actIcons = (src) => [...src.matchAll(ACT)].map((m) => m[1].trim());
+const isNameStr = (v) => /^'[a-zA-Z]+'$/.test(v) && NAMES.includes(v.slice(1, -1));
+const ctrlAct = actIcons("setTop({ action: { icon: 'gear', label: 'x' } });").filter(isNameStr);
+const acts = jsFiles.filter((f) => f.includes(`${path.sep}views${path.sep}`))
+  .flatMap((f) => actIcons(fs.readFileSync(f, 'utf8')).map((v) => ({ f: path.relative(ROOT, f), v })));
+const badAct = acts.filter((a) => isNameStr(a.v));
+yes(acts.length >= 3 && badAct.length === 0 && ctrlAct.length === 1,
+  `UI03 頁首右上的圖示一律給畫好的節點、不給名字字串（數到 ${acts.length} 處、給名字的 ${J(badAct)}；對照組抓到 ${ctrlAct.length}）`);
+
 console.log(`\n${pass} 項通過${process.exitCode ? '，有失敗' : ''}`);

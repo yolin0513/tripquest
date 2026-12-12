@@ -175,7 +175,10 @@ export const LIFE = {
   // 「附近哪裡有廁所」，不是「哪裡有獨立的公廁設施」。台灣圖客常只標
   // toilets:wheelchair 這類子鍵（=no 也代表「有廁所、只是無障礙不行」），
   // 所以用鍵的正則抓所有 toilets* 標記，值為 toilets=no 的在解析時排除。
-  toilets:     { label: '廁所',     emoji: '🚻', radius: 1200, sel: '[amenity=toilets]', sel2: '[~"^toilets"~"."]' },
+  // v1.116.1：鍵的正則（[~"^toilets"~"."]）要掃過全部的鍵，Overpass 很容易超過 10 秒、回 200 但「runtime error: timed out」
+  // 加上一筆都沒有——以前把這個空結果當成「這附近沒有廁所」、還存了 24 小時（Yolin 實機：廁所很多次查不到，其他三類都有）。
+  // 改成兩個有索引的確切鍵：toilets（附設廁所最常見的標法）與 toilets:wheelchair（只標了無障礙子鍵的）。
+  toilets:     { label: '廁所',     emoji: '🚻', radius: 1200, sel: '[amenity=toilets]', sel2: '[toilets]', sel3: '["toilets:wheelchair"]' },
   convenience: { label: '便利商店', emoji: '🏪', radius: 1500, sel: '[shop=convenience]' },
   fuel:        { label: '加油站',   emoji: '⛽', radius: 4000, sel: '[amenity=fuel]' },
 };
@@ -329,7 +332,7 @@ export async function nearbyLife(lat, lng, kind, { fresh = false } = {}) {
     return { at: cached.at, stale: false, results: post(cached.data) };
   }
   const around = `(around:${meta.radius},${lat},${lng})`;
-  const sels = [meta.sel, meta.sel2].filter(Boolean).map((x) => `nwr${x}${around};`).join('');
+  const sels = [meta.sel, meta.sel2, meta.sel3].filter(Boolean).map((x) => `nwr${x}${around};`).join('');
   // out 的上限是「任意取前 N 筆」不是最近的 N 筆——太小會把近的截掉（清水寺 1.2km 內
   // 停車場就有 206 筆）。300 足以涵蓋實測過最密的區域，之後仍照距離排序、只畫前 15。
   const q = `[out:json][timeout:10];(${sels});out center tags 300;`;
@@ -340,9 +343,11 @@ export async function nearbyLife(lat, lng, kind, { fresh = false } = {}) {
       const res = await fetch(ep, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, signal: _to(12000) });
       if (!res.ok) continue;
       const d = await res.json();
+      // Overpass 逾時、記憶體不夠時照樣回 200，只在 remark 寫 runtime error、elements 是空的——那是「沒查到」，不是「沒有」：換下一個鏡像
+      if (/runtime error|timed out|out of memory/i.test(String(d.remark || ''))) continue;
       const items = [];
       for (const el of d.elements || []) { const it = lifeParse(el, kind); if (it) items.push(it); }
-      lifeWrite(kind, lat, lng, items);
+      if (items.length) lifeWrite(kind, lat, lng, items);   // 空的不存：存了就 24 小時都說「這附近查不到」
       return { at: Date.now(), stale: false, results: post(items) };
     } catch { /* 換下一個鏡像 */ }
   }

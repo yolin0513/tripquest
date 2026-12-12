@@ -94,12 +94,16 @@ const placesSrv = createServer((req, res) => {
 placesSrv.listen(PLACES);
 
 let opDown = false;
+let opTimeout = false;      // v1.116.1：Overpass 逾時的真實樣子——HTTP 200、remark 寫 runtime error、elements 空的
+const opQueries = [];
 const op = createServer((req, res) => {
   let body = '';
   req.on('data', (c) => { body += c; });
   req.on('end', () => {
     if (opDown) { res.writeHead(503); return res.end('busy'); }
     const q = decodeURIComponent(body);
+    opQueries.push(q);
+    if (opTimeout) { res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' }); return res.end(JSON.stringify({ elements: [], remark: 'runtime error: Query timed out in "query" at line 1 after 11 seconds.' })); }
     const key = Object.keys(FIX).find((k) => q.includes(`[${k}]`));
     res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
     res.end(JSON.stringify({ elements: key ? FIX[key] : [] }));
@@ -363,6 +367,31 @@ try {
   await page.waitForFunction(() => document.querySelector('.nl-list')?.textContent.includes('再試一次'), { timeout: 15000 });
   const failTxt = await page.evaluate(() => document.querySelector('.nl-list').textContent);
   yes(failTxt.includes('查不到') && !/503|Error/.test(failTxt), `查詢失敗講人話＋再試一次：「${failTxt.trim().slice(0, 22)}…」`);
+  // v1.116.1：廁所——Overpass 逾時回 200＋runtime error：當成「查不到」（給再試一次）、不能說「這附近查不到廁所」、也不存快取
+  opDown = false; opTimeout = true;
+  const q0 = opQueries.length;
+  await page.evaluate(() => [...document.querySelectorAll('.nl-list button')].find((b) => b.textContent.includes('再試一次'))?.click());
+  await page.waitForFunction((n) => true, {}, 0);
+  await sleep(1500);
+  const toTxt = await page.evaluate(() => document.querySelector('.nl-list')?.textContent || '');
+  const toCache = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tripquest.nearlife') || '{}')).filter((k) => k.includes(':toilets:')));
+  const tq = opQueries.slice(q0).filter((q) => q.includes('amenity=toilets'));
+  yes(tq.length >= 1 && toTxt.includes('再試一次') && toTxt.includes('服務可能正忙') && !toTxt.includes('這附近查不到廁所') && toCache.length === 0,
+    'N40 Overpass 逾時（200＋runtime error、0 筆）：當成查不到給再試一次，不說「這附近查不到廁所」、不存快取', JSON.stringify({ n: tq.length, toTxt: toTxt.trim().slice(0, 40), toCache }));
+  // 查詢本身：不用掃全部鍵的正則（那是逾時的元凶），改用有索引的確切鍵
+  yes(tq.length >= 1 && tq.every((q) => !q.includes('[~"^toilets"') && q.includes('nwr[toilets]') && q.includes('["toilets:wheelchair"]')),
+    'N41 廁所的查詢用確切的鍵（toilets、toilets:wheelchair），不用掃全部鍵的正則', JSON.stringify(tq[0] || '').slice(0, 200));
+  // 合法的 0 筆（服務正常、這附近真的沒資料）也不存：存了就 24 小時都說查不到
+  opTimeout = false;
+  await page.evaluate(() => [...document.querySelectorAll('.nl-cat')].find((x) => x.textContent.includes('加油站')).click());
+  await sleep(300);
+  const saveFix = FIX['amenity=toilets']; FIX['amenity=toilets'] = [];
+  await page.evaluate(() => [...document.querySelectorAll('.nl-cat')].find((x) => x.textContent.includes('廁所')).click());
+  await page.waitForFunction(() => document.querySelector('.nl-count')?.textContent.includes('廁所'), { timeout: 8000 }).catch(() => {});
+  const emCache = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tripquest.nearlife') || '{}')).filter((k) => k.includes(':toilets:')));
+  const emTxt = await page.evaluate(() => document.querySelector('.nl-list')?.textContent || '');
+  FIX['amenity=toilets'] = saveFix;
+  yes(emTxt.includes('找到 0 個廁所') && emCache.length === 0, 'N42 真的 0 筆：照實說找到 0 個，但不存快取（下次再查）', JSON.stringify({ emTxt: emTxt.trim().slice(0, 40), emCache }));
 
   // ---------- notFound 退路：/trip/<id>/亂路 → 回該行程頁（不是首頁） ----------
   await page.evaluate((t) => { location.hash = '#/trip/' + t + '/nosuchpage'; }, tid);

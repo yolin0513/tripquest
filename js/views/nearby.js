@@ -127,6 +127,21 @@ export default async function nearbyView(tripId, { drawPage, setTop }) {
     }
     const { results, stale, failed, at } = await osmP;
     if (my !== gen) return;                             // 使用者已經切到別的分類/中心
+    // v1.116.1：廁所查不到（地圖資料沒有、或服務忙）而這趟有開 Google 共用：改列 Google 的便利商店當備援，標明是「通常可以借廁所」
+    if (kind === 'toilets' && !results.length && proxyOn('convenience') && !useOsm) {
+      const c0 = center;
+      const g = await mp.nearby(tripId, 'convenience', c0.lat, c0.lng, { radius: LIFE.convenience.radius, timeoutMs: 8000 });
+      if (my !== gen) return;
+      if (g.ok && g.results.length) {
+        const rows = g.results
+          .map((x) => ({ ...x, kind: 'convenience', src: 'google', dist: Math.round(haversine({ lat: c0.lat, lng: c0.lng }, { lat: x.lat, lng: x.lng })) }))
+          .sort((a, b) => a.dist - b.dist);
+        drawProxy(rows, LIFE.convenience);
+        listBox.prepend(h('p', { class: 'form-hint nl-toilet-alt' },
+          `${failed ? '廁所的地圖資料這次查不到（服務可能正忙）' : '這附近的地圖資料沒有登記廁所'}。下面是附近的便利商店——通常可以借廁所，進去先問店員。`));
+        return;
+      }
+    }
     if (proxyNote) { pnote.hidden = false; pnote.textContent = proxyNote; }
     if (failed && !results.length) {
       mount(listBox, h('div', { class: 'empty' },

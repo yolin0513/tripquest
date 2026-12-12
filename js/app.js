@@ -287,6 +287,10 @@ function setupUpdates(reg) {
     // （已經沒有 waiting 的 SW 可以叫了）。
     if (applying || canAutoUpdate()) { reload(); return; }
     showUpdateBar(() => applyNow(null));
+    // v1.116.1：使用者沒按更新、直接換頁的話，路由器會動態載入畫面檔——那時拿到的是新版快取裡的檔，
+    // 跟這一頁還在跑的舊 app.js 混在一起（實機：舊 app.js 不認得新 trip.js 傳的圖示名字，頁首露出「gear 設定」）。
+    // 所以換頁的那一刻直接重載成新版；留在這一頁不動就不打斷（正在填的表單不會不見）。
+    window.addEventListener('hashchange', () => reload(), { once: true });
   });
 
   // 按下更新之後一定要有結果：先好好講，講不聽就硬來

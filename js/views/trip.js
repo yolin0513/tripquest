@@ -125,7 +125,7 @@ export default async function trip(tripId, { fresh = false, drawPage, setTop } =
 
   setTop({
     title: t.title,
-    action: { icon: 'gear', label: '旅程設定', short: '設定', onClick: () => navigate(`/trip/${tripId}/settings`) },
+    action: { icon: uiIcon('gear', 22), label: '旅程設定', short: '設定', onClick: () => navigate(`/trip/${tripId}/settings`) },
   });
 
   const prog = store.tripProgress(tripId);
@@ -578,7 +578,7 @@ export async function tripHome(tripId, { fresh = false, drawPage, setTop } = {})
   await loadPlaceLookup().catch(() => {});
   setTop({
     title: t.title,
-    action: { icon: 'gear', label: '旅程設定', short: '設定', onClick: () => navigate(`/trip/${tripId}/settings`) },
+    action: { icon: uiIcon('gear', 22), label: '旅程設定', short: '設定', onClick: () => navigate(`/trip/${tripId}/settings`) },
   });
   const spots = store.spotsOf(tripId);
   const members = store.membersOf(t.groupId);
@@ -2053,7 +2053,7 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
   // v1.92.0 站卡的類型圖示要從景點庫重算（js/placeicon.js）；載不到 → placeLookupSync 回 null → 不畫圖示、照原本的表情符號
   await loadThemes().catch(() => {});
   await loadPlaceLookup().catch(() => {});
-  setTop({ title: t.title, action: { icon: 'gear', label: '旅程設定', short: '設定', onClick: () => navigate(`/trip/${tripId}/settings`) } });
+  setTop({ title: t.title, action: { icon: uiIcon('gear', 22), label: '旅程設定', short: '設定', onClick: () => navigate(`/trip/${tripId}/settings`) } });
   const spots = store.spotsOf(tripId);
   const byDay = new Map();
   for (const s of spots) { const d = s.day || 1; if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(s); }
