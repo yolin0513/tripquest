@@ -254,13 +254,13 @@ const ART = {
   },
   // 塞內加爾鸚鵡（菲菲，v1.123.0）：照 Yolin 給的設定圖 docs/art-ref/mascot7_feifei_sheet.jpg 左邊那張正面站姿描；
   // 畫法同 bunny／bear（先畫深色外框層 stroke 11，再疊色塊）。灰圓頭、深灰鉤喙、綠翅、肚子上綠中黃下橘、粉色腳。
+  // 裁切框的定義與引用要寫在同一行、引用處不轉角度（scripts/cliptest.mjs：不同行＝判斷不了，算紅）。
   // 裁切框 id 用 i0：figure() 只替 i\d+ 加流水號，用別的名字同一頁兩張會撞 id（mascottest M8）。
   feifei: {
     shadow: '<ellipse cx="100" cy="212" rx="50" ry="6" fill="#2f2c2a" opacity=".12"/>',
     pose: '<g fill="#2f2c2a" stroke="#2f2c2a" stroke-width="11" stroke-linejoin="round"><ellipse cx="80" cy="203" rx="13" ry="8"/><ellipse cx="120" cy="203" rx="13" ry="8"/><path d="M100 118 C130 118 146 140 146 166 C146 190 128 204 100 204 C72 204 54 190 54 166 C54 140 70 118 100 118 Z"/><path d="M60 128 C46 134 42 156 48 176 C52 186 60 188 66 182 C72 168 72 146 68 132 Z"/><path d="M140 128 C154 134 158 156 152 176 C148 186 140 188 134 182 C128 168 128 146 132 132 Z"/><ellipse cx="100" cy="80" rx="60" ry="57"/></g>'
       + '<ellipse cx="80" cy="203" rx="13" ry="8" fill="#dcb4a6"/><ellipse cx="120" cy="203" rx="13" ry="8" fill="#dcb4a6"/><path d="M76 199 L76 206 M84 199 L84 206 M116 199 L116 206 M124 199 L124 206" stroke="#2f2c2a" stroke-width="2.4" stroke-linecap="round"/>'
-      + '<clipPath id="i0"><path d="M100 118 C130 118 146 140 146 166 C146 190 128 204 100 204 C72 204 54 190 54 166 C54 140 70 118 100 118 Z"/></clipPath>'
-      + '<g clip-path="url(#i0)"><rect x="40" y="110" width="120" height="100" fill="#fbd94a"/><path d="M40 176 Q50 170 60 176 Q70 170 80 176 Q90 170 100 176 Q110 170 120 176 Q130 170 140 176 Q150 170 160 176 L160 210 L40 210 Z" fill="#f7ad2e"/><path d="M40 110 L160 110 L160 150 Q150 157 140 150 Q130 157 120 150 Q110 157 100 150 Q90 157 80 150 Q70 157 60 150 Q50 157 40 150 Z" fill="#9ccc50"/></g>'
+      + '<clipPath id="i0"><path d="M100 118 C130 118 146 140 146 166 C146 190 128 204 100 204 C72 204 54 190 54 166 C54 140 70 118 100 118 Z"/></clipPath><g clip-path="url(#i0)"><rect x="40" y="110" width="120" height="100" fill="#fbd94a"/><path d="M40 176 Q50 170 60 176 Q70 170 80 176 Q90 170 100 176 Q110 170 120 176 Q130 170 140 176 Q150 170 160 176 L160 210 L40 210 Z" fill="#f7ad2e"/><path d="M40 110 L160 110 L160 150 Q150 157 140 150 Q130 157 120 150 Q110 157 100 150 Q90 157 80 150 Q70 157 60 150 Q50 157 40 150 Z" fill="#9ccc50"/></g>'
       + '<path d="M60 128 C46 134 42 156 48 176 C52 186 60 188 66 182 C72 168 72 146 68 132 Z" fill="#8dc14a"/><path d="M140 128 C154 134 158 156 152 176 C148 186 140 188 134 182 C128 168 128 146 132 132 Z" fill="#8dc14a"/><path d="M50 158 Q55 164 60 158 Q64 164 68 158 M150 158 Q145 164 140 158 Q136 164 132 158" fill="none" stroke="#6ea23a" stroke-width="2.4" stroke-linecap="round"/>'
       + '<ellipse cx="100" cy="80" rx="60" ry="57" fill="#aaa4a2"/><ellipse cx="62" cy="98" rx="11" ry="8" fill="#f5b3ae"/><ellipse cx="138" cy="98" rx="11" ry="8" fill="#f5b3ae"/>'
       + '<circle cx="72" cy="80" r="9" fill="#2f2c2a"/><circle cx="128" cy="80" r="9" fill="#2f2c2a"/><circle cx="74.5" cy="77" r="2.6" fill="#fff"/><circle cx="130.5" cy="77" r="2.6" fill="#fff"/>'
