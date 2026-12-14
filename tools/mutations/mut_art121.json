@@ -117,10 +117,10 @@
   },
   {
     "name": "art121 J 不查出界",
-    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）美食小圖出界不擋。預期紅 PT01 檢查 A～J（對照組 J）、PT15 J：出界。（事後補，2026-12-14 第一次跑：對照組沒過時 buildPoster 的 ok 一律 false〔處置共用〕，所以凡是要「全過」的那幾條也連帶紅：PT05、PT08 三條、PT11 從 buildPoster、PT14 每一段、PT15 擺在空處）",
+    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）美食小圖出界不擋。預期紅 PT01 檢查 A～J（對照組 J）、PT15 J：出界。（事後補，2026-12-14 第一次跑：對照組沒過時 buildPoster 的 ok 一律 false〔處置共用〕，所以凡是要「全過」的那幾條也連帶紅：PT05、PT08 三條、PT11 從 buildPoster、PT14 每一段、PT15 擺在空處）（2026-12-14 同一輪改：PT15 J 原本一條斷言包四種，拆成四條各自點名，這條改指「PT15 J 出界」）",
     "expect": [
       "PT01 檢查 A～J",
-      "PT15 J：出界",
+      "PT15 J 出界",
       "PT05 合成版面",
       "PT08 入口：全過",
       "PT08 入口：讀 infoFile",
@@ -136,10 +136,10 @@
   },
   {
     "name": "art121 J 不查框",
-    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）美食小圖蓋到標題、框、資訊區不擋（D 照樣會抓蓋框，但 J 那一行沒有）。預期紅 PT01 檢查 A～J、PT15 J：出界、PT15 美食小圖蓋到行程框。（事後補，2026-12-14 第一次跑：對照組沒過時 buildPoster 的 ok 一律 false〔處置共用〕，所以凡是要「全過」的那幾條也連帶紅：PT05、PT08 三條、PT11 從 buildPoster、PT14 每一段、PT15 擺在空處）",
+    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）美食小圖蓋到標題、框、資訊區不擋（D 照樣會抓蓋框，但 J 那一行沒有）。預期紅 PT01 檢查 A～J、PT15 J：出界、PT15 美食小圖蓋到行程框。（事後補，2026-12-14 第一次跑：對照組沒過時 buildPoster 的 ok 一律 false〔處置共用〕，所以凡是要「全過」的那幾條也連帶紅：PT05、PT08 三條、PT11 從 buildPoster、PT14 每一段、PT15 擺在空處）（2026-12-14 同一輪改：PT15 J 拆成四條，這條改指「PT15 J 蓋框」）",
     "expect": [
       "PT01 檢查 A～J",
-      "PT15 J：出界",
+      "PT15 J 蓋框",
       "PT15 美食小圖蓋到行程框",
       "PT05 合成版面",
       "PT08 入口：全過",
@@ -156,10 +156,10 @@
   },
   {
     "name": "art121 J 不查吉祥物",
-    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）美食小圖疊到背景吉祥物不擋。預期紅 PT01 檢查 A～J、PT15 J：出界。（事後補，2026-12-14 第一次跑：對照組沒過時 buildPoster 的 ok 一律 false〔處置共用〕，所以凡是要「全過」的那幾條也連帶紅：PT05、PT08 三條、PT11 從 buildPoster、PT14 每一段、PT15 擺在空處）",
+    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）美食小圖疊到背景吉祥物不擋。預期紅 PT01 檢查 A～J、PT15 J：出界。（事後補，2026-12-14 第一次跑：對照組沒過時 buildPoster 的 ok 一律 false〔處置共用〕，所以凡是要「全過」的那幾條也連帶紅：PT05、PT08 三條、PT11 從 buildPoster、PT14 每一段、PT15 擺在空處）（2026-12-14 同一輪改：PT15 J 拆成四條，這條改指「PT15 J 疊吉祥物」）",
     "expect": [
       "PT01 檢查 A～J",
-      "PT15 J：出界",
+      "PT15 J 疊吉祥物",
       "PT05 合成版面",
       "PT08 入口：全過",
       "PT08 入口：讀 infoFile",
@@ -175,10 +175,10 @@
   },
   {
     "name": "art121 J 不查彼此",
-    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）兩張美食小圖互疊不擋。預期紅 PT01 檢查 A～J、PT15 J：出界。（事後補，2026-12-14 第一次跑：對照組沒過時 buildPoster 的 ok 一律 false〔處置共用〕，所以凡是要「全過」的那幾條也連帶紅：PT05、PT08 三條、PT11 從 buildPoster、PT14 每一段、PT15 擺在空處）",
+    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）兩張美食小圖互疊不擋。預期紅 PT01 檢查 A～J、PT15 J：出界。（事後補，2026-12-14 第一次跑：對照組沒過時 buildPoster 的 ok 一律 false〔處置共用〕，所以凡是要「全過」的那幾條也連帶紅：PT05、PT08 三條、PT11 從 buildPoster、PT14 每一段、PT15 擺在空處）（2026-12-14 同一輪改：PT15 J 拆成四條，這條改指「PT15 J 互疊」）",
     "expect": [
       "PT01 檢查 A～J",
-      "PT15 J：出界",
+      "PT15 J 互疊",
       "PT05 合成版面",
       "PT08 入口：全過",
       "PT08 入口：讀 infoFile",
@@ -285,21 +285,23 @@
   },
   {
     "name": "art121 開頭不寫沒填住宿",
-    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）開頭不寫「沒填住宿的晚上」。預期紅 AP23 沒填住宿的晚上（gmaptest GM17 那條也會紅，那支開瀏覽器，不在這裡跑）。",
+    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）開頭不寫「沒填住宿的晚上」。預期紅 AP23 沒填住宿的晚上（gmaptest GM17 那條也會紅，那支開瀏覽器，不在這裡跑）。（事後補，2026-12-14 同一輪：新加的 AP23「住宿有填但沒填日期」那條也查開頭那一句，跟著紅，補進 expect）",
     "expect": [
-      "AP23 沒填住宿的晚上"
+      "AP23 沒填住宿的晚上",
+      "AP23 住宿有填但沒填日期"
     ],
     "file": "js/artprompt.js",
-    "find": "    ...(gaps.length ? [`沒填住宿的晚上：第 ${gaps.join('、')} 天（合併框只能照那天結束的地點猜，做圖前先問要不要補）。`] : []),\n",
+    "find": "    ...(gaps.length ? [`沒對到住宿的晚上：第 ${gaps.join('、')} 天（沒填住宿，或住宿沒填日期；合併框只能照那天結束的地點猜，做圖前先問要不要補）。`] : []),\n",
     "replace": "",
     "cmd": "node scripts/artprompttest.mjs"
   },
   {
     "name": "art121 最後一天也算沒住宿",
-    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）最後一天（回家）也算沒填住宿。預期紅 AP23 沒填住宿的晚上、AP23 沒填日期算不出來（都填了的那趟會多出第 3 天）。",
+    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）最後一天（回家）也算沒填住宿。預期紅 AP23 沒填住宿的晚上、AP23 沒填日期算不出來（都填了的那趟會多出第 3 天）。（事後補，2026-12-14 同一輪：新加的 AP23「住宿有填但沒填日期」那條會多出第 5 天，跟著紅，補進 expect）",
     "expect": [
       "AP23 沒填住宿的晚上",
-      "AP23 沒填日期算不出來"
+      "AP23 沒填日期算不出來",
+      "AP23 住宿有填但沒填日期"
     ],
     "file": "js/artprompt.js",
     "find": "for (let d = 1; d < days; d++) if (!nightStay.get(d)) out.push(d);",
@@ -360,5 +362,216 @@
     "find": "    '資訊區（當地美食、天氣提醒）的字不是 App 的資料：做圖時上網查。美食的店名至少兩個來源都有提到才放；天氣用往年同月的平均、註明「往年 N 月平均」。美食小圖照 ④ 生（吉祥物吃當地美食、洋紅底、無字），放進美食區或空處。',\n",
     "replace": "",
     "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art121 連住不合併",
+    "why": "（事前寫：2026-12-14 v1.121.0 自檢補洞，跑之前）stayGroups 永遠不把連住的那天併進前一組。預期紅 PT11 合併框：連住同一間、PT11 合併框從 buildPoster、PT11 合併框：連住的住宿只寫一次、PT11 合併框：同一個站名（框數對不上，tryBuild 回假物件）；對照組 M 沒過 → 處置共用的那幾條連帶紅：PT01 檢查 A～J、PT05、PT08 三條、PT14 每一段、PT15 擺在空處。（第一次跑是崩潰〔PT12 那條直接呼叫 buildPoster，例外沒接住〕，不算數；PT12 改用 tryBuild、補了三天一組之後，再跑之前加 PT11 三天一組、PT12 框頭放不下。事後補，2026-12-14 第二次跑：PT11 框的位置數那條也紅〔訊息變成「合併後 3 組」，對不上 2 組〕，補進 expect）",
+    "expect": [
+      "PT11 合併框：連住同一間",
+      "PT11 合併框從 buildPoster",
+      "PT11 合併框：連住的住宿只寫一次",
+      "PT11 合併框：同一個站名",
+      "PT11 合併框三天一組",
+      "PT12 框頭放不下",
+      "PT11 合併框：框的位置數",
+      "PT01 檢查 A～J",
+      "PT05 合成版面",
+      "PT08 入口：全過",
+      "PT08 入口：讀 infoFile",
+      "PT08 入口：資訊區的檔",
+      "PT14 資訊區：每一段",
+      "PT15 美食小圖擺在空處"
+    ],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "      if (g && prevStay === d.stay) g.push(k); else out.push([k]);",
+    "replace": "      if (g && prevStay === d.stay && 0) g.push(k); else out.push([k]);",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "art121 框頭退回單日",
+    "why": "（事前寫：2026-12-14 v1.121.0 自檢補洞，跑之前）合併框的框頭只寫第一天「第 a 天」。預期紅 PT11 合併框從 buildPoster（框頭要「第 1～2 天」）。",
+    "expect": [
+      "PT11 合併框從 buildPoster"
+    ],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "export const cardHead = (d) => (d.a && d.a !== d.b ? `第 ${d.a.n}～${d.b.n} 天` : `第 ${(d.a || d).n} 天`);",
+    "replace": "export const cardHead = (d) => `第 ${(d.a || d).n} 天`;",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "art121 編號圈不寫 a-b",
+    "why": "（事前寫：2026-12-14 v1.121.0 自檢補洞，跑之前）合併框的編號圈只寫第一天。預期紅 PT11 合併框從 buildPoster（編號圈要「1-2」）。",
+    "expect": [
+      "PT11 合併框從 buildPoster"
+    ],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "  const badgeText = G.map((g) => (g.length > 1 ?",
+    "replace": "  const badgeText = G.map((g) => (g.length > 99 ?",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "art121 合併框站名不去重",
+    "why": "（事前寫：2026-12-14 v1.121.0 自檢補洞，跑之前）連住那幾天重複去的站在框裡列兩次。預期紅 PT11 合併框：同一個站名。",
+    "expect": [
+      "PT11 合併框：同一個站名"
+    ],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "    const names = ds.flatMap((d) => d.spots.map((x) => x.name)).filter((n, i, a) => a.indexOf(n) === i);",
+    "replace": "    const names = ds.flatMap((d) => d.spots.map((x) => x.name));",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "art121 B 不照合併框查",
+    "why": "（事前寫：2026-12-14 v1.121.0 自檢補洞，跑之前）B 照單日查（每天都要「第 N 天」與日期），合併框只畫頭尾兩天就被當成漏畫。預期紅 PT11 合併框：連住的住宿只寫一次（B 要是 0）。（第一次跑，2026-12-14：沒紅。不是等價突變，是測試無力：兩天一組時頭尾就是全部，照合併查與照單日查要的字一樣。補了 PT11 三天一組的樣本〔中間那天不畫框頭〕，expect 改指它，再跑之前改的）",
+    "expect": [
+      "PT11 合併框三天一組"
+    ],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "    B: checkFieldsDrawn([...drawn, ...shortOk], t, merged ? G : null),",
+    "replace": "    B: checkFieldsDrawn([...drawn, ...shortOk], t, null),",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "art121 框數對不上照樣出圖",
+    "why": "（事前寫：2026-12-14 v1.121.0 自檢補洞，跑之前）框的位置數跟合併後組數不一樣也不停。預期紅 PT11 合併框：框的位置數。",
+    "expect": [
+      "PT11 合併框：框的位置數"
+    ],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "  if ((spec.cards || []).length !== G.length) fail(",
+    "replace": "  if (0) fail(",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "art121 框比顏色多照樣出圖",
+    "why": "（事前寫：2026-12-14 v1.121.0 自檢補洞，跑之前）13 個框也不停（顏色會重複）。預期紅 PT13 超過 12 個框。",
+    "expect": [
+      "PT13 超過 12 個框"
+    ],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "  if (G.length > COLORS.length) fail(",
+    "replace": "  if (0) fail(",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "art121 日期永遠不換行",
+    "why": "（事前寫：2026-12-14 v1.121.0 自檢補洞，跑之前）框頭的日期擺不下也不換到下一行。預期紅 PT12 框頭：寬框；對照組 C框頭 沒過（寬 150 時 headOver 變 false）→ 處置共用連帶紅：PT01 檢查 A～J、PT05、PT08 三條、PT11 從 buildPoster、PT14 每一段、PT15 擺在空處；PT12 框頭放不下 可能也紅（C 照樣擋但理由不同）。（事後補，2026-12-14 第一次跑：PT12 框頭放不下 確實紅——日期不換行就不會記 headOver，C 不擋，補進 expect）",
+    "expect": [
+      "PT12 框頭：寬框",
+      "PT12 框頭放不下",
+      "PT01 檢查 A～J",
+      "PT05 合成版面",
+      "PT08 入口：全過",
+      "PT08 入口：讀 infoFile",
+      "PT08 入口：資訊區的檔",
+      "PT11 合併框從 buildPoster",
+      "PT14 資訊區：每一段",
+      "PT15 美食小圖擺在空處"
+    ],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "  const dateBelow = !!cardDate(d) && hw + 10 + dw > inner;",
+    "replace": "  const dateBelow = false;",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "art121 I 不查標題",
+    "why": "（事前寫：2026-12-14 v1.121.0 自檢補洞，跑之前）checkInfoDrawn 不要求資訊區標題。預期紅 PT14 I 漏標題；對照組 I 有漏標題的樣本 → 處置共用連帶紅：PT01 檢查 A～J、PT05、PT08 三條、PT11 從 buildPoster、PT14 每一段、PT15 擺在空處。",
+    "expect": [
+      "PT14 I 漏標題",
+      "PT01 檢查 A～J",
+      "PT05 合成版面",
+      "PT08 入口：全過",
+      "PT08 入口：讀 infoFile",
+      "PT08 入口：資訊區的檔",
+      "PT11 合併框從 buildPoster",
+      "PT14 資訊區：每一段",
+      "PT15 美食小圖擺在空處"
+    ],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "  const need = sections.flatMap((s) => [s.title, s.note, ",
+    "replace": "  const need = sections.flatMap((s) => [s.note, ",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "art121 I 不查標籤",
+    "why": "（事前寫：2026-12-14 v1.121.0 自檢補洞，跑之前）陣列列只查第二欄以後，標籤（第一欄）漏畫不擋。預期紅 PT14 I 漏標籤；對照組 I 有漏標籤的樣本 → 處置共用連帶紅（同上）。",
+    "expect": [
+      "PT14 I 漏標籤",
+      "PT01 檢查 A～J",
+      "PT05 合成版面",
+      "PT08 入口：全過",
+      "PT08 入口：讀 infoFile",
+      "PT08 入口：資訊區的檔",
+      "PT11 合併框從 buildPoster",
+      "PT14 資訊區：每一段",
+      "PT15 美食小圖擺在空處"
+    ],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "(Array.isArray(r) ? r : [r])",
+    "replace": "(Array.isArray(r) ? r.slice(1) : [r])",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "art121 I 不查字串列",
+    "why": "（事前寫：2026-12-14 v1.121.0 自檢補洞，跑之前）字串列（一整句的提醒）漏畫不擋。預期紅 PT14 I 漏字串列；對照組 I 有漏字串列的樣本 → 處置共用連帶紅（同上）。",
+    "expect": [
+      "PT14 I 漏字串列",
+      "PT01 檢查 A～J",
+      "PT05 合成版面",
+      "PT08 入口：全過",
+      "PT08 入口：讀 infoFile",
+      "PT08 入口：資訊區的檔",
+      "PT11 合併框從 buildPoster",
+      "PT14 資訊區：每一段",
+      "PT15 美食小圖擺在空處"
+    ],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "(Array.isArray(r) ? r : [r])",
+    "replace": "(Array.isArray(r) ? r : [])",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "art121 資訊區少位置不停",
+    "why": "（事前寫：2026-12-14 v1.121.0 自檢補洞，跑之前）資訊區少寫一塊的位置也不停下點名（之後解構 undefined 丟的是別的錯）。預期紅 PT14 資訊區少寫位置。",
+    "expect": [
+      "PT14 資訊區少寫位置"
+    ],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "    if (!box) fail(`資訊區第 ${i + 1} 塊沒有位置（spec.info.boxes）`);\n",
+    "replace": "",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "art121 小圖位置不驗",
+    "why": "（事前寫：2026-12-14 v1.121.0 自檢補洞，跑之前）美食小圖的 at 寫錯也不停。預期紅 PT15 美食小圖位置寫錯。",
+    "expect": [
+      "PT15 美食小圖位置寫錯"
+    ],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "    if (!Array.isArray(s.at) || s.at.length !== 4 || !s.file) fail(`美食小圖第 ${i + 1} 張要寫 file 與 at [x, y, 寬, 高]`);\n",
+    "replace": "",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "art121 對照組 M 拿掉",
+    "why": "（事前寫：2026-12-14 v1.121.0 自檢補洞，跑之前）checkControls 不跑合併框那一段，報告照樣印 M。預期紅 PT01 報告印的對照組項目。",
+    "expect": [
+      "PT01 報告印的對照組項目"
+    ],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "  if (JSON.stringify(stayGroups(tm)) !== '[[0,1],[2]]' || !checkGroupsShape([[0], [2]], 3).length || checkGroupsShape([[0, 1], [2]], 3).length) bad.push('M');\n",
+    "replace": "",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "art121 對照組 C框頭 拿掉",
+    "why": "（事前寫：2026-12-14 v1.121.0 自檢補洞，跑之前）checkControls 不跑框頭那一段，報告照樣印 C框頭。預期紅 PT01 報告印的對照組項目。",
+    "expect": [
+      "PT01 報告印的對照組項目"
+    ],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "  if (!layoutCard(hd, 150).headOver || layoutCard(hd, 400).headOver) bad.push('C框頭');",
+    "replace": "",
+    "cmd": "node scripts/artpostertest.mjs"
   }
 ]

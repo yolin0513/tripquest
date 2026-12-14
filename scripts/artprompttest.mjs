@@ -145,10 +145,14 @@ yes(cnt(sp1, '(合成度假村)') === 1 && /\(合成度假村\): [^\n]*also the 
 const gapTrip = { ...trip, startDate: '2031-07-10', endDate: '2031-07-14' };
 const gapStays = [{ name: '合成溫泉旅館', checkIn: '2031-07-10', checkOut: '2031-07-11' }, { name: '合成站前旅館', checkIn: '2031-07-12', checkOut: '2031-07-13' }];
 const gapOut = buildArtPrompt({ trip: gapTrip, place: '合成道', spots, stays: gapStays });
-yes(J(missingStayNights({ trip: gapTrip, spots, stays: gapStays })) === '[2,4]' && gapOut.includes('沒填住宿的晚上：第 2、4 天') && !out.includes('沒填住宿的晚上'),
+yes(J(missingStayNights({ trip: gapTrip, spots, stays: gapStays })) === '[2,4]' && gapOut.includes('沒對到住宿的晚上：第 2、4 天（沒填住宿，或住宿沒填日期') && !out.includes('沒對到住宿的晚上'),
   'AP23 沒填住宿的晚上：第 2、4 天（第 5 天回家不算）寫在開頭；都填了就不寫', gapOut.slice(0, 700));
+// 住宿有填、但沒填日期：排不進哪一晚，一樣點名（用詞寫「沒對到住宿」，不說成沒填）
+const undOnly = { trip: gapTrip, spots, stays: [{ name: '合成青年旅館' }] };
+yes(J(missingStayNights(undOnly)) === '[1,2,3,4]' && buildArtPrompt({ ...undOnly, place: '合成道' }).includes('沒對到住宿的晚上：第 1、2、3、4 天（沒填住宿，或住宿沒填日期'),
+  'AP23 住宿有填但沒填日期：每一晚都點名，用詞是「沒對到住宿（沒填住宿，或住宿沒填日期）」', J(missingStayNights(undOnly)));
 yes(J(missingStayNights({ trip: { title: '合成' }, spots, stays: [] })) === '[]' && J(missingStayNights({ trip, spots, stays })) === '[]', 'AP23 沒填日期算不出來就不提醒（開頭另寫「沒有填日期」）；都填了也不提醒');
-yes(artCopyToast([2, 4]).includes('第 2、4 天晚上沒填住宿') && artCopyToast([]) === '已複製。貼到討論串給 Claude，就會幫你生行程圖', 'AP23 複製後的提醒字：有缺就點名哪幾天、沒缺照舊', artCopyToast([2, 4]));
+yes(artCopyToast([2, 4]).includes('第 2、4 天晚上沒對到住宿（沒填住宿，或住宿沒填日期）') && artCopyToast([]) === '已複製。貼到討論串給 Claude，就會幫你生行程圖', 'AP23 複製後的提醒字：有缺就點名哪幾天、沒缺照舊', artCopyToast([2, 4]));
 // AP25 資訊區與 ④：美食、天氣不是 App 資料（做圖時上網查、店名至少兩個來源、天氣往年平均並註明）；④ 吉祥物吃美食小圖（2×2、洋紅底、無字）
 const p4 = out.split(/^④ .*$/m)[1] || '';
 yes(/資訊區（當地美食、天氣提醒）的字不是 App 的資料：做圖時上網查/.test(out) && /店名至少兩個來源都有提到才放/.test(out) && /往年同月的平均、註明「往年 N 月平均」/.test(out),

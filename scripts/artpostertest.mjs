@@ -163,10 +163,18 @@ yes(J(stayGroups(tNo, at)) === '[[0,1],[2]]' && J(stayGroups(tNo, { ...at, 合�
 yes(checkGroupsShape([[0, 1], [2]], 3).length === 0 && checkGroupsShape([[0], [2]], 3).length === 1 && checkGroupsShape([[1, 0], [2]], 3).length === 1 && checkGroupsShape([[0, 1, 2], []], 3).some((s) => s.includes('空的一組')),
   'PT11 合併框的分組：照順序把每天分一次才放行（漏一天、順序錯、空的一組都擋）');
 const mSpec = { ...spec, groups: 'auto', cards: [[20, 160, 300, 0], [600, 1200, 400, 0]] };
-const PM = buildPoster(md, mSpec);
+// 分組或框數被改壞時 buildPoster 會丟例外：接住、讓後面照樣跑（突變時只紅該紅的那幾條，不整支崩潰）
+const tryBuild = (m, sp) => { try { return buildPoster(m, sp); } catch (e) { return { ok: false, err: e.message, cards: [], badgeText: [], svg: '', drawn: [], groups: null, res: { B: ['丟例外：' + e.message], C: [], J: [] }, report: [e.message] }; } };
+const PM = tryBuild(md, mSpec);
 yes(PM.ok && PM.cards.length === 2 && PM.badgeText.join() === '1-2,3' && PM.svg.includes('第 1～2 天') && PM.svg.includes('2031-01-10～2031-01-11'),
   'PT11 合併框從 buildPoster 進去：2 個框、框頭「第 1～2 天」＋日期區間、編號圈「1-2」', PM.report.join(' | '));
 yes(PM.drawn.filter((s) => s === '合成溫泉旅館').length === 1 && PM.res.B.length === 0, 'PT11 合併框：連住的住宿只寫一次、B 照合併框查（每組頭尾兩天）', J(PM.drawn));
+const PMd = tryBuild(md.replace('1. 合成花田', '1. 合成港町'), mSpec);   // 第 2 天又去港町：同一框裡只列一次
+yes(PMd.drawn.filter((s) => s === '合成港町').length === 1 && PMd.drawn.includes('合成湖'),'PT11 合併框：同一個站名只列一次（連住那幾天重複去的站）', J(PMd.drawn));
+// 三天連住同一間：中間那天的「第 2 天」與日期不畫在框上，B 只照每組頭尾兩天查（兩天一組時頭尾就是全部，分不出照合併查還是照單日查）
+const PM3 = tryBuild(md.replace('住宿：合成站前旅館', '住宿：合成溫泉旅館'), { ...mSpec, cards: [[20, 160, 300, 0]] });
+yes(J(PM3.groups) === '[[0,1,2]]' && !PM3.drawn.includes('第 2 天') && PM3.res.B.length === 0,
+  'PT11 合併框三天一組：中間那天不畫框頭，B 照頭尾兩天查', J({ groups: PM3.groups, B: PM3.res.B }));
 let gThrew = '';
 try { buildPoster(md, { ...mSpec, groups: [[0], [2]] }); } catch (e) { gThrew = e.message; }
 yes(/groups 要照順序把第 1～3 天各分一次/.test(gThrew), 'PT11 合併框分組不對：停下並講明（不出圖）', gThrew);
@@ -179,7 +187,7 @@ const hd = { a: { n: 1, date: '2031-01-10' }, b: { n: 2, date: '2031-01-11' }, s
 const wideH = layoutCard(hd, 400), midH = layoutCard(hd, 200), thinH = layoutCard(hd, 150);   // 150：色塊放得下、日期在下一行也放不下
 yes(!wideH.dateBelow && !wideH.headOver && midH.dateBelow && !midH.headOver && thinH.headOver && midH.h > wideH.h,
   'PT12 框頭：寬框日期跟色塊同一行、擺不下換到下一行（框長高）、下一行也放不下記下來', J({ wideH: [wideH.dateBelow, wideH.headOver], midH: [midH.dateBelow, midH.headOver], thinH: thinH.headOver }));
-const thinP = buildPoster(md, { ...mSpec, cards: [[20, 160, 150, 0], [600, 1200, 400, 0]] });
+const thinP = tryBuild(md,{ ...mSpec, cards: [[20, 160, 150, 0], [600, 1200, 400, 0]] });
 yes(thinP.res.C.some((s) => s.startsWith('框1 框頭放不下')) && !thinP.ok, 'PT12 框頭放不下：C 擋、不出圖', J(thinP.res.C));
 
 // PT13 顏色：12 個、兩兩分得出來（CIE Lab 距離 ≥ 20），超過 12 個框就停下（以前 7 個、第 8 天起重複）
@@ -211,7 +219,11 @@ yes(PI.infoBlocks[0].rows.length === 2 && nRows.length === 3 && nRows[0].s === '
 const PIs = buildPoster(md, { ...spec, info: { sections: [{ title: '合成天氣', rows: [['氣溫', '合成 −5～0°C']] }], boxes: [[20, 1330, 130, 0]] } });
 yes(PIs.infoBlocks[0].rows.length >= 2 &&!PIs.infoBlocks[0].rows.some((r) => r.s.endsWith('・')) && PIs.res.I.length === 0,
   'PT14 資訊區：一段太長拆到下一行時，行尾不加「・」（加了就變成兩段、I 也認不得）', J(PIs.infoBlocks[0].rows.map((r) => r.s)));
-yes(checkInfoDrawn(info.sections, PI.infoDrawn.filter((s) => s !== '往年 1 月平均')).join() === '往年 1 月平均', 'PT14 I：漏畫一段（註）就點名那一段', J(checkInfoDrawn(info.sections, PI.infoDrawn.filter((s) => s !== '往年 1 月平均'))));
+const iMiss = (x) => checkInfoDrawn(info.sections, PI.infoDrawn.filter((s) => s !== x)).join();
+yes(iMiss('往年 1 月平均') === '往年 1 月平均', 'PT14 I：漏畫一段（註）就點名那一段', iMiss('往年 1 月平均'));
+yes(iMiss('合成天氣') === '合成天氣', 'PT14 I 漏標題：點名', iMiss('合成天氣'));
+yes(iMiss('氣溫') === '氣溫', 'PT14 I 漏標籤（陣列列的第一欄）：點名', iMiss('氣溫'));
+yes(iMiss('合成防滑') === '合成防滑', 'PT14 I 漏字串列：點名', iMiss('合成防滑'));
 const PIo = buildPoster(md, { ...spec, info: { ...info, sections: [{ title: '合成一個標題非常非常非常長的美食區', rows: [['合成港町', '合成甲料理']] }], boxes: [[20, 1300, 200, 0]] } });
 yes(PIo.res.C.includes('資訊1 有一行超出框邊'), 'PT14 資訊區有一行超出框邊：C 擋', J(PIo.res.C));
 const PIc = buildPoster(md, { ...spec, info: { ...info, boxes: [[620, 1210, 300, 0], [20, 1330, 220, 0]] } });
@@ -227,8 +239,12 @@ const jOut = checkStickers([st('甲', [1000, 300, 50, 50])], {}, [], [], 1024, 1
 const jBox = checkStickers([st('甲', [300, 200, 50, 50])], {}, [[20, 160, 300, 100]], ['框1'], 1024, 1536);
 const jMas = checkStickers([st('甲', [180, 880, 50, 50])], { 合成甲: [100, 900, 100, 120] }, [], [], 1024, 1536);
 const jTwo = checkStickers([st('甲', [400, 300, 50, 50]), st('乙', [440, 340, 50, 50])], {}, [], [], 1024, 1536);
-yes(j0.length === 0 && jOut.join() === '甲 出界' && jBox.join() === '甲×框1' && jMas.join() === '甲×合成甲' && jTwo.join() === '甲×乙',
-  'PT15 J：出界、蓋框、疊吉祥物、兩張互疊各自點名；乾淨的放行', J({ j0, jOut, jBox, jMas, jTwo }));
+// 每一支各一條斷言（突變拿掉哪一支，只紅那一條）
+yes(j0.length === 0, 'PT15 J 放行：不出界、不蓋框、不疊吉祥物的小圖放行', J(j0));
+yes(jOut.join() === '甲 出界', 'PT15 J 出界：點名', J(jOut));
+yes(jBox.join() === '甲×框1', 'PT15 J 蓋框：點名哪個框', J(jBox));
+yes(jMas.join() === '甲×合成甲', 'PT15 J 疊吉祥物：點名哪一隻', J(jMas));
+yes(jTwo.join() === '甲×乙', 'PT15 J 互疊：點名哪兩張', J(jTwo));
 const stOk = [{ name: '合成甲吃麵', file: 'st.png', at: [420, 300, 60, 60] }];
 const PS = buildPoster(md, { ...spec, stickers: stOk });
 yes(PS.ok && PS.stickers.length === 1 && PS.res.J.length === 0, 'PT15 美食小圖擺在空處：全過', PS.report.join(' | '));

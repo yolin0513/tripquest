@@ -429,7 +429,7 @@ try {
   yes(ap.text.startsWith('【TripQuest 行程圖委託】') && ['合成甲', '合成乙', '合成丙沒地點', '合成丁'].every((n) => ap.text.includes(n)) && ap.text.includes('第 1 天（2031-05-20）'),
     'GM17 按下去複製的是這趟的提示詞與資料表（全部景點、每天日期）', ap.text.slice(0, 160));
   // v1.121.0：這趟 3 天、沒有住宿記錄 → 第 1、2 天晚上沒填住宿：複製完的提示點名（不是照舊的「已複製。貼到討論串…」）
-  yes(ap.toast.includes('第 1、2 天晚上沒填住宿') && ap.text.includes('沒填住宿的晚上：第 1、2 天'), 'GM17 有晚上沒填住宿：複製完的提示點名哪幾天、提示詞開頭也寫', J({ toast: ap.toast }));
+  yes(ap.toast.includes('第 1、2 天晚上沒對到住宿') && ap.text.includes('沒對到住宿的晚上：第 1、2 天'), 'GM17 有晚上沒填住宿：複製完的提示點名哪幾天、提示詞開頭也寫', J({ toast: ap.toast }));
 
   // 旅伴那張卡也有條款那一行
   await B.evaluate((h) => { location.hash = h; }, `#/trip/${TRIP}/settings`);

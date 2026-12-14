@@ -40,7 +40,7 @@ import { storedLegMin } from './autolegs.js';
 //   美食資訊請你找網路上推薦的」「也可以讓codex設計幾張吉祥物吃美食的照片」）：
 //   1. 經緯度範圍四邊留邊、往外取整；有一個景點沒座標就不給範圍。住宿跟景點同名只畫一景。③ 重遊的那幾天也有自己那一區。
 //   2. 開頭的說明改成合併框：連住同一間的連續幾天一個框（框頭「第 a～b 天」、編號圈「a-b」）；① 的空白區照框數寫。
-//   3. 有哪一晚沒填住宿：開頭寫出來（合併框只能照猜），複製時畫面也提醒（js/views/trip.js 用 missingStayNights）。
+//   3. 有哪一晚沒對到住宿（沒填，或住宿沒填日期）：開頭寫出來（合併框只能照猜），複製時畫面也提醒（js/views/trip.js 用 missingStayNights）。
 //   4. 資訊區（當地美食、天氣提醒）的內容不是 App 資料：做圖時上網查，開頭寫規則；另附 ④ 吉祥物吃美食小圖的提示詞（洋紅底、無字）。
 const CLOSE_M = 150;
 const distM = (a, b) => {
@@ -99,7 +99,7 @@ function stayNights({ trip, spots = [], stays = [] }) {
   }
   return { t, start, end, days, dateOf, nightStay, undated, outside };
 }
-// 沒填住宿的晚上（第 1 天到倒數第 2 天；最後一天回家、不算）。行程沒填起訖日期就算不出來，回 []（開頭另外寫「沒有填日期」）
+// 沒對到住宿的晚上（第 1 天到倒數第 2 天；最後一天回家、不算）：沒填住宿，或住宿沒填日期（排不進哪一晚）都算。行程沒填起訖日期就算不出來，回 []（開頭另外寫「沒有填日期」）
 function missingNights(days, dated, nightStay) {
   if (!dated) return [];
   const out = [];
@@ -113,7 +113,7 @@ export function missingStayNights({ trip, spots = [], stays = [] }) {
 // 複製之後的提醒（js/views/trip.js 的 copyArtPrompt 用；artprompttest AP23 驗字）
 export function artCopyToast(gaps) {
   return gaps.length
-    ? `已複製。提醒：第 ${gaps.join('、')} 天晚上沒填住宿，行程圖連住合併框會不準，建議先補住宿再複製`
+    ? `已複製。提醒：第 ${gaps.join('、')} 天晚上沒對到住宿（沒填住宿，或住宿沒填日期），行程圖連住合併框會不準，建議先補再複製`
     : '已複製。貼到討論串給 Claude，就會幫你生行程圖';
 }
 
@@ -271,10 +271,10 @@ export function buildArtPrompt({ trip, place = '', spots = [], stays = [], timeO
   if (outside.length) { rows.push(''); rows.push(`住宿（不在行程日期內）：${outside.join('、')}`); }
 
   return [
-    '【TripQuest 行程圖委託】請照 docs/ART_行程海報生圖流程.md 第 1.0、1.1、1.4 節：生無字背景（codex），再照 ② 疊字（scripts/art-poster.mjs，粗彩色路）。',
+    '【TripQuest 行程圖委託】請照 docs/ART_行程海報生圖流程.md 第 1.0、1.1、1.4、1.5 節：生無字背景（codex），再照 ② 疊字（scripts/art-poster.mjs，粗彩色路）。',
     '行程框照定案成品、連住合併：連住同一間住宿的連續幾天合成一個框（框頭「第 a～b 天」＋日期區間，路上的編號圈寫「a-b」）；只列站名與住宿（不列時間、交通），同一個站名只列一次。框放在地圖兩側的空海或留白、用虛線拉到那天路上的編號圈。',
     `照住宿合併後：${groups.length} 個框（${groups.map((g) => (g.days.length > 1 ? `第 ${g.days[0]}～${g.days.at(-1)} 天` : `第 ${g.days[0]} 天`)).join('、')}）。`,
-    ...(gaps.length ? [`沒填住宿的晚上：第 ${gaps.join('、')} 天（合併框只能照那天結束的地點猜，做圖前先問要不要補）。`] : []),
+    ...(gaps.length ? [`沒對到住宿的晚上：第 ${gaps.join('、')} 天（沒填住宿，或住宿沒填日期；合併框只能照那天結束的地點猜，做圖前先問要不要補）。`] : []),
     '資訊區（當地美食、天氣提醒）的字不是 App 的資料：做圖時上網查。美食的店名至少兩個來源都有提到才放；天氣用往年同月的平均、註明「往年 N 月平均」。美食小圖照 ④ 生（吉祥物吃當地美食、洋紅底、無字），放進美食區或空處。',
     `路上的點依地區分群：同一城市、彼此 ${GROUP_KM} 公里內的站併成一個點；距離遠的站另成一個點（一天可以有好幾個點，路依序連）；點旁不標名字。分群照景點的公開大概位置做。`,
     '兩種版面：① 真實地圖版（照真實位置）、③ 沿路示意版（路照天數蛇行、景沿路排）。路線交錯少用 ①、交錯多用 ③，拿不準兩張都出。',
