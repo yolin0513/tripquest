@@ -108,21 +108,31 @@ export function buildArtPrompt({ trip, place = '', spots = [], stays = [], timeO
     if (hit) { hit.all.push(s); if (!hit.names.includes(clean(s.name))) hit.names.push(clean(s.name)); }
     else places.push({ all: [s], names: [clean(s.name)], day: d });
   }
-  const sceneOf = (p) => `- (${p.names.join(' / ')}): a small watercolor scene of what this place looks like. Draw only the scenery; never write the name.`;
+  // v1.121.0：住宿跟某個景點同名（例如住的度假村也排成景點）就只畫一景——景點那一列加一句「也是住的地方」，不另列住宿
+  const placeOfStay = (n) => places.find((p) => p.names.some((x) => nameKey(x) === nameKey(n)));
+  const stayPlaces = new Set([...nightStay.values(), ...undated].map(placeOfStay).filter(Boolean));
+  const sceneOf = (p) => `- (${p.names.join(' / ')}): a small watercolor scene of what this place looks like${stayPlaces.has(p) ? '; it is also the hotel or inn of this trip, so draw it a little larger than the others' : ''}. Draw only the scenery; never write the name.`;
   for (let d = 1; d <= days; d++) {
     for (const p of places.filter((x) => x.day === d)) scenes.push(sceneOf(p));
-    if (nightStay.get(d) && !drawnStay.has(nightStay.get(d)) && drawnStay.add(nightStay.get(d))) scenes.push(`- (${nightStay.get(d)}): a small watercolor scene of this hotel or inn and its surroundings, drawn a little larger than the others because it is an important stop of this trip. Every wall and sign is blank.`);
+    const st = nightStay.get(d);
+    if (st && !placeOfStay(st) && !drawnStay.has(st) && drawnStay.add(st)) scenes.push(`- (${st}): a small watercolor scene of this hotel or inn and its surroundings, drawn a little larger than the others because it is an important stop of this trip. Every wall and sign is blank.`);
   }
-  for (const n of undated) if (!drawnStay.has(n) && drawnStay.add(n)) scenes.push(`- (${n}): a small watercolor scene of this hotel or inn. Every wall and sign is blank.`);
+  for (const n of undated) if (!placeOfStay(n) && !drawnStay.has(n) && drawnStay.add(n)) scenes.push(`- (${n}): a small watercolor scene of this hotel or inn. Every wall and sign is blank.`);
   // 景點自己的座標（記錄裡的 lat/lng；Google 的座標不在記錄裡、也不用）
-  const xy = spots.filter(hasXY);
+  // v1.121.0：每一個有名字的景點都有座標才給範圍（缺一個就不給：缺的那個常常正是範圍邊上的點，12-14 洞爺、Tomamu 被切在外面）；
+  // 四邊各留邊（跨度的 15%，至少 0.2 度），再往外取整到 0.1 度——以前直接四捨五入，邊上的點會落在範圍外
+  const named = spots.filter((s) => clean(s.name));
+  const xy = named.filter(hasXY);
   let bbox = null;
-  if (xy.length >= 2) {
+  if (xy.length >= 2 && xy.length === named.length) {
     const la = xy.map((p) => p.lat), ln = xy.map((p) => p.lng);
-    bbox = { s: Math.min(...la), n: Math.max(...la), w: Math.min(...ln), e: Math.max(...ln) };
+    const s0 = Math.min(...la), n0 = Math.max(...la), w0 = Math.min(...ln), e0 = Math.max(...ln);
+    const mLa = Math.max(0.2, (n0 - s0) * 0.15), mLn = Math.max(0.2, (e0 - w0) * 0.15);
+    const dn = (v) => Math.floor(v * 10 + 1e-9) / 10, up = (v) => Math.ceil(v * 10 - 1e-9) / 10;
+    bbox = { s: dn(s0 - mLa), n: up(n0 + mLa), w: dn(w0 - mLn), e: up(e0 + mLn), raw: { s: s0, n: n0, w: w0, e: e0 } };
   }
   // 南北長還是東西長（公里比）；沒有座標就是 null
-  const shape = bbox ? ((bbox.e - bbox.w) * Math.cos(((bbox.n + bbox.s) / 2) * Math.PI / 180) > (bbox.n - bbox.s) * 1.2 ? 'wide' : 'tall') : null;
+  const shape = bbox ? (({ s, n, w, e }) => ((e - w) * Math.cos(((n + s) / 2) * Math.PI / 180) > (n - s) * 1.2 ? 'wide' : 'tall'))(bbox.raw) : null;
   const f1 = (v) => v.toFixed(1);
   const areaHint = bbox ? ` (roughly latitude ${f1(bbox.s)}° to ${f1(bbox.n)}°, longitude ${f1(bbox.w)}° to ${f1(bbox.e)}°)` : '';
   const mapWhat = region
@@ -156,13 +166,15 @@ export function buildArtPrompt({ trip, place = '', spots = [], stays = [], timeO
   // ---------- ③ 沿路示意版的無字背景（一天一區、由上到下；版面示意圖由 scripts/art-poster.mjs guide 產生） ----------
   const dayScenes = [];
   const drawnStay3 = new Set();
+  // v1.121.0：重複去同一個地點的那幾天也要有自己那一區（以前只列第一次去的那天，第 10、11 天整天沒列）——
+  // 第二次起寫「again」，提醒是同一個地方、畫一個小小的同款景就好
   for (let d = 1; d <= days; d++) {
-    const names = places.filter((x) => x.day === d).map((x) => `(${x.names.join(' / ')})`);
+    const names = places.filter((x) => x.all.some((s) => (s.day || 1) === d)).map((x) => (x.day === d ? `(${x.names.join(' / ')})` : `(${x.names.join(' / ')}, again: the same place as on Day ${x.day}, a smaller copy of that scene)`));
     const st = nightStay.get(d);
-    if (st && !drawnStay3.has(st) && drawnStay3.add(st)) names.push(`(${st}: the hotel or inn, a little larger than the others)`);
+    if (st && !placeOfStay(st) && !drawnStay3.has(st) && drawnStay3.add(st)) names.push(`(${st}: the hotel or inn, a little larger than the others)`);
     if (names.length) dayScenes.push(`   - Day ${d} area: ${names.join(', ')}.`);
   }
-  for (const n of undated) if (!drawnStay3.has(n) && drawnStay3.add(n)) dayScenes.push(`   - Somewhere along the way: (${n}: a hotel or inn).`);
+  for (const n of undated) if (!placeOfStay(n) && !drawnStay3.has(n) && drawnStay3.add(n)) dayScenes.push(`   - Somewhere along the way: (${n}: a hotel or inn).`);
   const revisit = places.filter((p) => new Set(p.all.map((x) => x.day || 1)).size > 1).length;
   const p3 = [
     `A cozy hand-painted watercolor illustrated travel picture of ${region ? `a trip in (${region})` : 'the trip'}, made as the background of a travel poster for a ${days ? days + '-day ' : ''}${season ? season + ' ' : ''}trip${month ? ' in ' + MONTHS[month - 1] : ''}. Portrait orientation, 2:3 (taller than wide). It is NOT a real map: it is a schematic picture where one wide winding road (added later, not painted now) runs from the top to the bottom day by day, and the scenes of each day sit beside that day's part of the road. This picture is only the background: the road, the title, the day badges and the itinerary cards will all be added on top of it later. So it has no text at all, no road, and it keeps the plain areas exactly where the layout guide shows them.`,

@@ -30,19 +30,41 @@ if (guide) {
 }
 
 const md = fs.readFileSync(at(spec.table), 'utf8');
+// 資訊區的內容（美食、天氣）從另外的檔案帶入（v1.121.0）：spec.infoFile 是 JSON（{ sections: [...] }），位置寫在 spec.info.boxes
+if (spec.infoFile) {
+  try { spec.info = { ...(spec.info || {}), sections: JSON.parse(fs.readFileSync(at(spec.infoFile), 'utf8')).sections }; }
+  catch (e) { console.log('✗ 讀不到資訊區的檔：' + e.message); process.exit(1); }
+}
 let r;
 try { r = buildPoster(md, spec); } catch (e) { console.log('✗ ' + e.message); process.exit(3); }
 for (const l of r.report) console.log(l);
 const S = 2;
+// 美食小圖（spec.stickers）：去背好的 PNG 先切掉四周透明、等比縮進 at 那一格（底部置中），腳下一圈淡淡的模糊橢圓當陰影；貼在背景上、字與路的底下
+async function stickerLayers() {
+  const out = [];
+  for (const s of r.stickers || []) {
+    const [x, y, w, h] = s.box.map((v) => v * S);
+    let img;
+    try { img = await sharp(at(s.file)).trim({ threshold: 1 }).resize(Math.round(w), Math.round(h), { fit: 'inside' }).png().toBuffer({ resolveWithObject: true }); }
+    catch (e) { console.log(`✗ 讀不到美食小圖 ${s.file}：${e.message}`); process.exit(1); }
+    const iw = img.info.width, ih = img.info.height, left = Math.round(x + (w - iw) / 2), top = Math.round(y + h - ih);
+    const sw = Math.round(iw * 0.8), sh = Math.max(8, Math.round(ih * 0.08));
+    const shadow = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${sw + 40}" height="${sh + 40}"><defs><filter id="b"><feGaussianBlur stdDeviation="6"/></filter></defs><ellipse cx="${(sw + 40) / 2}" cy="${(sh + 40) / 2}" rx="${sw / 2}" ry="${sh / 2}" fill="#3d4a55" opacity="0.18" filter="url(#b)"/></svg>`);
+    out.push({ input: shadow, left: Math.round(left + iw / 2 - (sw + 40) / 2), top: Math.round(top + ih - (sh + 40) / 2 - sh * 0.15) });
+    out.push({ input: img.data, left, top });
+    console.log(`  美食小圖 ${s.name}：${s.file} → ${iw / S}×${ih / S}（格子 ${s.box.join(',')}）`);
+  }
+  return out;
+}
 if (!r.ok && draft) {
   const mark = `<rect x="0" y="0" width="${r.W}" height="${r.H}" fill="none" stroke="#f00" stroke-width="10"/>`;
   const ov = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${r.W * S}" height="${r.H * S}" viewBox="0 0 ${r.W} ${r.H}">${r.svg}${mark}</svg>`);
   const out = spec.out.replace(/\.png$/, '') + '-draft.png';
-  await sharp(at(spec.bg)).resize(r.W * S, r.H * S).composite([{ input: ov }]).png().toFile(at(out));
+  await sharp(at(spec.bg)).resize(r.W * S, r.H * S).composite([...(await stickerLayers()), { input: ov }]).png().toFile(at(out));
   console.log(`✗ 檢查沒過：只寫了草稿 ${out}（不是成品）`); process.exit(3);
 }
 if (!r.ok) { console.log('✗ 檢查沒過，不寫圖'); process.exit(3); }
-if (spec.texts) fs.writeFileSync(at(spec.texts), r.drawn.join('\n') + '\n');
+if (spec.texts) fs.writeFileSync(at(spec.texts), [...r.drawn, ...(r.infoDrawn || [])].join('\n') + '\n');
 const overlay = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${r.W * S}" height="${r.H * S}" viewBox="0 0 ${r.W} ${r.H}">${r.svg}</svg>`);
-await sharp(at(spec.bg)).resize(r.W * S, r.H * S, { kernel: 'lanczos3' }).composite([{ input: overlay }]).png().toFile(at(spec.out));
+await sharp(at(spec.bg)).resize(r.W * S, r.H * S, { kernel: 'lanczos3' }).composite([...(await stickerLayers()), { input: overlay }]).png().toFile(at(spec.out));
 console.log(`✓ ${spec.out}（${r.W * S}×${r.H * S}）`);

@@ -27,7 +27,8 @@
 //   F 路不穿過標題與框、虛線不穿過標題與別天的框；G 編號圈彼此不疊、也不蓋到路上的白點；
 //   H 點的分群照 15 公里的規則（有寫 spec.geo 才查）。
 
-export const COLORS = ['#d9534f', '#e08a1e', '#2f9a6a', '#3f6fb5', '#8a5bb5', '#c2577f', '#4f9aa8'];
+// v1.121.0：12 個顏色（10 天以上的行程每天、或合併框每組一個，都分得出來；artpostertest PT13 量兩兩的色差）
+export const COLORS = ['#d9534f', '#e08a1e', '#2f9a6a', '#3f6fb5', '#8a5bb5', '#c2577f', '#4f9aa8', '#8b5e3c', '#b8961a', '#6f9e2e', '#5a6b7d', '#b0399a'];
 const INK = '#2f2c2a', SUB = '#6b6258', PAPER = '#fffdf8';
 export const FONT = 'Microsoft JhengHei';
 // 分群門檻：彼此 15 公里內（單一連結）算同一個點（ART 第 1.4 節）。數字只寫在 js/artprompt.js 一處，App 複製的說明與這裡同一個
@@ -84,18 +85,79 @@ export function wrapNames(names, size, maxW) {
 
 // ---------- 行程框（定案成品的樣子）：先排內容算高度 ----------
 export const CARD_FONT = { HEAD: 16, DATE: 14, NAME: 16, STAY: 15, LINE: 23, PAD: 14 };
+// 框頭：「第 N 天」（合併框是「第 a～b 天」）色塊＋日期（合併框是日期區間）
+export const cardHead = (d) => (d.a && d.a !== d.b ? `第 ${d.a.n}～${d.b.n} 天` : `第 ${(d.a || d).n} 天`);
+export const cardDate = (d) => (d.a && d.a !== d.b ? [d.a.date, d.b.date].filter(Boolean).join('～') : (d.a || d).date || '');
+// 站名的共同前綴（v1.121.0）：連續兩個以上的站名開頭是同一個詞（以空白隔開，例如「某渡假村 A」「某渡假村 B」），
+// 第二個起只寫前綴後面那段；第一個照寫全名。名字本身不改（mark 照記全名，A 用畫出來的那段比、B 用全名比）。
+export function shortNames(names) {
+  const head = (n) => (/^(\S+)\s+\S/.test(n) ? n.split(/\s+/)[0] : null);
+  return names.map((n, i) => {
+    const h = head(n);
+    if (!h || i === 0 || head(names[i - 1]) !== h) return { show: n, full: n };
+    return { show: n.slice(n.indexOf(h) + h.length).trim(), full: n };
+  });
+}
 export function layoutCard(d, w) {
-  const { NAME, STAY, LINE, PAD } = CARD_FONT;
+  const { HEAD, DATE, NAME, STAY, LINE, PAD } = CARD_FONT;
   const rows = [];
-  let y = PAD + 28 + 12;   // 「第 N 天」色塊 28 高
-  const lines = wrapNames(d.spots.map((s) => s.name), NAME, w - 2 * PAD);
-  lines.forEach((ln, j) => { rows.push({ t: 'stops', names: ln, cont: j < lines.length - 1, y: y + 16 }); y += LINE; });
+  const inner = w - 2 * PAD;
+  // 框頭放不下日期（色塊＋10＋日期 > 框內寬）就把日期放到色塊下面一行；那一行還是放不下，headOver 記下來給檢查 C 擋
+  const hw = em(cardHead(d)) * HEAD + 26, dw = em(cardDate(d)) * DATE;
+  const dateBelow = !!cardDate(d) && hw + 10 + dw > inner;
+  const headOver = hw > inner || (dateBelow && dw > inner);
+  let y = PAD + 28 + 12 + (dateBelow ? 20 : 0);   // 「第 N 天」色塊 28 高；日期在下一行就多 20
+  const items = shortNames(d.spots.map((s) => s.name));
+  const lines = wrapNames(items.map((it) => it.show), NAME, inner);
+  let at = 0, rem = null;   // 這一行的片段對回哪一個站名（名字太長被拆成兩行時，兩段都記同一個全名）
+  lines.forEach((ln, j) => {
+    const full = ln.map((piece) => {
+      const it = items[Math.min(at, items.length - 1)];
+      rem = (rem ?? it.show).replace(/^\s+/, '');
+      rem = rem.startsWith(piece) ? rem.slice(piece.length).trim() : '';
+      if (!rem) { at++; rem = null; }
+      return it.full;
+    });
+    rows.push({ t: 'stops', names: ln, full, cont: j < lines.length - 1, y: y + 16 });
+    y += LINE;
+  });
   if (d.stay) {
     y += 4;
-    const sl = wrap(d.stay, STAY, w - 2 * PAD - 24);
+    const sl = wrap(d.stay, STAY, inner - 24);
     sl.forEach((s, j) => { rows.push({ t: 'stay', s, first: j === 0, y: y + 16 }); y += LINE - 2; });
   }
-  return { rows, h: y + PAD - 4 };
+  const widest = Math.max(...rows.map((r) => (r.t === 'stops' ? em(r.names.join('・') + (r.cont ? '・' : '')) * NAME : em(r.s) * STAY + 24)), 0);
+  // short：前綴省略的站（全名、畫出來的那段、前綴）。B 照全名查時，要畫出來的那段＋同一框裡畫了全名的前一站，才算畫了
+  const short = items.map((it, i) => (it.show !== it.full ? { full: it.full, show: it.show, prev: items[i - 1].full } : null)).filter(Boolean);
+  return { rows, h: y + PAD - 4, dateBelow, headOver, overflow: widest > inner + 0.5, short };
+}
+
+// 合併框（v1.121.0；Yolin 2026-12-14 看過 poster11a、11c 選 B「連住同一地的幾天合成一個框」）：
+// 連續幾天當晚住同一間（住宿名一樣）就併成一組；當晚沒寫住宿的那天，結束的地方跟前一組的住宿是同一個點（spec.at）就併進前一組，
+// 不然自己一組。回傳 [[第幾天(0 起)…]…]
+export function stayGroups(t, at = {}) {
+  const out = [];
+  let prevStay = null;
+  t.days.forEach((d, k) => {
+    const g = out.at(-1);
+    if (d.stay) {
+      if (g && prevStay === d.stay) g.push(k); else out.push([k]);
+      prevStay = d.stay;
+      return;
+    }
+    const end = d.spots.at(-1)?.name;
+    if (g && prevStay && end && at[end] && at[end] === at[prevStay]) g.push(k);
+    else { out.push([k]); prevStay = null; }
+  });
+  return out;
+}
+// groups 要剛好照順序把每一天分一次。回傳問題（空陣列＝對）
+export function checkGroupsShape(groups, nDays) {
+  const flat = groups.flat();
+  const o = [];
+  if (flat.length !== nDays || flat.some((k, i) => k !== i)) o.push(`groups 要照順序把第 1～${nDays} 天各分一次：${JSON.stringify(groups.map((g) => g.map((k) => k + 1)))}`);
+  if (groups.some((g) => !g.length)) o.push('groups 有空的一組');
+  return o;
 }
 
 // ---------- 幾何小工具 ----------
@@ -214,12 +276,27 @@ export function checkTextsInTable(drawn, md) {         // A
   const ok = (s) => flat.includes(s.replace(/\s+/g, ''));
   return drawn.filter((s) => !s.split('　').every(ok));
 }
-export function needFields(t) {
-  return [t.title, t.dest, t.dates, ...t.days.flatMap((d) => [`第 ${d.n} 天`, d.date, d.stay, ...d.spots.map((s) => s.name)])].filter(Boolean);
+// groups（合併框）有給時：每一組只要求頭尾兩天的「第 N 天」與日期（中間那幾天包在「第 a～b 天」與日期區間裡），站名與住宿照舊每一個都要
+export function needFields(t, groups) {
+  const ends = groups ? groups.flatMap((g) => [...new Set([g[0], g.at(-1)])]) : t.days.map((_, k) => k);
+  return [...new Set([t.title, t.dest, t.dates, ...ends.flatMap((k) => [`第 ${t.days[k].n} 天`, t.days[k].date]), ...t.days.flatMap((d) => [d.stay, ...d.spots.map((s) => s.name)])].filter(Boolean))];
 }
-export function checkFieldsDrawn(drawn, t) {          // B
+export function checkFieldsDrawn(drawn, t, groups) {          // B
   const hay = drawn.join('').replace(/\s+/g, '');   // 接起來比：框裡換行拆開的名字（兩行各一段）也算畫了
-  return needFields(t).filter((n) => !hay.includes(n.replace(/\s+/g, '')));
+  return needFields(t, groups).filter((n) => !hay.includes(n.replace(/\s+/g, '')));
+}
+// 前綴省略的站算不算畫了：畫出來的那段有畫、而且同一框的前一站（全名或也是省略的）算畫了。回傳算畫了的全名
+export function shortDrawn(short, drawn) {
+  const ok = new Set(drawn);
+  const out = [];
+  for (const s of short) if (ok.has(s.show) && ok.has(s.prev)) { ok.add(s.full); out.push(s.full); }
+  return out;
+}
+// 資訊區：每一段內容都畫了（I）。sections 是委託資料帶進來的原文
+export function checkInfoDrawn(sections, infoDrawn) {
+  const need = sections.flatMap((s) => [s.title, s.note, ...(s.rows || []).flatMap((r) => (Array.isArray(r) ? r : [r]))]).filter(Boolean);
+  const hay = infoDrawn.join('').replace(/\s+/g, '');
+  return need.filter((n) => !hay.includes(n.replace(/\s+/g, '')));
 }
 export function checkBoxes(rects, W, H) {              // C
   const o = [];
@@ -244,6 +321,18 @@ export function checkMarks(marks) {                    // G：marks = [{ name, b
   marks.forEach((a, i) => marks.forEach((b, j) => { if (j > i && over(a.box, b.box)) o.push(`${a.name}×${b.name}`); }));
   return o;
 }
+// J：美食小圖 stickers＝[{ name, box }]，不出界、不蓋標題／框／資訊區（rects）、不疊背景吉祥物、彼此不疊
+export function checkStickers(stickers, mascots, rects, rectNames, W, H) {
+  const o = [];
+  stickers.forEach((s, i) => {
+    const p = s.box;
+    if (p[0] < 0 || p[1] < 0 || p[0] + p[2] > W || p[1] + p[3] > H) o.push(`${s.name} 出界`);
+    rects.forEach((r, j) => { if (over(p, r)) o.push(`${s.name}×${rectNames[j]}`); });
+    for (const [n, m] of Object.entries(mascots)) if (over(p, m)) o.push(`${s.name}×${n}`);
+    stickers.forEach((q, j) => { if (j > i && over(p, q.box)) o.push(`${s.name}×${q.name}`); });
+  });
+  return o;
+}
 // 對照組：每一項各一個一定要抓到的、一個一定要放行的。回傳沒過的那幾項名字（空陣列＝全過）
 export function checkControls() {
   const bad = [];
@@ -259,6 +348,12 @@ export function checkControls() {
   // H：甲乙相距約 11 公里（同一群）、丙離甲乙約 140 公里（另一群）
   const geo = { 甲: [43.0, 141.0], 乙: [43.1, 141.0], 丙: [44.0, 142.0] };
   if (checkGroups({ 甲: 'x', 乙: 'x', 丙: 'y' }, geo).length || !checkGroups({ 甲: 'x', 乙: 'y', 丙: 'y' }, geo).length || !checkGroups({ 甲: 'x', 乙: 'x', 丙: 'x' }, geo).length) bad.push('H');
+  // J：疊到框、疊到吉祥物、兩張互疊、出界各要抓到 1 件；分開放要放行
+  const st = (x, y) => ({ name: `圖${x}`, box: [x, y, 10, 10] });
+  const jOk = checkStickers([st(0, 0)], { 甲: [50, 50, 10, 10] }, [[30, 0, 10, 10]], ['框'], 100, 100).length === 0;
+  const jHit = [checkStickers([st(25, 0)], {}, [[30, 0, 10, 10]], ['框'], 100, 100), checkStickers([st(45, 45)], { 甲: [50, 50, 10, 10] }, [], [], 100, 100),
+    checkStickers([st(0, 0), st(5, 5)], {}, [], [], 100, 100), checkStickers([st(95, 0)], {}, [], [], 100, 100)].every((r) => r.length === 1);
+  if (!jOk || !jHit) bad.push('J');
   return bad;
 }
 
@@ -271,10 +366,17 @@ export function buildPoster(md, spec) {
   const report = [];
   const fail = (m) => { throw new Error(m); };
   if (!t.title || !t.days.length || t.days.some((d) => !d.spots.length)) fail('資料表讀不全（標題、每天至少一站）');
-  if ((spec.cards || []).length !== t.days.length) fail(`框的位置 ${spec.cards?.length || 0} 個，資料表 ${t.days.length} 天`);
-  const COL = t.days.map((_, k) => COLORS[k % COLORS.length]);
-  const drawn = [];
-  const text = (x, y, s, size, { w = 400, fill = INK, anchor = 'start', mark = s } = {}) => { drawn.push(...[].concat(mark)); return `<text x="${f1(x)}" y="${f1(y)}" font-family="${FONT}" font-weight="${w}" font-size="${size}" fill="${fill}" text-anchor="${anchor}">${esc(s)}</text>`; };
+  // 合併框（v1.121.0）：spec.groups＝"auto"（照住宿自動併，stayGroups）或 [[第幾天(0 起)…]…]；不寫＝一天一框（v1.120.0 的樣子）
+  const merged = !!spec.groups;
+  const G = spec.groups === 'auto' ? stayGroups(t, spec.at || {}) : spec.groups || t.days.map((_, k) => [k]);
+  if (merged) { const bad = checkGroupsShape(G, t.days.length); if (bad.length) fail(bad.join('；')); }
+  if ((spec.cards || []).length !== G.length) fail(`框的位置 ${spec.cards?.length || 0} 個，${merged ? `合併後 ${G.length} 組` : `資料表 ${t.days.length} 天`}`);
+  if (G.length > COLORS.length) fail(`框 ${G.length} 個，顏色只有 ${COLORS.length} 個（會重複、分不出來）`);
+  const gOf = t.days.map((_, k) => G.findIndex((g) => g.includes(k)));
+  const GCOL = G.map((_, g) => COLORS[g]);
+  const COL = t.days.map((_, k) => GCOL[gOf[k]]);   // 每天的路用它那一組（那個框）的顏色
+  const drawn = [], infoDrawn = [];
+  const text = (x, y, s, size, { w = 400, fill = INK, anchor = 'start', mark = s, info = false } = {}) => { (info ? infoDrawn : drawn).push(...[].concat(mark)); return `<text x="${f1(x)}" y="${f1(y)}" font-family="${FONT}" font-weight="${w}" font-size="${size}" fill="${fill}" text-anchor="${anchor}">${esc(s)}</text>`; };
 
   // 路線：每天幾段（每段一串密點）、路上的白點、每天的編號圈
   let dayLegs, dots = [], seqs = null;
@@ -290,13 +392,16 @@ export function buildPoster(md, spec) {
     dayLegs = snakeDays(spec.snake.points, spec.snake.radius || 70, spec.snake.stays, t.days.length).map((p) => [p]);
   } else fail('mode 要是 map（真實地圖版）或 path（沿路示意版）');
   const dayPts = dayLegs.map((legs) => legs.flat());
-  // 編號圈：預設放在那天最長那段的中間；那天沒移動就放在那天的點上。spec.badges 逐天改（null＝照預設）
-  const badges = t.days.map((_, k) => {
-    if (spec.badges?.[k]) return spec.badges[k];
-    const legs = dayLegs[k];
+  // 編號圈：每個框一個（一天一框＝每天一個）。預設放在那一組最長那段的中間；那一組都沒移動就放在第一天的點上。
+  // spec.badges 逐框改（null＝照預設）。合併框的圈寫「a-b」（膠囊形），跟框頭的「第 a～b 天」對得上
+  const badges = G.map((g, gi) => {
+    if (spec.badges?.[gi]) return spec.badges[gi];
+    const legs = g.flatMap((k) => dayLegs[k]);
     if (legs.length) { const L = legs.reduce((a, b) => (b.length > a.length ? b : a)); return L[Math.floor(L.length / 2)]; }
-    return seqs?.[k]?.length ? spec.nodes[seqs[k][0]] : null;
+    return seqs?.[g[0]]?.length ? spec.nodes[seqs[g[0]][0]] : null;
   });
+  const badgeText = G.map((g) => (g.length > 1 ? `${t.days[g[0]].n}-${t.days[g.at(-1)].n}` : String(t.days[g[0]].n)));
+  const badgeBox = (gi) => { const [x, y] = badges[gi], hw = Math.max(BR, em(badgeText[gi]) * BR * 1.1 / 2 + BR * 0.55) + 2.5; return [x - hw, y - BR - 2.5, 2 * hw, 2 * BR + 5]; };
 
   let svg = '';
   // 標題
@@ -307,12 +412,40 @@ export function buildPoster(md, spec) {
   svg += text(tx + tw / 2, ty + th * 0.85, [t.dest, t.dates].filter(Boolean).join('　'), Math.round(th * 0.15), { fill: '#5b4a36', w: 600, anchor: 'middle' });
 
   // 框的位置（高度照內容算）
-  const cards = t.days.map((d, k) => {
+  // 每個框的內容：一天一框就是那天；合併框是那幾天的站名（同一個名字只列一次）＋組內最後一個有寫的住宿
+  const cardData = G.map((g) => {
+    const ds = g.map((k) => t.days[k]);
+    if (ds.length === 1) return ds[0];
+    const names = ds.flatMap((d) => d.spots.map((x) => x.name)).filter((n, i, a) => a.indexOf(n) === i);
+    return { a: ds[0], b: ds.at(-1), spots: names.map((name) => ({ name })), stay: [...ds].reverse().find((d) => d.stay)?.stay || '' };
+  });
+  const cards = cardData.map((d, k) => {
     const [x, top, w, bot] = spec.cards[k];
     const L = layoutCard(d, w);
-    return { x, y: top || bot - L.h, w, h: L.h, rows: L.rows };
+    return { x, y: top || bot - L.h, w, h: L.h, rows: L.rows, dateBelow: L.dateBelow, headOver: L.headOver, overflow: L.overflow };
   });
   const cardRect = (c) => [c.x, c.y, c.w, c.h];
+  // 資訊區（v1.121.0；Yolin 2026-12-14：「空白處可以放美食、或是天氣提醒等等資訊」）：spec.info＝{ sections: [{ title, note?, rows: [[標籤, 內容]…] 或 [內容…] }…],
+  //   boxes: [每一塊 [x, 上緣, 寬, 下緣]] }。內容由委託資料或另外的檔案帶入（art-poster.mjs 讀 spec.infoFile），不從行程資料表讀，所以不算進 A／B，另外查 I
+  const INFO = { TITLE: 15, NOTE: 12, LABEL: 14, BODY: 14, LINE: 21, PAD: 14 };
+  const infoBlocks = (spec.info?.sections || []).map((sec, i) => {
+    const box = spec.info.boxes?.[i];
+    if (!box) fail(`資訊區第 ${i + 1} 塊沒有位置（spec.info.boxes）`);
+    const [x, top, w, bot] = box, inner = w - 2 * INFO.PAD;
+    const rows = [];
+    let y = INFO.PAD + 26 + 10;   // 標題色塊 26 高
+    // 標籤一欄對齊（這一塊最寬的標籤＋14；英數字寬是估的，多留 10%）；內容照「・」分段換行，一段不拆到兩行（段本身比一行長才拆）
+    const lw = Math.max(0, ...(sec.rows || []).map((r) => (Array.isArray(r) && r[0] ? em(r[0]) * INFO.LABEL * 1.1 + 14 : 0)));
+    for (const r of sec.rows || []) {
+      const [label, body] = Array.isArray(r) ? r : ['', r];
+      const ls = wrapNames(body.split('・'), INFO.BODY, inner - lw);
+      ls.forEach((parts, j) => { rows.push({ label: j === 0 ? label : '', lw, s: parts.join('・') + (j < ls.length - 1 ? '・' : ''), y: y + 15 }); y += INFO.LINE; });
+      y += 3;
+    }
+    const h = y + INFO.PAD - 6;
+    const widest = Math.max(0, ...rows.map((r) => r.lw + em(r.s) * INFO.BODY), em(sec.title || '') * INFO.TITLE + 26 + (sec.note ? 10 + em(sec.note) * INFO.NOTE : 0));
+    return { sec, x, y: top || bot - h, w, h, rows, overflow: widest > inner + 0.5 };
+  });
   // 虛線：框邊（離第一個轉折點或編號圈最近的那一點）→（spec.leaders 的轉折點，一個或一串）→ 編號圈。轉折點像定案成品那樣讓線先直走再斜下
   const leaders = cards.map((c, k) => {
     const b = badges[k];
@@ -321,7 +454,12 @@ export function buildPoster(md, spec) {
     const start = nearestOnRect(cardRect(c), via[0] || b);
     const end = [...via, b];
     const last = via.length ? via.at(-1) : start, L = Math.hypot(b[0] - last[0], b[1] - last[1]) || 1;
-    end[end.length - 1] = [b[0] - (b[0] - last[0]) / L * (BR + 2), b[1] - (b[1] - last[1]) / L * (BR + 2)];   // 停在圈外
+    // 停在圈外：沿著線往回退到圈（合併框是膠囊）的外面再多 2
+    const bx = badgeBox(k);
+    let d = 0;
+    while (d < L && over(sq([b[0] - (b[0] - last[0]) / L * d, b[1] - (b[1] - last[1]) / L * d], 0.5), bx)) d += 1;
+    d = Math.min(L, d + 2);
+    end[end.length - 1] = [b[0] - (b[0] - last[0]) / L * d, b[1] - (b[1] - last[1]) / L * d];
     return [start, ...end];
   });
 
@@ -337,34 +475,41 @@ export function buildPoster(md, spec) {
     for (let i = Math.floor(every / 2); i < n - 3; i += every) {
       const p = pts[i], q = pts[Math.min(i + 3, n - 1)];
       if (arrowAt.some((o) => Math.hypot(o[0] - p[0], o[1] - p[1]) < ROAD * 2.5)) continue;
-      if (badges[k] && Math.hypot(badges[k][0] - p[0], badges[k][1] - p[1]) < BR + ROAD) continue;   // 編號圈底下不畫
+      const bb = badges[gOf[k]] && badgeBox(gOf[k]);
+      if (bb && over(bb, sq(p, ROAD * 0.6))) continue;   // 編號圈底下不畫
       arrowAt.push(p);
       const ang = Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI, a = ROAD * 0.36;
       svg += `<path data-mark="arrow${k}" transform="translate(${f1(p[0])} ${f1(p[1])}) rotate(${f1(ang)})" d="M${-a} ${-a} L${a * 0.7} 0 L${-a} ${a}" fill="none" stroke="#fff" stroke-width="${Math.max(2, ROAD * 0.17)}" stroke-linecap="round" stroke-linejoin="round"/>`;
     }
   });
   // 虛線（框 → 編號圈），畫在框底下
-  leaders.forEach((l, k) => { if (l) svg += `<polyline data-mark="leader${k}" points="${pl(l)}" fill="none" stroke="${COL[k]}" stroke-width="2" stroke-dasharray="6 5" stroke-linejoin="round" opacity="0.9"/>`; });
+  leaders.forEach((l, k) => { if (l) svg += `<polyline data-mark="leader${k}" points="${pl(l)}" fill="none" stroke="${GCOL[k]}" stroke-width="2" stroke-dasharray="6 5" stroke-linejoin="round" opacity="0.9"/>`; });
   // 路上的點：白色小圓點，不標名字
   for (const d of dots) svg += `<circle data-mark="dot" cx="${f1(d.p[0])}" cy="${f1(d.p[1])}" r="${DOT}" fill="#fff" stroke="#7d746a" stroke-width="2.5"/>`;
-  // 編號圈：只有數字（像定案成品）
+  // 編號圈：只有數字（像定案成品）；合併框寫「a-b」，畫成膠囊。字的 mark 記頭尾兩天的數字（都在資料表裡）
   badges.forEach((b, k) => {
     if (!b) return;
-    const [x, y] = b;
-    svg += `<circle data-mark="badge${k}" cx="${f1(x)}" cy="${f1(y)}" r="${BR + 2.5}" fill="#fff"/><circle cx="${f1(x)}" cy="${f1(y)}" r="${BR}" fill="${COL[k]}"/>`;
-    svg += text(x, y + BR * 0.4, String(t.days[k].n), Math.round(BR * 1.15), { w: 800, fill: '#fff', anchor: 'middle' });
+    const [x, y] = b, bx = badgeBox(k), r = BR + 2.5;
+    svg += `<rect data-mark="badge${k}" x="${f1(bx[0])}" y="${f1(bx[1])}" width="${f1(bx[2])}" height="${f1(bx[3])}" rx="${r}" fill="#fff"/>`;
+    svg += `<rect x="${f1(bx[0] + 2.5)}" y="${f1(bx[1] + 2.5)}" width="${f1(bx[2] - 5)}" height="${f1(bx[3] - 5)}" rx="${BR}" fill="${GCOL[k]}"/>`;
+    const g = G[k];
+    svg += text(x, y + BR * 0.4, badgeText[k], Math.round(BR * 1.1), { w: 800, fill: '#fff', anchor: 'middle', mark: [...new Set([String(t.days[g[0]].n), String(t.days[g.at(-1)].n)])] });
   });
   // 框
   const { HEAD, DATE, NAME, STAY, PAD } = CARD_FONT;
   cards.forEach((c, k) => {
-    const d = t.days[k], col = COL[k];
+    const d = cardData[k], col = GCOL[k];
     let s = `<rect data-mark="card${k}" x="${c.x}" y="${f1(c.y)}" width="${c.w}" height="${f1(c.h)}" rx="14" fill="${PAPER}" fill-opacity="0.97" stroke="${col}" stroke-width="2.5"/>`;
-    const head = `第 ${d.n} 天`, hw = em(head) * HEAD + 26;
+    const head = cardHead(d), hw = em(head) * HEAD + 26, date = cardDate(d);
+    const ends = d.a ? [d.a, d.b] : [d];   // 合併框：mark 記頭尾兩天的「第 N 天」與日期（B 照這個查）
     s += `<rect x="${c.x + PAD}" y="${f1(c.y + PAD)}" width="${f1(hw)}" height="28" rx="14" fill="${col}"/>`;
-    s += text(c.x + PAD + hw / 2, c.y + PAD + 20, head, HEAD, { w: 700, fill: '#fff', anchor: 'middle' });
-    if (d.date) s += text(c.x + PAD + hw + 10, c.y + PAD + 19, d.date, DATE, { fill: SUB });
+    s += text(c.x + PAD + hw / 2, c.y + PAD + 20, head, HEAD, { w: 700, fill: '#fff', anchor: 'middle', mark: [...new Set(ends.map((e) => `第 ${e.n} 天`))] });
+    if (date) s += c.dateBelow
+      ? text(c.x + PAD + 2, c.y + PAD + 28 + 17, date, DATE, { fill: SUB, mark: [...new Set(ends.map((e) => e.date).filter(Boolean))] })
+      : text(c.x + PAD + hw + 10, c.y + PAD + 19, date, DATE, { fill: SUB, mark: [...new Set(ends.map((e) => e.date).filter(Boolean))] });
     for (const r of c.rows) {
       const cy = c.y + r.y;
+      // 站名：mark 記畫出來的那段（A 用）；前綴省略的站另外記全名（B 用，見 shortNames）
       if (r.t === 'stops') s += text(c.x + PAD, cy, r.names.join('・') + (r.cont ? '・' : ''), NAME, { w: 600, mark: r.names });
       if (r.t === 'stay') {
         if (r.first) s += `<path data-mark="house" d="M${c.x + PAD + 1} ${f1(cy + 1)} V${f1(cy - 8)} L${c.x + PAD + 8} ${f1(cy - 14)} L${c.x + PAD + 15} ${f1(cy - 8)} V${f1(cy + 1)} Z" fill="${col}"/>`;
@@ -373,16 +518,41 @@ export function buildPoster(md, spec) {
     }
     svg += s;
   });
+  // 資訊區：樣式跟框一致（米白底、圓角），框線用標題那個淡棕、標題色塊用中性的棕灰，不搶行程框的顏色
+  for (const b of infoBlocks) {
+    const P2 = INFO.PAD;
+    let s = `<rect data-mark="info" x="${b.x}" y="${f1(b.y)}" width="${b.w}" height="${f1(b.h)}" rx="14" fill="${PAPER}" fill-opacity="0.95" stroke="#c9b9a3" stroke-width="2"/>`;
+    const tw = em(b.sec.title) * INFO.TITLE + 26;
+    s += `<rect x="${b.x + P2}" y="${f1(b.y + P2)}" width="${f1(tw)}" height="26" rx="13" fill="#8a7b68"/>`;
+    s += text(b.x + P2 + tw / 2, b.y + P2 + 18.5, b.sec.title, INFO.TITLE, { w: 700, fill: '#fff', anchor: 'middle', info: true });
+    if (b.sec.note) s += text(b.x + P2 + tw + 10, b.y + P2 + 18, b.sec.note, INFO.NOTE, { fill: SUB, info: true });
+    for (const r of b.rows) {
+      if (r.label) s += text(b.x + P2, b.y + r.y, r.label, INFO.LABEL, { w: 700, fill: '#5b4a36', info: true });
+      s += text(b.x + P2 + r.lw, b.y + r.y, r.s, INFO.BODY, { fill: INK, info: true });
+    }
+    svg += s;
+  }
 
   // ---------- 檢查 ----------
   const ctl = checkControls();   // 對照組沒過：檢查不可信，ok 一律 false（不丟例外，讓報告照樣印出來）
-  const rects = [spec.title, ...cards.map(cardRect)];
-  const rectNames = ['標題', ...cards.map((_, k) => `框${k + 1}`)];
+  const infoRects = infoBlocks.map((b) => [b.x, b.y, b.w, b.h]);
+  const rects = [spec.title, ...cards.map(cardRect), ...infoRects];
+  const rectNames = ['標題', ...cards.map((_, k) => `框${k + 1}`), ...infoBlocks.map((_, i) => `資訊${i + 1}`)];
   const bIdx = badges.map((b, k) => (b ? k : -1)).filter((k) => k >= 0);
-  const badgeBoxes = bIdx.map((k) => sq(badges[k], BR + 2.5)), badgeNames = bIdx.map((k) => `編號${k + 1}`);
+  const badgeBoxes = bIdx.map((k) => badgeBox(k)), badgeNames = bIdx.map((k) => `編號${badgeText[k]}`);
+  const shortOk = shortDrawn(cards.flatMap((c, k) => layoutCard(cardData[k], c.w).short), drawn);
+  // 框頭：日期擺不下（連下一行也放不下）、或框裡有一行超出框邊（字寬是近似值，所以是「照估計超出」）→ 算進 C
+  const cardOver = [...cards.flatMap((c, k) => [c.headOver ? `框${k + 1} 框頭放不下（${cardHead(cardData[k])}　${cardDate(cardData[k])}）` : null, c.overflow ? `框${k + 1} 有一行超出框邊` : null]),
+    ...infoBlocks.map((b, i) => (b.overflow ? `資訊${i + 1} 有一行超出框邊` : null))].filter(Boolean);
   const pad = ROAD / 2 + 3.5;
   const allPts = dayPts.flat();
-  const mascots = spec.mascots || {};
+  // 美食小圖（spec.stickers＝[{ name?, file, at: [x, y, 寬, 高] }]）：art-poster.mjs 把圖等比縮進 at 那一格、貼在背景上（字與路的底下）。
+  // 檢查時當成吉祥物（D、E、F 的虛線都照吉祥物查），另外查 J：不出界、不蓋標題／框／資訊區、不疊背景的吉祥物、彼此不疊
+  const stickers = (spec.stickers || []).map((s, i) => {
+    if (!Array.isArray(s.at) || s.at.length !== 4 || !s.file) fail(`美食小圖第 ${i + 1} 張要寫 file 與 at [x, y, 寬, 高]`);
+    return { name: s.name || `小圖${i + 1}`, file: s.file, box: s.at };
+  });
+  const mascots = { ...(spec.mascots || {}), ...Object.fromEntries(stickers.map((s) => [s.name, s.box])) };
   // 虛線：不穿過吉祥物；不穿過標題與「別天」的框（自己那天的框是起點）
   const leaderHitsMascot = [], leaderHitsBox = [];
   leaders.forEach((l, k) => {
@@ -394,26 +564,31 @@ export function buildPoster(md, spec) {
   });
   const res = {
     A: checkTextsInTable(drawn, md),
-    B: checkFieldsDrawn(drawn, t),
-    C: checkBoxes(rects, W, H),
+    B: checkFieldsDrawn([...drawn, ...shortOk], t, merged ? G : null),
+    C: [...checkBoxes(rects, W, H), ...cardOver],
     D: checkCover(mascots, [...rects, ...badgeBoxes], [...rectNames, ...badgeNames]),
     E: [...checkPathHits(allPts, Object.values(mascots), Object.keys(mascots), pad), ...leaderHitsMascot],
     F: [...checkPathHits(allPts, rects, rectNames, pad), ...leaderHitsBox],
     G: checkMarks([...badgeBoxes.map((box, i) => ({ name: badgeNames[i], box })), ...dots.map((d) => ({ name: `點${d.k}`, box: sq(d.p, DOT + 1) }))]),
     H: spec.mode === 'map' && spec.geo ? checkGroups(spec.at || {}, spec.geo) : [],
+    I: spec.info ? checkInfoDrawn(spec.info.sections || [], infoDrawn) : [],
+    J: checkStickers(stickers, spec.mascots || {}, rects, rectNames, W, H),
   };
   if (seqs) report.push(`路上的點（依地區分群，相鄰重複的併掉）：${seqs.map((s, k) => `第 ${k + 1} 天 ${s.join('→')}`).join('；')}`);
-  report.push(ctl.length ? `✗ 對照組沒過：${ctl.join('、')}——檢查不可信，不出圖` : '對照組：A B C D E F G H 都抓得到、也都放行得了');
+  report.push(ctl.length ? `✗ 對照組沒過：${ctl.join('、')}——檢查不可信，不出圖` : '對照組：A B C D E F G H J 都抓得到、也都放行得了');
   report.push(`A 畫了 ${drawn.length} 段字，表裡找不到的 ${res.A.length}：${JSON.stringify(res.A)}`);
-  report.push(`B 表裡要上圖的 ${needFields(t).length} 項（不含時間與交通），沒畫到的 ${res.B.length}：${JSON.stringify(res.B)}`);
-  report.push(`C 標題＋框 ${rects.length} 個（框高 ${cards.map((c) => Math.round(c.h)).join('/')}），出界或重疊：${JSON.stringify(res.C)}`);
+  if (merged) report.push(`合併框 ${G.length} 個：${G.map((g, k) => `${cardHead(cardData[k])}（${GCOL[k]}）`).join('、')}；前綴省略的站 ${shortOk.length} 個：${JSON.stringify(shortOk)}`);
+  report.push(`B ${merged ? '合併框：每組頭尾兩天＋' : ''}表裡要上圖的 ${needFields(t, merged ? G : null).length} 項（不含時間與交通），沒畫到的 ${res.B.length}：${JSON.stringify(res.B)}`);
+  report.push(`C 標題＋框＋資訊區 ${rects.length} 個（框高 ${cards.map((c) => Math.round(c.h)).join('/')}），出界、重疊、框頭或內容超出框邊：${JSON.stringify(res.C)}`);
   report.push(`D 吉祥物 ${Object.keys(mascots).length} 隻 × 框、編號圈，蓋到的：${JSON.stringify(res.D)}`);
   report.push(`E 路 ${allPts.length} 點＋虛線 ${leaders.filter(Boolean).length} 條 × 吉祥物，穿過的：${JSON.stringify(res.E)}`);
   report.push(`F 路 × 標題與框、虛線 × 標題與別天的框，穿過的：${JSON.stringify(res.F)}`);
   report.push(`G 編號圈 ${badgeBoxes.length} 個、白點 ${dots.length} 個，彼此疊到的：${JSON.stringify(res.G)}`);
   report.push(spec.mode === 'map' ? (spec.geo ? `H 分群（${GROUP_KM} 公里）${Object.keys(spec.at || {}).length} 個名字，對不上的：${JSON.stringify(res.H)}` : 'H 沒寫 spec.geo：分群沒有查（照第 1.4 節，交付的圖要寫）') : 'H 沿路示意版不查');
+  report.push(stickers.length ? `J 美食小圖 ${stickers.length} 張 × 畫面邊、標題與框、資訊區、背景吉祥物 ${Object.keys(spec.mascots || {}).length} 隻、彼此，疊到或出界的：${JSON.stringify(res.J)}` : 'J 沒有美食小圖');
+  report.push(spec.info ? `I 資訊區 ${infoBlocks.length} 塊、畫了 ${infoDrawn.length} 段字（不從行程資料表來，不算進 A、B），委託資料裡沒畫到的：${JSON.stringify(res.I)}` : 'I 沒有資訊區');
   const ok = !ctl.length && Object.values(res).every((v) => !v.length);
-  return { svg, drawn, report, ok, res, W, H, cards, dayPts, badges, leaders, seqs };
+  return { svg, drawn, infoDrawn, report, ok, res, W, H, cards, dayPts, badges, leaders, seqs, groups: G, stickers };
 }
 
 // ---------- 沿路示意版的版面示意圖（給生圖當第三張參考；無字、只有色塊） ----------
