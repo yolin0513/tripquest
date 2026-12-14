@@ -8,7 +8,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { buildArtPrompt } from '../js/artprompt.js';
-import { parseTable, layoutCard, wrapNames, mapDays, snakeDays, buildPoster, checkControls, checkBoxes, checkCover, checkPathHits, checkMarks, checkTextsInTable, checkFieldsDrawn, dayRoutes, geoGroups, checkGroups, kmBetween, GROUP_KM, em } from './art-poster-lib.mjs';
+import { parseTable, layoutCard, wrapNames, mapDays, snakeDays, buildPoster, checkControls, checkBoxes, checkCover, checkPathHits, checkMarks, checkTextsInTable, checkFieldsDrawn, dayRoutes, geoGroups, checkGroups, kmBetween, GROUP_KM, em, stayGroups, checkGroupsShape, checkInfoDrawn, checkStickers, CONTROL_ITEMS, COLORS } from './art-poster-lib.mjs';
 
 let pass = 0, fail = 0;
 const yes = (c, m, x = '') => {
@@ -18,7 +18,10 @@ const yes = (c, m, x = '') => {
 const J = JSON.stringify;
 
 // PT01 每一項檢查的對照組（抓得到、也放行得了）
-yes(checkControls().length === 0, 'PT01 檢查 A～H 的對照組都過', J(checkControls()));
+yes(checkControls().length === 0, 'PT01 檢查 A～J、合併框 的對照組都過', J(checkControls()));
+// 報告印的對照組項目（CONTROL_ITEMS）跟 checkControls 裡真的有的項目一一對上（v1.121.0：以前報告寫死「A～J」，I 根本沒有對照組）
+const ctlSrc = [...String(checkControls).matchAll(/bad\.push\('([^']+)'\)/g)].map((m) => m[1]);
+yes(ctlSrc.length >= 10 && J([...ctlSrc].sort()) === J([...CONTROL_ITEMS].sort()), 'PT01 報告印的對照組項目跟 checkControls 裡的項目一一對上', J({ ctlSrc, CONTROL_ITEMS }));
 
 // PT02 資料表從真實入口來：App 的「複製行程圖提示詞」（buildArtPrompt）的 ② 那一塊
 const trip = { id: 't1', title: '合成冬日小旅行', region: '', startDate: '2031-01-10', endDate: '2031-01-12' };
@@ -110,7 +113,9 @@ yes(arrows.length >= 2 && minGap >= 14 * 2.5, 'PT05 同一天來回：箭頭不�
 // PT10 虛線：從自己那天的框邊拉到編號圈、停在圈外；spec.leaders 的轉折點有照走
 const inRectEdge = (p, c) => p[0] >= c.x - 0.01 && p[0] <= c.x + c.w + 0.01 && p[1] >= c.y - 0.01 && p[1] <= c.y + c.h + 0.01
   && (Math.abs(p[0] - c.x) < 0.01 || Math.abs(p[0] - c.x - c.w) < 0.01 || Math.abs(p[1] - c.y) < 0.01 || Math.abs(p[1] - c.y - c.h) < 0.01);
-yes(P.leaders.every((l, k) => l && inRectEdge(l[0], P.cards[k]) && Math.abs(Math.hypot(l.at(-1)[0] - P.badges[k][0], l.at(-1)[1] - P.badges[k][1]) - 17) < 0.5) && (P.svg.match(/data-mark="leader/g) || []).length === 3,
+// v1.121.0：編號圈的外框改成方框（合併框是膠囊），虛線停在外框外 1～3.5 的地方
+const toRect = (p, [x, y, w, h]) => Math.hypot(Math.max(x - p[0], 0, p[0] - x - w), Math.max(y - p[1], 0, p[1] - y - h));
+yes(P.leaders.every((l, k) => l && inRectEdge(l[0], P.cards[k]) && toRect(l.at(-1), P.badgeBoxOf(k)) > 1 && toRect(l.at(-1), P.badgeBoxOf(k)) < 3.5) && (P.svg.match(/data-mark="leader/g) || []).length === 3,
   'PT10 虛線從那天的框邊出發、停在編號圈外（每天一條）', J(P.leaders.map((l) => [l[0], l.at(-1)])));
 const PV = buildPoster(md, { ...spec, leaders: [[60, 640], null, null] });
 yes(J(PV.leaders[0][1]) === J([60, 640]) && PV.leaders[0][0][1] === PV.cards[0].y + PV.cards[0].h, 'PT10 轉折點：先走到 spec.leaders 寫的點再斜到編號圈', J(PV.leaders[0]));
@@ -148,6 +153,92 @@ yes(checkTextsInTable(['合成港町', '合成不存在'], md).length === 1 && c
 yes(checkBoxes([[0, 0, 10, 10]], 100, 100).length === 0 && checkCover({ 甲: [0, 0, 5, 5] }, [[50, 50, 5, 5]], ['框']).length === 0 && checkPathHits([[0, 0]], [[50, 50, 5, 5]], ['甲'], 5).length === 0 && checkMarks([]).length === 0,
   'PT06 對照：沒問題的輸入放行');
 
+// ---------- v1.121.0（Yolin 12-14 看過 poster11a、11c 選 B「連住同一地的幾天合成一個框」；12-14「空白處可以放美食、或是天氣提醒等等資訊」） ----------
+// PT11 合併框：連住同一間的連續幾天併一框；沒寫住宿的那天，結束在前一組住宿那個點就併進去，不然自己一框
+yes(J(stayGroups(T)) === '[[0,1],[2]]', 'PT11 合併框：連住同一間的兩天併成一組、換住宿另起一組', J(stayGroups(T)));
+const noStay = parseTable(md.replace('  住宿：合成站前旅館\n', ''));
+const tNo = { ...noStay, days: noStay.days.map((d, k) => (k === 1 ? { ...d, stay: '' } : d)) };   // 第 2 天沒寫住宿（第 1 天住溫泉旅館、第 2 天結束在合成湖）
+yes(J(stayGroups(tNo, at)) === '[[0,1],[2]]' && J(stayGroups(tNo, { ...at, 合成湖: '山' })) === '[[0],[1],[2]]',
+  'PT11 合併框：沒寫住宿的那天結束在前一晚住宿同一個點才併進去，結束在別處就自己一框', J([stayGroups(tNo, at), stayGroups(tNo, { ...at, 合成湖: '山' })]));
+yes(checkGroupsShape([[0, 1], [2]], 3).length === 0 && checkGroupsShape([[0], [2]], 3).length === 1 && checkGroupsShape([[1, 0], [2]], 3).length === 1 && checkGroupsShape([[0, 1, 2], []], 3).some((s) => s.includes('空的一組')),
+  'PT11 合併框的分組：照順序把每天分一次才放行（漏一天、順序錯、空的一組都擋）');
+const mSpec = { ...spec, groups: 'auto', cards: [[20, 160, 300, 0], [600, 1200, 400, 0]] };
+const PM = buildPoster(md, mSpec);
+yes(PM.ok && PM.cards.length === 2 && PM.badgeText.join() === '1-2,3' && PM.svg.includes('第 1～2 天') && PM.svg.includes('2031-01-10～2031-01-11'),
+  'PT11 合併框從 buildPoster 進去：2 個框、框頭「第 1～2 天」＋日期區間、編號圈「1-2」', PM.report.join(' | '));
+yes(PM.drawn.filter((s) => s === '合成溫泉旅館').length === 1 && PM.res.B.length === 0, 'PT11 合併框：連住的住宿只寫一次、B 照合併框查（每組頭尾兩天）', J(PM.drawn));
+let gThrew = '';
+try { buildPoster(md, { ...mSpec, groups: [[0], [2]] }); } catch (e) { gThrew = e.message; }
+yes(/groups 要照順序把第 1～3 天各分一次/.test(gThrew), 'PT11 合併框分組不對：停下並講明（不出圖）', gThrew);
+let cThrew = '';
+try { buildPoster(md, { ...mSpec, cards: spec.cards }); } catch (e) { cThrew = e.message; }
+yes(/框的位置 3 個，合併後 2 組/.test(cThrew), 'PT11 合併框：框的位置數跟組數不一樣就停下', cThrew);
+
+// PT12 框頭：日期擺不下就換到色塊下面一行；下一行也放不下，C 擋（以前窄框的日期超出框邊 C 不會擋）
+const hd = { a: { n: 1, date: '2031-01-10' }, b: { n: 2, date: '2031-01-11' }, spots: [{ name: '合成甲' }] };
+const wideH = layoutCard(hd, 400), midH = layoutCard(hd, 200), thinH = layoutCard(hd, 150);   // 150：色塊放得下、日期在下一行也放不下
+yes(!wideH.dateBelow && !wideH.headOver && midH.dateBelow && !midH.headOver && thinH.headOver && midH.h > wideH.h,
+  'PT12 框頭：寬框日期跟色塊同一行、擺不下換到下一行（框長高）、下一行也放不下記下來', J({ wideH: [wideH.dateBelow, wideH.headOver], midH: [midH.dateBelow, midH.headOver], thinH: thinH.headOver }));
+const thinP = buildPoster(md, { ...mSpec, cards: [[20, 160, 150, 0], [600, 1200, 400, 0]] });
+yes(thinP.res.C.some((s) => s.startsWith('框1 框頭放不下')) && !thinP.ok, 'PT12 框頭放不下：C 擋、不出圖', J(thinP.res.C));
+
+// PT13 顏色：12 個、兩兩分得出來（CIE Lab 距離 ≥ 20），超過 12 個框就停下（以前 7 個、第 8 天起重複）
+const lab = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c > 0.04045 ? ((c + 0.055) / 1.055) ** 2.4 : c / 12.92));
+  const F = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+  const x = F((r * 0.4124 + g * 0.3576 + b * 0.1805) / 0.95047), y = F(r * 0.2126 + g * 0.7152 + b * 0.0722), z = F((r * 0.0193 + g * 0.1192 + b * 0.9505) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+};
+const gaps = COLORS.flatMap((a, i) => COLORS.slice(i + 1).map((b) => ({ a, b, d: Math.hypot(...lab(a).map((v, j) => v - lab(b)[j])) })));
+const minGap13 = gaps.reduce((m, g) => (g.d < m.d ? g : m));
+yes(COLORS.length === 12 && new Set(COLORS).size === 12 && gaps.length === 66 && minGap13.d >= 20, 'PT13 顏色 12 個、兩兩分得出來（Lab 距離最小的一對 ≥ 20）', J({ n: COLORS.length, pairs: gaps.length, minGap13 }));
+const md13 = ['標題：合成', ...Array.from({ length: 13 }, (_, k) => `第 ${k + 1} 天\n  1. 合成港町`)].join('\n') + '\n';
+let colThrew = '';
+try { buildPoster(md13, { ...spec, cards: Array.from({ length: 13 }, (_, k) => [10, 10 + k * 100, 100, 0]) }); } catch (e) { colThrew = e.message; }
+yes(/框 13 個，顏色只有 12 個/.test(colThrew), 'PT13 超過 12 個框：停下（不讓顏色重複）', colThrew);
+
+// PT14 資訊區（美食、天氣）：內容從委託資料來、不算進 A／B；每一段都畫了（I）；超出框邊或疊到框 C 擋
+const info = { sections: [{ title: '合成美食', rows: [['合成港町', '合成甲料理・合成乙甜點'], ['合成湖', '合成丙麵']] }, { title: '合成天氣', note: '往年 1 月平均', rows: [['氣溫', '合成 −5～0°C'], '合成防滑'] }],
+  boxes: [[20, 1330, 400, 0], [440, 1330, 220, 0]] };
+const PI = buildPoster(md, { ...spec, info });
+const allInfo = ['合成美食', '合成甲料理', '合成丙麵', '合成天氣', '往年 1 月平均', '氣溫', '合成 −5～0°C', '合成防滑'];
+yes(PI.ok && PI.res.I.length === 0 && PI.res.A.length === 0 && allInfo.every((s) => PI.infoDrawn.join('').includes(s)) && !PI.drawn.some((s) => s.includes('合成甲料理')),
+  'PT14 資訊區：每一段都畫了（I）、資訊區的字另外記（不混進 A 查的字）', PI.report.join(' | '));
+const PIn = buildPoster(md, { ...spec, info: { ...info, boxes: [[20, 1330, 200, 0], [440, 1330, 220, 0]] } });
+const nRows = PIn.infoBlocks[0].rows;
+yes(PI.infoBlocks[0].rows.length === 2 && nRows.length === 3 && nRows[0].s === '合成甲料理・' && nRows[1].s === '合成乙甜點' && PIn.infoBlocks[0].h > PI.infoBlocks[0].h && PIn.res.I.length === 0,
+  'PT14 資訊區：窄框裡的內容照「・」分段換行（行尾留「・」）、框照內容長高', J([PI.infoBlocks[0].rows.map((r) => r.s), nRows.map((r) => r.s)]));
+const PIs = buildPoster(md, { ...spec, info: { sections: [{ title: '合成天氣', rows: [['氣溫', '合成 −5～0°C']] }], boxes: [[20, 1330, 130, 0]] } });
+yes(PIs.infoBlocks[0].rows.length >= 2 &&!PIs.infoBlocks[0].rows.some((r) => r.s.endsWith('・')) && PIs.res.I.length === 0,
+  'PT14 資訊區：一段太長拆到下一行時，行尾不加「・」（加了就變成兩段、I 也認不得）', J(PIs.infoBlocks[0].rows.map((r) => r.s)));
+yes(checkInfoDrawn(info.sections, PI.infoDrawn.filter((s) => s !== '往年 1 月平均')).join() === '往年 1 月平均', 'PT14 I：漏畫一段（註）就點名那一段', J(checkInfoDrawn(info.sections, PI.infoDrawn.filter((s) => s !== '往年 1 月平均'))));
+const PIo = buildPoster(md, { ...spec, info: { ...info, sections: [{ title: '合成一個標題非常非常非常長的美食區', rows: [['合成港町', '合成甲料理']] }], boxes: [[20, 1300, 200, 0]] } });
+yes(PIo.res.C.includes('資訊1 有一行超出框邊'), 'PT14 資訊區有一行超出框邊：C 擋', J(PIo.res.C));
+const PIc = buildPoster(md, { ...spec, info: { ...info, boxes: [[620, 1210, 300, 0], [20, 1330, 220, 0]] } });
+yes(PIc.res.C.some((s) => /^\d+×\d+$/.test(s)) && PIc.res.D.length === 0 && !PIc.ok, 'PT14 資訊區疊到行程框：C 擋', J(PIc.res.C));
+let infoThrew = '';
+try { buildPoster(md, { ...spec, info: { ...info, boxes: [info.boxes[0]] } }); } catch (e) { infoThrew = e.message; }
+yes(/資訊區第 2 塊沒有位置/.test(infoThrew), 'PT14 資訊區少寫位置：停下並點名第幾塊', infoThrew);
+
+// PT15 美食小圖（spec.stickers）：J 四種（出界、蓋框、疊吉祥物、彼此疊）各自抓得到、乾淨的放行；小圖也當吉祥物給路、虛線查（E）
+const st = (name, at4) => ({ name, box: at4 });
+const j0 = checkStickers([st('甲', [400, 300, 50, 50])], { 合成甲: [100, 900, 100, 120] }, [[20, 160, 300, 100]], ['框1'], 1024, 1536);
+const jOut = checkStickers([st('甲', [1000, 300, 50, 50])], {}, [], [], 1024, 1536);
+const jBox = checkStickers([st('甲', [300, 200, 50, 50])], {}, [[20, 160, 300, 100]], ['框1'], 1024, 1536);
+const jMas = checkStickers([st('甲', [180, 880, 50, 50])], { 合成甲: [100, 900, 100, 120] }, [], [], 1024, 1536);
+const jTwo = checkStickers([st('甲', [400, 300, 50, 50]), st('乙', [440, 340, 50, 50])], {}, [], [], 1024, 1536);
+yes(j0.length === 0 && jOut.join() === '甲 出界' && jBox.join() === '甲×框1' && jMas.join() === '甲×合成甲' && jTwo.join() === '甲×乙',
+  'PT15 J：出界、蓋框、疊吉祥物、兩張互疊各自點名；乾淨的放行', J({ j0, jOut, jBox, jMas, jTwo }));
+const stOk = [{ name: '合成甲吃麵', file: 'st.png', at: [420, 300, 60, 60] }];
+const PS = buildPoster(md, { ...spec, stickers: stOk });
+yes(PS.ok && PS.stickers.length === 1 && PS.res.J.length === 0, 'PT15 美食小圖擺在空處：全過', PS.report.join(' | '));
+yes(buildPoster(md, { ...spec, stickers: [{ ...stOk[0], at: [250, 200, 60, 60] }] }).res.J.some((s) => s.startsWith('合成甲吃麵×框1')), 'PT15 美食小圖蓋到行程框：J 擋（從 buildPoster 進去）');
+const onRoad = P.dayPts[2][Math.floor(P.dayPts[2].length / 2)];
+yes(buildPoster(md, { ...spec, stickers: [{ ...stOk[0], at: [onRoad[0] - 20, onRoad[1] - 20, 40, 40] }] }).res.E.includes('合成甲吃麵'), 'PT15 路穿過美食小圖：E 擋（小圖跟吉祥物一樣不給路壓）');
+let stThrew = '';
+try { buildPoster(md, { ...spec, stickers: [{ name: '合成甲吃麵', file: 'st.png', at: [1, 2, 3] }] }); } catch (e) { stThrew = e.message; }
+yes(/美食小圖第 1 張要寫 file 與 at/.test(stThrew), 'PT15 美食小圖位置寫錯：停下並點名第幾張', stThrew);
+
 // PT08 命令列入口：檢查全過才寫成品；沒過回 3、不寫成品；--draft 只寫草稿檔名
 const here = path.dirname(fileURLToPath(import.meta.url));
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'artposter-'));
@@ -164,6 +255,20 @@ try {
   yes(ng.status === 3 && !fs.existsSync(path.join(tmp, 'out.png')) && /G 編號圈.*編號1×編號2/.test(ng.stdout), 'PT08 入口：檢查沒過回 3、不寫成品、講明哪一項', `${ng.status} ${ng.stdout.slice(-300).replace(/\n/g, ' | ')}`);
   const dr = run(badSpec, ['--draft']);
   yes(dr.status === 3 && fs.existsSync(path.join(tmp, 'out-draft.png')) && !fs.existsSync(path.join(tmp, 'out.png')), 'PT08 入口：--draft 只寫草稿檔名、不寫成品', `${dr.status} ${dr.stdout.slice(-200).replace(/\n/g, ' | ')}`);
+  // v1.121.0：資訊區的內容從 spec.infoFile 讀、美食小圖照 spec.stickers 貼上去；字表也收資訊區的字。讀不到檔就停下並講明
+  fs.writeFileSync(path.join(tmp, 'info.json'), J({ sections: info.sections }));
+  await sharp({ create: { width: 80, height: 80, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite([{ input: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><circle cx="40" cy="40" r="30" fill="#e33"/></svg>') }]).png().toFile(path.join(tmp, 'st.png'));
+  fs.rmSync(path.join(tmp, 'out.png'), { force: true });
+  const iSpec = { ...spec, infoFile: 'info.json', info: { boxes: info.boxes }, stickers: stOk };
+  const ir = run(iSpec);
+  const px = ir.status === 0 ? await sharp(path.join(tmp, 'out.png')).extract({ left: 450 * 2 - 2, top: 330 * 2 - 2, width: 4, height: 4 }).raw().toBuffer() : Buffer.alloc(0);
+  yes(ir.status === 0 && fs.readFileSync(path.join(tmp, 'texts.txt'), 'utf8').includes('合成丙麵') && /美食小圖 合成甲吃麵：st\.png/.test(ir.stdout) && px[0] > 200 && px[1] < 80,
+    'PT08 入口：讀 infoFile 畫資訊區、字表收資訊區的字、美食小圖真的貼在 at 那一格', `${ir.status} px=${[...px.slice(0, 3)]} ${ir.stdout.slice(-300).replace(/\n/g, ' | ')}`);
+  fs.rmSync(path.join(tmp, 'out.png'), { force: true });
+  const noInfo = run({ ...iSpec, infoFile: 'no-such.json' });
+  const noSt = run({ ...iSpec, stickers: [{ ...stOk[0], file: 'no-such.png' }] });
+  yes(noInfo.status === 1 && /讀不到資訊區的檔/.test(noInfo.stdout) && noSt.status === 1 && /讀不到美食小圖 no-such\.png/.test(noSt.stdout) && !fs.existsSync(path.join(tmp, 'out.png')),
+    'PT08 入口：資訊區的檔、美食小圖讀不到就回 1、講明是哪一個、不寫成品', `${noInfo.status} ${noInfo.stdout.slice(-120)} / ${noSt.status} ${noSt.stdout.slice(-120)}`.replace(/\n/g, ' | '));
 } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 
 console.log(`\n${pass} 項通過，${fail} 項失敗`);

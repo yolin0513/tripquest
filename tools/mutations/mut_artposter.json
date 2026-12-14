@@ -166,12 +166,12 @@
   },
   {
     "name": "artposter 虛線不停在圈外",
-    "why": "（事前寫：2026-12-14 v1.120.0，跑之前）虛線一路畫到編號圈圓心。預期紅 PT10 虛線從那天的框邊出發。",
+    "why": "（事前寫：2026-12-14 v1.120.0，跑之前）虛線一路畫到編號圈圓心。預期紅 PT10 虛線從那天的框邊出發。 〔v1.121.0 改錨點：那一行改寫了（停在圈外改成沿線退到編號圈方框／膠囊外；住宿與景點同名只畫一次），要改壞的行為不變〕",
     "expect": [
       "PT10 虛線從那天的框邊出發"
     ],
     "file": "scripts/art-poster-lib.mjs",
-    "find": "end[end.length - 1] = [b[0] - (b[0] - last[0]) / L * (BR + 2), b[1] - (b[1] - last[1]) / L * (BR + 2)];",
+    "find": "end[end.length - 1] = [b[0] - (b[0] - last[0]) / L * d, b[1] - (b[1] - last[1]) / L * d];",
     "replace": "end[end.length - 1] = b;",
     "cmd": "node scripts/artpostertest.mjs"
   },

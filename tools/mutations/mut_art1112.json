@@ -1,13 +1,13 @@
 [
   {
     "name": "art1112 住宿不進場景",
-    "why": "（事前寫：2026-12-11 傍晚 v1.112.1，跑之前）① 不畫住宿的場景。預期紅 AP04。 〔v1.112.2 改錨點：那一行加了只畫一次的判斷，內容不變〕",
+    "why": "（事前寫：2026-12-11 傍晚 v1.112.1，跑之前）① 不畫住宿的場景。預期紅 AP04。 〔v1.112.2 改錨點：那一行加了只畫一次的判斷，內容不變〕 〔v1.121.0 改錨點：那一行改寫了（停在圈外改成沿線退到編號圈方框／膠囊外；住宿與景點同名只畫一次），要改壞的行為不變〕",
     "expect": [
       "AP04 "
     ],
     "file": "js/artprompt.js",
-    "find": "    if (nightStay.get(d) && !drawnStay.has(nightStay.get(d))",
-    "replace": "    if (false && nightStay.get(d) && !drawnStay.has(nightStay.get(d))",
+    "find": "    if (st && !placeOfStay(st) && !drawnStay.has(st)",
+    "replace": "    if (false && st && !placeOfStay(st) && !drawnStay.has(st)",
     "cmd": "node scripts/artprompttest.mjs"
   },
   {
@@ -62,13 +62,13 @@
   },
   {
     "name": "art1112 同一間住宿畫好幾次",
-    "why": "（事前寫：2026-12-11 晚上 v1.112.2 修正那一輪，跑之前）拿掉「只畫一次」，住兩晚就畫兩景。預期紅 AP04 同一間那條。",
+    "why": "（事前寫：2026-12-11 晚上 v1.112.2 修正那一輪，跑之前）拿掉「只畫一次」，住兩晚就畫兩景。預期紅 AP04 同一間那條。 〔v1.121.0 改錨點：那一行改寫了（停在圈外改成沿線退到編號圈方框／膠囊外；住宿與景點同名只畫一次），要改壞的行為不變〕",
     "expect": [
       "AP04 ① 同一間住兩晚只畫一景"
     ],
     "file": "js/artprompt.js",
-    "find": "nightStay.get(d) && !drawnStay.has(nightStay.get(d)) && drawnStay.add(nightStay.get(d))",
-    "replace": "nightStay.get(d)",
+    "find": "st && !placeOfStay(st) && !drawnStay.has(st) && drawnStay.add(st)",
+    "replace": "st && !placeOfStay(st)",
     "cmd": "node scripts/artprompttest.mjs"
   },
   {
