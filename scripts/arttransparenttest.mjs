@@ -119,8 +119,8 @@ const show = (m) => (m && !m.err ? `邊框 ${pct(m.frame)}（面積 ${pct(m.fill
 
 // ---- 前置：母體與量法本身 ----
 console.log(`  母體：吉祥物 ${res ? res.counts.mascot : '?'} 隻＋頁首的頭、拍照圖示 ${res ? res.counts.icon : '?'} 個、探頭圖 ${res ? res.counts.peek : '?'} 張，共 ${all.length} 張`);
-yes(!!res && res.counts.mascot === 6 && res.counts.icon >= 2 && res.counts.peek >= 7 && all.length === 1 + res.counts.mascot + res.counts.icon + res.counts.peek,
-  '前置：母體——六隻吉祥物、頁首的頭、拍照圖示、探頭圖全部列到（數出來的張數＝清單相加）');
+yes(!!res && res.counts.mascot === 7 && res.counts.icon >= 2 && res.counts.peek >= 7 && all.length === 1 + res.counts.mascot + res.counts.icon + res.counts.peek,
+  '前置：母體——七隻吉祥物（v1.123.0 加菲菲）、頁首的頭、拍照圖示、探頭圖全部列到（數出來的張數＝清單相加）');
 yes(all.length > 0 && all.every((m) => !m.err && m.fill > 0.03),
   `前置：每一張都真的畫出東西（面積 > 3%；最少的一張 ${all.length ? pct(Math.min(...all.map((m) => (m.err ? 0 : m.fill)))) : '—'}）——畫不出來的圖量到的「透明」不算數`);
 // ---- 對照組：同一個量法 ----
