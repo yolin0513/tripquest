@@ -17,11 +17,12 @@
 //      （2026-11-13 第四段之二起：有照片時玄鳳改成從照片上緣探頭——js/peeks.js 的 done；那一站用沒有對得上類別的龍山寺。
 //       各類別換哪一張、邊線對不對齊，由 scripts/peektest.mjs 驗；這裡只驗「出場的是玄鳳」與主題、無障礙）
 //   M6 設定頁：底部分頁「設定」→ 山雀
-//      新姿勢起：山雀坐在「畫面顏色」那一排按鈕的上緣（perch），「關於」卡裡不再站一隻；
+//      新姿勢起：山雀坐在「畫面顏色」那一排按鈕的上緣（perch），「關於」卡裡沒有山雀；
 //      M6b 進設定頁不跳（和紙那輪）、按「深色」切換主題那一刻跳一下（深色那輪，還沒打開減少動態效果之前）
+//      M6c（v1.123.0）「關於」卡最上面站一隻菲菲（第七隻，塞內加爾鸚鵡），只有那一隻；M7／M8 照其他全身圖驗
 //   新姿勢的探頭圖沒有地面陰影：M7 只驗白邊（同 M5 完成任務那一張）；data-peek 是「哪一張」，換成「哪一隻」（POSE_WHO）才跟其他出場處比
 //   M7 主題：和紙下身體沒有白邊、地面陰影與動作線看得到；深色下身體套白邊濾鏡（濾鏡真的在那張圖裡）、陰影與動作線不畫
-//   M8 六個出場處六隻、各不相同（六隻平等、不重複）；每一張 aria-hidden、沒有 <text>／<title>（不寫名字）；
+//   M8 七個出場處七隻、各不相同（大家平等、不重複；v1.122.0 以前六處六隻）；每一張 aria-hidden、沒有 <text>／<title>（不寫名字）；
 //      圖裡的 id 在整頁唯一、每個 url(#…) 都指到同一張圖裡面（同一頁好幾張時不會指到別張的裁切框）
 //   M9 動作（v1.85.0；js/glyphs.js 的 moveMascot；Yolin：「效果不錯，推廣到其他時刻」，核過的那張表）——和紙那輪：
 //      空白頁的白兔揮手兩下（只在真的導覽到首頁時；到設定頁再回來量）、載入中的鷹拿望遠鏡左右看且一直重複、
@@ -58,7 +59,8 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const photoPath = join(mkdtempSync(join(tmpdir(), 'tq-mascot-')), 'p.png');
 writeFileSync(photoPath, PNG);
 
-const EXPECT = { header: 'schnauzer', empty: 'bunny', loading: 'hawk', done: 'cockatiel', recap: 'bear', settings: 'tit' };
+// v1.123.0 起七處七隻：設定頁「關於」卡站第七隻菲菲（Yolin 2026-12-14「菲菲放關於呢?」）
+const EXPECT = { header: 'schnauzer', empty: 'bunny', loading: 'hawk', done: 'cockatiel', recap: 'bear', settings: 'tit', about: 'feifei' };
 // 新姿勢的探頭圖：data-peek（哪一張）→ 哪一隻（docs/DESIGN_吉祥物融入介面.md 6.2 的九宮格）
 const POSE_WHO = { hi: 'bunny', board: 'bear', perch: 'tit', star: 'cockatiel' };
 // 三處新姿勢掛在哪裡（js/views/home.js、recap.js、settings.js；js/ui.js 的 mountPose 給宿主標 .pose-host）。
@@ -378,11 +380,18 @@ async function round(theme) {
     const st = await probe(page, PERCH);
     st.kind = POSE_WHO[st.peek] || st.kind;
     seen.settings = st.kind;
-    const aboutOne = await page.evaluate(() => document.querySelectorAll('.card.about .about-mascot, .card.about svg.gl-mascot').length);
-    yes(st.found && st.kind === EXPECT.settings && /淺色|深色/.test(st.host) && st.h >= 80 && st.inView && !st.covered && aboutOne === 0,
-      `${tag} M6 設定頁的山雀坐在「畫面顏色」那一排上緣、看得到、「關於」卡裡沒有站著的那一隻（${brief(st)}；探頭圖 ${st.peek ?? '無'}、掛在「${st.host ?? ''}」；在畫面裡 ${st.inView}、被蓋 ${st.covered}；「關於」卡裡 ${aboutOne} 隻）`);
+    // 「關於」卡（v1.123.0 起）：只站一隻、是菲菲；山雀沒有也站進來（peeks.js 載得到時山雀只坐在「畫面顏色」那一排）
+    const about = await page.evaluate(() => [...document.querySelectorAll('.card.about svg.gl-mascot')].map((x) => x.getAttribute('data-mascot')));
+    yes(st.found && st.kind === EXPECT.settings && /淺色|深色/.test(st.host) && st.h >= 80 && st.inView && !st.covered && !about.includes(EXPECT.settings),
+      `${tag} M6 設定頁的山雀坐在「畫面顏色」那一排上緣、看得到、「關於」卡裡沒有站著的山雀（${brief(st)}；探頭圖 ${st.peek ?? '無'}、掛在「${st.host ?? ''}」；在畫面裡 ${st.inView}、被蓋 ${st.covered}；「關於」卡裡 ${about.join('、') || '沒有'}）`);
     themeCheck(tag, '設定頁', st, washi, false);
     hygiene(tag, '設定頁', st);
+    const ab = await probe(page, '.card.about .about-mascot svg.gl-mascot');
+    seen.about = ab.kind;
+    yes(about.length === 1 && ab.found && ab.kind === EXPECT.about && ab.h >= 90 && ab.inView && !ab.covered,
+      `${tag} M6c 設定頁「關於」卡最上面站一隻菲菲、看得到（${brief(ab)}；卡裡 ${about.join('、') || '沒有'}；在畫面裡 ${ab.inView}、被蓋 ${ab.covered}）`);
+    themeCheck(tag, '關於', ab, washi, true);
+    hygiene(tag, '關於', ab);
 
     // ---- 造一趟已經結束的行程（回顧才開）：一站有座標的內建景點，任務照內建資料出 ----
     const ago = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return ymd(d); };
@@ -523,11 +532,11 @@ async function round(theme) {
   } catch (e) {
     yes(false, `${tag} 例外：${e && e.stack || e}`);
   } finally {
-    // ---- M8 六個出場處六隻不同 ----
+    // ---- M8 七個出場處七隻不同（v1.123.0 起加「關於」卡的菲菲；v1.122.0 以前是六處六隻）----
     const spots = Object.keys(EXPECT);
     const kinds = spots.map((k) => seen[k]);
     yes(kinds.every(Boolean) && new Set(kinds).size === spots.length,
-      `${tag} M8 六個出場處六隻、各不相同（${spots.map((k) => `${k}=${seen[k] || '沒看到'}`).join('、')}）`);
+      `${tag} M8 七個出場處七隻、各不相同（${spots.map((k) => `${k}=${seen[k] || '沒看到'}`).join('、')}）`);
     // ---- M9 動作（v1.85.0）：放在 finally，前面哪一步出事也照樣印（項數不變）----
     const none = { found: false };
     const M = { empty: mv.empty || none, loading: mv.loading || none, recap: mv.recap || none, badge: mv.badge || none };

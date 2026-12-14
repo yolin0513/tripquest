@@ -1,0 +1,29 @@
+[
+  {
+    "name": "菲菲：關於卡換回山雀",
+    "why": "（事前寫 2026-12-14）MASCOT_SPOT.about 改成 tit：「關於」卡站的是山雀。預期兩輪紅 M6（關於卡裡有山雀）、M6c（不是菲菲）、M8 七個出場處（about 與 settings 撞同一隻）。",
+    "expect": ["［和紙］ M6 設定頁的山雀", "［和紙］ M6c ", "［和紙］ M8 七個出場處", "［深色］ M6 設定頁的山雀", "［深色］ M6c ", "［深色］ M8 七個出場處"],
+    "file": "js/glyphs.js",
+    "find": "  about: 'feifei',",
+    "replace": "  about: 'tit',",
+    "cmd": "node scripts/mascottest.mjs"
+  },
+  {
+    "name": "菲菲：關於卡沒放菲菲",
+    "why": "（事前寫 2026-12-14）設定頁「關於」卡拿掉菲菲那一張：卡裡沒有吉祥物。預期兩輪紅 M6c、M7 關於、M8 關於（量不到那張圖）、M8 七個出場處（about 沒看到）。",
+    "expect": ["［和紙］ M6c ", "［和紙］ M7 關於", "［和紙］ M8 關於", "［和紙］ M8 七個出場處", "［深色］ M6c ", "［深色］ M7 關於", "［深色］ M8 關於", "［深色］ M8 七個出場處"],
+    "file": "js/views/settings.js",
+    "find": "mascot(MASCOT_SPOT.about, 96), pk ? null",
+    "replace": "pk ? null",
+    "cmd": "node scripts/mascottest.mjs"
+  },
+  {
+    "name": "菲菲：peeks 載得到時山雀也站進關於卡",
+    "why": "（事前寫 2026-12-14）關於卡不管 peeks.js 載不載得到都放山雀：卡裡兩隻。預期兩輪紅 M6（關於卡裡有山雀）、M6c（卡裡不只一隻）。",
+    "expect": ["［和紙］ M6 設定頁的山雀", "［和紙］ M6c ", "［深色］ M6 設定頁的山雀", "［深色］ M6c "],
+    "file": "js/views/settings.js",
+    "find": "pk ? null : mascot(MASCOT_SPOT.settings, 96)",
+    "replace": "mascot(MASCOT_SPOT.settings, 96)",
+    "cmd": "node scripts/mascottest.mjs"
+  }
+]

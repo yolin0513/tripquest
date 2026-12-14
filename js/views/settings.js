@@ -213,7 +213,9 @@ export default async function settings({ drawPage, setTop }) {
     h('div', { class: 'card about' },
       // 2026-11-13 起「關於」卡最上面站設定頁那一隻吉祥物（見 js/glyphs.js 的 MASCOT_SPOT）；
       // 新姿勢起改坐在「畫面顏色」那一排上（見檔頭），這裡只在圖載不到時站
-      pk ? null : h('div', { class: 'about-mascot' }, mascot(MASCOT_SPOT.settings, 96)),
+      // v1.123.0（Yolin 2026-12-14「菲菲放關於呢?」）：「關於」卡固定站第七隻菲菲；山雀照舊坐在「畫面顏色」那一排，
+      // peeks.js 載不到時山雀才改站這裡（跟菲菲並排）
+      h('div', { class: 'about-mascot' }, mascot(MASCOT_SPOT.about, 96), pk ? null : mascot(MASCOT_SPOT.settings, 96)),
       h('p', { class: 'sm' }, 'TripQuest 旅圖任務'),
       // v1.92.0（Yolin 2026-11-16）：插圖是 ChatGPT 生的，照實寫；示意圖的出處（維基）也留著。2026-12-11 合成一行
       h('p', { class: 'form-hint' }, '示意圖來自 zh.wikipedia.org；部分插圖以 ChatGPT 生成。'),
