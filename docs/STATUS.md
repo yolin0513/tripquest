@@ -8217,3 +8217,10 @@ Yolin 06:32 回早上的三個決定「甲、甲，乙」，並要求整個 App 
 - 寫檔用 Write／Edit；`git add` 逐路徑；不用互動式提示框；送 codex 不放人名；一次一個 codex、一個重負載。
 
 **等 Yolin**：下一版測試行程；菲菲出場處；poster17 能不能進 repo；33 支瀏覽器測試准不准跑。
+
+**12-14 下午 新討論串接手（執行串）**：
+- 工作一**採用 `d5dc0d0`**，不重做。artprompttest 實跑 58 項綠（0.1 秒）。`run-affected --dry --base b8a1a85` 挑 47 支、預估 1830 秒、32 支開瀏覽器 → 重負載，**沒跑**，已在討論串請 Yolin 親口回「准跑」。
+- 已問 Yolin 五題（純文字）：①瀏覽器測試准不准跑 ②菲菲出場處（建議甲：分帳分頁抱硬幣＋記帳完成探頭）③棉棉讓出分帳分頁後補哪（建議設定頁「關於」換棉棉）④codex 九宮格能不能當描向量依據（建議可以）⑤poster17 進不進 repo（建議留本機）。
+- 菲菲正面站姿**向量草稿** `docs/drafts/feifei_front.svg`（畫法照 bunny／bear：外框層 stroke 11＋色塊；200×240 畫布）。**故意沒放進 `glyphs.js` 的 `ART`**：`MASCOT_KINDS` 是 `Object.keys(ART)`，一加就進全部母體與瀏覽器測試，會把工作一的上線綁到工作二。
+- main 被 checkout 在推送資料夾 `<TripQuest>`（不是本工作樹），所以上線指令在那邊直接 `git merge --ff-only b21-merge`，不寫 `git switch main`。
+- 這輪違規一次：微調草稿 SVG 時用了 python heredoc 寫檔（§5.5），內容讀回確認無誤；之後一律 Write／Edit。

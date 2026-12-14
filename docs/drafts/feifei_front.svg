@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 240" width="400" height="480">
+<!-- 菲菲（塞內加爾鸚鵡）正面站姿草稿：照 docs/art-ref/mascot7_feifei_sheet.jpg 左邊大圖描，畫法照 glyphs.js 的 bunny／bear（先畫深色外框層 stroke 11，再疊色塊）。還沒進 ART。 -->
+<ellipse cx="100" cy="212" rx="50" ry="6" fill="#2f2c2a" opacity=".12"/>
+<!-- 外框層 -->
+<g fill="#2f2c2a" stroke="#2f2c2a" stroke-width="11" stroke-linejoin="round">
+  <ellipse cx="80" cy="203" rx="13" ry="8"/>
+  <ellipse cx="120" cy="203" rx="13" ry="8"/>
+  <path d="M100 118 C130 118 146 140 146 166 C146 190 128 204 100 204 C72 204 54 190 54 166 C54 140 70 118 100 118 Z"/>
+  <path d="M60 128 C46 134 42 156 48 176 C52 186 60 188 66 182 C72 168 72 146 68 132 Z"/>
+  <path d="M140 128 C154 134 158 156 152 176 C148 186 140 188 134 182 C128 168 128 146 132 132 Z"/>
+  <ellipse cx="100" cy="80" rx="60" ry="57"/>
+</g>
+<!-- 腳 -->
+<ellipse cx="80" cy="203" rx="13" ry="8" fill="#dcb4a6"/>
+<ellipse cx="120" cy="203" rx="13" ry="8" fill="#dcb4a6"/>
+<path d="M76 199 L76 206 M84 199 L84 206 M116 199 L116 206 M124 199 L124 206" stroke="#2f2c2a" stroke-width="2.4" stroke-linecap="round"/>
+<!-- 身體：上綠、中黃、下橘 -->
+<clipPath id="ffBody"><path d="M100 118 C130 118 146 140 146 166 C146 190 128 204 100 204 C72 204 54 190 54 166 C54 140 70 118 100 118 Z"/></clipPath>
+<g clip-path="url(#ffBody)">
+  <rect x="40" y="110" width="120" height="100" fill="#fbd94a"/>
+  <path d="M40 176 Q50 170 60 176 Q70 170 80 176 Q90 170 100 176 Q110 170 120 176 Q130 170 140 176 Q150 170 160 176 L160 210 L40 210 Z" fill="#f7ad2e"/>
+  <path d="M40 110 L160 110 L160 150 Q150 157 140 150 Q130 157 120 150 Q110 157 100 150 Q90 157 80 150 Q70 157 60 150 Q50 157 40 150 Z" fill="#9ccc50"/>
+</g>
+<!-- 翅膀 -->
+<path d="M60 128 C46 134 42 156 48 176 C52 186 60 188 66 182 C72 168 72 146 68 132 Z" fill="#8dc14a"/>
+<path d="M140 128 C154 134 158 156 152 176 C148 186 140 188 134 182 C128 168 128 146 132 132 Z" fill="#8dc14a"/>
+<path d="M50 158 Q55 164 60 158 Q64 164 68 158 M150 158 Q145 164 140 158 Q136 164 132 158" fill="none" stroke="#6ea23a" stroke-width="2.4" stroke-linecap="round"/>
+<!-- 頭 -->
+<ellipse cx="100" cy="80" rx="60" ry="57" fill="#aaa4a2"/>
+<!-- 腮紅 -->
+<ellipse cx="62" cy="98" rx="11" ry="8" fill="#f5b3ae"/>
+<ellipse cx="138" cy="98" rx="11" ry="8" fill="#f5b3ae"/>
+<!-- 眼睛 -->
+<circle cx="72" cy="80" r="9" fill="#2f2c2a"/>
+<circle cx="128" cy="80" r="9" fill="#2f2c2a"/>
+<circle cx="74.5" cy="77" r="2.6" fill="#fff"/>
+<circle cx="130.5" cy="77" r="2.6" fill="#fff"/>
+<!-- 嘴喙：圓胖、尖端往下勾 -->
+<path d="M100 72 C112 72 118 80 117 89 C116 98 107 105 101 112 C100 113.5 99 113.5 98.6 112 C92 105 83 98 83 89 C82 80 88 72 100 72 Z" fill="#6c6768" stroke="#2f2c2a" stroke-width="4" stroke-linejoin="round"/>
+</svg>
