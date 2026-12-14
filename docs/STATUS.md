@@ -579,6 +579,7 @@
 ## 目前進行中／交接（給下一個接手的 Session）
 
 ### 📌 2026-12-14 晚 v1.122.0 行程圖新流程（精簡提示詞、codex 連字畫、逐字核對）＋第七隻吉祥物菲菲（分支 `b21-merge`，接在 `0651cb8` 之上；本機 commit、不推）
+> **15:15 之後的方向：交接給新討論串，摘要在本檔最後一節「12-14 行程圖新流程與菲菲：交接給新討論串」，細節在 `docs/PLAN_行程圖新流程與菲菲.md`。** Yolin 定版 poster17、「APP部分規劃好不用開工」。下面這段是 `d5dc0d0` 做了什麼的紀錄（程式部分是在那句話之前做的）。
 - **依據**：Yolin 12-14 14:50 同意新流程（精簡行程文字＋風格範例圖＋吉祥物圖交 codex 連字一起畫、我們逐字核對；兩欄由上往下；地圖位置示意即可；範例圖存資料夾每次讓 codex 參考）；14:56 新增第七隻菲菲（塞內加爾鸚鵡）。晚上回「乙」：菲菲的姿勢圖先讓 codex 照設定圖生，不等他另傳。poster17 已交 Yolin、**還沒回定版**。
 - **改了什麼**：
   - `js/artprompt.js`：新增 `buildArtPromptSimple`（App 現在複製這一份）：開頭一句、標題、目的地、日期、每天「第 N 天 月/日（星期）」一行＋地點一站一行、住宿安排（連住併一行），不帶時間與交通；結尾最少的要求（繁中逐字、星期照寫、由上往下、只寫地點、底部吃當地美食、七隻每隻各一次不重複、地圖示意即可）。舊的 ①②③④（`buildArtPrompt`）**留作備用**、App 不再複製（理由：疊字流程仍是備用路線，函式與 AP 測試留著要用時不必重寫）。缺住宿提醒保留在複製後的提示（`artCopyToast`），提示詞本身不寫。
@@ -8187,3 +8188,32 @@ Yolin 06:32 回早上的三個決定「甲、甲，乙」，並要求整個 App 
 - **提示字精簡**：見 `docs/hints-1211/README.md`。三代理（Opus 5.5）多數決＋主持者蓋過 2 條，縮 122、刪 22；畫面說明類文字 6102→4628 字（合成資料）。新守門 `hinttrimtest`（鏈 109 支）、突變 2 條紅在預期。跟著改的測試：tagdaytest、plantest、tagtest、peektest、installtest、photosynctest（改驗補拍提示已拿掉）、mapsuitest U21 對照（改驗建行程頁不多說）、motiontest R4；突變錨點 mut_curated1210、mut_fix1210b、mut_hints1210 兩條。`scripts/importshots.mjs` 裡仿造的匯入頁文字沒改（截圖工具、受 f8verify 登記）。
 - **測試（實測）**：完整的鏈 109 支分段跑完、全綠——第 1～51 支在 `b3c2f21`（`.logs/full-v1106d.log`）、第 52～56 支在 `509d8c0`、第 57～70 支在 `7e6bec4`、第 71～109 支在 `50ced81`（`.logs/rest*-v1106.log`）；四段之間只改測試檔（zhtest、mapsuitest、motiontest），`js/` 從 `b3c2f21` 起沒動。**不是同一個 commit 上一口氣跑完的全套。**
 - **推送**：沒推。`night-1211b` 疊在還沒推的 `night-1211`（v1.105.0，動到 Worker）上面，Worker 還沒部署。這一段本身沒動 `workers/`、`merge.js`。指令見最後回報；照舊 **Worker 先部署**。
+
+## 12-14 行程圖新流程與菲菲：交接給新討論串（2026-12-14 晚，分支 `b21-merge`）
+
+**細節與規格在 `docs/PLAN_行程圖新流程與菲菲.md`，這裡是摘要。** 新討論串從這一節開始讀。
+
+**Yolin 的定案（12-14 15:15 原話）**：「定版，飛機上的小鳳和北北我覺得很好，唯一一點需要改是在新千歲機場旁的北北，左眼睛變成一條線了，但這版不用改了，再等下一版測試行程出來我測試就好。APP部分規劃好不用開工，讓主管再開一個討論串接手執行。」
+
+**要做的**：
+1. **工作一：「複製行程圖提示詞」改精簡格式**（`js/artprompt.js` 的 `buildArtPromptSimple`，按鈕在 `js/views/trip.js`）。**半成品已在 `b21-merge` 的 `d5dc0d0`**（v1.122.0，在「不用開工」那句之前做的、沒有還原）：程式、artprompttest AS01～AS09（58 項綠）、gmaptest GM17 比對字（沒重跑）、`mut_art122` 10 條（9 條實跑紅在預期）。先決定採用或只退程式那幾支（PLAN 1.1）；建議採用。輸出樣板在 PLAN 1.2。
+2. **工作二：App 畫面加入菲菲**——還沒開工。六隻全是 SVG 向量（`js/glyphs.js` 等），出場處表在 PLAN 2.1；建議先做「分帳分頁菲菲抱硬幣＋記帳完成探頭」，**出場處要先問 Yolin**。
+3. **行程圖**：等 Yolin 給下一版測試行程，照 `docs/ART_行程海報生圖流程.md` 第 0.5 節生圖、逐字核對。
+
+**素材在哪**：
+- 進 repo（`docs/art-ref/`）：六隻九宮格 `mascots6_actions_9grid.jpg`、六隻正面總表 `mascots6_front_sheet.png`、菲菲設定圖 `mascot7_feifei_sheet.jpg`（Yolin 原圖），說明 `README.md`。
+- 本機、不進 repo（`art-inbox/` 被 `.gitignore` 擋）：風格範例 `art-inbox/ref/style_ref_1214_poster17.jpg`（**定版**主範本）、`style_ref_1214.jpg`（ChatGPT 那張，只學風格）；菲菲 codex 姿勢九宮格 `art-inbox/feifei/feifei_9grid.png`。原檔在 `.logs/poster-1212/`、`.logs/feifei-1214/`。
+- poster17 沒進 repo 的理由：圖上有具體日期與飯店，拿不準測試-北海道是不是照真實行程排的，照共用慣例附錄 A 當個資（推送前自查掃不到圖裡的字）。要 Yolin 確認才搬。
+
+**生圖要記得**（ART 0.5 已寫）：飛機上的小鳳與北北保留；核對清單加「每隻吉祥物兩眼都要正常，不要一眼變成一條線」。
+
+**`b21-merge` 狀態**：接在線上 main `b8a1a85`（v1.120.0），本機 11 個 commit 沒推；v1.121.0 的合併框、疊字工具（`deed6fb`～`96d164c`）現在是備用路線，建議都留（逐筆建議見 PLAN 第 3 節）。
+
+**沒跑的測試**：`--base 0651cb8` 挑 47 支，開瀏覽器的 33 支沒跑（v1.121.0 那時另有 31 支沒跑）。上線前 `npm run test:affected` 一定要綠，開瀏覽器＝重負載、開跑前要許可。**現在不是全綠。**
+
+**硬性規則與上線方式**：
+- **不 push，直到 Yolin 親口放行**（協調者轉述不算）。放行後：`git switch main` → `git merge --ff-only b21-merge` → `bash scripts/safe-push.sh`（不准自己 `git push`、不准接管線）→ 回 0 才算推上去 → curl 線上 `sw.js` 確認版號。
+- 不跑 `npm run sweep`、不動正式 D1、這批不部署 Worker。
+- 寫檔用 Write／Edit；`git add` 逐路徑；不用互動式提示框；送 codex 不放人名；一次一個 codex、一個重負載。
+
+**等 Yolin**：下一版測試行程；菲菲出場處；poster17 能不能進 repo；33 支瀏覽器測試准不准跑。
