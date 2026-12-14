@@ -975,6 +975,8 @@ try {
   //   U33c 預設是空的、但這支手機開共用的另一趟貼過（v1.123.0 以前貼的只在伺服器）→ 向伺服器拿回來帶入、也補進預設
   //   U33d 使用者拿掉過（記成清過）→ 預設沒有、別趟伺服器上還有同一把也不帶
   //   U33e 預設裡那一把跟代理那一把相同（沒鎖網址）→ 不送
+  // 這一段連建四趟：Worker 每個 IP 每分鐘最多建 3 個新群組（LIMITS.newgroup），每趟先清掉計數，只驗自己那一件事（2026-12-14 實測：不清的話 U33c 起推不上伺服器、開不了共用）
+  const clearNewGroup = () => env.DB.prepare("DELETE FROM rl WHERE k LIKE 'newgroup:%'").run();
   const JK = 'AI' + 'za' + rand(35);                                      // 執行時才拼；跟 KEY 不同把
   const jsPut = () => countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/jskey');
   const jsLast = () => { const l = mapsReqs.filter((r) => r.who === 'A' && r.method === 'PUT' && r.path === '/maps/jskey').pop(); try { return l ? JSON.parse(l.body).key : ''; } catch { return ''; } };
@@ -990,6 +992,7 @@ try {
     'U33a 這支手機沒記畫地圖的金鑰：建行程不送 PUT /maps/jskey、這趟沒有那一把（伺服器回 nojs）', J({ put: jsPut(), ...u33a, dev: !!u33a.dev }));
   await A.evaluate(async (k) => { const ak = await import('./js/aikeys.js'); await ak.rememberDeviceMapsJsKey(k); }, JK);
   const p33b = jsPut();
+  await clearNewGroup();
   const u33bT = await makeTrip('合成建行程帶畫地圖金鑰');
   const u33b = u33bT.tid ? await jsState(u33bT.tid) : {};
   yes(u33bT.tid && u33bT.st.shared && jsPut() === p33b + 1 && jsLast() === JK && u33b.server === JK && !!u33b.mask && /畫地圖的金鑰也帶入了/.test(u33bT.st.toast),
@@ -997,6 +1000,7 @@ try {
     J({ tid: !!u33bT.tid, shared: u33bT.st.shared, put: jsPut() - p33b, sent: jsLast() === JK, server: u33b.server === JK, mask: !!u33b.mask, toast: u33bT.st.toast }));
   await A.evaluate(async () => { const ak = await import('./js/aikeys.js'); await ak.setTripSecretFields(ak.DEVICE_KEY_ID, { mapsJsKey: '' }); });
   const p33c = jsPut();
+  await clearNewGroup();
   const u33cT = await makeTrip('合成建行程從別趟拿畫地圖金鑰');
   const u33c = u33cT.tid ? await jsState(u33cT.tid) : {};
   yes(u33cT.tid && jsPut() === p33c + 1 && jsLast() === JK && u33c.server === JK && !!u33c.mask && u33c.dev === JK,
@@ -1004,6 +1008,7 @@ try {
     J({ tid: !!u33cT.tid, put: jsPut() - p33c, sent: jsLast() === JK, server: u33c.server === JK, mask: !!u33c.mask, dev: u33c.dev === JK }));
   await A.evaluate(async (k) => { const ak = await import('./js/aikeys.js'); await ak.forgetDeviceMapsJsKey(k); }, JK);
   const p33d = jsPut();
+  await clearNewGroup();
   const u33dT = await makeTrip('合成建行程清過畫地圖金鑰');
   const u33d = u33dT.tid ? await jsState(u33dT.tid) : {};
   yes(u33dT.tid && u33dT.st.shared && jsPut() === p33d && u33d.mask === '' && u33d.dev === '' && u33d.server === '（nojs）',
@@ -1011,6 +1016,7 @@ try {
     J({ tid: !!u33dT.tid, shared: u33dT.st.shared, put: jsPut() - p33d, mask: u33d.mask, dev: !!u33d.dev, server: u33d.server === '（nojs）' }));
   await A.evaluate(async (k) => { const ak = await import('./js/aikeys.js'); await ak.rememberDeviceMapsJsKey(k); }, KEY);
   const p33e = jsPut();
+  await clearNewGroup();
   const u33eT = await makeTrip('合成建行程畫地圖金鑰同代理');
   const u33e = u33eT.tid ? await jsState(u33eT.tid) : {};
   yes(u33eT.tid && u33eT.st.shared && jsPut() === p33e && u33e.mask === '' && u33e.server === '（nojs）',
@@ -1019,6 +1025,7 @@ try {
   // 對照：這支手機沒記任何金鑰 → 一行「AI、Google 可之後在旅程設定開啟」、不上傳、AI 加值不開
   // （2026-12-11 起預設空的會從這支手機上其他行程補，所以對照組要連其他行程的金鑰都清掉，才是真的「沒有」）
   await A.evaluate(async () => { const ak = await import('./js/aikeys.js'); await ak.wipeAllTripKeys(); });
+  await clearNewGroup();
   const u21b = await makeTrip('合成建行程沒金鑰');
   const putU3 = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
   yes(u21b.tid && putU3 === putU2 && !u21b.st.shared && !u21b.st.ai && u21b.form.fields === 0 && u21b.form.hint === '',
@@ -1027,7 +1034,6 @@ try {
   // U25（2026-12-11 Yolin 實機「自動匯入過去行程的金鑰」）：這支手機的預設是空的（v1.103.5 以前貼的金鑰只存在那一趟），
   // 但以前某一趟存著 Claude 與 Google 金鑰 → 建新行程照樣兩把都帶入、AI 加值開、Google 共用開
   // Worker 每個 IP 每分鐘最多建 3 個新群組（LIMITS.newgroup）：這支測試一分鐘內建好幾趟，U25、U26 各自先清掉這個計數，只驗自己那一件事
-  const clearNewGroup = () => env.DB.prepare("DELETE FROM rl WHERE k LIKE 'newgroup:%'").run();
   await clearNewGroup();
   await A.evaluate(async (o) => { const ak = await import('./js/aikeys.js'); await ak.wipeAllTripKeys(); await ak.setTripKey(o.tid, { key: o.CK, mapsKey: o.KEY }); }, { tid: u21.tid, CK, KEY });
   const putP = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
