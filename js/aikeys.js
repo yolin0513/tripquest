@@ -95,6 +95,54 @@ export async function forgetDeviceMapsKey(val) {
   if (val || (d && d.mapsKey)) await setTripSecretFields(DEVICE_KEY_ID, { mapsForgot: await keyDigest(val || d.mapsKey) });
 }
 
+// ---- v1.124.0：畫地圖用的金鑰（第二把，Maps JavaScript API、鎖網址）也自動帶入（Yolin 2026-12-14「畫地圖的金鑰也自動匯入」）----
+// 這把原本只存在伺服器（PUT /maps/jskey），本機只有遮過的 mapsJsMask，所以新行程每次都要再貼。
+// 現在：貼的時候在這支手機的預設（__device__.mapsJsKey）也記一份——同一個 tripSecrets store，不同步、不進備份、不進邀請連結；
+// 只有貼的那支手機（開共用的那台）有，旅伴手機照舊只在那次畫面記住（js/mapsproxy.js 的 jsKey）。
+// 新行程開了全行程共用之後呼叫 adoptDeviceMapsJsKey：把這把送上伺服器給這趟用。
+export async function rememberDeviceMapsJsKey(val) {
+  // 使用者自己再貼一次＝要用：把「清過」的記號一起拿掉（不然重貼同一把會一直帶不進來）
+  await setTripSecretFields(DEVICE_KEY_ID, { mapsJsKey: String(val || '').trim(), mapsJsForgot: '' });
+}
+// 拿掉某一趟的畫地圖金鑰時，同一把也從預設拿掉、記成「清過」（雜湊前 16 碼）：不然下一趟又自己冒出來（同 forgetDeviceMapsKey）
+export async function forgetDeviceMapsJsKey(val) {
+  const d = (await db.tripSecretGet(DEVICE_KEY_ID)) || null;
+  const v = String(val || (d && d.mapsJsKey) || '').trim();
+  if (d && d.mapsJsKey && (!val || d.mapsJsKey === v)) await setTripSecretFields(DEVICE_KEY_ID, { mapsJsKey: '' });
+  if (v) await setTripSecretFields(DEVICE_KEY_ID, { mapsJsForgot: await keyDigest(v) });
+}
+// 新行程剛開好全行程共用（這支手機是開共用的那台）→ 自動帶入畫地圖的金鑰。mp＝js/mapsproxy.js 的 live()。
+// 來源依序：① 這支手機的預設；② 預設沒有（v1.123.0 以前貼的只在伺服器上）→ 從「這支手機自己開共用、而且貼過畫地圖金鑰」的
+//   其他行程向伺服器拿回來（最近的先試，最多 3 趟；只認自己開的行程，別人開的不拿）。使用者清過的那一把不帶。
+// 不能等於代理那一把（那把沒鎖網址，到旅伴手機上就等於交出去了——同 ai-config.js 的 pasteJsKey）。
+// 回 { ok:true, from:'device'|'trip' } 或 { ok:false, reason:'not-owner'|'none'|'same-as-proxy'|伺服器的原因, message }；不丟例外以外的事都照實回。
+export async function adoptDeviceMapsJsKey(tripId, mp) {
+  const sec = (await db.tripSecretGet(tripId)) || {};
+  if (!sec.mapsOwner) return { ok: false, reason: 'not-owner' };
+  const all = await db.tripSecretAll();
+  const dev = all.find((x) => x && x.tripId === DEVICE_KEY_ID) || {};
+  const forgot = dev.mapsJsForgot || '';
+  const usable = async (k) => looksLikeGoogleKey(k) && (!forgot || (await keyDigest(k)) !== forgot);
+  let key = '', from = '';
+  if (await usable(dev.mapsJsKey)) { key = dev.mapsJsKey.trim(); from = 'device'; }
+  if (!key) {
+    const past = all.filter((x) => x && x.tripId !== DEVICE_KEY_ID && x.tripId !== tripId && x.mapsOwner && x.mapsJsMask)
+      .sort((a, b) => (b.at || 0) - (a.at || 0)).slice(0, 3);
+    for (const x of past) {
+      let r = null;
+      try { r = await mp.jsKey(x.tripId); } catch { r = null; }
+      if (r && r.ok && (await usable(r.key))) { key = r.key.trim(); from = 'trip'; break; }
+    }
+  }
+  if (!key) return { ok: false, reason: 'none' };
+  if (key === String(sec.mapsKey || '').trim() || key === String(dev.mapsKey || '').trim()) return { ok: false, reason: 'same-as-proxy' };
+  const r = await mp.setJsKey(tripId, key);
+  if (!r.ok) return { ok: false, reason: r.reason || 'error', message: r.message || '' };
+  await setTripSecretFields(tripId, { mapsJsMask: r.jsMask || maskKey(key) });
+  if (from === 'trip') await rememberDeviceMapsJsKey(key);
+  return { ok: true, from };
+}
+
 export async function forgetDeviceClaudeKey(val) {
   const d = await getDeviceKey();
   if (d && d.key && (!val || d.key === val)) await setDeviceKey({ key: '' });

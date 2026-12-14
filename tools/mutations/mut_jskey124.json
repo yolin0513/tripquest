@@ -1,0 +1,56 @@
+[
+  {
+    "name": "jskey124 建行程不帶畫地圖金鑰",
+    "why": "（事前寫 2026-12-14，跑之前）create.js 開好共用之後不呼叫 adoptDeviceMapsJsKey。預期紅 U33b（沒有 PUT）、U33c（沒有從別趟拿）。U33a／d／e 本來就不送，不紅。",
+    "expect": ["U33b ", "U33c "],
+    "file": "js/views/create.js",
+    "find": "if (r.ok) { try { js = await ak.adoptDeviceMapsJsKey(tripId, mp); } catch (e) { console.error(e); } }",
+    "replace": "/* 突變：不帶入 */",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "jskey124 不從別趟向伺服器拿",
+    "why": "（事前寫 2026-12-14，跑之前）預設沒有時不去問這支手機開共用的其他行程。預期只紅 U33c。",
+    "expect": ["U33c "],
+    "file": "js/aikeys.js",
+    "find": "      try { r = await mp.jsKey(x.tripId); } catch { r = null; }",
+    "replace": "      r = null;",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "jskey124 清過的照樣帶",
+    "why": "（事前寫 2026-12-14，跑之前）不看「清過」的記號。預期只紅 U33d（別趟伺服器上還有同一把，被拿回來帶入）。",
+    "expect": ["U33d "],
+    "file": "js/aikeys.js",
+    "find": "  const usable = async (k) => looksLikeGoogleKey(k) && (!forgot || (await keyDigest(k)) !== forgot);",
+    "replace": "  const usable = async (k) => looksLikeGoogleKey(k);",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "jskey124 代理那一把也送",
+    "why": "（事前寫 2026-12-14，跑之前）拿掉「不能等於代理那一把」的檢查。預期只紅 U33e（PUT 多一次、這趟有了遮過的那一欄）。",
+    "expect": ["U33e "],
+    "file": "js/aikeys.js",
+    "find": "  if (key === String(sec.mapsKey || '').trim() || key === String(dev.mapsKey || '').trim()) return { ok: false, reason: 'same-as-proxy' };",
+    "replace": "",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "jskey124 從別趟拿到不補進預設",
+    "why": "（事前寫 2026-12-14，跑之前）從伺服器拿回來的那一把不記成這支手機的預設。預期只紅 U33c（預設還是空的）。",
+    "expect": ["U33c "],
+    "file": "js/aikeys.js",
+    "find": "  if (from === 'trip') await rememberDeviceMapsJsKey(key);",
+    "replace": "",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "jskey124 貼的時候不記成預設",
+    "why": "（事前寫 2026-12-14，跑之前）旅程設定貼畫地圖金鑰成功後不記成這支手機的預設。預期只紅 GM13b。",
+    "expect": ["GM13b "],
+    "file": "js/views/ai-config.js",
+    "find": "    await ak.rememberDeviceMapsJsKey(val);",
+    "replace": "",
+    "cmd": "node scripts/gmaptest.mjs"
+  }
+]

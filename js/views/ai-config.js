@@ -231,8 +231,15 @@ export function mapsConfigCard(tripId) {
                   h('button', { class: 'btn btn-soft sm-btn mp-js-set', onclick: (e) => pasteJsKey(tripId, mp, draw, e.currentTarget) }, '更換'),
                   h('button', { class: 'btn btn-ghost sm-btn mp-js-clear', onclick: async () => {
                     if (!(await confirmDialog('拿掉畫地圖用的金鑰？\n\n這趟的地圖會先只列站名，直到再貼一把。', { danger: true, okLabel: '拿掉' }))) return;
+                    // 拿掉之前先向伺服器問這一把是哪一把（本機只有遮過的）：拿掉成功後記成「清過」，下一趟不再自動帶入
+                    let cur = '';
+                    try { const g = await mp.jsKey(tripId); if (g && g.ok) cur = g.key; } catch { /* 問不到就只清預設 */ }
                     const r = await mp.clearJsKey(tripId);
-                    if (r.ok) await (await import('../aikeys.js')).setTripSecretFields(tripId, { mapsJsMask: '' });
+                    if (r.ok) {
+                      const ak = await import('../aikeys.js');
+                      await ak.setTripSecretFields(tripId, { mapsJsMask: '' });
+                      await ak.forgetDeviceMapsJsKey(cur);
+                    }
                     toast(r.ok ? '已拿掉' : r.message); draw();
                   } }, '拿掉')))
             : h('div', {},
@@ -245,8 +252,11 @@ export function mapsConfigCard(tripId) {
           kids.push(h('button', { class: 'btn btn-primary btn-block mp-enable', onclick: async (e) => {
             const b = e.currentTarget; b.disabled = true; b.textContent = '開啟中…';
             const r = await mp.enable(tripId);
-            toast(r.ok ? '已開啟：全行程共用 Google 地圖' : r.message);
             if (r.ok && r.capDay) await (await import('../aikeys.js')).setTripSecretFields(tripId, { mapsCapDay: r.capDay });
+            // v1.124.0：開成了就把畫地圖用的金鑰也帶入（這支手機貼過的那一把）
+            let js = null;
+            if (r.ok) { try { js = await (await import('../aikeys.js')).adoptDeviceMapsJsKey(tripId, mp); } catch (err) { console.error(err); } }
+            toast(r.ok ? `已開啟：全行程共用 Google 地圖${js && js.ok ? '，畫地圖的金鑰也帶入了' : ''}` : r.message);
             draw();
           } }, '開啟 Google 地圖（全行程共用）'));
         }
@@ -303,8 +313,12 @@ async function pasteJsKey(tripId, mp, refresh, btn) {
   const sec = await getTripKey(tripId);
   if (sec && sec.mapsKey && val === sec.mapsKey) { toast('這是代理用的那一把（沒鎖網址），不能拿來畫地圖。請另建一把。'); return; }
   const r = await mp.setJsKey(tripId, val);
-  if (r.ok) await (await import('../aikeys.js')).setTripSecretFields(tripId, { mapsJsMask: r.jsMask || maskKey(val) });
-  toast(r.ok ? '已存好，旅伴下次開地圖就會用 Google 地圖' : r.message);
+  if (r.ok) {
+    const ak = await import('../aikeys.js');
+    await ak.setTripSecretFields(tripId, { mapsJsMask: r.jsMask || maskKey(val) });
+    await ak.rememberDeviceMapsJsKey(val);   // v1.124.0：記成這支手機的預設，之後的新行程自動帶入
+  }
+  toast(r.ok ? '已存好，旅伴下次開地圖就會用 Google 地圖；之後的新行程會自動帶入這一把' : r.message);
   refresh();
 }
 

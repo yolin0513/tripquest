@@ -968,6 +968,54 @@ try {
     'U21 建行程頁沒有金鑰欄位、沒有勾選框，也不再寫「會自動帶入…」（2026-12-11 Yolin 點名刪；照樣自動帶入，見下一條）', J(u21.form));
   yes(u21.tid && putU2 === putU + 1 && u21.st.shared && u21.st.owner && u21.st.ai && u21.st.claude && u21.st.maps,
     'U21 按「建立旅程」：建好就自動開了全行程共用（PUT 一次、mapsShared、這支是管理者）、AI 加值開了、兩把金鑰都帶進這趟', J({ tid: !!u21.tid, put: putU2 - putU, ...u21.st }));
+  // U33（v1.124.0，Yolin 2026-12-14「畫地圖的金鑰也自動匯入」）：畫地圖用的金鑰（第二把）建行程時自動帶入。
+  //   真實入口：都走「建立旅程」那顆鈕（makeTrip）；伺服器是真的 Worker 程式（PUT／GET /maps/jskey）。
+  //   U33a 前置＋對照：上面 U21 那一趟建的時候，這支手機沒記畫地圖的金鑰 → 沒有 PUT /maps/jskey、這趟沒有遮過的那一欄
+  //   U33b 這支手機記著（旅程設定貼的時候記的；這裡直接寫預設）→ 建好就 PUT /maps/jskey 一次、帶的是那一把、伺服器拿得回同一把、畫面講了
+  //   U33c 預設是空的、但這支手機開共用的另一趟貼過（v1.123.0 以前貼的只在伺服器）→ 向伺服器拿回來帶入、也補進預設
+  //   U33d 使用者拿掉過（記成清過）→ 預設沒有、別趟伺服器上還有同一把也不帶
+  //   U33e 預設裡那一把跟代理那一把相同（沒鎖網址）→ 不送
+  const JK = 'AI' + 'za' + rand(35);                                      // 執行時才拼；跟 KEY 不同把
+  const jsPut = () => countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/jskey');
+  const jsLast = () => { const l = mapsReqs.filter((r) => r.who === 'A' && r.method === 'PUT' && r.path === '/maps/jskey').pop(); try { return l ? JSON.parse(l.body).key : ''; } catch { return ''; } };
+  const jsState = (tid) => A.evaluate(async (t) => {
+    const ak = await import('./js/aikeys.js'); const mp = await (await import('./js/mapsproxy.js')).live();
+    const k = (await ak.getTripKey(t)) || {}; const d = (await ak.getDeviceKey()) || {};
+    mp._jsKeys.delete(t);                                                  // 不吃這次畫面記住的：真的問伺服器
+    const g = await mp.jsKey(t);
+    return { mask: k.mapsJsMask || '', dev: d.mapsJsKey || '', server: g.ok ? g.key : '（' + g.reason + '）' };
+  }, tid);
+  const u33a = await jsState(u21.tid);
+  yes(u21.tid && jsPut() === 0 && u33a.mask === '' && u33a.dev === '' && u33a.server === '（nojs）',
+    'U33a 這支手機沒記畫地圖的金鑰：建行程不送 PUT /maps/jskey、這趟沒有那一把（伺服器回 nojs）', J({ put: jsPut(), ...u33a, dev: !!u33a.dev }));
+  await A.evaluate(async (k) => { const ak = await import('./js/aikeys.js'); await ak.rememberDeviceMapsJsKey(k); }, JK);
+  const p33b = jsPut();
+  const u33bT = await makeTrip('合成建行程帶畫地圖金鑰');
+  const u33b = u33bT.tid ? await jsState(u33bT.tid) : {};
+  yes(u33bT.tid && u33bT.st.shared && jsPut() === p33b + 1 && jsLast() === JK && u33b.server === JK && !!u33b.mask && /畫地圖的金鑰也帶入了/.test(u33bT.st.toast),
+    'U33b 這支手機記著畫地圖的金鑰：建好就 PUT /maps/jskey 一次、送的是那一把、伺服器拿得回同一把、這趟有遮過的那一欄、畫面說帶入了',
+    J({ tid: !!u33bT.tid, shared: u33bT.st.shared, put: jsPut() - p33b, sent: jsLast() === JK, server: u33b.server === JK, mask: !!u33b.mask, toast: u33bT.st.toast }));
+  await A.evaluate(async () => { const ak = await import('./js/aikeys.js'); await ak.setTripSecretFields(ak.DEVICE_KEY_ID, { mapsJsKey: '' }); });
+  const p33c = jsPut();
+  const u33cT = await makeTrip('合成建行程從別趟拿畫地圖金鑰');
+  const u33c = u33cT.tid ? await jsState(u33cT.tid) : {};
+  yes(u33cT.tid && jsPut() === p33c + 1 && jsLast() === JK && u33c.server === JK && !!u33c.mask && u33c.dev === JK,
+    'U33c 預設是空的、這支手機開共用的另一趟貼過：向伺服器拿回那一把帶入新行程、也補進這支手機的預設',
+    J({ tid: !!u33cT.tid, put: jsPut() - p33c, sent: jsLast() === JK, server: u33c.server === JK, mask: !!u33c.mask, dev: u33c.dev === JK }));
+  await A.evaluate(async (k) => { const ak = await import('./js/aikeys.js'); await ak.forgetDeviceMapsJsKey(k); }, JK);
+  const p33d = jsPut();
+  const u33dT = await makeTrip('合成建行程清過畫地圖金鑰');
+  const u33d = u33dT.tid ? await jsState(u33dT.tid) : {};
+  yes(u33dT.tid && u33dT.st.shared && jsPut() === p33d && u33d.mask === '' && u33d.dev === '' && u33d.server === '（nojs）',
+    'U33d 使用者拿掉過那一把（記成清過）：新行程照樣開共用，但不帶畫地圖的金鑰（別趟伺服器上還有同一把也不拿）',
+    J({ tid: !!u33dT.tid, shared: u33dT.st.shared, put: jsPut() - p33d, mask: u33d.mask, dev: !!u33d.dev, server: u33d.server === '（nojs）' }));
+  await A.evaluate(async (k) => { const ak = await import('./js/aikeys.js'); await ak.rememberDeviceMapsJsKey(k); }, KEY);
+  const p33e = jsPut();
+  const u33eT = await makeTrip('合成建行程畫地圖金鑰同代理');
+  const u33e = u33eT.tid ? await jsState(u33eT.tid) : {};
+  yes(u33eT.tid && u33eT.st.shared && jsPut() === p33e && u33e.mask === '' && u33e.server === '（nojs）',
+    'U33e 預設裡那一把就是代理那一把（沒鎖網址）：不送上伺服器', J({ tid: !!u33eT.tid, shared: u33eT.st.shared, put: jsPut() - p33e, mask: u33e.mask, server: u33e.server === '（nojs）' }));
+
   // 對照：這支手機沒記任何金鑰 → 一行「AI、Google 可之後在旅程設定開啟」、不上傳、AI 加值不開
   // （2026-12-11 起預設空的會從這支手機上其他行程補，所以對照組要連其他行程的金鑰都清掉，才是真的「沒有」）
   await A.evaluate(async () => { const ak = await import('./js/aikeys.js'); await ak.wipeAllTripKeys(); });

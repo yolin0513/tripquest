@@ -268,6 +268,8 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
             return;
           }
           await ak.setTripSecretFields(tripId, { mapsAutoPending: false, ...(r.capDay ? { mapsCapDay: r.capDay } : {}) });
+          // v1.124.0：補開成功也把畫地圖用的金鑰帶入（同 create.js；不然第一次沒開成的行程永遠要自己貼）
+          try { await ak.adoptDeviceMapsJsKey(tripId, mp); } catch (e) { console.error(e); }
           gOk = mp.shared(tripId);
           openBtn.remove(); whyEl?.remove();
           toast(`已開啟：全行程共用 Google 地圖（每天最多 ${r.capDay || '—'} 次，全部人合計）`);

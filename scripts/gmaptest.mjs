@@ -409,6 +409,10 @@ try {
   const card1 = await A.evaluate(() => ({ mask: document.querySelector('.mp-js .mono')?.textContent || '', page: document.body.textContent, toast: document.getElementById('toast')?.textContent || '' }));
   yes(!!jsRow() && card1.mask.includes('…') && !card1.page.includes(JSKEY), 'GM13 貼第二把：伺服器存好、卡上只顯示遮罩',
     J({ row: jsRow(), mask: card1.mask, toast: card1.toast, puts: mapsReqs.filter((r) => r.who === 'A' && r.path === '/maps/jskey').length }));
+  // GM13b（v1.124.0，Yolin 2026-12-14「畫地圖的金鑰也自動匯入」）：貼成功的那一把也記成這支手機的預設（之後的新行程自動帶入，mapsuitest U33 驗）；
+  // 上面貼成代理那一把被擋下時不能記（預設裡不是 KEY）。只存在這支手機（tripSecrets），畫面上照樣只有遮罩（上一條）。
+  const devJs = await A.evaluate(async () => { const ak = await import('./js/aikeys.js'); return ((await ak.getDeviceKey()) || {}).mapsJsKey || ''; });
+  yes(devJs === JSKEY && devJs !== KEY, 'GM13b 貼第二把成功：也記成這支手機的預設（被擋下的代理那一把沒有記）', J({ same: devJs === JSKEY, len: devJs.length }));
 
   // GM17 旅程設定的「複製行程圖提示詞」（v1.112.1）：按下去複製的是這趟的提示詞＋資料表
   const ap = await A.evaluate(async () => {
