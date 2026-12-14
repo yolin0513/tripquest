@@ -8223,4 +8223,9 @@ Yolin 06:32 回早上的三個決定「甲、甲，乙」，並要求整個 App 
 - 已問 Yolin 五題（純文字）：①瀏覽器測試准不准跑 ②菲菲出場處（建議甲：分帳分頁抱硬幣＋記帳完成探頭）③棉棉讓出分帳分頁後補哪（建議設定頁「關於」換棉棉）④codex 九宮格能不能當描向量依據（建議可以）⑤poster17 進不進 repo（建議留本機）。
 - 菲菲正面站姿**向量草稿** `docs/drafts/feifei_front.svg`（畫法照 bunny／bear：外框層 stroke 11＋色塊；200×240 畫布）。**故意沒放進 `glyphs.js` 的 `ART`**：`MASCOT_KINDS` 是 `Object.keys(ART)`，一加就進全部母體與瀏覽器測試，會把工作一的上線綁到工作二。
 - main 被 checkout 在推送資料夾 `<TripQuest>`（不是本工作樹），所以上線指令在那邊直接 `git merge --ff-only b21-merge`，不寫 `git switch main`。
+- **Yolin 12-14 15:27 回覆（專案聊天，原話）**：「1.放行 2、3.菲菲放關於呢? 4.可以 5.留本機」→ 瀏覽器測試放行；菲菲放設定頁「關於」卡（棉棉留分帳分頁、不搬；記帳完成探頭沒做，沒被要求）；九宮格可當描圖依據；poster17 留本機。
+- **v1.123.0 菲菲進 App（做完、等上線）**：`js/glyphs.js` `ART.feifei`（照設定圖正面站姿描）＋`MASCOT_SPOT.about`；`js/views/settings.js`「關於」卡固定站菲菲（peeks.js 載不到時山雀才並排站進來）；`mascottest` 加 M6c、M7／M8「關於」、M8 改「七個出場處七隻」（`mut_mascot1113` 的 expect 字一起改）；`arttransparenttest` 母體 6→7；`tools/mutations/mut_feifei123.json` 3 條（事前寫）；`docs/吉祥物原創性檢查.md` 補菲菲。
+- **實測（12-14 下午，Yolin 放行的重負載）**：`run-affected --base b8a1a85 --approved` 挑 72 支，分三段跑完：①`12acaf2` 上跑到第 46 支 `arttransparenttest` 紅（母體寫死六隻，改七隻），前 45 支綠（含 gmaptest GM17、mascottest）；②`--only` 續跑 27 支到 `cliptest` 紅（菲菲的裁切框定義與引用不同行＝判斷不了；併成同一行，畫出來的字串不變），前 20 支綠；③`--only` 重跑 mascottest、arttransparenttest、cliptest＋剩下 6 支，全綠。**沒有一次從頭到尾 72 支連跑全綠**；②之後 `js/glyphs.js` 只改了原始碼斷行（輸出的 SVG 字串相同，推論），①裡引用 glyphs 的其他測試沒有重跑。log：`.logs/affected_1214_12acaf2.log`、`affected_1214_rest.log`、`affected_1214_rest2.log`。
+- **突變實跑**：`mut_feifei123` 3 條紅 3、都紅在預期；`mut_art122`「按鈕還是複製舊的」（gmaptest）紅在預期。`mut_art122` 10 條至此全部跑過。
+- test-times.json 進 commit 後，`--base b8a1a85` 會因「沒有規則認領的檔」放大成全套 116 支；所以第②③段用 `--only` 照第①段挑出的清單續跑。
 - 這輪違規一次：微調草稿 SVG 時用了 python heredoc 寫檔（§5.5），內容讀回確認無誤；之後一律 Write／Edit。
