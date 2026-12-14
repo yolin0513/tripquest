@@ -1,7 +1,7 @@
 // 「複製行程圖提示詞」的內容（npm run artprompttest；js/artprompt.js；ART_行程海報生圖流程 第 1.0 節）
 // 純函式、秒級、不開瀏覽器。從畫面按下去的那一條在 gmaptest 的 GM17。
 // 輸出：每項一行，行首 ✓／✗，訊息開頭是固定編號（AP01…）給突變的 expect 當錨點；最後一行「N 項通過…」。
-import { buildArtPrompt, seasonOf } from '../js/artprompt.js';
+import { buildArtPrompt, seasonOf, GROUP_KM } from '../js/artprompt.js';
 
 let pass = 0, fail = 0;
 const yes = (c, m, x = '') => {
@@ -82,15 +82,15 @@ yes(lp2.includes('2. 合成二　（從上一站：走路）') && !lp2.includes(
 yes(lp2.includes('3. 合成三　（從上一站：搭車 約 1 小時 5 分）'), 'AP15 使用者自己填的約略時間照寫（跟行程頁同一個寫法）', lp2);
 yes(lp2.includes('4. 合成四　（從上一站：搭車 約 9 分）') && lp2.includes('5. 合成五　（從上一站：走路 約 7 分）'),
   'AP15 沒存（或存的是另一種方式的）才用路線服務算的', lp2);
-// AP16 空白區照地圖的長寬：南北長 → 右側；東西長 → 地圖下方；沒有座標 → 兩種都寫給生圖挑
+// AP16 空白區照地圖的長寬（v1.120.0 起照定案成品放框）：南北長 → 地圖左右兩側；東西長 → 地圖上下；沒有座標 → 兩種都寫給生圖挑
 const tallP = buildArtPrompt({ trip, place: '合成道', spots: [{ id: 'x1', day: 1, name: '合成北', lat: 45, lng: 141 }, { id: 'x2', day: 1, name: '合成南', lat: 42, lng: 141.5 }], stays: [] });
 const wideP = buildArtPrompt({ trip, place: '合成道', spots: [{ id: 'y1', day: 1, name: '合成西', lat: 35, lng: 133 }, { id: 'y2', day: 1, name: '合成東', lat: 35.5, lng: 139.5 }], stays: [] });
 const noP = buildArtPrompt({ trip, place: '合成道', spots: [{ id: 'z1', day: 1, name: '合成谷', googlePlaceId: 'ChIJsynthOnly00001' }], stays: [] });
-const RIGHT = 'the right side from 78% to 100% of the width', BELOW = 'the full width from 56% to 80% of the height';
-yes(tallP.includes(RIGHT) && !tallP.includes(BELOW), 'AP16 南北長的地圖：空白區在右側', tallP.split('LAYOUT')[1]?.slice(0, 600));
-yes(wideP.includes(BELOW) && !wideP.includes(RIGHT), 'AP16 東西長的地圖：空白區在地圖下方（不寫死右側）', wideP.split('LAYOUT')[1]?.slice(0, 600));
+const RIGHT = 'the left side from 1% to 24% of the width and the right side from 76% to 99% of the width', BELOW = 'the full width from 13% to 30% of the height above the map, and the full width from 67% to 84% of the height below it';
+yes(tallP.includes(RIGHT) && !tallP.includes(BELOW) && tallP.includes('from about 25% to 75% of the width'), 'AP16 南北長的地圖：空白區在地圖左右兩側（定案成品的擺位）、地圖留在中間', tallP.split('LAYOUT')[1]?.slice(0, 600));
+yes(wideP.includes(BELOW) && !wideP.includes(RIGHT), 'AP16 東西長的地圖：空白區在地圖上下（不寫死兩側）', wideP.split('LAYOUT')[1]?.slice(0, 600));
 yes(noP.includes(RIGHT) && noP.includes(BELOW) && /pick the layout that fits the real shape/.test(noP), 'AP16 沒有座標：兩種版面都寫、交給生圖照實際形狀挑', noP.split('LAYOUT')[1]?.slice(0, 600));
-yes(/big enough for 3 day boxes/.test(out), 'AP16 空白區要裝得下的框數＝天數', out.split('LAYOUT')[1]?.slice(0, 600));
+yes(/together big enough for 3 day boxes/.test(out) && /the cards go only in the empty areas/.test(out), 'AP16 空白區要裝得下的框數＝天數', out.split('LAYOUT')[1]?.slice(0, 600));
 // AP17 有景點自己的座標才附經緯度範圍；只有 Google 地點（座標不在記錄裡）就不附
 yes(tallP.includes('roughly latitude 42.0° to 45.0°, longitude 141.0° to 141.5°') && !noP.includes('roughly latitude'),
   'AP17 經緯度範圍只從記錄裡的座標算（Google 的座標不用）', tallP.slice(0, 500));
@@ -107,6 +107,12 @@ yes(/It is NOT a real map/.test(p3) && /layout guide/.test(p3) && /about 4% of t
 const dupOut = buildArtPrompt({ trip, place: '合成道', spots: dupSpots, stays: [] });
 yes(dupOut.includes('同一個地點排在不同天的：3 個。') && out.includes('同一個地點排在不同天的：0 個。') && /路線交錯少用 ①、交錯多用 ③/.test(out),
   'AP20 開頭寫兩種版面怎麼挑，附一個事實：同一個地點排在不同天的有幾個', dupOut.slice(0, 300));
+
+// AP21 v1.120.0（Yolin 12-14 09:30）：開頭寫照定案成品的框（不列時間、交通；虛線拉到編號圈）與依地區分群的點；門檻跟疊字工具同一個數字
+const { GROUP_KM: libKm } = await import('./art-poster-lib.mjs');
+yes(/每天一個框、只列站名與住宿（不列時間、交通）/.test(out) && /用虛線拉到那天路上的編號圈/.test(out), 'AP21 開頭寫行程框照定案成品：只列站名與住宿、虛線拉到編號圈', out.slice(0, 400));
+yes(out.includes(`彼此 ${GROUP_KM} 公里內的站併成一個點`) && /距離遠的站另成一個點/.test(out) && /點旁不標名字/.test(out) && GROUP_KM === 15 && libKm === GROUP_KM,
+  'AP21 開頭寫依地區分群（15 公里、遠的另成一點、不標名字），門檻跟疊字工具同一個數字', JSON.stringify({ GROUP_KM, libKm }));
 
 // 人名不放：buildArtPrompt 根本不收旅伴資料（參數只有行程、景點、住宿、時間），結構上帶不進去——不為它寫斷言（會恆真）
 // 沒日期的行程：照景點的天數、寫明沒填

@@ -29,6 +29,13 @@ import { storedLegMin } from './autolegs.js';
 //   ③ 放在 ② 後面，① ② 的內容與切法不變（artprompttest 的 AP01～AP17 原樣照過）。
 //   挑哪一張由 Claude 生圖時看行程形狀決定：路線交錯少用 ①、交錯多用 ③、拿不準兩張都出——App 只附一個事實
 //   （同一個地點排在不同天的有幾個），不替使用者猜。兩種的疊字都用 scripts/art-poster.mjs（粗彩色路，不用細虛線）。
+// v1.120.0（Yolin 12-14 09:30 看過 poster9：「行程表擋到背景圖了，且這個行程表表示方法不好看，我希望照著定案成品那樣做，
+//   不用列出每一個行程的時間點、虛線拉出，另外有關旭川的問題可以考慮景點距離遠的一樣拉過去顯示，但像札幌很多點的只要顯示
+//   一個點、且不用列出代表的景點名，像定案成品那樣」）：
+//   ① 的空白區改成定案成品的擺位：框放在地圖左右兩側（南北長）或上下（東西長）的空海／留白，不再壓在景上。
+//   開頭寫新的疊字規則：框只列站名與住宿（不列時間、交通），虛線拉到那天的編號圈；路上的點依地區分群
+//   （同一城市、15 公里內併成一個點；遠的另成一點；點旁不標名字）。分群由生圖的人查公開的大概位置做（App 不帶 Google 座標）。
+//   ② 資料表照舊（時間、交通留在表裡，疊字工具不畫）。v1.118.0、v1.119.0 沒推，這版接在 v1.117.0 之上。
 const CLOSE_M = 150;
 const distM = (a, b) => {
   const R0 = 6371000, toR = Math.PI / 180;
@@ -51,6 +58,7 @@ export function legTimeText(prev, s, legTimes) {
   return lt && lt.text ? clean(lt.text) : '';
 }
 
+export const GROUP_KM = 15;   // 路上的點分群門檻（ART 第 1.4 節；scripts/art-poster-lib.mjs 同一個數字，artpostertest 對過）
 const clean = (s) => String(s == null ? '' : s).replace(/[\r\n\t]+/g, ' ').trim();
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 // 北半球（行程幾乎都在台灣、日本）；南半球的季節反過來——App 不知道緯度就照北半球寫，交給 Claude 看資料表再改
@@ -121,22 +129,23 @@ export function buildArtPrompt({ trip, place = '', spots = [], stays = [], timeO
     ? `only the part of (${region}) where the places listed below are${areaHint}, not the whole country`
     : `the area where the places listed below are${areaHint}`;
   const boxes = days ? `${days} day boxes` : 'the day boxes';
-  const MAP_TALL = `2. MAP: ${mapWhat}, seen from directly above, north at the top, with its real overall shape, from about 6% to 78% of the width and from about 18% to 72% of the height.`;
-  const EMPTY_TALL = `3. EMPTY AREA kept plain (no pictures, no characters), big enough for ${boxes}: the right side from 78% to 100% of the width and from 15% to 72% of the height.`;
-  const MAP_WIDE = `2. MAP: ${mapWhat}, seen from directly above, north at the top, with its real overall shape, from about 4% to 96% of the width and from about 16% to 54% of the height.`;
-  const EMPTY_WIDE = `3. EMPTY AREA kept plain (no pictures, no characters), big enough for ${boxes}: the full width from 56% to 80% of the height.`;
+  // v1.120.0：框照定案成品放在地圖兩側的空海／留白（南北長 → 左右兩側；東西長 → 上下），不壓在景上
+  const MAP_TALL = `2. MAP: ${mapWhat}, seen from directly above, north at the top, with its real overall shape, from about 25% to 75% of the width and from about 16% to 82% of the height.`;
+  const EMPTY_TALL = `3. EMPTY AREAS kept as plain sea or plain ground (no pictures, no characters, no land features), together big enough for ${boxes}: the left side from 1% to 24% of the width and the right side from 76% to 99% of the width, both from 14% to 84% of the height. The map never reaches into them.`;
+  const MAP_WIDE = `2. MAP: ${mapWhat}, seen from directly above, north at the top, with its real overall shape, from about 3% to 97% of the width and from about 31% to 66% of the height.`;
+  const EMPTY_WIDE = `3. EMPTY AREAS kept as plain sea or plain ground (no pictures, no characters, no land features), together big enough for ${boxes}: the full width from 13% to 30% of the height above the map, and the full width from 67% to 84% of the height below it. The map never reaches into them.`;
   const layout = shape === 'tall' ? [MAP_TALL, EMPTY_TALL] : shape === 'wide' ? [MAP_WIDE, EMPTY_WIDE] : [
     `2-3. MAP AND EMPTY AREA: pick the layout that fits the real shape of the map area. If the area is taller than wide: ${MAP_TALL.slice(8)} ${EMPTY_TALL.slice(3)} If the area is wider than tall: ${MAP_WIDE.slice(8)} ${EMPTY_WIDE.slice(3)}`,
   ];
   const p1 = [
-    `A cozy hand-painted watercolor illustrated map of ${region ? `a part of (${region})` : 'the trip area'}, made as the background of a travel poster for a ${days ? days + '-day ' : ''}${season ? season + ' ' : ''}trip${month ? ' in ' + MONTHS[month - 1] : ''}. Portrait orientation, 2:3 (taller than wide). This picture is the background of the poster: the title, labels, route lines and boxes will be added on top of it later. So it has no text at all, and it keeps the empty areas described below.`,
+    `A cozy hand-painted watercolor illustrated map of ${region ? `a part of (${region})` : 'the trip area'}, made as the background of a travel poster for a ${days ? days + '-day ' : ''}${season ? season + ' ' : ''}trip${month ? ' in ' + MONTHS[month - 1] : ''}. Portrait orientation, 2:3 (taller than wide). This picture is the background of the poster: the title, route lines, small numbered circles and one itinerary card per day will be added on top of it later, and the cards go only in the empty areas. So it has no text at all, and it keeps the empty areas described below.`,
     '',
     `STYLE: soft watercolor washes on warm cream paper, loose thin ink outlines, gentle pastel colors${season ? `, ${season} light` : ''}, a cheerful picture-book feeling.`,
     '',
     'LAYOUT (positions are percentages of the picture, measured from the top-left corner):',
-    '1. TOP BAND, the top 14% of the picture, full width: plain pale sky. The middle of this band is completely empty.',
+    '1. TOP BAND, the top 12% of the picture, full width: plain pale sky. The middle of this band is completely empty.',
     ...layout,
-    `4. BOTTOM BAND, the bottom 20% of the picture, full width: a wide ${season ? season + ' ' : ''}landscape seen from the side, built only from the kinds of scenery in the places listed below. No characters in this band.`,
+    `4. BOTTOM BAND, the bottom 15% of the picture, full width: a wide ${season ? season + ' ' : ''}landscape seen from the side, built only from the kinds of scenery in the places listed below. No characters in this band.`,
     '',
     'SCENES ON THE MAP: small watercolor vignettes painted directly on the land, each in roughly the real position of the place. Places in the same city are painted as one small cluster of scenes close together. The names in brackets only tell you where each scene goes; never write them. A line with two names separated by " / " is one place with two names: paint it once.',
     ...scenes,
@@ -195,7 +204,9 @@ export function buildArtPrompt({ trip, place = '', spots = [], stays = [], timeO
   if (outside.length) { rows.push(''); rows.push(`住宿（不在行程日期內）：${outside.join('、')}`); }
 
   return [
-    '【TripQuest 行程圖委託】請照 docs/ART_行程海報生圖流程.md 第 1.0、1.1 節：生無字背景（codex），再照 ② 疊字（scripts/art-poster.mjs，粗彩色路）。',
+    '【TripQuest 行程圖委託】請照 docs/ART_行程海報生圖流程.md 第 1.0、1.1、1.4 節：生無字背景（codex），再照 ② 疊字（scripts/art-poster.mjs，粗彩色路）。',
+    '行程框照定案成品：每天一個框、只列站名與住宿（不列時間、交通），框放在地圖兩側的空海或留白、用虛線拉到那天路上的編號圈。',
+    `路上的點依地區分群：同一城市、彼此 ${GROUP_KM} 公里內的站併成一個點；距離遠的站另成一個點（一天可以有好幾個點，路依序連）；點旁不標名字。分群照景點的公開大概位置做。`,
     '兩種版面：① 真實地圖版（照真實位置）、③ 沿路示意版（路照天數蛇行、景沿路排）。路線交錯少用 ①、交錯多用 ③，拿不準兩張都出。',
     `同一個地點排在不同天的：${revisit} 個。`,
     '交通時間只寫路線服務算過的（「約」）；沒寫的照交通方式另查，或不放。',

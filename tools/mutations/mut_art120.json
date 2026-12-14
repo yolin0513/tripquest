@@ -1,0 +1,50 @@
+[
+  {
+    "name": "art120 框回到右側",
+    "why": "（事前寫：2026-12-14 v1.120.0，跑之前）南北長的地圖空白區退回 v1.116.2 的「只在右側」。預期紅 AP16 南北長、AP16 沒有座標。",
+    "expect": [
+      "AP16 南北長",
+      "AP16 沒有座標"
+    ],
+    "file": "js/artprompt.js",
+    "find": "the left side from 1% to 24% of the width and the right side from 76% to 99% of the width, both from 14% to 84% of the height.",
+    "replace": "the right side from 78% to 100% of the width and from 15% to 72% of the height.",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art120 開頭沒寫框的新規則",
+    "why": "（事前寫：2026-12-14 v1.120.0，跑之前）開頭不寫「框照定案成品」那一行。預期紅 AP21 開頭寫行程框照定案成品。",
+    "expect": [
+      "AP21 開頭寫行程框照定案成品"
+    ],
+    "file": "js/artprompt.js",
+    "find": "    '行程框照定案成品：每天一個框、只列站名與住宿（不列時間、交通），框放在地圖兩側的空海或留白、用虛線拉到那天路上的編號圈。',\n",
+    "replace": "",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art120 門檻改 30",
+    "why": "（事前寫：2026-12-14 v1.120.0，跑之前）分群門檻改成 30 公里（協調者原本舉的例子；小樽運河離北海道神宮約 29.7 公里，會被併進札幌）。預期紅 AP21 開頭寫依地區分群。",
+    "expect": [
+      "AP21 開頭寫依地區分群"
+    ],
+    "file": "js/artprompt.js",
+    "find": "export const GROUP_KM = 15;",
+    "replace": "export const GROUP_KM = 30;",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art120 門檻改 30（疊字工具那邊）",
+    "why": "（事前寫：2026-12-14 v1.120.0，跑之前）同一個改壞，從疊字工具的測試看：門檻不是 15、丁（離丙 16 公里）被併進來。預期紅 PT09 分群門檻、PT09 單一連結。〔事後補（第一次實跑，帳本第 419 次）：PT09 H 兩條也紅——那兩條比對的訊息字樣寫著「15 公里」，門檻改 30 之後訊息變成「30 公里」（合成資料的距離是 3～70 公里，分群本身沒變；紅在字樣，等於多一道確認門檻數字）〕",
+    "expect": [
+      "PT09 分群門檻",
+      "PT09 單一連結",
+      "PT09 H：同一個地區",
+      "PT09 H：距離遠的併進同一個點"
+    ],
+    "file": "js/artprompt.js",
+    "find": "export const GROUP_KM = 15;",
+    "replace": "export const GROUP_KM = 30;",
+    "cmd": "node scripts/artpostertest.mjs"
+  }
+]
