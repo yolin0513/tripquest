@@ -115,6 +115,13 @@ yes(P.leaders.every((l, k) => l && inRectEdge(l[0], P.cards[k]) && Math.abs(Math
 const PV = buildPoster(md, { ...spec, leaders: [[60, 640], null, null] });
 yes(J(PV.leaders[0][1]) === J([60, 640]) && PV.leaders[0][0][1] === PV.cards[0].y + PV.cards[0].h, 'PT10 轉折點：先走到 spec.leaders 寫的點再斜到編號圈', J(PV.leaders[0]));
 
+const PV2 = buildPoster(md, { ...spec, leaders: [[[60, 640], [200, 700]], null, null] });
+yes(J(PV2.leaders[0].slice(1, 3)) === J([[60, 640], [200, 700]]), 'PT10 轉折點可以一串：照順序走', J(PV2.leaders[0]));
+// PT05 窄框：住宿名在框裡換成兩行，B 照樣認得「畫了」（兩行接起來比）
+const narrow = buildPoster(md, { ...spec, cards: [[20, 160, 300, 0], [700, 160, 300, 0], [600, 1200, 110, 0]] });
+const stayRows = narrow.cards[2].rows.filter((r) => r.t === 'stay');
+yes(stayRows.length >= 2 && narrow.res.B.length === 0, 'PT05 窄框：住宿名拆成兩行，B 不誤判沒畫到', J({ rows: stayRows.map((r) => r.s), B: narrow.res.B }));
+
 // PT06 檢查真的會擋（從 buildPoster 進去，不只內層函式）
 const bad = (patch) => buildPoster(md, { ...spec, ...patch }).res;
 yes(bad({ cards: [[20, 160, 300, 0], [250, 160, 300, 0], [600, 1200, 400, 0]] }).C.length > 0, 'PT06 C 框疊框會擋');

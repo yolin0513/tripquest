@@ -177,13 +177,14 @@
   },
   {
     "name": "artposter 轉折點不照走",
-    "why": "（事前寫：2026-12-14 v1.120.0，跑之前）spec.leaders 被忽略。預期紅 PT10 轉折點。",
+    "why": "（事前寫：2026-12-14 v1.120.0，跑之前）spec.leaders 被忽略。預期紅 PT10 轉折點。〔事後改：轉折點改成可以一串之後，find 換成新的那一行；expect 加「：」，免得同時對到「PT10 轉折點可以一串」；事後補：整個不照走時一串的那條也一定紅，補進 expect〕",
     "expect": [
-      "PT10 轉折點"
+      "PT10 轉折點：",
+      "PT10 轉折點可以一串"
     ],
     "file": "scripts/art-poster-lib.mjs",
-    "find": "const via = spec.leaders?.[k] ? [spec.leaders[k]] : [];",
-    "replace": "const via = [];",
+    "find": "via = !lv ? [] : Array.isArray(lv[0]) ? lv : [lv];",
+    "replace": "via = [];",
     "cmd": "node scripts/artpostertest.mjs"
   },
   {
@@ -219,6 +220,28 @@
     "file": "scripts/art-poster-lib.mjs",
     "find": "if (w([...cur, n]) <= maxW) { cur.push(n); continue; }",
     "replace": "if (true) { cur.push(n); continue; }",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "artposter B 換行就認不得",
+    "why": "（事前寫：2026-12-14 v1.120.0 自檢補的，跑之前）B 把畫的字用換行隔開再比，框裡拆成兩行的名字就判成沒畫到。預期紅 PT05 窄框。",
+    "expect": [
+      "PT05 窄框"
+    ],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "const hay = drawn.join('').replace(/\\s+/g, '');",
+    "replace": "const hay = drawn.join('\\n').replace(/[ \\t]+/g, '');",
+    "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "artposter 轉折點只認一個",
+    "why": "（事前寫：2026-12-14 v1.120.0 自檢補的，跑之前）leaders 寫一串時只走第一個。預期紅 PT10 轉折點可以一串。〔事後改：第一版把整串當成一個點，測試在算座標時丟例外崩潰（帳本記「沒有結果」）——那是讓程式崩、不是讓行為錯；改成只走第一個再跑〕",
+    "expect": [
+      "PT10 轉折點可以一串"
+    ],
+    "file": "scripts/art-poster-lib.mjs",
+    "find": "via = !lv ? [] : Array.isArray(lv[0]) ? lv : [lv];",
+    "replace": "via = !lv ? [] : Array.isArray(lv[0]) ? [lv[0]] : [lv];",
     "cmd": "node scripts/artpostertest.mjs"
   }
 ]

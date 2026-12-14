@@ -218,7 +218,7 @@ export function needFields(t) {
   return [t.title, t.dest, t.dates, ...t.days.flatMap((d) => [`第 ${d.n} 天`, d.date, d.stay, ...d.spots.map((s) => s.name)])].filter(Boolean);
 }
 export function checkFieldsDrawn(drawn, t) {          // B
-  const hay = drawn.join('\n').replace(/[ \t]+/g, '');
+  const hay = drawn.join('').replace(/\s+/g, '');   // 接起來比：框裡換行拆開的名字（兩行各一段）也算畫了
   return needFields(t).filter((n) => !hay.includes(n.replace(/\s+/g, '')));
 }
 export function checkBoxes(rects, W, H) {              // C
@@ -313,11 +313,11 @@ export function buildPoster(md, spec) {
     return { x, y: top || bot - L.h, w, h: L.h, rows: L.rows };
   });
   const cardRect = (c) => [c.x, c.y, c.w, c.h];
-  // 虛線：框邊（離編號圈最近的那一點）→（spec.leaders 的轉折點）→ 編號圈。轉折點像定案成品那樣讓線先直走再斜下
+  // 虛線：框邊（離第一個轉折點或編號圈最近的那一點）→（spec.leaders 的轉折點，一個或一串）→ 編號圈。轉折點像定案成品那樣讓線先直走再斜下
   const leaders = cards.map((c, k) => {
     const b = badges[k];
     if (!b) return null;
-    const via = spec.leaders?.[k] ? [spec.leaders[k]] : [];
+    const lv = spec.leaders?.[k], via = !lv ? [] : Array.isArray(lv[0]) ? lv : [lv];   // 一個 [x,y] 或一串 [[x,y]…]
     const start = nearestOnRect(cardRect(c), via[0] || b);
     const end = [...via, b];
     const last = via.length ? via.at(-1) : start, L = Math.hypot(b[0] - last[0], b[1] - last[1]) || 1;
