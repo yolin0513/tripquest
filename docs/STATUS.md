@@ -8229,4 +8229,7 @@ Yolin 06:32 回早上的三個決定「甲、甲，乙」，並要求整個 App 
 - **突變實跑**：`mut_feifei123` 3 條紅 3、都紅在預期；`mut_art122`「按鈕還是複製舊的」（gmaptest）紅在預期。`mut_art122` 10 條至此全部跑過。
 - test-times.json 進 commit 後，`--base b8a1a85` 會因「沒有規則認領的檔」放大成全套 116 支；所以第②③段用 `--only` 照第①段挑出的清單續跑。
 - **12-14 16:36 改寫歷史**（Yolin 轉來推送線的修正）：原 `987af3c` 在本節寫了推送資料夾的本機絕對路徑，推送閘逐 commit 掃新增行、補 commit 修不掉；用 `git filter-branch --tree-filter` 改寫它與後面 6 個 commit，路徑換成 `<TripQuest>`，內容其餘不變（與改寫前的樹只差那一行）。改寫前的頭留在本機分支 `backup-43dfca7`（**不要推**，裡面還有那個路徑）。教訓：文件裡提到本機資料夾一律用代稱。
+- **v1.123.0 已上線**（Yolin 12-14 16:39 告知；我 curl 線上 `sw.js` ＝ `tripquest-v1.123.0`、`origin/main` ＝ `1306d6e`，實測）。本機分支 `backup-43dfca7` 已刪。
+- **v1.124.0 畫地圖用的金鑰自動帶入（分支 `jskey-1214`，接在 `1306d6e`；程式與測試寫好、`4e4c7f1`，瀏覽器測試還沒跑，等 Yolin 在討論串回「准跑」）**：Yolin 12-14 16:38「下一版請優化有關畫地圖的金鑰也自動匯入」。`js/aikeys.js` 新增 `rememberDeviceMapsJsKey`／`forgetDeviceMapsJsKey`／`adoptDeviceMapsJsKey`：貼的時候記成 `__device__.mapsJsKey`（推翻「第二把手機完全不留」，只限貼的那支手機；旅伴照舊只在那次畫面）；新行程開好共用後（`create.js`、`findspot.js` 補開、`ai-config.js` 開啟鈕）自動 `PUT /maps/jskey`；預設沒有就從這支手機自己開共用、有 `mapsJsMask` 的別趟 `GET /maps/jskey` 拿回（最多 3 趟）；拿掉的記 `mapsJsForgot`；等於代理那把不送。只改 App、Worker 沒動。測試：`mapsuitest` U33a～e、`gmaptest` GM13b、`mut_jskey124` 6 條（事前寫）。**沒經 UI 驗的**：「拿掉」按鈕那條路（`forgetDeviceMapsJsKey` 只在 U33d 直接呼叫）、findspot 補開與設定頁開啟鈕的帶入。沒開三代理投票：照 12-10 Google 金鑰自動匯入的前例，Yolin 本人指定。受影響 65 支、預估 2488 秒。
+- 這輪又違規一次：升版號用了 `sed -i`（§5.5）；`grep` 讀回確認只改到那一行。
 - 這輪違規一次：微調草稿 SVG 時用了 python heredoc 寫檔（§5.5），內容讀回確認無誤；之後一律 Write／Edit。
