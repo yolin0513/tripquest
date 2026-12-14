@@ -1,0 +1,118 @@
+[
+  {
+    "name": "art122 星期錯一天",
+    "why": "（事前寫：2026-12-14 v1.122.0，跑之前）精簡提示詞的星期整個錯一天（poster16 之前 ChatGPT 範本就是星期錯）。預期紅 AS02 兩條、AS05、AS09。",
+    "expect": [
+      "AS02 每天：",
+      "AS02 星期對照",
+      "AS05 ",
+      "AS09 "
+    ],
+    "file": "js/artprompt.js",
+    "find": "（${WEEK[d.getUTCDay()]}）",
+    "replace": "（${WEEK[(d.getUTCDay() + 1) % 7]}）",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art122 連住不合併",
+    "why": "（事前寫：2026-12-14 v1.122.0，跑之前）住宿安排每晚一行、不把連住同一間的幾晚併成一行。預期紅 AS03、AS05（7/10～7/11 共 2 晚那行不見）。",
+    "expect": [
+      "AS03 ",
+      "AS05 "
+    ],
+    "file": "js/artprompt.js",
+    "find": "if (g && g.stay === st && g.last === d - 1) { g.last = d; }",
+    "replace": "if (false && g && g.stay === st && g.last === d - 1) { g.last = d; }",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art122 不連續也合併",
+    "why": "（事前寫：2026-12-14 v1.122.0，跑之前）同一間只要跟上一行同名就併，不看是不是連著的晚上。北海道那份四間都連續、不會紅；預期只紅 AS08。 〔第一次跑沒紅（.logs/mut122.log）：AS08 的資料是甲乙甲，上一行是乙、本來就不會併——測試不夠力；AS08 加「中間那晚沒住宿」的第二份資料後重跑〕",
+    "expect": [
+      "AS08 "
+    ],
+    "file": "js/artprompt.js",
+    "find": "if (g && g.stay === st && g.last === d - 1) { g.last = d; }",
+    "replace": "if (g && g.stay === st) { g.last = d; }",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art122 同一天不去重",
+    "why": "（事前寫：2026-12-14 v1.122.0，跑之前）同一天同名的站照列兩次。預期只紅 AS09。",
+    "expect": [
+      "AS09 "
+    ],
+    "file": "js/artprompt.js",
+    "find": "if (n && !names.includes(n)) names.push(n);",
+    "replace": "if (n) names.push(n);",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art122 沒日期的住宿丟掉",
+    "why": "（事前寫：2026-12-14 v1.122.0，跑之前）住宿沒填日期的不列。預期只紅 AS05。",
+    "expect": [
+      "AS05 "
+    ],
+    "file": "js/artprompt.js",
+    "find": "    for (const n of undated) rows.push(`（日期沒填）${n}`);",
+    "replace": "",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art122 結尾不寫由上往下",
+    "why": "（事前寫：2026-12-14 v1.122.0，跑之前）結尾的要求少了「小框由上往下」那一句（Yolin 12-14：右欄也是由下往上排）。預期只紅 AS06。",
+    "expect": [
+      "AS06 "
+    ],
+    "file": "js/artprompt.js",
+    "find": "  '- 每天的小框照天數「由上往下」排：左欄由上往下排完，再接右欄，右欄也是由上往下。不要由下往上排。',\n",
+    "replace": "",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art122 結尾不寫七隻都要出現",
+    "why": "（事前寫：2026-12-14 晚，跑之前）結尾的要求少了「七隻角色每隻都要出現、不重複」那一句（poster16、17 實測：底部少一隻、同一隻出現兩次）。預期只紅 AS06。",
+    "expect": [
+      "AS06 "
+    ],
+    "file": "js/artprompt.js",
+    "find": "  '- 附圖的七隻角色每隻都要出現：地圖上各一次、底部各一次，同一隻不要重複出現；毛色與特徵照附圖，可以換裝。',\n",
+    "replace": "",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art122 沒日期也寫星期",
+    "why": "（事前寫：2026-12-14 v1.122.0，跑之前）行程沒填日期也照算日期星期（會寫出 NaN）。預期只紅 AS07。 〔12-14 下午：框頭改成天數一行、地點另起一行（不再帶冒號），find／replace 跟著改〕",
+    "expect": [
+      "AS07 "
+    ],
+    "file": "js/artprompt.js",
+    "find": "rows.push(`第 ${d} 天${dateOf(d) ? ` ${mdw(dateOf(d))}` : ''}`);",
+    "replace": "rows.push(`第 ${d} 天${` ${mdw(dateOf(d))}`}`);",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art122 精簡版夾帶疊字流程",
+    "why": "（事前寫：2026-12-14 v1.122.0，跑之前）精簡提示詞後面又接上舊的 ①②③④（時間、交通、英文長提示詞都跟著出去）。預期只紅 AS04。 〔事後補（實跑後）：AS02 每天一行、AS05 也紅——舊的 ② 資料表也有「第 N 天」開頭的行、也有 14:30，連帶紅是對的〕",
+    "expect": [
+      "AS04 ",
+      "AS02 每天：",
+      "AS05 "
+    ],
+    "file": "js/artprompt.js",
+    "find": "  rows.push(...SIMPLE_RULES);\n  return rows.join('\\n');",
+    "replace": "  rows.push(...SIMPLE_RULES);\n  return rows.join('\\n') + '\\n' + buildArtPrompt({ trip, place, spots, stays, timeOf: () => '14:30' });",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art122 按鈕還是複製舊的",
+    "why": "（事前寫：2026-12-14 v1.122.0，跑之前；這一條要開瀏覽器，這次沒跑）旅程設定的按鈕仍然複製疊字流程的 buildArtPrompt。預期紅 GM17 精簡提示詞那條。",
+    "expect": [
+      "GM17 按下去複製的是這趟的精簡提示詞"
+    ],
+    "file": "js/views/trip.js",
+    "find": "    return buildArtPromptSimple({ trip: t, place: countryName(t && t.country), spots, stays });",
+    "replace": "    return (await import('../artprompt.js')).buildArtPrompt({ trip: t, place: countryName(t && t.country), spots, stays });",
+    "cmd": "node scripts/gmaptest.mjs"
+  }
+]

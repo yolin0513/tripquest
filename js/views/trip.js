@@ -1891,12 +1891,11 @@ async function copyArtPrompt(tripId) {
   // v1.121.0：有哪一晚沒填住宿，複製完的提示改成點名哪幾天（行程圖連住合併框要靠住宿；artprompt.js 的 missingStayNights、artCopyToast）
   let toastText = '';
   const textP = (async () => {
-    const [{ buildArtPrompt, missingStayNights, artCopyToast }, { legTimesOf }] = await Promise.all([import('../artprompt.js'), import('../itinposter/index.js')]);
+    // v1.122.0：改複製精簡格式（buildArtPromptSimple：不帶時間、交通，日期帶正確的星期）；疊字流程的 buildArtPrompt 留作備用、不再從這裡複製
+    const { buildArtPromptSimple, missingStayNights, artCopyToast } = await import('../artprompt.js');
     const spots = store.spotsOf(tripId), stays = staysOf(tripId);
     toastText = artCopyToast(missingStayNights({ trip: t, spots, stays }));
-    let legTimes = new Map();
-    try { legTimes = await legTimesOf(spots); } catch { /* 沒有就不寫交通時間 */ }
-    return buildArtPrompt({ trip: t, place: countryName(t && t.country), spots, stays, timeOf: (s) => spotTimes(s).startTime || '', legTimes });
+    return buildArtPromptSimple({ trip: t, place: countryName(t && t.country), spots, stays });
   })();
   try {
     if (typeof ClipboardItem === 'function' && navigator.clipboard && navigator.clipboard.write) {

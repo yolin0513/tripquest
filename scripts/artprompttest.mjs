@@ -1,7 +1,7 @@
 // 「複製行程圖提示詞」的內容（npm run artprompttest；js/artprompt.js；ART_行程海報生圖流程 第 1.0 節）
 // 純函式、秒級、不開瀏覽器。從畫面按下去的那一條在 gmaptest 的 GM17。
 // 輸出：每項一行，行首 ✓／✗，訊息開頭是固定編號（AP01…）給突變的 expect 當錨點；最後一行「N 項通過…」。
-import { buildArtPrompt, seasonOf, GROUP_KM, missingStayNights, artCopyToast } from '../js/artprompt.js';
+import { buildArtPrompt, seasonOf, GROUP_KM, missingStayNights, artCopyToast, buildArtPromptSimple, mdw, SIMPLE_OPENING, SIMPLE_RULES } from '../js/artprompt.js';
 
 let pass = 0, fail = 0;
 const J = JSON.stringify;
@@ -159,6 +159,56 @@ yes(/資訊區（當地美食、天氣提醒）的字不是 App 的資料：做�
   'AP25 開頭寫資訊區的規則：不是 App 資料、上網查、店名兩個來源、天氣往年平均並註明', out.slice(0, 900));
 yes(p4.length > 0 && out.indexOf('\n④ 吉祥物吃美食') > out.indexOf('\n③ 沿路示意版') && /2×2 grid/.test(p4) && /pure magenta color #FF00FF/.test(p4) && /Absolutely no text of any kind/.test(p4) && /eating ONE local summer dish of \(合成道\)/.test(p4) && /〔Claude 補/.test(p4),
   'AP25 ④ 吉祥物吃美食小圖：在 ③ 後面、2×2、洋紅底、無字、季節與目的地照行程、吉祥物與菜留給 Claude 補', p4.slice(0, 300));
+
+// ---------- AS：v1.122.0 精簡提示詞（App 現在複製的那一份；buildArtPromptSimple） ----------
+// 合成的 11 天（形狀照 12-14 Yolin 給 ChatGPT 的那份：同一天兩站、連住、第 10 天沒住宿；日期與名稱全換成合成的，
+// 那份帶具體日期與飯店，拿不準是不是真的要成行，照附錄 A 當個資、不進 repo）：星期要對、連住合併成一行
+const hk = { title: '合成-十一天', startDate: '2031-01-12', endDate: '2031-01-22' };
+const hkSpots = [[1, '合成機場'], [1, '合成甲館'], [2, '合成滑雪場'], [3, '合成乙館 Risonare'],
+  [4, '合成動物園'], [5, '合成花田'], [6, '合成鐘樓'], [6, '合成運河'], [7, '合成公園'], [8, '合成市場'], [9, '合成湖'], [10, '合成湖'], [11, '合成機場']]
+  .map(([day, name], i) => ({ id: 's' + i, day, name, legFrom: i ? 's' + (i - 1) : '', legMode: 'car' }));
+const hkStays = [
+  { name: '合成甲館 The Tower', checkIn: '2031-01-12', checkOut: '2031-01-15' },
+  { name: '合成丙 Hotel', checkIn: '2031-01-15', checkOut: '2031-01-17' },
+  { name: '合成丁飯店', checkIn: '2031-01-17', checkOut: '2031-01-19' },
+  { name: '合成湖景 戊之風', checkIn: '2031-01-19', checkOut: '2031-01-21' },
+];
+const sp = buildArtPromptSimple({ trip: hk, place: '合成國', spots: hkSpots, stays: hkStays });
+const spLines = sp.split('\n');
+yes(sp.startsWith(SIMPLE_OPENING) && spLines.includes('標題：合成-十一天') && spLines.includes('目的地：合成國') && spLines.includes('日期：2031-01-12 ～ 2031-01-22（11 天）'),
+  'AS01 開頭一句、標題、目的地、日期（11 天）', sp.slice(0, 200));
+const want = ['第 1 天 1/12（日）：合成機場、合成甲館', '第 2 天 1/13（一）：合成滑雪場', '第 3 天 1/14（二）：合成乙館 Risonare',
+  '第 4 天 1/15（三）：合成動物園', '第 5 天 1/16（四）：合成花田', '第 6 天 1/17（五）：合成鐘樓、合成運河', '第 7 天 1/18（六）：合成公園', '第 8 天 1/19（日）：合成市場',
+  '第 9 天 1/20（一）：合成湖', '第 10 天 1/21（二）：合成湖', '第 11 天 1/22（三）：合成機場'];
+// 12-14 poster17 甲：寫成「第 1 天 1/16（日）：甲、乙」，codex 把冒號照抄進框頭 → 改成天數一行、地點一站一行（・開頭）
+const wantBlock = want.map((w) => { const [h, l] = w.split('：'); return h + '\n' + l.split('、').map((n) => '・' + n).join('\n'); }).join('\n');
+yes(sp.includes('\n\n' + wantBlock + '\n\n') && spLines.filter((l) => /^第 \d+ 天/.test(l)).length === 11 && !/^第 \d+ 天.*：/m.test(sp), 'AS02 每天：日期＋正確的星期一行、地點一站一行（照順序、逐字、框頭不帶冒號）',
+  sp.slice(0, 600));
+yes(mdw('2028-02-29') === '2/29（二）' && mdw('2031-05-20') === '5/20（二）' && mdw('2030-12-31') === '12/31（二）', 'AS02 星期對照（閏日、跨年；用 UTC 算，不看手機時區）', mdw('2028-02-29'));
+const lodgeAt = spLines.indexOf('住宿安排：');
+yes(lodgeAt > 0 && J(spLines.slice(lodgeAt + 1, lodgeAt + 5)) === J(['1/12 ～ 1/14（共3晚）合成甲館 The Tower', '1/15 ～ 1/16（共2晚）合成丙 Hotel',
+  '1/17 ～ 1/18（共2晚）合成丁飯店', '1/19 ～ 1/20（共2晚）合成湖景 戊之風']) && spLines[lodgeAt + 5] === '',
+  'AS03 住宿安排：連住同一間一行（入住那晚～最後一晚、共 N 晚），照時間排', J(spLines.slice(lodgeAt, lodgeAt + 6)));
+yes(!/\d{1,2}:\d{2}/.test(sp) && !/搭車|走路|鐵路|從上一站/.test(sp) && !/TripQuest 行程圖委託|Absolutely no text/.test(sp),
+  'AS04 不帶時間、交通方式，也不帶疊字流程的 ①②③④', sp.match(/\d{1,2}:\d{2}|搭車|從上一站/)?.[0]);
+const tm = buildArtPromptSimple({ trip, place: '合成道', spots, stays });
+yes(!tm.includes('14:30') && tm.includes('第 1 天 7/10（四）\n・合成港町\n・合成運河\n') && tm.includes('（日期沒填）合成青年旅館') && tm.includes('（不在行程日期內）合成機場旅館（2031-08-01～2031-08-02）')
+  && tm.includes('7/10 ～ 7/11（共2晚）合成溫泉旅館'), 'AS05 原本那份合成行程：有時間也不寫；沒填日期、日期不在行程裡的住宿照實列出', tm);
+yes(SIMPLE_RULES.every((r) => spLines.includes(r)) && /由上往下/.test(sp) && /不要由下往上/.test(sp) && /繁體中文/.test(sp) && /當地美食/.test(sp) && /示意即可/.test(sp) && /七隻角色每隻都要出現/.test(sp) && /同一隻不要重複/.test(sp),
+  'AS06 結尾的要求：繁中逐字、星期照寫、小框由上往下、底部吃當地美食、地圖示意即可、七隻都要出現不重複', SIMPLE_RULES.join(' / '));
+const nd2 = buildArtPromptSimple({ trip: { title: '合成' }, spots: [{ id: 'x', day: 2, name: '合成乙' }], stays: [] });
+yes(nd2.includes('日期：沒有填日期（2 天）') && nd2.includes('第 1 天\n（沒有排景點）') && nd2.includes('第 2 天\n・合成乙') && !nd2.includes('住宿安排：') && !/（[日一二三四五六]）/.test(nd2),
+  'AS07 沒填日期：不寫日期與星期、沒排的那天照實寫、沒住宿就沒有住宿安排', nd2);
+const split = buildArtPromptSimple({ trip: { title: '合成', startDate: '2031-07-10', endDate: '2031-07-13' }, spots: [],
+  stays: [{ name: '合成甲館', checkIn: '2031-07-10', checkOut: '2031-07-11' }, { name: '合成乙館', checkIn: '2031-07-11', checkOut: '2031-07-12' }, { name: '合成甲館', checkIn: '2031-07-12', checkOut: '2031-07-13' }] });
+// 第二份：中間那晚沒住宿（不是換一間）——同一間前後兩段也要分開
+const gapStay = buildArtPromptSimple({ trip: { title: '合成', startDate: '2031-07-10', endDate: '2031-07-13' }, spots: [],
+  stays: [{ name: '合成甲館', checkIn: '2031-07-10', checkOut: '2031-07-11' }, { name: '合成甲館', checkIn: '2031-07-12', checkOut: '2031-07-13' }] });
+yes(split.includes('7/10（共1晚）合成甲館\n7/11（共1晚）合成乙館\n7/12（共1晚）合成甲館') && gapStay.includes('7/10（共1晚）合成甲館\n7/12（共1晚）合成甲館'),
+  'AS08 同一間不連續住：分成兩行（不併成 7/10～7/12）；只住一晚不寫「～」', split + '\n' + gapStay);
+const dupDay = buildArtPromptSimple({ trip: { title: '合成', startDate: '2031-07-10', endDate: '2031-07-10' },
+  spots: [{ id: 'p', day: 1, name: '合成市場' }, { id: 'q', day: 1, name: '合成塔' }, { id: 'r', day: 1, name: '合成市場' }], stays: [] });
+yes(dupDay.includes('第 1 天 7/10（四）\n・合成市場\n・合成塔\n\n'), 'AS09 同一天去兩次同一個地方：只列一次（不同天照樣各列，見 AS02 第 9、10 天）', dupDay);
 
 console.log(`\n${pass} 項通過，${fail} 項失敗`);
 process.exit(fail ? 1 : 0);

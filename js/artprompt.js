@@ -113,10 +113,73 @@ export function missingStayNights({ trip, spots = [], stays = [] }) {
 // 複製之後的提醒（js/views/trip.js 的 copyArtPrompt 用；artprompttest AP23 驗字）
 export function artCopyToast(gaps) {
   return gaps.length
-    ? `已複製。提醒：第 ${gaps.join('、')} 天晚上沒對到住宿（沒填住宿，或住宿沒填日期），行程圖連住合併框會不準，建議先補再複製`
+    ? `已複製。提醒：第 ${gaps.join('、')} 天晚上沒對到住宿（沒填住宿，或住宿沒填日期），行程圖的住宿安排會缺，建議先補再複製`
     : '已複製。貼到討論串給 Claude，就會幫你生行程圖';
 }
 
+// ---------- v1.122.0：精簡提示詞（App「複製行程圖提示詞」現在複製的是這一份） ----------
+// Yolin 12-14 看過 poster16（照他給 ChatGPT 的那種寫法、連字一起交給 codex 畫）：「可以，另外右欄也是由下往上排，
+// 地圖位子示意用而已 不用要求太精準。範例圖你可以存在資料夾內，每一次要生成時再讓Codex參考」。
+// 所以複製的內容改成他那種精簡格式：開頭一句＋標題、目的地、日期、每天（日期＋正確的星期＋地點）、住宿安排，
+// 不帶時間與交通方式；結尾幾句最少的要求。範例圖與吉祥物圖由 Claude 生圖時附上（吉祥物圖在 docs/art-ref/、風格範例在本機 art-inbox/ref/；ART 第 0.5 節）。
+// 下面的 buildArtPrompt（①②③④，疊字流程）留著當備用（ART 1.0～1.5 節），App 畫面不再複製它。
+const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
+// 'YYYY-MM-DD' → '1/16（日）'；星期用 UTC 算（日期字串沒有時區，跟 addDays 同一套），不看手機的時區
+export function mdw(iso) {
+  const d = new Date(iso + 'T00:00:00Z');
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()}（${WEEK[d.getUTCDay()]}）`;
+}
+const md = (iso) => mdw(iso).replace(/（.）$/, '');
+export const SIMPLE_OPENING = '附圖是我希望的樣子以及角色照片，請你根據以下行程內容照做一版，並用這些角色設計出對應的動作，如滑雪、吃拉麵等等。';
+export const SIMPLE_RULES = [
+  '要求：',
+  '- 文字用繁體中文，標題、日期、地名、飯店名照上面逐字寫，不要增刪改字；日期旁的星期照上面寫，不要自己算。',
+  '- 每天的小框照天數「由上往下」排：左欄由上往下排完，再接右欄，右欄也是由上往下。不要由下往上排。',
+  '- 小框只寫地點，不寫時間、不寫交通方式。',
+  '- 底部讓角色排排坐、各吃一樣當地美食，每隻表情不同。',
+  '- 附圖的七隻角色每隻都要出現：地圖上各一次、底部各一次，同一隻不要重複出現；毛色與特徵照附圖，可以換裝。',
+  '- 地圖上各地點的位置示意即可，不用精準。',
+];
+export function buildArtPromptSimple({ trip, place = '', spots = [], stays = [] }) {
+  const { t, start, end, days, dateOf, nightStay, undated, outside } = stayNights({ trip, spots, stays });
+  const region = clean(place) || clean(t.region);
+  const byDay = new Map();
+  for (const s of spots) { const d = s.day || 1; if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(s); }
+  const rows = [SIMPLE_OPENING];
+  rows.push(`標題：${clean(t.title) || '（沒有標題）'}`);
+  rows.push(`目的地：${region || '（沒有填）'}`);
+  rows.push(`日期：${start && end ? `${start} ～ ${end}（${days} 天）` : start ? `${start} 起（${days} 天）` : `沒有填日期（${days} 天）`}`);
+  rows.push('');
+  for (let d = 1; d <= days; d++) {
+    const names = [];
+    for (const s of byDay.get(d) || []) { const n = clean(s.name); if (n && !names.includes(n)) names.push(n); }   // 同一天同名只列一次
+    // 天數一行、地點一站一行（12-14 poster17 甲：寫成「第 1 天 1/16（日）：甲、乙」，codex 把冒號照抄進每個框頭）
+    rows.push(`第 ${d} 天${dateOf(d) ? ` ${mdw(dateOf(d))}` : ''}`);
+    rows.push(...(names.length ? names.map((n) => `・${n}`) : ['（沒有排景點）']));
+  }
+  // 住宿安排：連住同一間的連續幾晚一行（入住那晚 ～ 最後一晚，共 N 晚）
+  const lodge = [];
+  for (let d = 1; d <= days; d++) {
+    const st = nightStay.get(d), g = lodge.at(-1);
+    if (!st) continue;
+    if (g && g.stay === st && g.last === d - 1) { g.last = d; } else lodge.push({ stay: st, first: d, last: d });
+  }
+  if (lodge.length || undated.length || outside.length) {
+    rows.push('');
+    rows.push('住宿安排：');
+    for (const g of lodge) {
+      const n = g.last - g.first + 1;
+      rows.push(`${md(dateOf(g.first))}${n > 1 ? ` ～ ${md(dateOf(g.last))}` : ''}（共${n}晚）${g.stay}`);
+    }
+    for (const n of undated) rows.push(`（日期沒填）${n}`);
+    for (const n of outside) rows.push(`（不在行程日期內）${n}`);
+  }
+  rows.push('');
+  rows.push(...SIMPLE_RULES);
+  return rows.join('\n');
+}
+
+// ---------- 備用：疊字流程的四塊（①②③④；ART 1.0～1.5 節） ----------
 export function buildArtPrompt({ trip, place = '', spots = [], stays = [], timeOf = () => '', legTimes = new Map() }) {
   const { t, start, end, days, dateOf, nightStay, undated, outside } = stayNights({ trip, spots, stays });
   const month = start ? Number(start.slice(5, 7)) : 0;
