@@ -1,9 +1,10 @@
 // 「複製行程圖提示詞」的內容（npm run artprompttest；js/artprompt.js；ART_行程海報生圖流程 第 1.0 節）
 // 純函式、秒級、不開瀏覽器。從畫面按下去的那一條在 gmaptest 的 GM17。
 // 輸出：每項一行，行首 ✓／✗，訊息開頭是固定編號（AP01…）給突變的 expect 當錨點；最後一行「N 項通過…」。
-import { buildArtPrompt, seasonOf, GROUP_KM } from '../js/artprompt.js';
+import { buildArtPrompt, seasonOf, GROUP_KM, missingStayNights, artCopyToast } from '../js/artprompt.js';
 
 let pass = 0, fail = 0;
+const J = JSON.stringify;
 const yes = (c, m, x = '') => {
   if (c) { pass++; console.log('✓ ' + m); }
   else { fail++; console.log('✗ ' + m + (x ? '\n   ' + x : '')); }
@@ -90,10 +91,18 @@ const RIGHT = 'the left side from 1% to 24% of the width and the right side from
 yes(tallP.includes(RIGHT) && !tallP.includes(BELOW) && tallP.includes('from about 25% to 75% of the width'), 'AP16 南北長的地圖：空白區在地圖左右兩側（定案成品的擺位）、地圖留在中間', tallP.split('LAYOUT')[1]?.slice(0, 600));
 yes(wideP.includes(BELOW) && !wideP.includes(RIGHT), 'AP16 東西長的地圖：空白區在地圖上下（不寫死兩側）', wideP.split('LAYOUT')[1]?.slice(0, 600));
 yes(noP.includes(RIGHT) && noP.includes(BELOW) && /pick the layout that fits the real shape/.test(noP), 'AP16 沒有座標：兩種版面都寫、交給生圖照實際形狀挑', noP.split('LAYOUT')[1]?.slice(0, 600));
-yes(/together big enough for 3 day boxes/.test(out) && /the cards go only in the empty areas/.test(out), 'AP16 空白區要裝得下的框數＝天數', out.split('LAYOUT')[1]?.slice(0, 600));
+// v1.121.0：框數照合併框（7/10、7/11 連住溫泉旅館一框＋第 3 天一框＝2 框），外加資訊區兩塊
+yes(/together big enough for 2 itinerary boxes and two small info boxes/.test(out) && /the cards go only in the empty areas/.test(out) && /one itinerary card per stay/.test(out), 'AP16 空白區要裝得下的框數＝照住宿合併後的框數＋資訊區兩塊', out.split('LAYOUT')[1]?.slice(0, 600));
 // AP17 有景點自己的座標才附經緯度範圍；只有 Google 地點（座標不在記錄裡）就不附
-yes(tallP.includes('roughly latitude 42.0° to 45.0°, longitude 141.0° to 141.5°') && !noP.includes('roughly latitude'),
-  'AP17 經緯度範圍只從記錄裡的座標算（Google 的座標不用）', tallP.slice(0, 500));
+// v1.121.0：四邊留邊（跨度 15%、至少 0.2 度）再往外取整到 0.1 度：緯度 42～45 → 41.5～45.5；經度 141～141.5（跨度小、留 0.2）→ 140.8～141.7
+yes(tallP.includes('roughly latitude 41.5° to 45.5°, longitude 140.8° to 141.7°') && !noP.includes('roughly latitude'),
+  'AP17 經緯度範圍只從記錄裡的座標算（Google 的座標不用）、四邊留邊', tallP.match(/roughly latitude[^)]*/)?.[0]);
+// 邊上的點：以前四捨五入到 0.1 度，42.775 會被切成 42.8（點在範圍外）。現在每一點都落在範圍裡、離邊至少 0.15 度
+const edge = buildArtPrompt({ trip, place: '合成道', spots: [{ id: 'e1', day: 1, name: '合成機場', lat: 42.775, lng: 141.692 }, { id: 'e2', day: 1, name: '合成湖', lat: 42.6, lng: 140.82 }, { id: 'e3', day: 2, name: '合成高原', lat: 43.07, lng: 142.63 }], stays: [] });
+const bb = edge.match(/roughly latitude ([\d.]+)° to ([\d.]+)°, longitude ([\d.]+)° to ([\d.]+)°/)?.slice(1).map(Number) || [];
+yes(bb.length === 4 && 42.6 - bb[0] >= 0.15 && bb[1] - 43.07 >= 0.15 && 140.82 - bb[2] >= 0.15 && bb[3] - 142.63 >= 0.15, 'AP17 範圍四邊都留邊：最外圈的點離邊至少 0.15 度（12-14 洞爺、Tomamu 被切在外面）', J(bb));
+const oneMiss = buildArtPrompt({ trip, place: '合成道', spots: [{ id: 'm1', day: 1, name: '合成北', lat: 45, lng: 141 }, { id: 'm2', day: 1, name: '合成南', lat: 42, lng: 141.5 }, { id: 'm3', day: 2, name: '合成谷' }], stays: [] });
+yes(!oneMiss.includes('roughly latitude') && tallP.includes('roughly latitude'), 'AP17 有一個景點沒座標就不給範圍（缺的常是邊上的點，給了反而切掉）', oneMiss.match(/MAP[^\n]*/)?.[0]);
 yes(p2.includes('住宿（不在行程日期內）：合成機場旅館（2031-08-01～2031-08-02）'), 'AP12 ② 日期不在行程裡的住宿照實列出、不默默丟掉');
 // ---------- v1.117.0：兩種版面都給（Yolin 12-12 16:56）：③ 沿路示意版放在 ② 後面，① ② 不變 ----------
 const p3 = out.split(/^③ .*$/m)[1] || '';
@@ -101,7 +110,13 @@ yes(p3.length > 0 && out.indexOf('\n③ 沿路示意版') > out.indexOf('\n② �
 yes(p3.includes('Day 1 area: (合成港町), (合成運河), (合成溫泉旅館') && p3.includes('Day 2 area: (合成花田), (合成湖).') && p3.split('合成溫泉旅館').length - 1 === 1 && p3.includes('(合成青年旅館: a hotel or inn)'),
   'AP18 ③ 每天一區、照天數由上到下列景點與住宿（同一間只列一次、沒日期的列在最後）', p3.split('SCENES')[1]?.slice(0, 700));
 const dp3 = buildArtPrompt({ trip, place: '合成道', spots: dupSpots, stays: [] }).split(/^③ .*$/m)[1] || '';
-yes(dp3.split('合成公園').length - 1 === 1 && dp3.includes('(合成鐘樓 / 合成鐘塔)'), 'AP18 ③ 同一個地點只列一次（跟 ① 同一套去重）', dp3.split('SCENES')[1]?.slice(0, 500));
+// v1.121.0：重遊的那幾天也有自己那一區（以前第 2 天整天沒列）：第一次寫全名，之後寫「again」＋第一次是哪天
+const d3area = (n) => dp3.match(new RegExp(`Day ${n} area: ([^\\n]*)`))?.[1] || '';
+yes(cnt(dp3, '(合成公園)') === 1 && cnt(dp3, '(合成鐘樓 / 合成鐘塔)') === 1 && d3area(2).includes('(合成鐘樓 / 合成鐘塔, again: the same place as on Day 1') && d3area(2).includes('(合成公園, again: the same place as on Day 1'),
+  'AP18 ③ 同一個地點只列一次全名（跟 ① 同一套去重），重遊那天寫「again」', [1, 2, 3].map(d3area).join(' ／ '));
+// 一整天都是重遊的地方（12-14 第 10、11 天就是這樣整天沒列）：第 3 天只回到第 1 天去過的港町
+const rv3 = buildArtPrompt({ trip, place: '合成道', spots: [{ id: 'r1', day: 1, name: '合成港町' }, { id: 'r2', day: 2, name: '合成花田' }, { id: 'r3', day: 3, name: '合成港町' }], stays: [] }).split(/^③ .*$/m)[1] || '';
+yes(/Day 3 area: \(合成港町, again: the same place as on Day 1/.test(rv3) && cnt(rv3, '(合成港町)') === 1, 'AP24 ③ 一整天都是重遊的地方，那天也有自己那一區（12-14 第 10、11 天整天沒列）', rv3.split('SCENES')[1]?.slice(0, 500));
 yes(/It is NOT a real map/.test(p3) && /layout guide/.test(p3) && /about 4% of the picture's height \(about 60 pixels tall/.test(p3) && /Absolutely no text of any kind/.test(p3) && /No roads, paths/.test(p3),
   'AP19 ③ 寫明是示意圖、照版面示意圖留空、角色寫小（4%／60 像素的經驗值）、不准畫字和路', p3.slice(0, 300));
 const dupOut = buildArtPrompt({ trip, place: '合成道', spots: dupSpots, stays: [] });
@@ -110,7 +125,8 @@ yes(dupOut.includes('同一個地點排在不同天的：3 個。') && out.inclu
 
 // AP21 v1.120.0（Yolin 12-14 09:30）：開頭寫照定案成品的框（不列時間、交通；虛線拉到編號圈）與依地區分群的點；門檻跟疊字工具同一個數字
 const { GROUP_KM: libKm } = await import('./art-poster-lib.mjs');
-yes(/每天一個框、只列站名與住宿（不列時間、交通）/.test(out) && /用虛線拉到那天路上的編號圈/.test(out), 'AP21 開頭寫行程框照定案成品：只列站名與住宿、虛線拉到編號圈', out.slice(0, 400));
+yes(/連住同一間住宿的連續幾天合成一個框（框頭「第 a～b 天」＋日期區間，路上的編號圈寫「a-b」）；只列站名與住宿（不列時間、交通）/.test(out) && /用虛線拉到那天路上的編號圈/.test(out) && out.includes('照住宿合併後：2 個框（第 1～2 天、第 3 天）。'),
+  'AP21 開頭寫行程框照定案成品、連住合併：只列站名與住宿、虛線拉到編號圈、合併後幾個框', out.slice(0, 500));
 yes(out.includes(`彼此 ${GROUP_KM} 公里內的站併成一個點`) && /距離遠的站另成一個點/.test(out) && /點旁不標名字/.test(out) && GROUP_KM === 15 && libKm === GROUP_KM,
   'AP21 開頭寫依地區分群（15 公里、遠的另成一點、不標名字），門檻跟疊字工具同一個數字', JSON.stringify({ GROUP_KM, libKm }));
 
@@ -118,6 +134,27 @@ yes(out.includes(`彼此 ${GROUP_KM} 公里內的站併成一個點`) && /距離
 // 沒日期的行程：照景點的天數、寫明沒填
 const nd = buildArtPrompt({ trip: { title: '合成', region: '' }, spots, stays: [] });
 yes(nd.includes('沒有填日期（2 天）') && !/ in (January|February|March|April|May|June|July|August|September|October|November|December)/.test(nd), 'AP11 沒填日期：天數照景點、不寫月份季節', nd.slice(0, 300));
+
+// ---------- v1.121.0（Yolin 12-14） ----------
+// AP22 住宿跟景點同名（住的度假村也排成景點）：① ③ 都只畫一景，景點那一列寫明也是住的地方
+const samePrompt = buildArtPrompt({ trip, place: '合成道', spots: [{ id: 's1', day: 1, name: '合成度假村' }, { id: 's2', day: 2, name: '合成湖' }], stays: [{ name: '合成度假村', checkIn: '2031-07-10', checkOut: '2031-07-12' }] });
+const sp1 = samePrompt.split(/^① |^② /m)[1] || '', sp3 = samePrompt.split(/^③ .*$/m)[1] || '';
+yes(cnt(sp1, '(合成度假村)') === 1 && /\(合成度假村\): [^\n]*also the hotel or inn of this trip/.test(sp1) && cnt(sp3, '合成度假村') === 1,
+  'AP22 住宿跟景點同名：① ③ 都只畫一景，景點那一列寫「也是住的地方、畫大一點」', sp1.split('SCENES')[1]?.slice(0, 400));
+// AP23 沒填住宿的晚上：開頭寫出來、複製時畫面提醒（文字由 artCopyToast 給 trip.js）；最後一天不算；沒填日期算不出來
+const gapTrip = { ...trip, startDate: '2031-07-10', endDate: '2031-07-14' };
+const gapStays = [{ name: '合成溫泉旅館', checkIn: '2031-07-10', checkOut: '2031-07-11' }, { name: '合成站前旅館', checkIn: '2031-07-12', checkOut: '2031-07-13' }];
+const gapOut = buildArtPrompt({ trip: gapTrip, place: '合成道', spots, stays: gapStays });
+yes(J(missingStayNights({ trip: gapTrip, spots, stays: gapStays })) === '[2,4]' && gapOut.includes('沒填住宿的晚上：第 2、4 天') && !out.includes('沒填住宿的晚上'),
+  'AP23 沒填住宿的晚上：第 2、4 天（第 5 天回家不算）寫在開頭；都填了就不寫', gapOut.slice(0, 700));
+yes(J(missingStayNights({ trip: { title: '合成' }, spots, stays: [] })) === '[]' && J(missingStayNights({ trip, spots, stays })) === '[]', 'AP23 沒填日期算不出來就不提醒（開頭另寫「沒有填日期」）；都填了也不提醒');
+yes(artCopyToast([2, 4]).includes('第 2、4 天晚上沒填住宿') && artCopyToast([]) === '已複製。貼到討論串給 Claude，就會幫你生行程圖', 'AP23 複製後的提醒字：有缺就點名哪幾天、沒缺照舊', artCopyToast([2, 4]));
+// AP25 資訊區與 ④：美食、天氣不是 App 資料（做圖時上網查、店名至少兩個來源、天氣往年平均並註明）；④ 吉祥物吃美食小圖（2×2、洋紅底、無字）
+const p4 = out.split(/^④ .*$/m)[1] || '';
+yes(/資訊區（當地美食、天氣提醒）的字不是 App 的資料：做圖時上網查/.test(out) && /店名至少兩個來源都有提到才放/.test(out) && /往年同月的平均、註明「往年 N 月平均」/.test(out),
+  'AP25 開頭寫資訊區的規則：不是 App 資料、上網查、店名兩個來源、天氣往年平均並註明', out.slice(0, 900));
+yes(p4.length > 0 && out.indexOf('\n④ 吉祥物吃美食') > out.indexOf('\n③ 沿路示意版') && /2×2 grid/.test(p4) && /pure magenta color #FF00FF/.test(p4) && /Absolutely no text of any kind/.test(p4) && /eating ONE local summer dish of \(合成道\)/.test(p4) && /〔Claude 補/.test(p4),
+  'AP25 ④ 吉祥物吃美食小圖：在 ③ 後面、2×2、洋紅底、無字、季節與目的地照行程、吉祥物與菜留給 Claude 補', p4.slice(0, 300));
 
 console.log(`\n${pass} 項通過，${fail} 項失敗`);
 process.exit(fail ? 1 : 0);

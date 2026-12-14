@@ -225,5 +225,140 @@
     "find": "catch (e) { console.log('✗ 讀不到資訊區的檔：' + e.message); process.exit(1); }",
     "replace": "catch (e) { spec.info = undefined; }",
     "cmd": "node scripts/artpostertest.mjs"
+  },
+  {
+    "name": "art121 範圍不留邊",
+    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）經緯度範圍四邊不留邊（只往外取整）。預期紅 AP17 經緯度範圍只從、AP17 範圍四邊都留邊。",
+    "expect": [
+      "AP17 經緯度範圍只從",
+      "AP17 範圍四邊都留邊"
+    ],
+    "file": "js/artprompt.js",
+    "find": "const mLa = Math.max(0.2, (n0 - s0) * 0.15), mLn = Math.max(0.2, (e0 - w0) * 0.15);",
+    "replace": "const mLa = 0, mLn = 0;",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art121 範圍退回四捨五入",
+    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）取整改回四捨五入（不往外取）。預期紅 AP17 經緯度範圍只從（41.55 變 41.6）。",
+    "expect": [
+      "AP17 經緯度範圍只從"
+    ],
+    "file": "js/artprompt.js",
+    "find": "const dn = (v) => Math.floor(v * 10 + 1e-9) / 10, up = (v) => Math.ceil(v * 10 - 1e-9) / 10;",
+    "replace": "const dn = (v) => Math.round(v * 10) / 10, up = dn;",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art121 缺座標照給範圍",
+    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）有景點沒座標也照有座標的那幾個給範圍。預期紅 AP17 有一個景點沒座標。",
+    "expect": [
+      "AP17 有一個景點沒座標"
+    ],
+    "file": "js/artprompt.js",
+    "find": "if (xy.length >= 2 && xy.length === named.length) {",
+    "replace": "if (xy.length >= 2) {",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art121 住宿與景點同名畫兩次",
+    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）不認住宿跟景點同名（住宿另列一景）。預期紅 AP22 住宿跟景點同名。",
+    "expect": [
+      "AP22 住宿跟景點同名"
+    ],
+    "file": "js/artprompt.js",
+    "find": "const placeOfStay = (n) => places.find((p) => p.names.some((x) => nameKey(x) === nameKey(n)));",
+    "replace": "const placeOfStay = () => null;",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art121 ③ 重遊那天不列",
+    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）③ 只在第一次去的那天列（退回舊寫法）。預期紅 AP18 ③ 同一個地點只列一次全名、AP24 ③ 重複去同一個地點。（事後改，第一次跑：AP24 原本用的資料每天都還有一個第一次去的地方，突變後那天照樣有一區、沒紅——測試不夠力；改成一整天都是重遊的資料、訊息跟著改，expect 換新錨點）",
+    "expect": [
+      "AP18 ③ 同一個地點只列一次全名",
+      "AP24 ③ 一整天都是重遊"
+    ],
+    "file": "js/artprompt.js",
+    "find": "places.filter((x) => x.all.some((s) => (s.day || 1) === d))",
+    "replace": "places.filter((x) => x.day === d)",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art121 開頭不寫沒填住宿",
+    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）開頭不寫「沒填住宿的晚上」。預期紅 AP23 沒填住宿的晚上（gmaptest GM17 那條也會紅，那支開瀏覽器，不在這裡跑）。",
+    "expect": [
+      "AP23 沒填住宿的晚上"
+    ],
+    "file": "js/artprompt.js",
+    "find": "    ...(gaps.length ? [`沒填住宿的晚上：第 ${gaps.join('、')} 天（合併框只能照那天結束的地點猜，做圖前先問要不要補）。`] : []),\n",
+    "replace": "",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art121 最後一天也算沒住宿",
+    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）最後一天（回家）也算沒填住宿。預期紅 AP23 沒填住宿的晚上、AP23 沒填日期算不出來（都填了的那趟會多出第 3 天）。",
+    "expect": [
+      "AP23 沒填住宿的晚上",
+      "AP23 沒填日期算不出來"
+    ],
+    "file": "js/artprompt.js",
+    "find": "for (let d = 1; d < days; d++) if (!nightStay.get(d)) out.push(d);",
+    "replace": "for (let d = 1; d <= days; d++) if (!nightStay.get(d)) out.push(d);",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art121 複製提示不點名",
+    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）複製完的提示一律照舊（不提缺住宿）。預期紅 AP23 複製後的提醒字。",
+    "expect": [
+      "AP23 複製後的提醒字"
+    ],
+    "file": "js/artprompt.js",
+    "find": "  return gaps.length\n    ? ",
+    "replace": "  return false\n    ? ",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art121 開頭不寫合併後框數",
+    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）開頭不寫「照住宿合併後：N 個框」。預期紅 AP21 開頭寫行程框照定案成品。",
+    "expect": [
+      "AP21 開頭寫行程框照定案成品"
+    ],
+    "file": "js/artprompt.js",
+    "find": "    `照住宿合併後：${groups.length} 個框（${groups.map((g) => (g.days.length > 1 ? `第 ${g.days[0]}～${g.days.at(-1)} 天` : `第 ${g.days[0]} 天`)).join('、')}）。`,\n",
+    "replace": "",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art121 空白區照天數",
+    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）① 的空白區退回照天數留框。預期紅 AP16 空白區要裝得下。",
+    "expect": [
+      "AP16 空白區要裝得下"
+    ],
+    "file": "js/artprompt.js",
+    "find": "${groups.length} itinerary boxes and two small info boxes",
+    "replace": "${days} itinerary boxes and two small info boxes",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art121 ④ 沒寫洋紅底",
+    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）④ 不寫洋紅底。預期紅 AP25 ④ 吉祥物吃美食小圖。",
+    "expect": [
+      "AP25 ④ 吉祥物吃美食小圖"
+    ],
+    "file": "js/artprompt.js",
+    "find": "The entire background is one flat, solid, pure magenta color #FF00FF: no gradient",
+    "replace": "The background is soft and plain: no gradient",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art121 開頭沒寫資訊區規則",
+    "why": "（事前寫：2026-12-14 v1.121.0，跑之前）開頭不寫資訊區（美食、天氣）的來源規則。預期紅 AP25 開頭寫資訊區的規則。",
+    "expect": [
+      "AP25 開頭寫資訊區的規則"
+    ],
+    "file": "js/artprompt.js",
+    "find": "    '資訊區（當地美食、天氣提醒）的字不是 App 的資料：做圖時上網查。美食的店名至少兩個來源都有提到才放；天氣用往年同月的平均、註明「往年 N 月平均」。美食小圖照 ④ 生（吉祥物吃當地美食、洋紅底、無字），放進美食區或空處。',\n",
+    "replace": "",
+    "cmd": "node scripts/artprompttest.mjs"
   }
 ]

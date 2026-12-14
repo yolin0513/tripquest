@@ -36,6 +36,12 @@ import { storedLegMin } from './autolegs.js';
 //   開頭寫新的疊字規則：框只列站名與住宿（不列時間、交通），虛線拉到那天的編號圈；路上的點依地區分群
 //   （同一城市、15 公里內併成一個點；遠的另成一點；點旁不標名字）。分群由生圖的人查公開的大概位置做（App 不帶 Google 座標）。
 //   ② 資料表照舊（時間、交通留在表裡，疊字工具不畫）。v1.118.0、v1.119.0 沒推，這版接在 v1.117.0 之上。
+// v1.121.0（Yolin 12-14 看過 poster11a、11c 選 B「連住同一地的幾天合成一個框」；12-14「空白處可以放美食、或是天氣提醒等等資訊，
+//   美食資訊請你找網路上推薦的」「也可以讓codex設計幾張吉祥物吃美食的照片」）：
+//   1. 經緯度範圍四邊留邊、往外取整；有一個景點沒座標就不給範圍。住宿跟景點同名只畫一景。③ 重遊的那幾天也有自己那一區。
+//   2. 開頭的說明改成合併框：連住同一間的連續幾天一個框（框頭「第 a～b 天」、編號圈「a-b」）；① 的空白區照框數寫。
+//   3. 有哪一晚沒填住宿：開頭寫出來（合併框只能照猜），複製時畫面也提醒（js/views/trip.js 用 missingStayNights）。
+//   4. 資訊區（當地美食、天氣提醒）的內容不是 App 資料：做圖時上網查，開頭寫規則；另附 ④ 吉祥物吃美食小圖的提示詞（洋紅底、無字）。
 const CLOSE_M = 150;
 const distM = (a, b) => {
   const R0 = 6371000, toR = Math.PI / 180;
@@ -69,34 +75,64 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const dayCount = (a, b) => Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000) + 1;
 
-// trip：行程記錄；place：目的地的名字（新行程不存 region——create.js 12-10 起不問城市——呼叫端給國家名）；
+// buildArtPrompt 的參數（函式在下面）——trip：行程記錄；place：目的地的名字（新行程不存 region——create.js 12-10 起不問城市——呼叫端給國家名）；
 // spots：這趟的景點（已排好：天、順序）；stays：住宿記錄；timeOf(spot) → 'HH:MM' 或 ''；
 // legTimes：「甲 id>乙 id」→ { text: '約 N 分' }，跟行程海報同一份（只讀路線快取，itinposter 的 legTimesOf）
-export function buildArtPrompt({ trip, place = '', spots = [], stays = [], timeOf = () => '', legTimes = new Map() }) {
+// 每天住哪：入住日到退房前一天（有日期才算；沒日期的列在最後「日期沒填」）。buildArtPrompt 與 missingStayNights 共用
+function stayNights({ trip, spots = [], stays = [] }) {
   const t = trip || {};
   const start = ISO.test(t.startDate || '') ? t.startDate : '';
   const end = ISO.test(t.endDate || '') ? t.endDate : '';
   const maxDay = Math.max(0, ...spots.map((s) => s.day || 1));
   const days = start && end ? Math.max(dayCount(start, end), maxDay) : maxDay;
+  const dateOf = (d) => (start ? addDays(start, d - 1) : '');
+  const nightStay = new Map();
+  const undated = [], outside = [];
+  for (const s of stays) {
+    const n = clean(s.name);
+    if (!n) continue;
+    if (start && ISO.test(s.checkIn || '') && ISO.test(s.checkOut || '')) {
+      let hit = false;
+      for (let d = 1; d <= days; d++) { const iso = dateOf(d); if (iso >= s.checkIn && iso < s.checkOut) { nightStay.set(d, n); hit = true; } }
+      if (!hit) outside.push(`${n}（${s.checkIn}～${s.checkOut}）`);   // 日期填了、但不在行程裡：照實列，不默默丟掉
+    } else undated.push(n);
+  }
+  return { t, start, end, days, dateOf, nightStay, undated, outside };
+}
+// 沒填住宿的晚上（第 1 天到倒數第 2 天；最後一天回家、不算）。行程沒填起訖日期就算不出來，回 []（開頭另外寫「沒有填日期」）
+function missingNights(days, dated, nightStay) {
+  if (!dated) return [];
+  const out = [];
+  for (let d = 1; d < days; d++) if (!nightStay.get(d)) out.push(d);
+  return out;
+}
+export function missingStayNights({ trip, spots = [], stays = [] }) {
+  const r = stayNights({ trip, spots, stays });
+  return missingNights(r.days, r.start && r.end, r.nightStay);
+}
+// 複製之後的提醒（js/views/trip.js 的 copyArtPrompt 用；artprompttest AP23 驗字）
+export function artCopyToast(gaps) {
+  return gaps.length
+    ? `已複製。提醒：第 ${gaps.join('、')} 天晚上沒填住宿，行程圖連住合併框會不準，建議先補住宿再複製`
+    : '已複製。貼到討論串給 Claude，就會幫你生行程圖';
+}
+
+export function buildArtPrompt({ trip, place = '', spots = [], stays = [], timeOf = () => '', legTimes = new Map() }) {
+  const { t, start, end, days, dateOf, nightStay, undated, outside } = stayNights({ trip, spots, stays });
   const month = start ? Number(start.slice(5, 7)) : 0;
   const season = month ? seasonOf(month) : '';
   const region = clean(place) || clean(t.region);
   const byDay = new Map();
   for (const s of spots) { const d = s.day || 1; if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(s); }
-  const dateOf = (d) => (start ? addDays(start, d - 1) : '');
-  const stayName = (s) => clean(s.name);
 
-  // 每天住哪：入住日到退房前一天（有日期才算；沒日期的列在最後「日期沒填」）
-  const nightStay = new Map();
-  const undated = [], outside = [];
-  for (const s of stays) {
-    if (!stayName(s)) continue;
-    if (start && ISO.test(s.checkIn || '') && ISO.test(s.checkOut || '')) {
-      let hit = false;
-      for (let d = 1; d <= days; d++) { const iso = dateOf(d); if (iso >= s.checkIn && iso < s.checkOut) { nightStay.set(d, stayName(s)); hit = true; } }
-      if (!hit) outside.push(`${stayName(s)}（${s.checkIn}～${s.checkOut}）`);   // 日期填了、但不在行程裡：照實列，不默默丟掉
-    } else undated.push(stayName(s));
+  // 合併框（v1.121.0）：連住同一間的連續幾天一組；當晚沒住宿的那天（通常是最後一天）自己一組。疊字工具 stayGroups 另外照地點併
+  // 「沒寫住宿、但結束在前一晚住處」的那天，所以這裡的框數是上限（空白區照這個數留，寧可多留）
+  const groups = [];
+  for (let d = 1; d <= days; d++) {
+    const st = nightStay.get(d), g = groups.at(-1);
+    if (st && g && g.stay === st) g.days.push(d); else groups.push({ stay: st || '', days: [d] });
   }
+  const gaps = missingNights(days, start && end, nightStay);
 
   // ---------- ① 無字背景的提示詞 ----------
   const scenes = [];
@@ -138,7 +174,8 @@ export function buildArtPrompt({ trip, place = '', spots = [], stays = [], timeO
   const mapWhat = region
     ? `only the part of (${region}) where the places listed below are${areaHint}, not the whole country`
     : `the area where the places listed below are${areaHint}`;
-  const boxes = days ? `${days} day boxes` : 'the day boxes';
+  // v1.121.0：框數照合併框（連住同一間的幾天一個框），外加資訊區（當地美食、天氣提醒）兩塊
+  const boxes = days ? `${groups.length} itinerary boxes and two small info boxes` : 'the itinerary boxes and two small info boxes';
   // v1.120.0：框照定案成品放在地圖兩側的空海／留白（南北長 → 左右兩側；東西長 → 上下），不壓在景上
   const MAP_TALL = `2. MAP: ${mapWhat}, seen from directly above, north at the top, with its real overall shape, from about 25% to 75% of the width and from about 16% to 82% of the height.`;
   const EMPTY_TALL = `3. EMPTY AREAS kept as plain sea or plain ground (no pictures, no characters, no land features), together big enough for ${boxes}: the left side from 1% to 24% of the width and the right side from 76% to 99% of the width, both from 14% to 84% of the height. The map never reaches into them.`;
@@ -148,7 +185,7 @@ export function buildArtPrompt({ trip, place = '', spots = [], stays = [], timeO
     `2-3. MAP AND EMPTY AREA: pick the layout that fits the real shape of the map area. If the area is taller than wide: ${MAP_TALL.slice(8)} ${EMPTY_TALL.slice(3)} If the area is wider than tall: ${MAP_WIDE.slice(8)} ${EMPTY_WIDE.slice(3)}`,
   ];
   const p1 = [
-    `A cozy hand-painted watercolor illustrated map of ${region ? `a part of (${region})` : 'the trip area'}, made as the background of a travel poster for a ${days ? days + '-day ' : ''}${season ? season + ' ' : ''}trip${month ? ' in ' + MONTHS[month - 1] : ''}. Portrait orientation, 2:3 (taller than wide). This picture is the background of the poster: the title, route lines, small numbered circles and one itinerary card per day will be added on top of it later, and the cards go only in the empty areas. So it has no text at all, and it keeps the empty areas described below.`,
+    `A cozy hand-painted watercolor illustrated map of ${region ? `a part of (${region})` : 'the trip area'}, made as the background of a travel poster for a ${days ? days + '-day ' : ''}${season ? season + ' ' : ''}trip${month ? ' in ' + MONTHS[month - 1] : ''}. Portrait orientation, 2:3 (taller than wide). This picture is the background of the poster: the title, route lines, small numbered circles, one itinerary card per stay (the days spent at the same hotel share one card) and two small info cards (local food and weather) will be added on top of it later, and the cards go only in the empty areas. So it has no text at all, and it keeps the empty areas described below.`,
     '',
     `STYLE: soft watercolor washes on warm cream paper, loose thin ink outlines, gentle pastel colors${season ? `, ${season} light` : ''}, a cheerful picture-book feeling.`,
     '',
@@ -193,6 +230,24 @@ export function buildArtPrompt({ trip, place = '', spots = [], stays = [], timeO
     p1.at(-1),
   ];
 
+  // ---------- ④ 吉祥物吃美食小圖（v1.121.0；12-14 poster13 的 prompt14 改成範本） ----------
+  // 吉祥物是 Claude 照這趟挑的（ART 第 2 節），美食是做圖時上網查的（不是 App 資料），所以兩處留〔〕給 Claude 補；其餘寫死
+  const p4 = [
+    'Use your built-in image generation tool to create one image. Do not write code to draw it. Square 1:1.',
+    '',
+    'Use the uploaded images as character references: they show the characters exactly as I want them. Draw the characters exactly as they look in the references: same body shape and proportions, same face, same colors, same outfits and accessories. Do not redesign them, do not change any color, do not add or remove clothes or accessories, and do not turn them into other characters or realistic animals. They may hold the small props listed below. Any names printed on the references stay out of this picture.',
+    '',
+    'The characters used here, as in the reference:',
+    '〔Claude 補：這張用到的每一隻吉祥物一行，外觀照 ART 第 2 節的描述〕',
+    '',
+    'Square image, 1:1. Exactly 4 separate cells arranged in a 2×2 grid of equal square cells. The entire background is one flat, solid, pure magenta color #FF00FF: no gradient, no texture, no noise, no vignette, no floor, no ground shadow, no scenery, no table. Leave wide, completely empty magenta gaps between the cells, from top to bottom and from left to right. No grid lines, no borders, no frames, no cell backgrounds.',
+    '',
+    `Each cell shows exactly ONE character eating ONE local ${season ? season + ' ' : ''}dish${region ? ` of (${region})` : ''}, happily, centered in its cell, with empty magenta space on every side; nothing crosses into another cell or touches the edge of the picture. The whole drawing in each cell, including ears, tails, crests, plates, bowls and chopsticks, stays inside the middle 75% of the cell. The dish and its plate or bowl touch the character (held in the paws or wings, or right in front of the body), so the character and the food form one connected shape. Do not draw steam. The food is drawn in the same clean style: thick dark outlines, flat colors, a little soft shading.`,
+    '〔Claude 補：四格各一行，「位置: 哪一隻 eating 哪一道菜：菜的樣子」；菜照上網查到、至少兩個來源都推薦的當地美食〕',
+    '',
+    'NOT ALLOWED: Absolutely no text of any kind: no letters, no words, no numbers, no Chinese or Japanese characters, no labels, no signature, no watermark; every plate, bowl and board is plain. Nothing in the picture uses magenta or pink-purple close to #FF00FF except the background (pink cheeks and ear insides stay a soft light pink). No other characters, no people, no extra animals. Each character appears exactly once.',
+  ];
+
   // ---------- ② 疊字用的行程資料表 ----------
   const rows = [];
   rows.push(`標題：${clean(t.title) || '（沒有標題）'}`);
@@ -217,7 +272,10 @@ export function buildArtPrompt({ trip, place = '', spots = [], stays = [], timeO
 
   return [
     '【TripQuest 行程圖委託】請照 docs/ART_行程海報生圖流程.md 第 1.0、1.1、1.4 節：生無字背景（codex），再照 ② 疊字（scripts/art-poster.mjs，粗彩色路）。',
-    '行程框照定案成品：每天一個框、只列站名與住宿（不列時間、交通），框放在地圖兩側的空海或留白、用虛線拉到那天路上的編號圈。',
+    '行程框照定案成品、連住合併：連住同一間住宿的連續幾天合成一個框（框頭「第 a～b 天」＋日期區間，路上的編號圈寫「a-b」）；只列站名與住宿（不列時間、交通），同一個站名只列一次。框放在地圖兩側的空海或留白、用虛線拉到那天路上的編號圈。',
+    `照住宿合併後：${groups.length} 個框（${groups.map((g) => (g.days.length > 1 ? `第 ${g.days[0]}～${g.days.at(-1)} 天` : `第 ${g.days[0]} 天`)).join('、')}）。`,
+    ...(gaps.length ? [`沒填住宿的晚上：第 ${gaps.join('、')} 天（合併框只能照那天結束的地點猜，做圖前先問要不要補）。`] : []),
+    '資訊區（當地美食、天氣提醒）的字不是 App 的資料：做圖時上網查。美食的店名至少兩個來源都有提到才放；天氣用往年同月的平均、註明「往年 N 月平均」。美食小圖照 ④ 生（吉祥物吃當地美食、洋紅底、無字），放進美食區或空處。',
     `路上的點依地區分群：同一城市、彼此 ${GROUP_KM} 公里內的站併成一個點；距離遠的站另成一個點（一天可以有好幾個點，路依序連）；點旁不標名字。分群照景點的公開大概位置做。`,
     '兩種版面：① 真實地圖版（照真實位置）、③ 沿路示意版（路照天數蛇行、景沿路排）。路線交錯少用 ①、交錯多用 ③，拿不準兩張都出。',
     `同一個地點排在不同天的：${revisit} 個。`,
@@ -236,6 +294,11 @@ export function buildArtPrompt({ trip, place = '', spots = [], stays = [], timeO
     '③ 沿路示意版的無字背景提示詞（英文；另附版面示意圖：node scripts/art-poster.mjs guide <spec.json>）',
     '-----',
     ...p3,
+    '-----',
+    '',
+    '④ 吉祥物吃美食小圖的提示詞（英文；〔〕裡的由 Claude 補：這趟用的吉祥物與參考圖、上網查到的當地美食）',
+    '-----',
+    ...p4,
     '-----',
   ].join('\n');
 }

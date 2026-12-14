@@ -1888,12 +1888,15 @@ async function removeTrip(tripId, t) {
 // 文字（要動態載入、讀路線快取）在裡面慢慢組；沒有 ClipboardItem 的瀏覽器才等組好再 writeText
 async function copyArtPrompt(tripId) {
   const t = store.get(tripId);
+  // v1.121.0：有哪一晚沒填住宿，複製完的提示改成點名哪幾天（行程圖連住合併框要靠住宿；artprompt.js 的 missingStayNights、artCopyToast）
+  let toastText = '';
   const textP = (async () => {
-    const [{ buildArtPrompt }, { legTimesOf }] = await Promise.all([import('../artprompt.js'), import('../itinposter/index.js')]);
-    const spots = store.spotsOf(tripId);
+    const [{ buildArtPrompt, missingStayNights, artCopyToast }, { legTimesOf }] = await Promise.all([import('../artprompt.js'), import('../itinposter/index.js')]);
+    const spots = store.spotsOf(tripId), stays = staysOf(tripId);
+    toastText = artCopyToast(missingStayNights({ trip: t, spots, stays }));
     let legTimes = new Map();
     try { legTimes = await legTimesOf(spots); } catch { /* 沒有就不寫交通時間 */ }
-    return buildArtPrompt({ trip: t, place: countryName(t && t.country), spots, stays: staysOf(tripId), timeOf: (s) => spotTimes(s).startTime || '', legTimes });
+    return buildArtPrompt({ trip: t, place: countryName(t && t.country), spots, stays, timeOf: (s) => spotTimes(s).startTime || '', legTimes });
   })();
   try {
     if (typeof ClipboardItem === 'function' && navigator.clipboard && navigator.clipboard.write) {
@@ -1901,12 +1904,14 @@ async function copyArtPrompt(tripId) {
     } else {
       await navigator.clipboard.writeText(await textP);
     }
-    toast('已複製。貼到討論串給 Claude，就會幫你生行程圖');
+    await textP;
+    toast(toastText);
     return;
   } catch { /* 往下開框 */ }
   const text = await textP;
   const ta = h('textarea', { class: 'field art-prompt-text', rows: 10, readonly: true }, text);
-  await modal({ title: '行程圖提示詞', body: h('div', {}, h('p', { class: 'form-hint' }, '沒辦法自動複製。長按下面的框，選「全選」再「拷貝」。'), ta),
+  const gapHint = toastText.startsWith('已複製。提醒：') ? toastText.replace('已複製。提醒：', '') : '';
+  await modal({ title: '行程圖提示詞', body: h('div', {}, h('p', { class: 'form-hint' }, '沒辦法自動複製。長按下面的框，選「全選」再「拷貝」。'), gapHint ? h('p', { class: 'form-hint art-prompt-gap' }, gapHint) : null, ta),
     actions: [{ label: '好', value: true, primary: true }] });
 }
 
