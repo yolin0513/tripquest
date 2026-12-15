@@ -286,6 +286,9 @@ try {
   yes(put3.status === 200, 'GL00 前置：交通時間那一趟也開了共用', put3.text);
   const put4 = await wcall('PUT', '/maps/key', { key: KEY, owner: OWNER, capDay: 200, endDate: '2031-05-22' }, TRIP_SORT, G2, S2);
   yes(put4.status === 200, 'GS00 前置：排順序那一趟也開了共用', put4.text);
+  // GZ 要在這一趟畫出 Google 地圖：第二把也要存（沒存的話那一天只列站名、沒有圖釘可量）
+  const put5 = await wcall('PUT', '/maps/jskey', { key: JSKEY, owner: OWNER }, TRIP_SORT, G2, S2);
+  yes(put5.status === 200, 'GZ 前置：排順序那一趟也存了畫地圖用的第二把', put5.text);
   yes(put1.status === 200 && put2.status === 200 && !!jsRow(), 'GM00 前置：伺服器上共用開著、第二把存好', put1.text + ' ' + put2.text);
 
   // ================= 旅伴 B =================
