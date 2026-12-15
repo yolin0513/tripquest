@@ -735,6 +735,8 @@ try {
       'GO03 換到第 2 天第 1 站（遠的那一站）：地圖框的是第 2 天整天（遠近兩頭都在，近的三站還擠著）', J(a5));
     const a6 = await omAt('stop', '7');
     yes(!!a6 && a6.playday === '2' && a6.near > 60, 'GO04 第 2 天走到擠在一起的那一區：地圖再放大到那一區（三站拉開超過 60 像素）', J(a6));
+    await B.evaluate(() => document.querySelector('.dc-overview .daymap')?.scrollIntoView({ block: 'start' }));
+    await B.screenshot({ path: '.logs/go_overview_390.png' }).catch(() => {});   // 觀感只有看圖才知道（不是斷言）
     const a9 = await omAt('stop', '10');
     yes(!!a9 && a9.playday === '3' && a9.where.startsWith('第 3 天・1. ') && J(a9.nowDay) === J(['3']), 'GO05 換到第 3 天（只有一站）：標出第 3 天', J(a9));
     const ad = await omAt('done', '10');

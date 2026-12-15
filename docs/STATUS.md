@@ -599,6 +599,7 @@
 - **v1.127.0（12-15 11:47 Yolin：功能列「以前沒有發生過，這版更新後才有的／滑一下或切換頁面會自己好／路線圖總覽播放照方案1」；分支 `zoomarea-1215` 接著做；寫好、還沒測、沒 push）**：
   - **總覽整趟回放**（`js/overmap.js`；`js/daymap.js` 的 `dayPlayer` 多收 `label`／`moveLabel`／`doneText`／`skipMove`，都沒給時字一個不變）：從第一天第一站播到最後一天；播到哪一天地圖 fit 那一天、那一天有分區（`dayAreas`）再 fit 那一區；**換天不畫移動**（檔頭的規矩：天與天不連線）；沒位置的站照樣停一步；不顯示時刻；別天的圖釘與線退後、下面那一天的格子標出來；走完回到整趟；總覽補了 `onHome`（原本沒有，fit 過之後回家鈕會停在最後一次 fit）。`playKey` 是 `<tripId>:overview`。
   - **功能列浮在中間的保險**（`js/install.js` `checkViewport`／`watchViewport`，`app.js` 開機時掛上）：**原因沒重現、沒證實**。這兩版對全站的淨改動只有 `.plan-divider` 兩條樣式（`git diff 4ff5564 60f7339 -- css js index.html` 看過），找不到會動到功能列的東西；Yolin 明講是這版才有，所以不排除是更新重載那條路或我沒看到的東西。做法：主畫面 App、直放、`innerHeight` 比 `screen.height` 矮超過 60 → 捲 1px 再捲回，並把當時的數值記在 localStorage `tripquest.vpfix`。**這是猜的**：不知道錯位時 `innerHeight` 是不是真的比較矮、也不知道程式捲動有沒有跟手滑一樣的效果。再發生時請 Yolin 截圖，並讀那個紀錄判斷。還沒問到的一句：是更新後第一次開才有，還是之後每次冷開都有。
+  - **11:57 Yolin：「先上總覽播放，保險留著不掛。剛剛開了2次都有遇到，但現在沒有了」**——`app.js` 的掛載那一行拿掉（`app.js` 跟 main 沒有差異）；`checkViewport`／`watchViewport` 留在 `install.js`、沒有任何地方呼叫，GV 測試與兩條突變照留。功能列的事：連開兩次都有、之後沒了 → 比較像更新後頭幾次開啟（重載、換版）那條路，不是每次都有。先觀察，再發生請他截圖。
   - 測試（寫好、**沒跑**）：`gmaptest` GO01～GO09（從行程分頁的「總覽」進）、GV01～GV02（假的 window 物件直接叫 `checkViewport`——只驗量到才動，驗不到 iPhone 上有沒有用）；突變 `tools/mutations/overplay127.json` 9 條，預期事前寫。
   - 違規紀錄：這一段的補丁腳本與新段落文字有幾份是用 heredoc 寫到 scratchpad 的（該用 Write）。
 - **v1.126.0 已上線（12-15 11:39 Yolin 回報；curl 與 origin/main `60f7339` 驗過）。11:44 Yolin 實機：自動放大與按鈕同行「可以」。新回報兩件，都等他回答、還沒動手**：
