@@ -73,6 +73,8 @@ const PZ = ['ChIJgmZoomFar01', 'ChIJgmZoomNearA', 'ChIJgmZoomNearB', 'ChIJgmZoom
 // v1.129.0 從前一晚的住宿出發（GH 段）：合成甲館在第 1 天那一帶的東邊；第 2 天第 1 站在北邊約 110 公里 → 從住宿出發是一段長距離
 const PSTAY = 'ChIJgmStayHotelA';
 GC[PSTAY] = { lat: C.lat + 0.03, lng: C.lng + 0.06 };
+const PSTAY_FAR = 'ChIJgmStayHotelFar';
+GC[PSTAY_FAR] = { lat: C.lat + 1.0, lng: C.lng + 0.015 };
 const OSMC = { lat: C.lat - 0.05, lng: C.lng + 0.05 };
 const ins = db.prepare('INSERT INTO records (group_id, id, seq, type, updated_at, device_id, json) VALUES (?, ?, 1, ?, 0, ?, ?)');
 db.prepare('INSERT INTO groups (id, secret, seq, created_at) VALUES (?, ?, 0, 0)').run(G, S);
@@ -875,6 +877,45 @@ try {
     }, { t: TRIP_SORT });
     yes(after.n === before.n0 && after.n === 10 && after.lat == null && after.lng == null,
       'GH06 景點數沒有變（住宿沒有變成一站）；住宿記錄裡照舊沒有座標（Google 的座標不存）', J({ before, after }));
+
+    // GH07／GH08（宣告完成前補的）：換住宿那天「住宿很遠、當天幾站擠在一起」——長距離是住宿到第 1 站那一段，景點自己之間沒有長距離。
+    // 再加一間住 5/19 那一晚（＝第 1 天的出發點）的丙館，在北邊約 110 公里；第 1 天四站排在 3 公里內。
+    // 丁館的地點代號上游查不到（404）→ 第 3 天改成「選過但這次取不到」。
+    await B.evaluate(async (o) => {
+      const s = await import('./js/store.js');
+      await s.put({ id: o.t + '-stayC', type: 'stay', tripId: o.t, name: '合成丙館', checkIn: '2031-05-19', checkOut: '2031-05-20', placeId: o.far });
+      await s.patch(o.t + '-stayB', { placeId: o.gone });
+    }, { t: TRIP_SORT, far: PSTAY_FAR, gone: 'ChIJgmStayGone404' });
+    await openDay(B, TRIP_SORT, 1);
+    const spread1 = () => B.evaluate(() => {
+      const dm = document.querySelector('.daycollapse[data-day="1"] .itin-mapfold .daymap') || document.querySelector('.daycollapse.open .itin-mapfold .daymap');
+      const ps = [...dm.querySelectorAll('.rm-pin')].map((p) => { const m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(p.style.transform); return m ? [Number(m[1]), Number(m[2])] : null; }).filter(Boolean);
+      let mx = 0; for (const a of ps) for (const b of ps) mx = Math.max(mx, Math.hypot(a[0] - b[0], a[1] - b[1]));
+      const b = dm.querySelector('.dm-player');
+      return { origin: dm.dataset.origin || '', n: ps.length, spread: Math.round(mx), phase: b?.dataset.phase || '', step: b?.dataset.step || '' };
+    });
+    // 同一天重畫會接著用上次的視野（沒有住宿時的那個）；按「整天路線」回到含住宿的整天
+    await B.evaluate(() => { const dm = document.querySelector('.daycollapse[data-day="1"] .itin-mapfold .daymap') || document.querySelector('.daycollapse.open .itin-mapfold .daymap'); dm.querySelector('.rm-chip[data-n="0"]').click(); });
+    await sleep(300);
+    const s0 = await spread1();
+    await B.evaluate(() => {
+      const dm = document.querySelector('.daycollapse[data-day="1"] .itin-mapfold .daymap') || document.querySelector('.daycollapse.open .itin-mapfold .daymap');
+      dm.querySelector('.dm-play').click();
+    });
+    await B.waitForFunction(() => {
+      const dm = document.querySelector('.daycollapse[data-day="1"] .itin-mapfold .daymap') || document.querySelector('.daycollapse.open .itin-mapfold .daymap');
+      const b = dm && dm.querySelector('.dm-player');
+      return b && b.dataset.phase === 'stop' && b.dataset.step === '2';
+    }, { timeout: 15000, polling: 30 }).catch(() => {});
+    await sleep(150);
+    const s2 = await spread1();
+    await B.evaluate(() => { const dm = document.querySelector('.daycollapse[data-day="1"] .itin-mapfold .daymap') || document.querySelector('.daycollapse.open .itin-mapfold .daymap'); dm?.querySelector('.dm-play')?.click(); });
+    yes(s0.origin === 'stay' && s0.n === 4 && s0.spread >= 0 && s0.spread < 12, 'GH07 前置：住宿在 110 公里外、當天四站在 3 公里內——整天的地圖上四站擠在 12 像素內', J(s0));
+    yes(s2.phase === 'stop' && s2.step === '2' && s2.spread > 60, 'GH07 換住宿那天（長距離是住宿到第 1 站）：播到站上時地圖放大到那幾站（四站拉開超過 60 像素），不是一路擠成一點', J({ s0, s2 }));
+    await openDay(B, TRIP_SORT, 3);
+    const h3b = await dayRead(3);
+    yes(!!h3b && h3b.origin === 'nopos' && h3b.note.includes('合成乙館') && h3b.note.includes('這次取不到') && !h3b.note.includes('用 Google 找'),
+      'GH08 住宿是從 Google 選的、但這次取不到座標：圖下寫「這次取不到地圖位置」，不叫他再去「用 Google 找」', J(h3b));
   }
 
   // CSP：Maps JS 要的放寬（Yolin A 同意）

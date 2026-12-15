@@ -81,7 +81,8 @@ function stayWithCoords(st, coords) {
   if (!st) return null;
   const pid = stayPid(st);
   const c = pid ? coords.get(pid) : null;
-  return c ? { name: st.name, lat: c.lat, lng: c.lng } : { name: st.name };
+  // picked：住宿是從 Google 選的（有地點代號）但這次取不到座標——圖下那句話要跟「根本沒選過」分開寫
+  return c ? { name: st.name, lat: c.lat, lng: c.lng } : { name: st.name, picked: !!pid };
 }
 
 export function googleDayMap(tripId, daySpots, timeOf, opts = {}) {

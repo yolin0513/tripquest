@@ -25,7 +25,7 @@ export function dayRealMap(daySpots, timeOf, opts = {}) {
 
   const wrap = h('div', { class: 'daymap is-real', dataset: { sel: '0' } });
   // 「整天」一律明講框進全部的站：引擎的 fit 會把「回家」改成最後一次 fit 的那幾點，放大過一區之後 home() 會回到那一區
-  const origin = originStay && hasPos(originStay) ? { stay: true, name: originStay.name || '住宿', lat: Number(originStay.lat), lng: Number(originStay.lng) } : null;
+  const origin = originStay && hasPos(originStay) ? { stay: true, n: 0, name: originStay.name || '住宿', lat: Number(originStay.lat), lng: Number(originStay.lng) } : null;
   wrap.dataset.origin = origin ? 'stay' : (originStay ? 'nopos' : '');
   const allPts = [...(origin ? [{ lat: origin.lat, lng: origin.lng }] : []), ...m.placed.map((p) => ({ lat: p.lat, lng: p.lng }))];
   const map = (engine || tileMap)({ height: 280, onHome: () => { map.fit(allPts); playZone = null; select(0, false); } });
@@ -94,7 +94,9 @@ export function dayRealMap(daySpots, timeOf, opts = {}) {
     h('span', { class: 'rm-chip-n' }, n ? String(n) : '全'), h('span', { class: 'rm-chip-t' }, label));
   // 分區（daymap.js 的 dayAreas）：同一天有長距離移動、之後幾站擠成一點時，回放走到那一區會自動放大（見下面 playView）。
   // v1.125.0 原本另有「N–M 站一帶」的按鈕，v1.126.0 Yolin 2026-12-15：「路線圖會自動放大的話就不需要按鈕了」，拿掉。
-  const areas = dayAreas(m.placed);
+  // v1.129.0：有住宿出發點時把它當第 0 站一起算——換住宿那天長距離是「住宿→第 1 站」，只看景點的話看不到那一段，
+  // 當天幾站擠在一起就不會放大（Yolin 以前是把飯店排成第 1 站才有那一段；現在不用排了，這裡要自己補上）。
+  const areas = dayAreas(origin ? [origin, ...m.placed] : m.placed);
   const chips = [chip(0, '整天路線', ' is-all'), ...steps.map((s) => chip(s.n, s.name, s.pin ? '' : ' is-missing'))];
   const strip = h('div', { class: 'rm-strip', role: 'group', 'aria-label': '選一站看地圖' }, ...chips);
   const selNote = h('p', { class: 'rm-selnote', 'aria-live': 'polite' });
@@ -149,7 +151,9 @@ export function dayRealMap(daySpots, timeOf, opts = {}) {
   // 地圖底下那句直線說明 2026-12-11 10:01 Yolin 點名刪掉；有沒位置的站時那一句照留（它講的是淡色線，不是同一件事）
   const note = hasGap ? h('p', { class: 'dm-note' }, '淡色線中間有沒位置的站。') : null;
   wrap.append(map.el, strip, selNote, player, ...(note ? [note] : []));
-  if (originStay && !origin && engine) wrap.append(h('p', { class: 'dm-note rm-staynote' }, `前一晚住「${originStay.name || '住宿'}」沒有地圖位置，地圖上沒畫出發點。住宿用「用 Google 找」選過就會有。`));
+  if (originStay && !origin && engine) wrap.append(h('p', { class: 'dm-note rm-staynote' }, originStay.picked
+    ? `前一晚住「${originStay.name || '住宿'}」這次取不到地圖位置，地圖上沒畫出發點。`
+    : `前一晚住「${originStay.name || '住宿'}」沒有地圖位置，地圖上沒畫出發點。住宿用「用 Google 找」選過就會有。`));
   const miss = missingNote(m);
   if (miss) wrap.append(miss);
 

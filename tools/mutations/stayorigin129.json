@@ -58,8 +58,26 @@
     "why": "（事前寫 2026-12-15，跑之前）住宿存過的舊座標被帶上 Google 地圖：stayWithCoords 取不到 Google 座標時退回記錄裡的 lat／lng。測試的乙館記錄裡留著舊座標、沒有地點代號：第 3 天會冒出出發點。預期紅 GH03（當日）與 GH04（總覽多一個第 3 天的出發點）。",
     "expect": ["GH03 ", "GH04 "],
     "file": "js/gtrip.js",
-    "find": "  return c ? { name: st.name, lat: c.lat, lng: c.lng } : { name: st.name };",
-    "replace": "  return c ? { name: st.name, lat: c.lat, lng: c.lng } : { name: st.name, lat: st.lat, lng: st.lng };",
+    "find": "  return c ? { name: st.name, lat: c.lat, lng: c.lng } : { name: st.name, picked: !!pid };",
+    "replace": "  return c ? { name: st.name, lat: c.lat, lng: c.lng } : { name: st.name, picked: !!pid, lat: st.lat, lng: st.lng };",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "stayorigin129 分區不看住宿",
+    "why": "（事前寫 2026-12-15 下午，跑之前；宣告完成前補的）dayAreas 只餵景點、不含住宿出發點。住宿很遠、當天四站擠在一起的那一天分不出區，回放到站也不放大。預期只紅 GH07 的第二項（「換住宿那天」那一句；前置那一句不紅）。",
+    "expect": ["GH07 換住宿那天"],
+    "file": "js/realmap.js",
+    "find": "  const areas = dayAreas(origin ? [origin, ...m.placed] : m.placed);",
+    "replace": "  const areas = dayAreas(m.placed);",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "stayorigin129 取不到座標也叫他去用 Google 找",
+    "why": "（事前寫 2026-12-15 下午，跑之前）不分「選過但取不到」與「沒選過」，一律寫沒選過那一句。預期只紅 GH08。",
+    "expect": ["GH08 "],
+    "file": "js/realmap.js",
+    "find": "originStay.picked\n    ?",
+    "replace": "false\n    ?",
     "cmd": "node scripts/gmaptest.mjs"
   }
 ]
