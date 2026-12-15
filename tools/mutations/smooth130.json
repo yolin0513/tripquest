@@ -1,0 +1,29 @@
+[
+  {
+    "name": "smooth130 鏡頭直接跳過去",
+    "why": "（事前寫 2026-12-15，跑之前）fly 一律直接到位（等於 v1.129 的樣子）。預期只紅 GF01（中間沒有任何一個畫面落在放大前後之間、層級沒有經過小數）。終點相同，GZ／GO／GH 量的都是停下來之後的大小，不紅；GF02 數的是 data-fly 被加上的次數，直接跳就一次都不加，所以 GF02 也會紅（它要求 move:6 那一次）。",
+    "expect": ["GF01 ", "GF02 "],
+    "file": "js/gmapengine.js",
+    "find": "    if (!canFly) { jump(to); return; }",
+    "replace": "    jump(to); return;",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "smooth130 總覽到站時又換框一次",
+    "why": "（事前寫 2026-12-15，跑之前）從住宿出發的那一天，到站時照舊改框「只有景點」。預期只紅 GF02（stop:6 多滑一次）。GH04 看的是播放列的順序，不紅；GO 那一組在加住宿之前跑，不紅。",
+    "expect": ["GF02 "],
+    "file": "js/overmap.js",
+    "find": "    const o = z < 0 ? origins.get(d) : null;",
+    "replace": "    const o = null;",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "smooth130 停在小數層級",
+    "why": "（事前寫 2026-12-15，跑之前）框景點的層級不取整數。預期紅 GF01（最後一次鏡頭的層級不是整數）。其餘量的是「超過 60 像素／小於 12 像素」這種寬鬆的大小，推論不紅；若有別條跟著紅，照實記。",
+    "expect": ["GF01 "],
+    "file": "js/gmapengine.js",
+    "find": "Math.max(2, Math.min(FIT_ZMAX, Math.floor(f))) : FIT_ZONE;",
+    "replace": "Math.max(2, Math.min(FIT_ZMAX, f)) : FIT_ZONE;",
+    "cmd": "node scripts/gmaptest.mjs"
+  }
+]

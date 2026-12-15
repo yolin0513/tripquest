@@ -15,6 +15,7 @@
 //
 // 測試：window.__TQ_GMAPS_LOADER（給一個假的 google.maps；scripts/mapsuitest.mjs）。**測試不打真的 Google、不用真金鑰。**
 import { h } from './ui.js';
+import { reducesMotion } from './prefs.js';
 
 export const GM_LOAD_TIMEOUT = 15000;
 let loading = null;                // Promise<google.maps>
@@ -57,6 +58,29 @@ export function loadGoogleMaps(key) {
 // 已經載好（同步拿得到）的 google.maps；沒有回 null——行程頁整頁重畫時直接畫，不閃一下「載入中」
 export function readyGoogleMaps(key) { return readyGm && loadedKey === key && !authFailed ? readyGm : null; }
 
+// 鏡頭滑過去要多久（毫秒）。比播放器停一站的時間短（×1 是 1800、×4 是 450），滑完才換下一步
+export const FLY_MS = 420;
+const FIT_PAD = 36, FIT_ZMAX = 18, FIT_ZONE = 15;
+// Web Mercator，整個世界＝1×1（層級 z 的像素＝乘 256×2^z）
+function mercator(lat, lng) {
+  const r = (Math.max(-85, Math.min(85, lat)) * Math.PI) / 180;
+  return { x: (lng + 180) / 360, y: (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 };
+}
+function unmercator(x, y) { return { lat: (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI, lng: x * 360 - 180 }; }
+// 把這幾點框進 w×h（四邊留白）的鏡頭：最大的整數層級＋外框中點。只有一點（或幾點疊在一起）用街區級。
+// 自己算、不用 fitBounds：要先知道終點才能一路滑過去（fitBounds 是直接跳）。
+export function fitTarget(pts, w, h) {
+  const ws = pts.map((p) => mercator(p.lat, p.lng));
+  const x0 = Math.min(...ws.map((p) => p.x)), x1 = Math.max(...ws.map((p) => p.x));
+  const y0 = Math.min(...ws.map((p) => p.y)), y1 = Math.max(...ws.map((p) => p.y));
+  const c = unmercator((x0 + x1) / 2, (y0 + y1) / 2);
+  const fx = x1 > x0 ? Math.log2(Math.max(1, w - 2 * FIT_PAD) / (256 * (x1 - x0))) : Infinity;
+  const fy = y1 > y0 ? Math.log2(Math.max(1, h - 2 * FIT_PAD) / (256 * (y1 - y0))) : Infinity;
+  const f = Math.min(fx, fy);
+  const z = Number.isFinite(f) ? Math.max(2, Math.min(FIT_ZMAX, Math.floor(f))) : FIT_ZONE;
+  return { lat: c.lat, lng: c.lng, z };
+}
+
 // 跟 tileMap 同介面的 Google 底圖。gm＝google.maps（或測試的假物件）
 export function googleMap(gm, { height = 260, onHome = null } = {}) {
   const mapDiv = h('div', { class: 'gm-canvas', style: 'position:absolute;inset:0' });
@@ -74,6 +98,7 @@ export function googleMap(gm, { height = 260, onHome = null } = {}) {
     center: { lat: 0, lng: 0 }, zoom: 2,
     disableDefaultUI: true, clickableIcons: false, keyboardShortcuts: false,
     gestureHandling: 'cooperative',          // 手機上單指捲頁、兩指移地圖（跟原本的免費地圖一樣）
+    isFractionalZoomEnabled: true,           // 點陣底圖預設只吃整數層級；開了，滑過去時中間的層級才畫得出來（v1.130.0）
   });
   const ov = new gm.OverlayView();
   ov.onAdd = () => {};
@@ -89,22 +114,64 @@ export function googleMap(gm, { height = 260, onHome = null } = {}) {
     const q = p.fromLatLngToContainerPixel(new gm.LatLng(lat, lng));
     return q ? { x: q.x, y: q.y } : { x: -999, y: -999 };
   }
+  // 鏡頭一次到位（中心與層級同一刻換；沒有 moveCamera 的舊版或測試假物件就分兩步）
+  const jump = (c) => {
+    if (typeof map.moveCamera === 'function') map.moveCamera({ center: { lat: c.lat, lng: c.lng }, zoom: c.z });
+    else { map.setCenter({ lat: c.lat, lng: c.lng }); map.setZoom(c.z); }
+  };
+  // 滑過去（v1.130.0；Yolin 2026-12-15：「放大前畫面會閃一下才放大，沒有辦法順順的放大縮小，不要直接瞬過去的感覺」）：
+  // 層級照時間線性走（畫面上就是等速放大縮小），中心跟著層級收斂——讓目的地在畫面上的位移是直線，不會中途滑出畫面。
+  // 終點停在整數層級（點陣底圖停在小數層級會一直糊）。新的鏡頭動作、使用者拖地圖、元素不在畫面上了，都會讓進行中的這一趟停下。
+  let flyGen = 0;
+  const stopFly = () => { flyGen += 1; delete el.dataset.fly; };
+  function fly(to, ms) {
+    const c0 = map.getCenter(), z0 = map.getZoom();
+    const canFly = ms > 0 && el.isConnected && typeof map.moveCamera === 'function' && c0 && Number.isFinite(z0) && z0 > 2.5 && !reducesMotion()
+      && typeof requestAnimationFrame === 'function';
+    stopFly();
+    if (!canFly) { jump(to); return; }
+    const a = mercator(c0.lat(), c0.lng()), b = mercator(to.lat, to.lng);
+    if (Math.abs(z0 - to.z) < 0.01 && Math.hypot(a.x - b.x, a.y - b.y) * 256 * 2 ** z0 < 1) { jump(to); return; }   // 本來就在那裡
+    const my = flyGen, k0 = 2 ** z0, k1 = 2 ** to.z, t0 = performance.now();
+    el.dataset.fly = '1';
+    const tick = (now) => {
+      if (my !== flyGen) return;
+      if (!el.isConnected) { stopFly(); return; }
+      const t = Math.min(1, (now - t0) / ms);
+      if (t >= 1) { delete el.dataset.fly; jump(to); return; }
+      const e = t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2;          // 慢進慢出
+      const z = z0 + (to.z - z0) * e, k = 2 ** z;
+      const u = Math.abs(k1 - k0) < 1e-9 ? e : (1 / k0 - 1 / k) / (1 / k0 - 1 / k1);
+      const c = unmercator(a.x + (b.x - a.x) * u, a.y + (b.y - a.y) * u);
+      map.moveCamera({ center: c, zoom: z });
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  // atFit：畫面現在是 fit 出來的（使用者還沒自己動過）。第一次 fit 時元素還沒放進頁面、量不到寬度（先當 340），
+  // 放進去之後寬度不一樣就照真的寬度重框一次（直接到位，不滑）。
+  let atFit = false, fitW = 0;
+  map.addListener('dragstart', () => { stopFly(); atFit = false; });
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => {
+    const w = mapDiv.clientWidth;
+    if (!atFit || !w || w === fitW || !homePts.length || el.dataset.fly) return;
+    fitW = w;
+    jump(fitTarget(homePts, w, mapDiv.clientHeight || height));
+  }).observe(mapDiv);
   function fit(pts) {
     homePts = pts;
     if (!pts.length) return;
-    if (pts.length === 1) { map.setCenter({ lat: pts[0].lat, lng: pts[0].lng }); map.setZoom(15); return; }
-    const b = new gm.LatLngBounds();
-    for (const p of pts) b.extend({ lat: p.lat, lng: p.lng });
-    map.fitBounds(b, 36);
+    atFit = true; fitW = mapDiv.clientWidth || 0;
+    fly(fitTarget(pts, mapDiv.clientWidth || 340, mapDiv.clientHeight || height), FLY_MS);
   }
   const home = () => fit(homePts);
   function focus(lat, lng, z) {
-    map.setCenter({ lat, lng });
-    if ((map.getZoom() || 0) < (z || 15)) map.setZoom(z || 15);
+    atFit = false;
+    fly({ lat, lng, z: Math.max(Math.round(map.getZoom() || 0), z || 15) }, FLY_MS);
   }
-  function zoomBy(d) { map.setZoom(Math.max(2, Math.min(21, (map.getZoom() || 2) + d))); }
+  function zoomBy(d) { stopFly(); atFit = false; map.setZoom(Math.max(2, Math.min(21, Math.round(map.getZoom() || 2) + d))); }
   function view() { const c = map.getCenter(); return c ? { z: map.getZoom(), lat: c.lat(), lng: c.lng() } : null; }
-  function setView(v) { if (v && Number.isFinite(v.lat) && Number.isFinite(v.lng)) { map.setCenter({ lat: v.lat, lng: v.lng }); map.setZoom(v.z); } }
+  function setView(v) { if (v && Number.isFinite(v.lat) && Number.isFinite(v.lng)) { stopFly(); atFit = false; map.setCenter({ lat: v.lat, lng: v.lng }); map.setZoom(v.z); } }
 
   // 金鑰在用的時候被拒（gm_authFailure）：報一次全部失敗，呼叫端退成清單
   const onAuth = () => { for (const f of statusFns) f({ loaded: 0, failed: 1, total: 1, reason: 'auth' }); };

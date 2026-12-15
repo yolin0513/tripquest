@@ -144,7 +144,7 @@ async function wire(page, who) {
 
 // 假的 google.maps（在頁面裡定義）：投影照 Web Mercator；記下載入時拿到的金鑰、建了幾張地圖
 function fakeGoogle() {
-  window.__gm = { keys: [], maps: 0, fail: false };
+  window.__gm = { keys: [], maps: 0, fail: false, cams: [] };
   const W = (lat, lng, z) => {
     const s = 256 * 2 ** z, r = (Math.max(-85, Math.min(85, lat)) * Math.PI) / 180;
     return { x: ((lng + 180) / 360) * s, y: ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * s };
@@ -159,6 +159,7 @@ function fakeGoogle() {
     addListener(ev, f) { if (ev === 'bounds_changed') this.fns.push(f); return { remove() {} }; }
     setCenter(p) { this.c = ll(p); this.fire(); }
     setZoom(z) { this.z = z; this.fire(); }
+    moveCamera(o) { if (o.center) this.c = ll(o.center); if (Number.isFinite(o.zoom)) this.z = o.zoom; window.__gm.cams.push(this.z); this.fire(); }
     getZoom() { return this.z; }
     getCenter() { const c = this.c; return { lat: () => c.lat, lng: () => c.lng }; }
     fitBounds(b, pad = 0) {
@@ -608,23 +609,42 @@ try {
       const dm = document.querySelector('.daycollapse[data-day="2"] .itin-mapfold .daymap') || document.querySelector('.daycollapse.open .itin-mapfold .daymap');
       const b = dm && dm.querySelector('.dm-player');
       if (!b || b.dataset.phase !== p || b.dataset.step !== s) return false;
+      if (dm.querySelector('.tm[data-fly]')) return false;   // 鏡頭還在滑（v1.130.0）：等它停
       const ps = [2, 3, 4].map((n) => dm.querySelector(`.rm-pin[data-n="${n}"]`)).map((x) => { const m = x && /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(x.style.transform); return m ? [Number(m[1]), Number(m[2])] : null; });
       if (ps.some((q) => !q)) return { sp: -1 };
       let mx = 0; for (const a of ps) for (const c of ps) mx = Math.max(mx, Math.hypot(a[0] - c[0], a[1] - c[1]));
       return { sp: Math.round(mx) };
     }, { timeout: 15000, polling: 30 }, ph, st).then((hd) => hd.jsonValue(), () => null);
+    // GF01（v1.130.0）用：每個畫面記一次那三站的距離與「鏡頭是不是在滑」，之後看放大是不是一路經過中間的大小
+    await B.evaluate(() => {
+      window.__gfSp = [];
+      const dm = document.querySelector('.daycollapse[data-day="2"] .itin-mapfold .daymap') || document.querySelector('.daycollapse.open .itin-mapfold .daymap');
+      const one = () => {
+        const ps = [2, 3, 4].map((n) => dm.querySelector(`.rm-pin[data-n="${n}"]`)).map((x) => { const m = x && /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(x.style.transform); return m ? [Number(m[1]), Number(m[2])] : null; });
+        if (!ps.some((q) => !q)) { let mx = 0; for (const a of ps) for (const c of ps) mx = Math.max(mx, Math.hypot(a[0] - c[0], a[1] - c[1])); window.__gfSp.push({ sp: Math.round(mx), fly: !!dm.querySelector('.tm[data-fly]') }); }
+        if (window.__gfSp.length < 2000 && dm.isConnected) requestAnimationFrame(one);
+      };
+      requestAnimationFrame(one);
+    });
+    const cams0 = await B.evaluate(() => window.__gm.cams.length);
     await click('.dm-play');
     const s1 = await snapAt('stop', '1');
     yes(!!s1 && s1.sp >= 0 && s1.sp < 12, 'GZ05 播放停在第 1 站（區外）：地圖是整天的大小', J(s1));
     const s2 = await snapAt('stop', '2');
     yes(!!s2 && s2.sp > 60, 'GZ06 播放到第 2 站（長距離之後進了那一區）：地圖自動放大到那一區，三站拉開超過 60 像素', J(s2));
+    // GF01：放大不是瞬間跳過去——滑的那段期間量到的距離，有落在「整天的大小」與「放大後的大小」中間的；鏡頭層級也經過小數
+    const gf = await B.evaluate((c0) => ({ sp: window.__gfSp.slice(), zs: window.__gm.cams.slice(c0) }), cams0);
+    const midSp = gf.sp.filter((x) => x.fly && s1 && s2 && x.sp > s1.sp + 5 && x.sp < s2.sp - 5).length;
+    const midZ = gf.zs.filter((z) => Math.abs(z - Math.round(z)) > 0.01).length;
+    yes(!!s1 && !!s2 && midSp >= 3 && midZ >= 3 && Number.isInteger(gf.zs[gf.zs.length - 1]),
+      'GF01 自動放大是一路滑過去的：滑的期間至少三個畫面的大小落在放大前後之間、鏡頭層級經過小數，停下來時是整數層級', J({ from: s1 && s1.sp, to: s2 && s2.sp, midSp, midZ, last: gf.zs[gf.zs.length - 1], frames: gf.sp.length }));
     const s3 = await snapAt('move', '3');
     yes(!!s3 && s3.sp > 60, 'GZ09 區內從第 2 站往第 3 站移動的當下：維持放大（線看得出來）', J(s3));
     // 放大著的時候暫停、點「整天路線」：回到全部站（不是停在那一區）
     const at3 = await phaseIs('stop', '3');
     await click('.dm-play');
     await click('.rm-chip.is-all');
-    await sleep(500);
+    await sleep(800);
     const sp2 = await spread([2, 3, 4]), c2b = await chipsOf(2);
     yes(at3 && sp2 >= 0 && sp2 < 12 && J(c2b.pressed) === J(['0']), 'GZ03 放大著的時候暫停、點「整天路線」：回到看得到全部站的大小（不是停在那一區）', J({ at3, sp2, c2b }));
     // 繼續播：使用者剛剛自己縮回整天，下一步還在那一區 → 再放大
@@ -632,7 +652,7 @@ try {
     const s4 = await snapAt('move', '4');
     yes(!!s4 && s4.sp > 60, 'GZ10 自己縮回整天之後繼續播、下一步還在那一區：地圖再放大回去', J(s4));
     const end = await phaseIs('done', '');
-    await sleep(300);
+    await sleep(800);
     const spP4 = await spread([2, 3, 4]), cP4 = await chipsOf(2);
     yes(end && spP4 >= 0 && spP4 < 12 && J(cP4.pressed) === J(['0']), 'GZ07 這一天走完：地圖回到整天', J({ end, spP4, cP4 }));
     // 再播一次到第 2 站（放大著）、暫停、按地圖上的「回到整天路線」
@@ -640,7 +660,7 @@ try {
     const s5 = await snapAt('stop', '2');
     await click('.dm-play');
     await click('.tm-home');
-    await sleep(500);
+    await sleep(800);
     const sp3 = await spread([2, 3, 4]);
     yes(!!s5 && s5.sp > 60 && sp3 >= 0 && sp3 < 12, 'GZ04 放大著的時候按地圖上的「回到整天路線」：也回到全部站', J({ s5, sp3 }));
     // 對照：沒有分區的那一天播放，地圖不動
@@ -731,7 +751,7 @@ try {
     await B.evaluate(`window.__omRead = ${omRead.toString()}`);
     const omAt = (ph, st) => B.waitForFunction((p, s) => {
       const r = window.__omRead();
-      return r && r.phase === p && r.step === s ? r : false;
+      return r && r.phase === p && r.step === s && !document.querySelector('.dc-overview .daymap .tm[data-fly]') ? r : false;
     }, { timeout: 20000, polling: 30 }, ph, st).then((hd) => hd.jsonValue(), () => null);
     await B.evaluate(() => { const o = document.querySelector('.dc-overview .daymap'); o.querySelector('.dm-speed').click(); o.querySelector('.dm-play').click(); });   // ×2 再播
     const a1 = await omAt('stop', '1');
@@ -749,7 +769,7 @@ try {
     const a9 = await omAt('stop', '10');
     yes(!!a9 && a9.playday === '3' && a9.where.startsWith('第 3 天・1. ') && J(a9.nowDay) === J(['3']), 'GO05 換到第 3 天（只有一站）：標出第 3 天', J(a9));
     const ad = await omAt('done', '10');
-    await sleep(300);
+    await sleep(800);
     const o9 = await B.evaluate(omRead);
     const seq = await B.evaluate(() => window.__omSeq);
     yes(!!ad && ad.where === '整趟走完了' && !!o9 && o9.playday === '' && o9.dimDays.length === 0 && Math.abs(o9.whole - o0.whole) <= 3 && Math.abs(o9.near - o0.near) <= 3 && !o9.cursor,
@@ -761,7 +781,7 @@ try {
     await B.evaluate(() => document.querySelector('.dc-overview .daymap .dm-play').click());
     const b7 = await omAt('stop', '7');
     await B.evaluate(() => { const o = document.querySelector('.dc-overview .daymap'); o.querySelector('.dm-play').click(); o.querySelector('.tm-home').click(); });
-    await sleep(500);
+    await sleep(800);
     const oh = await B.evaluate(omRead);
     yes(!!b7 && b7.near > 60 && !!oh && Math.abs(oh.whole - o0.whole) <= 3, 'GO09 回放放大著的時候按地圖上的回家鈕：回到整趟（不是停在那一區）', J({ b7near: b7 && b7.near, oh, whole0: o0.whole }));
   }
@@ -858,6 +878,10 @@ try {
       window.__ghSeq = [];
       const push = () => { const k = b.dataset.phase + ':' + b.dataset.step + ':' + (b.dataset.from || ''); if (window.__ghSeq[window.__ghSeq.length - 1] !== k) window.__ghSeq.push(k); };
       new MutationObserver(push).observe(b, { attributes: true, attributeFilter: ['data-phase', 'data-step', 'data-from'] });
+      // GF02 用：鏡頭每開始滑一次（.tm 被加上 data-fly）記下當時播放列在哪一步
+      window.__ghFly = [];
+      new MutationObserver((rs) => { for (const r of rs) if (r.oldValue === null && r.target.dataset.fly) window.__ghFly.push(b.dataset.phase + ':' + b.dataset.step); })
+        .observe(o.querySelector('.tm'), { attributes: true, attributeFilter: ['data-fly'], attributeOldValue: true });
       const r = { origins: o.dataset.origins || '', stays: [...o.querySelectorAll('.om-stay')].map((x) => x.dataset.day), staySeg: [...o.querySelectorAll('.om-seg.is-stay')].map((x) => x.getAttribute('data-day')),
         pins: o.querySelectorAll('.om-pin').length, prog: b.querySelector('.dm-prog')?.textContent || '' };
       o.querySelector('.dm-speed').click(); o.querySelector('.dm-speed').click(); o.querySelector('.dm-play').click();
@@ -868,6 +892,10 @@ try {
     yes(ov.origins === '2' && J(ov.stays) === J(['2']) && J(ov.staySeg) === J(['2']) && ov.pins === 9 && ov.prog === '共 10 站'
       && oseq.includes('move:6:stay') && oseq.indexOf('move:6:stay') < oseq.indexOf('stop:6:') && !oseq.some((k) => k.startsWith('move:10:')) && oseq.includes('stop:10:') && !oseq.some((k) => k.startsWith('move:1:')),
       'GH04 總覽：只有第 2 天有住宿出發點（圖釘 9 根、10 站都沒變）；回放換到第 2 天時從住宿出發（第 6 步有移動），換到第 3 天不知道從哪出發、照舊不畫移動', J({ ov, oseq }));
+    // GF02（v1.130.0）：換到從住宿出發的那一天，鏡頭只動一次（出發那一段框「住宿＋整天」），到站時不再換框第二次
+    const ofly = await B.evaluate(() => window.__ghFly);
+    yes(ofly.filter((k) => k === 'move:6').length === 1 && ofly.filter((k) => k === 'stop:6').length === 0 && ofly.includes('stop:7'),
+      'GF02 總覽換到從住宿出發的那一天：鏡頭在出發那一段滑一次，到第 1 站時不再動第二次；之後進了擠在一起的那一區才再放大', J(ofly));
     await B.screenshot({ path: '.logs/gh_overview_390.png' }).catch(() => {});   // 觀感只有看圖才知道（不是斷言）
 
     const after = await B.evaluate(async (o) => {
@@ -896,7 +924,7 @@ try {
     });
     // 同一天重畫會接著用上次的視野（沒有住宿時的那個）；按「整天路線」回到含住宿的整天
     await B.evaluate(() => { const dm = document.querySelector('.daycollapse[data-day="1"] .itin-mapfold .daymap') || document.querySelector('.daycollapse.open .itin-mapfold .daymap'); dm.querySelector('.rm-chip[data-n="0"]').click(); });
-    await sleep(300);
+    await sleep(800);
     const s0 = await spread1();
     await B.evaluate(() => {
       const dm = document.querySelector('.daycollapse[data-day="1"] .itin-mapfold .daymap') || document.querySelector('.daycollapse.open .itin-mapfold .daymap');
@@ -907,12 +935,18 @@ try {
       const b = dm && dm.querySelector('.dm-player');
       return b && b.dataset.phase === 'stop' && b.dataset.step === '2';
     }, { timeout: 15000, polling: 30 }).catch(() => {});
-    await sleep(150);
+    await sleep(800);
     const s2 = await spread1();
     await B.evaluate(() => { const dm = document.querySelector('.daycollapse[data-day="1"] .itin-mapfold .daymap') || document.querySelector('.daycollapse.open .itin-mapfold .daymap'); dm?.querySelector('.dm-play')?.click(); });
     yes(s0.origin === 'stay' && s0.n === 4 && s0.spread >= 0 && s0.spread < 12, 'GH07 前置：住宿在 110 公里外、當天四站在 3 公里內——整天的地圖上四站擠在 12 像素內', J(s0));
     yes(s2.phase === 'stop' && s2.step === '2' && s2.spread > 60, 'GH07 換住宿那天（長距離是住宿到第 1 站）：播到站上時地圖放大到那幾站（四站拉開超過 60 像素），不是一路擠成一點', J({ s0, s2 }));
     await openDay(B, TRIP_SORT, 3);
+    // 第 3 天的地圖前面（GH03）畫過一次：等「重畫出來的那一張」（v1.129.0 這裡直接讀，讀到的是舊的那一張，2026-12-15 基準跑紅在這）。
+    // 等不到就照樣往下讀，讓下面那條斷言去紅。
+    await B.waitForFunction(() => {
+      const dm = document.querySelector('.daycollapse[data-day="3"] .itin-mapfold .daymap');
+      return !!dm && (dm.querySelector('.rm-staynote')?.textContent || '').includes('這次取不到');
+    }, { timeout: 8000, polling: 100 }).catch(() => {});
     const h3b = await dayRead(3);
     yes(!!h3b && h3b.origin === 'nopos' && h3b.note.includes('合成乙館') && h3b.note.includes('這次取不到') && !h3b.note.includes('用 Google 找'),
       'GH08 住宿是從 Google 選的、但這次取不到座標：圖下寫「這次取不到地圖位置」，不叫他再去「用 Google 找」', J(h3b));

@@ -114,10 +114,14 @@ export function tripOverviewMap(byDay, dayNums, { onPickDay = () => {}, label = 
     if (!day || !day.placed.length) return;
     const areas = areasOf.get(d) || [];
     const z = areas.findIndex((a) => dns.every((n) => a.ns.includes(n)));
-    const key = `${d}:${z}`;
+    // v1.130.0：這一天是從住宿出發的、又沒有要放大的那一區 → 跟出發那一段（playFrom）框同一個範圍，鏡頭不再動第二次。
+    // 原本到站時會改框「只有景點」：只有一站的日子等於跳到街區大小（Yolin 2026-12-15「閃一下才放大」）。
+    const o = z < 0 ? origins.get(d) : null;
+    const key = o ? `${d}:o` : `${d}:${z}`;
     if (key === viewKey) return;
     viewKey = key;
     markDay(d);
+    if (o) { map.fit([{ lat: o.lat, lng: o.lng }, ...day.placed.map((p) => ({ lat: p.lat, lng: p.lng }))]); return; }
     map.fit(z >= 0 ? areas[z].pts : day.placed.map((p) => ({ lat: p.lat, lng: p.lng })));
   };
   // 從住宿出發的那一段：框進住宿和那一整天
