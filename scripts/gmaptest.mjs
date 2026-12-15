@@ -652,13 +652,14 @@ try {
     await sleep(400);
     const pdl = await B.evaluate(() => [...document.querySelectorAll('.plan-divider')].map((d) => {
       const t = d.querySelector('.pd-day').getBoundingClientRect();
-      const bs = [...d.querySelectorAll('.pd-opt')].map((b) => { const r = b.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), right: Math.round(r.right), h: Math.round(r.height) }; });
+      const bs = [...d.querySelectorAll('button')].map((b) => { const r = b.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), right: Math.round(r.right), h: Math.round(r.height) }; });
       return { day: d.dataset.day, n: bs.length, titleH: Math.round(t.height), sameRow: bs.every((b) => b.top < t.bottom && b.bottom > t.top), inside: bs.every((b) => b.right <= innerWidth), h44: bs.every((b) => b.h >= 44), w: innerWidth };
     }));
     await B.screenshot({ path: '.logs/gp01_plan_390.png', fullPage: true }).catch(() => {});   // 觀感只有看圖才知道（不是斷言）
     const withBtn = pdl.filter((x) => x.n > 0);
-    yes(withBtn.some((x) => x.n === 2) && withBtn.every((x) => x.sameRow && x.inside && x.h44 && x.titleH < 40),
-      'GP01 調整行程頁（390px）：有兩顆按鈕的那一天，兩顆都跟「第 N 天」同一行、沒換行、沒超出畫面、標題沒被擠成兩行、按鈕高度仍 ≥ 44', J(pdl));
+    const upTo2 = withBtn.filter((x) => x.n <= 2);
+    yes(upTo2.some((x) => x.n === 2) && upTo2.every((x) => x.sameRow && x.inside && x.h44 && x.titleH < 40),
+      'GP01 調整行程頁（390px）：有兩顆按鈕的那一天（這裡是排順序＋出發時刻），兩顆都跟「第 N 天」同一行、沒換行、沒超出畫面、標題沒被擠成兩行、按鈕高度仍 ≥ 44', J(pdl));
 
     // GR：推薦景點的「哪一天」——這趟每一站都只有 Google 地點（記錄裡沒有 lat／lng），三天都要選得到
     const noLat = await B.evaluate(async (t) => (await import('./js/store.js')).spotsOf(t).filter((s) => s.googlePlaceId).every((s) => s.lat == null && s.lng == null), TRIP_SORT);

@@ -2736,10 +2736,12 @@ textarea.field { resize: vertical; line-height: 1.6; }
   margin-top: 4px; padding: 6px 8px; border-radius: 8px;
   background: color-mix(in srgb, #ffb14e 14%, transparent); }
 .plan-pin.on { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 18%, transparent); }
-/* v1.126.0（Yolin 2026-12-15「兩個按鈕不要換行，可以適當縮小」）：字與左右留白縮小，
-   讓「第 N 天／N 個景點／排順序／大眾運輸」在 390px 排進同一行；高度仍 44px（觸控底線）。 */
-.pd-opt { min-height: 44px; padding: 4px 7px; font-size: 0.8rem; white-space: nowrap; flex: 0 0 auto; }
-.plan-divider:has(.pd-opt ~ .pd-opt) { column-gap: 6px; }
+.pd-opt { min-height: 44px; padding: 4px 12px; white-space: nowrap; flex: 0 0 auto; }
+/* v1.126.0（Yolin 2026-12-15「兩個按鈕不要換行，可以適當縮小」）：每天標題列的按鈕（排順序、大眾運輸、出發時刻、檢查）
+   字與左右留白縮小、間距收窄，讓「第 N 天／N 個景點」加兩顆按鈕在 390px 排進同一行；高度不動（觸控底線）。
+   三顆以上還是排不下，照舊換行。 */
+.plan-divider { column-gap: 6px; }
+.plan-divider .btn { padding-left: 7px; padding-right: 7px; font-size: 0.8rem; }
 .opt-list {
   margin: 0; line-height: 1.9;
   /* 用 em 不用 px：標記寬度是跟著字級走的。固定 22px 在特大字級下只夠放一位數，

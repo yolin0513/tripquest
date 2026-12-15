@@ -37,11 +37,11 @@
   },
   {
     "name": "playzoom126 按鈕不縮小",
-    "why": "（事前寫 2026-12-15，跑之前）把每天標題列按鈕的字與留白改回原本的大小。390px 下兩顆按鈕的那一天排不進同一行，第二顆掉到下一行。預期只紅 GP01。（不確定的地方：測試行程那一天是「第 2 天」，比實機的「第 10 天」窄一個字；若原本的大小在這裡剛好排得下，這條會不紅——那代表測試的那一天不夠寬，要改測試。）",
+    "why": "（事前寫 2026-12-15，跑之前）把每天標題列按鈕的字與留白改回原本的大小。390px 下兩顆按鈕的那一天排不進同一行，第二顆掉到下一行。預期只紅 GP01。（不確定的地方：測試行程那一天是「第 2 天」，比實機的「第 10 天」窄一個字；若原本的大小在這裡剛好排得下，這條會不紅——那代表測試的那一天不夠寬，要改測試。）〔跑之前補註：單跑發現測試行程沒有大眾運輸鈕（要個人金鑰），兩顆的情形是「排順序＋出發時刻」，原樣（v1.125）的截圖上第二顆確實掉到下一行；縮小的規則改成套在標題列全部按鈕上，這條改成拿掉那條規則。預期不變。〕",
     "expect": ["GP01 "],
     "file": "css/style.css",
-    "find": ".pd-opt { min-height: 44px; padding: 4px 7px; font-size: 0.8rem; white-space: nowrap; flex: 0 0 auto; }",
-    "replace": ".pd-opt { min-height: 44px; padding: 4px 12px; white-space: nowrap; flex: 0 0 auto; }",
+    "find": ".plan-divider .btn { padding-left: 7px; padding-right: 7px; font-size: 0.8rem; }",
+    "replace": "",
     "cmd": "node scripts/gmaptest.mjs"
   }
 ]
