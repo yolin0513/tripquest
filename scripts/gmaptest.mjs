@@ -440,7 +440,8 @@ try {
   });
   yes(ap.btn && ap.nextToPoster && ap.label.includes('複製行程圖提示詞'), 'GM17 旅程設定裡「做成行程海報」下面有「複製行程圖提示詞」', J({ btn: ap.btn, next: ap.nextToPoster, label: ap.label }));
   // v1.122.0：複製的是精簡格式（buildArtPromptSimple）：開頭一句、每天「日期（星期）」一行、地點一站一行，不是疊字流程的委託書
-  yes(ap.text.startsWith('附圖是我希望的樣子以及角色照片') && ['合成甲', '合成乙', '合成丙沒地點', '合成丁'].every((n) => ap.text.includes(n)) && ap.text.includes('第 1 天 5/20（二）\n・')
+  // v1.128.0：開頭不再寫「附圖」，改寫明照哪一份流程、圖在哪個資料夾（實機按鈕複製出來的那一份也要是新的）
+  yes(ap.text.startsWith('請照 TripQuest 專案的 docs/ART_行程海報生圖流程.md') && !ap.text.includes('附圖') && ap.text.includes('docs/art-ref/') && ['合成甲', '合成乙', '合成丙沒地點', '合成丁'].every((n) => ap.text.includes(n)) && ap.text.includes('第 1 天 5/20（二）\n・')
     && !ap.text.includes('【TripQuest 行程圖委託】'),
     'GM17 按下去複製的是這趟的精簡提示詞（全部景點、每天日期與星期）', ap.text.slice(0, 160));
   // v1.121.0：這趟 3 天、沒有住宿記錄 → 第 1、2 天晚上沒填住宿：複製完的提示點名（不是照舊的「已複製。貼到討論串…」）
