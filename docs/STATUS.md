@@ -609,7 +609,7 @@
 - **v1.130.0（12-15 16:53 Yolin：「放大前畫面會閃一下才放大，沒有辦法順順的放大縮小，不要直接瞬過去的感覺」；分支 `zoomarea-1215`，本機 commit、沒 push）**：
   - `js/gmapengine.js`：`fit`／`focus` 改成約 0.4 秒滑過去（`fly`，自己算終點 `fitTarget`、`moveCamera` 逐格、開 `isFractionalZoomEnabled`、終點整數層級；減少動態、元素不在頁面上、第一次 fit 都直接到位）。**免費地圖（`tilemap.js`）沒改，照舊直接換**。`js/overmap.js`：從住宿出發的那一天到站時跟出發那段框同一個範圍，鏡頭不動第二次。`js/views/trip.js` `itinSignature`：住宿看內容（原本只看幾間，旅伴改住宿不重畫——基準跑 GH08 紅的真因）。
   - **實測**：基準（`390a2f6`）`gmaptest` 91 綠 1 紅（GH08，GH07 綠）；改完 `gmaptest` 94 項綠（含新的 GF01、GF02）；受影響 45 支一次連跑全綠（預估 1835／實際 1907 秒，`.logs/affected_130.log`，在 `efde774` 上）。
-  - **沒跑**：突變 `tools/mutations/smooth130.json` 4 條（預期事前寫）、`stayorigin129.json` 後加的兩條。用量上限到了，停在這裡。`node scripts/mutate.mjs tools/mutations/smooth130.json`，會開瀏覽器、要 Yolin 准。
+  - **突變（12-15 19:24 Yolin「繼續」後跑，在 `ffdfe00` 上）**：`smooth130.json` 4 條都紅在預期（`.logs/mut_smooth130.log`，原樣 94 項綠）；`stayorigin129.json` 上一版欠的兩條（`.logs/mut_stay129b.log`）：「取不到座標也叫他去用 Google 找」紅在預期；「分區不看住宿」紅 GH07（預期）＋**多紅一行 GM08**（有 Google 地點但共用沒開：只列站名）。GM08 跟 `dayAreas` 沒有關係，同一晚其餘 9 次 `gmaptest`（含原樣）都綠——**推論是偶發，沒有重跑驗證、沒查原因**；下次再紅要查。
   - **沒驗**：真的 Google 點陣底圖上 `moveCamera`＋小數層級順不順、圖磚會不會中途空白（測試是假地圖）。
   - poster22a（新提示詞、沒修圖）結果與兩條新規則寫在 ART 第 0.6 節。違規：兩次空的 heredoc（其中一次卡住 120 秒）。
 - **v1.128.0（12-15 14:06 Yolin：「v1.127.0已上線，另外這段文字是APP產生的複製給你的，我認為附圖這些不該有，應該是給個提示讓你知道要去哪個資料夾取吉祥物或範例圖片等等」；寫好、`artprompttest` 60 項綠，其餘還沒測、沒 push）**：
