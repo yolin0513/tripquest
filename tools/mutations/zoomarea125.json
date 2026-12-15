@@ -6,7 +6,8 @@
     "file": "js/daymap.js",
     "find": "    if (kmBetween(pts[i - 1], pts[i]) > span * AREA_SPLIT) runs.push([pts[i]]);",
     "replace": "    if (kmBetween(pts[i - 1], pts[i]) > 0) runs.push([pts[i]]);",
-    "cmd": "node scripts/legtest.mjs"
+    "cmd": "node scripts/legtest.mjs",
+    "done": "^交通方式等三組欄位：\\d+ 項通過"
   },
   {
     "name": "zoomarea125 不要求那一區夠擠",
@@ -15,7 +16,8 @@
     "file": "js/daymap.js",
     "find": "  return runs.filter((r) => r.length >= 2 && spanKm(r) <= span * AREA_TIGHT)",
     "replace": "  return runs.filter((r) => r.length >= 2)",
-    "cmd": "node scripts/legtest.mjs"
+    "cmd": "node scripts/legtest.mjs",
+    "done": "^交通方式等三組欄位：\\d+ 項通過"
   },
   {
     "name": "zoomarea125 點分區不縮放地圖",

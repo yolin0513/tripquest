@@ -613,7 +613,8 @@ try {
     await B.waitForSelector('.fs-rec .fs-rec-day', { timeout: 10000 }).catch(() => {});
     const rd = await B.evaluate(() => ({ days: [...document.querySelectorAll('.fs-rec .fs-rec-day option')].map((o) => o.value), msg: document.querySelector('.fs-rec .fs-recmsg')?.textContent || '' }));
     yes(noLat && J(rd.days) === J(['1', '2', '3']), 'GR01 推薦景點的「哪一天」：只有 Google 地點、記錄裡沒座標的站也算有位置，三天都選得到', J({ noLat, rd }));
-    await B.evaluate(() => { const s = document.querySelector('.fs-rec .fs-rec-day'); s.value = '3'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+    // 選單不在（沒有任何一天有位置）時不要丟例外：讓 GR02 照實紅，後面的項目也跑得到
+    await B.evaluate(() => { const s = document.querySelector('.fs-rec .fs-rec-day'); if (!s) return; s.value = '3'; s.dispatchEvent(new Event('change', { bubbles: true })); });
     await sleep(200);
     const rq0 = mapsReqs.filter((r) => r.who === 'B' && r.op === 'recommend' && r.t === TRIP_SORT).length;
     await B.evaluate(() => document.querySelector('.fs-rec-cats button[data-cat="food"]')?.click());
