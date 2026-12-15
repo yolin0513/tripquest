@@ -10,8 +10,8 @@
   },
   {
     "name": "stayorigin129 當日地圖不替住宿取座標",
-    "why": "（事前寫 2026-12-15，跑之前）googleDayMap 不把住宿的地點代號放進要取座標的清單。第 2 天的住宿變成沒位置：GH01（沒有圖釘）、GH05（當日地圖那時上游沒收到）、GH02（沒有出發那一段）紅。總覽自己另外取，GH04 不紅；GH03 那一間本來就沒位置，不紅。",
-    "expect": ["GH01 ", "GH05 ", "GH02 "],
+    "why": "（事前寫 2026-12-15，跑之前）googleDayMap 不把住宿的地點代號放進要取座標的清單。第 2 天的住宿變成沒位置：GH01（沒有圖釘）、GH02（沒有出發那一段）紅。總覽自己另外取，GH04 不紅；GH03 那一間本來就沒位置，不紅。〔跑之前改（12-15，第一次受影響測試紅在 GH05 之後、突變還沒跑過）：原本預期還有 GH05，但存下住宿的那一刻畫面上的總覽就會重畫去取一次，GH05 量的是「整體有沒有向 Google 取」，分不出是當日還是總覽取的，所以這條不會紅 GH05。當日這一支的取座標由 GH01／GH02 守。〕",
+    "expect": ["GH01 ", "GH02 "],
     "file": "js/gtrip.js",
     "find": "  const pids = [...daySpots.map((s) => googlePlaceIdOf(s)).filter(Boolean), ...(oPid ? [oPid] : [])];",
     "replace": "  const pids = [...daySpots.map((s) => googlePlaceIdOf(s)).filter(Boolean)];",

@@ -785,6 +785,8 @@ try {
   // 放在最後才加住宿：前面 GO／GZ 的行程沒有住宿（換天不畫移動那些照舊驗）。
   // TRIP_SORT 5/20～5/22：甲館住 5/20 那一晚（＝第 2 天的出發點，有 Google 地點）；乙館住 5/21 那一晚（＝第 3 天的出發點，手動打的、沒有 Google 地點，但記錄裡留著以前免費地圖查的座標——那份不准畫上 Google 地圖）。
   {
+    // 加住宿之前上游從沒收過這個地點代號（存下住宿的那一刻，畫面上開著的總覽就會重畫、去取一次——所以基準要在存之前量）
+    const stayUp0 = upCalls.filter((c) => c.url.includes(PSTAY)).length;
     const before = await B.evaluate(async (o) => {
       const s = await import('./js/store.js');
       const n0 = s.spotsOf(o.t).length;
@@ -792,7 +794,6 @@ try {
       await s.put({ id: o.t + '-stayB', type: 'stay', tripId: o.t, name: '合成乙館', checkIn: '2031-05-21', checkOut: '2031-05-22', lat: o.c.lat + 0.5, lng: o.c.lng + 0.4 });   // 記錄裡有舊座標（以前免費地圖查的）、沒有 Google 地點
       return { n0 };
     }, { t: TRIP_SORT, pid: PSTAY, c: C });
-    const stayUp0 = upCalls.filter((c) => c.url.includes(PSTAY)).length;
     const dayRead = (d) => B.evaluate((day) => {
       const dm = document.querySelector(`.daycollapse[data-day="${day}"] .itin-mapfold .daymap`) || document.querySelector('.daycollapse.open .itin-mapfold .daymap');
       if (!dm) return null;
@@ -832,8 +833,8 @@ try {
     const h2 = await dayRead(2);
     yes(!!h2 && h2.origin === 'stay' && h2.stays === 1 && h2.staySeg === 1 && h2.stayLabel.includes('合成甲館') && J(h2.pins) === J(['1', '2', '3', '4']) && J(h2.chips) === J(['0', '1', '2', '3', '4']) && h2.prog === '共 4 站' && h2.gap > 40,
       'GH01 第 2 天前一晚住合成甲館（有 Google 地點）：地圖多一根不編號的住宿圖釘、一條線接到第 1 站；站數、編號、標籤列都沒有多（住宿不是一站）', J(h2));
-    yes(upCalls.filter((c) => c.url.includes(PSTAY)).length > stayUp0,
-      'GH05 住宿的座標是畫圖時用地點代號向 Google 取的（上游有收到那一筆）', J({ before: stayUp0, after: upCalls.filter((c) => c.url.includes(PSTAY)).length }));
+    yes(stayUp0 === 0 && upCalls.filter((c) => c.url.includes(PSTAY)).length > 0,
+      'GH05 住宿的座標是畫圖時用地點代號向 Google 取的（加住宿之前上游沒收過、畫了圖之後有收到）', J({ before: stayUp0, after: upCalls.filter((c) => c.url.includes(PSTAY)).length }));
     const p2 = await playDay(2);
     yes(p2.seq[0] === 'move:1:stay' && p2.seq[1] === 'stop:1:' && p2.text.includes('從住宿出發') && p2.text.includes('往第 1 站') && !/\d{1,2}:\d{2}/.test(p2.text),
       'GH02 第 2 天按播放：先從住宿出發、移動到第 1 站才到站；那一段寫「從住宿出發」、不寫時間', J(p2));
