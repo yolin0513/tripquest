@@ -1,0 +1,56 @@
+[
+  {
+    "name": "zoomarea125 不看長距離就分區（切段門檻當 0）",
+    "why": "（事前寫 2026-12-15，跑之前）相鄰兩站只要距離大於 0 就切開 → 每站自成一段、沒有兩站以上的段。預期紅 DA1、DA3（該有的區沒了）；DA2／4／5／6 本來就是空的，不紅。",
+    "expect": ["分區 DA1：", "分區 DA3："],
+    "file": "js/daymap.js",
+    "find": "    if (kmBetween(pts[i - 1], pts[i]) > span * AREA_SPLIT) runs.push([pts[i]]);",
+    "replace": "    if (kmBetween(pts[i - 1], pts[i]) > 0) runs.push([pts[i]]);",
+    "cmd": "node scripts/legtest.mjs"
+  },
+  {
+    "name": "zoomarea125 不要求那一區夠擠",
+    "why": "（事前寫 2026-12-15，跑之前）拿掉「自己的跨度不超過整天的兩成」。預期只紅 DA5（散得開的那一群被當成一區）。",
+    "expect": ["分區 DA5："],
+    "file": "js/daymap.js",
+    "find": "  return runs.filter((r) => r.length >= 2 && spanKm(r) <= span * AREA_TIGHT)",
+    "replace": "  return runs.filter((r) => r.length >= 2)",
+    "cmd": "node scripts/legtest.mjs"
+  },
+  {
+    "name": "zoomarea125 點分區不縮放地圖",
+    "why": "（事前寫 2026-12-15，跑之前）selectArea 不叫 map.fit。預期紅 GZ02（三站沒有拉開）與 GZ04（前置 sp3a 沒放大）；GZ03 本來就是擠的，不紅。",
+    "expect": ["GZ02 ", "GZ04 "],
+    "file": "js/realmap.js",
+    "find": "    map.fit(a.pts);",
+    "replace": "",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "zoomarea125 整天路線用引擎的回家",
+    "why": "（事前寫 2026-12-15，跑之前）點「整天路線」改回 map.home()（引擎的回家已被上一次 fit 改成那一區）。預期只紅 GZ03（停在那一區）。GZ04 走的是地圖上的回家鈕（onHome），不紅。",
+    "expect": ["GZ03 "],
+    "file": "js/realmap.js",
+    "find": "    if (n === 0) { if (fromUser) map.fit(allPts); }",
+    "replace": "    if (n === 0) { if (fromUser) map.home(); }",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "zoomarea125 回家鈕不重新框全部",
+    "why": "（事前寫 2026-12-15，跑之前）地圖上的回家鈕只做引擎的 home()（回到那一區）。預期只紅 GZ04。",
+    "expect": ["GZ04 "],
+    "file": "js/realmap.js",
+    "find": "onHome: () => { map.fit(allPts); select(0, false); } });",
+    "replace": "onHome: () => { select(0, false); } });",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "zoomarea125 推薦景點不取 Google 座標",
+    "why": "（事前寫 2026-12-15，跑之前）posOf 只看記錄裡的 lat／lng（修正前的行為）。這趟每站都沒有 lat／lng → 沒有任何一天。預期紅 GR01（選單沒有三天）與 GR02（送不出查詢）；GR03 不紅。",
+    "expect": ["GR01 ", "GR02 "],
+    "file": "js/views/findspot.js",
+    "find": "    const posOf = (s) => (s.lat != null && s.lng != null ? { lat: s.lat, lng: s.lng } : gpos.get(googlePlaceIdOf(s) || '') || null);",
+    "replace": "    const posOf = (s) => (s.lat != null && s.lng != null ? { lat: s.lat, lng: s.lng } : null);",
+    "cmd": "node scripts/gmaptest.mjs"
+  }
+]

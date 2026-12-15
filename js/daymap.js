@@ -26,6 +26,30 @@ export function kmBetween(a, b) {
 }
 export const kmText = (km) => `直線約 ${km < 10 ? km.toFixed(1).replace(/\.0$/, '') : Math.round(km)} km`;
 
+// 同一天分成相隔很遠的幾區時，哪幾站是「擠在一起的一區」（v1.125.0；Yolin 2026-12-15：同一天先長距離移動，
+// 之後幾站在整天的地圖上只剩一個點、站與站之間的線畫不出來）。給真實地圖的「放大這一區」標籤用。
+// placed：有位置的站，照當天順序，每個 { n, lat, lng }。回 [{ from, to, ns, pts }]（from／to 是站的編號）。
+// 規則（只看距離的比例，不寫死公里數；不猜地名，標籤只寫站的編號）：
+//   · 整天跨度＝任兩站最遠的直線距離。相鄰兩站的距離超過跨度的 AREA_SPLIT 就在那裡切開。
+//   · 切出來至少兩段時，站數 ≥ 2、而且自己的跨度不超過整天跨度 AREA_TIGHT 的那幾段才算一區。
+//   · 沒有長距離的那種日子（只有一段）回空陣列——畫面上不多出任何東西。
+export const AREA_SPLIT = 0.3, AREA_TIGHT = 0.2;
+const spanKm = (pts) => { let m = 0; for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) m = Math.max(m, kmBetween(pts[i], pts[j])); return m; };
+export function dayAreas(placed) {
+  const pts = (placed || []).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+  if (pts.length < 3) return [];
+  const span = spanKm(pts);
+  if (!(span > 0)) return [];
+  const runs = [[pts[0]]];
+  for (let i = 1; i < pts.length; i++) {
+    if (kmBetween(pts[i - 1], pts[i]) > span * AREA_SPLIT) runs.push([pts[i]]);
+    else runs[runs.length - 1].push(pts[i]);
+  }
+  // 只有一段（沒有長距離）時不用另外擋：那一段的跨度就是整天的跨度，過不了下面 AREA_TIGHT 那一關
+  return runs.filter((r) => r.length >= 2 && spanKm(r) <= span * AREA_TIGHT)
+    .map((r) => ({ from: r[0].n, to: r[r.length - 1].n, ns: r.map((p) => p.n), pts: r.map((p) => ({ lat: p.lat, lng: p.lng })) }));
+}
+
 // 純函式：daySpots 已照當天順序排好；timeOf(s) 回傳開始時間字串（沒填就空字串，不補）。
 // hasPhoto(s)：這站有沒有照片（決定圖釘大小，好讓標籤避開）；照片本身由 dayMap 非同步補上。
 export function dayMapModel(daySpots, timeOf = () => '', hasPhoto = () => false) {

@@ -22,7 +22,7 @@ import { searchPlaces, generateForTrip, placeHierarchy, placesOfCity, loadPlaceL
 import { haversine, fmtDist } from '../geo.js';
 import { stayOptions } from '../spottime.js';
 import { enrichTrip } from '../enrich.js';
-import { mapsLookUrl } from '../maps.js';
+import { mapsLookUrl, googlePlaceIdOf } from '../maps.js';
 import { isGoogleTrip } from '../gtrip.js';
 
 export default async function findspot(tripId, query = {}, { drawPage, setTop }) {
@@ -347,12 +347,30 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
   };
   const recCache = new Map();                                     // `${spotId}|${cat}` → 結果（這次畫面的記憶體）
   let recUsed = 0;
-  function openRecommend() {
+  async function openRecommend() {
     const box = h('div', { class: 'fs-rec' });
     results.replaceChildren(box);
     box.append(h('p', { class: 'form-hint fs-ghead fs-rechead' }, '推薦景點：附近 1.5 公里，評論多的在前'));
     if (!gOk) { box.append(h('p', { class: 'form-hint fs-recmsg' }, REC_TEXT.off)); return; }
-    const withPos = (d) => store.spotsOf(tripId).filter((s) => (s.day || 1) === d && s.lat != null && s.lng != null);
+    // 每一站的位置（v1.125.0 修）：有開 Google 的行程，用 Google 加入的站只存 place ID、記錄裡沒有 lat／lng（v1.114），
+    // 座標是每支手機自己向 Google 取、只放本機（js/gcoords.js，行程頁地圖走的就是這一條）。原本這裡只看 lat／lng，
+    // 那種站全被當成沒位置，整天都是那種站的日子就從「哪一天」消失（Yolin 2026-12-15 回報：10 天只列得出 5 天）。
+    // 取來的座標只在這次畫面的記憶體裡用來當查詢中心（送回 Google 的同一條代理），不寫進記錄。
+    const gpos = new Map();                                        // place ID → { lat, lng }
+    const needG = store.spotsOf(tripId).filter((s) => (s.lat == null || s.lng == null) && googlePlaceIdOf(s)).map((s) => googlePlaceIdOf(s));
+    if (needG.length) {
+      const wait = h('p', { class: 'form-hint fs-recmsg fs-rec-wait' }, '取得景點位置中…');
+      box.append(wait);
+      try {
+        const gc = (await import('../gcoords.js')).live();
+        const { coords } = await gc.ensure(needG, (ids) => mp.coords(tripId, ids));
+        for (const [k, v] of coords) gpos.set(k, v);
+      } catch { /* 取不到：那幾站照舊當成沒位置 */ }
+      wait.remove();
+      if (!box.isConnected) return;                                // 等的時候已經換了畫面
+    }
+    const posOf = (s) => (s.lat != null && s.lng != null ? { lat: s.lat, lng: s.lng } : gpos.get(googlePlaceIdOf(s) || '') || null);
+    const withPos = (d) => store.spotsOf(tripId).filter((s) => (s.day || 1) === d && posOf(s)).map((s) => ({ ...s, ...posOf(s) }));
     const days = [];
     for (let d = 1; d <= totalDays(); d++) if (withPos(d).length) days.push(d);
     if (!days.length) { box.append(h('p', { class: 'form-hint fs-recmsg' }, '先加幾個有地圖位置的景點，才知道要推薦哪附近。')); return; }

@@ -66,6 +66,10 @@ const PS = ['ChIJgmSortP0001', 'ChIJgmSortP0003', 'ChIJgmSortP0001b', 'ChIJgmSor
 // Google 的座標（上游回的）跟景點記錄裡的（免費地圖查的）故意差很多：分得出圖釘畫的是哪一份
 const GC = { [PA]: { lat: C.lat + 0.001, lng: C.lng + 0.001 }, [PB]: { lat: C.lat + 0.004, lng: C.lng + 0.006 }, [PC]: { lat: C.lat + 0.02, lng: C.lng - 0.01 } };
 [0, 3, 1, 2].forEach((x, i) => { GC[PS[i]] = { lat: C.lat + 0.03, lng: C.lng + 0.01 * x }; });
+// v1.125.0 放大這一區（GZ 段）：排順序那一趟的第 2 天＝遠的一站（北邊約 110 公里）＋擠在 1 公里內的三站；第 3 天只有一站。
+// 這五站都只有 Google 地點、記錄裡沒有 lat／lng（有開 Google 的行程用 Google 加入的站就是這樣）
+const PZ = ['ChIJgmZoomFar01', 'ChIJgmZoomNearA', 'ChIJgmZoomNearB', 'ChIJgmZoomNearC', 'ChIJgmZoomDay3A'];
+[[1.0, 0], [0, 0], [0.004, 0.006], [0.002, 0.010], [0.5, 0.5]].forEach(([a, b], i) => { GC[PZ[i]] = { lat: C.lat + a, lng: C.lng + b }; });
 const OSMC = { lat: C.lat - 0.05, lng: C.lng + 0.05 };
 const ins = db.prepare('INSERT INTO records (group_id, id, seq, type, updated_at, device_id, json) VALUES (?, ?, 1, ?, 0, ?, ?)');
 db.prepare('INSERT INTO groups (id, secret, seq, created_at) VALUES (?, ?, 0, 0)').run(G, S);
@@ -122,7 +126,7 @@ async function wire(page, who) {
         if (!p.startsWith('/maps/')) return req.respond({ status: 503, headers: cors, body: '{}' });
         const body = req.postData() || undefined;
         let op = ''; try { op = body ? (JSON.parse(body).op || '') : ''; } catch { /* noop */ }
-        mapsReqs.push({ who, method: req.method(), path: p, op, t: new URL(u).searchParams.get('t') });
+        mapsReqs.push({ who, method: req.method(), path: p, op, t: new URL(u).searchParams.get('t'), body: body || '' });
         const res = await worker.fetch(new Request(u, { method: req.method(), headers: req.headers(), body }), env, {});
         const hdr = {}; res.headers.forEach((v, k) => { hdr[k] = v; });
         return req.respond({ status: res.status, headers: { ...cors, ...hdr }, body: await res.text() });
@@ -225,10 +229,12 @@ async function phone(who, { owner = false } = {}) {
     // GS：第 1 天 位置 0、3、1、2 的四個 Google 地點＋最後一站沒有 Google 地點（維持原位）
     for (const [i, nm] of ['合成排零', '合成排三', '合成排一', '合成排二'].entries()) await spot(o.TRIP_SORT, 1, nm, { id: `${o.TRIP_SORT}-S${i}`, googlePlaceId: o.PS[i], order: i });
     await spot(o.TRIP_SORT, 1, '合成排沒地點', { id: `${o.TRIP_SORT}-S4`, order: 4 });
+    for (const [i, nm] of ['合成遠站', '合成近甲', '合成近乙', '合成近丙'].entries()) await spot(o.TRIP_SORT, 2, nm, { id: `${o.TRIP_SORT}-Z${i}`, googlePlaceId: o.PZ[i], order: 10 + i });
+    await spot(o.TRIP_SORT, 3, '合成第三天', { id: `${o.TRIP_SORT}-Z4`, googlePlaceId: o.PZ[4], order: 20 });
     await spot(o.TRIP_LEG + 'x', 1, '合成沒開甲', { googlePlaceId: o.PL1 });
     await spot(o.TRIP_LEG + 'x', 1, '合成沒開乙', { googlePlaceId: o.PL2 });
     if (o.owner) { const ak = await import('./js/aikeys.js'); await ak.setTripKey(o.TRIP, { mapsKey: o.KEY }); await ak.setTripSecretFields(o.TRIP, { mapsOwner: o.OWNER }); }
-  }, { G, S, TRIP, TRIP_FREE, TRIP_PID, TRIP_LEG, TRIP_SORT, G2, S2, PS, PA, PB, PC, PL1, PL2, PL3, LEGD, OSMC, C, owner, KEY, OWNER });
+  }, { G, S, TRIP, TRIP_FREE, TRIP_PID, TRIP_LEG, TRIP_SORT, G2, S2, PS, PZ, PA, PB, PC, PL1, PL2, PL3, LEGD, OSMC, C, owner, KEY, OWNER });
   return page;
 }
 
@@ -552,6 +558,70 @@ try {
     await sleep(800);
     const rs = await B.evaluate(async (ids) => { const s = await import('./js/store.js'); return ids.map((id) => { const r = s.get(id); return { o: r.order, lat: r.lat ?? null }; }); }, [0, 1, 2, 3, 4].map(sid));
     yes(J(rs.map((r) => r.o)) === J([0, 3, 1, 2, 4]) && rs.every((r) => r.lat === null), 'GS04 按套用：只改先後順序（排三移到第 4、排一排二往前、沒地點的不動），Google 座標沒寫進景點記錄', J(rs));
+  }
+
+  // ---------- v1.125.0 放大這一區（GZ）＋推薦景點的「哪一天」用 Google 座標（GR） ----------
+  {
+    // 圖釘之間在畫面上最遠差幾個像素（只看指定的那幾站）
+    const spread = (ns) => B.evaluate((want) => {
+      const dm = document.querySelector('.daycollapse[data-day="2"] .itin-mapfold .daymap') || document.querySelector('.daycollapse.open .itin-mapfold .daymap');
+      const ps = [...dm.querySelectorAll('.rm-pin')].filter((p) => want.includes(Number(p.dataset.n))).map((p) => { const m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(p.style.transform); return m ? [Number(m[1]), Number(m[2])] : null; });
+      if (ps.length !== want.length || ps.some((p) => !p)) return -1;
+      let mx = 0; for (const a of ps) for (const b of ps) mx = Math.max(mx, Math.hypot(a[0] - b[0], a[1] - b[1]));
+      return Math.round(mx);
+    }, ns);
+    const chipsOf = (day) => B.evaluate((d) => {
+      const dm = document.querySelector(`.daycollapse[data-day="${d}"] .itin-mapfold .daymap`) || document.querySelector('.daycollapse.open .itin-mapfold .daymap');
+      return dm ? { area: [...dm.querySelectorAll('.rm-chip.is-area')].map((c) => c.textContent), all: [...dm.querySelectorAll('.rm-chip')].map((c) => c.dataset.n),
+        pressed: [...dm.querySelectorAll('.rm-chip[aria-pressed="true"]')].map((c) => c.dataset.n), dim: [...dm.querySelectorAll('.rm-pin.is-dim')].map((p) => p.dataset.n), pins: dm.querySelectorAll('.rm-pin').length } : null;
+    }, day);
+    const click = (sel) => B.evaluate((s) => { const dm = document.querySelector('.daycollapse[data-day="2"] .itin-mapfold .daymap') || document.querySelector('.daycollapse.open .itin-mapfold .daymap'); const el = dm && dm.querySelector(s); if (el) el.click(); return !!el; }, sel);
+    // 對照：第 1 天四站一條線上等距（沒有擠成一點的）→ 沒有分區標籤
+    const z1 = await openDay(B, TRIP_SORT, 1);
+    const c1z = await chipsOf(1);
+    yes(!!z1 && z1.google && !!c1z && c1z.pins === 4 && c1z.area.length === 0, 'GZ00 對照：四站等距的那一天沒有「放大這一區」的標籤', J(c1z));
+    const z2 = await openDay(B, TRIP_SORT, 2);
+    const c2z = await chipsOf(2);
+    const sp0 = await spread([2, 3, 4]), full0 = await spread([1, 2]);
+    yes(!!z2 && z2.google && !!c2z && c2z.pins === 4 && c2z.area.length === 1 && c2z.area[0].includes('2–4 站一帶') && c2z.all[0] === '0' && c2z.all[1] === 'a0',
+      'GZ01 同一天先長距離移動、之後三站擠在一起：「整天路線」後面多一顆「2–4 站一帶」', J(c2z));
+    yes(sp0 >= 0 && sp0 < 12 && full0 > 80, 'GZ01 前置：整天的地圖上那三站擠在 12 像素內（這就是看不出路線的樣子），遠的那一站離很遠', J({ sp0, full0 }));
+    const hit = await click('.rm-chip.is-area');
+    await sleep(500);
+    const sp1 = await spread([2, 3, 4]), c2a = await chipsOf(2);
+    yes(hit && sp1 > 60 && J(c2a.pressed) === J(['a0']) && J(c2a.dim) === J(['1']), 'GZ02 點「2–4 站一帶」：地圖放大到那三站（彼此拉開超過 60 像素）、標籤選中、區外的那一站變淡', J({ sp1, c2a }));
+    await click('.rm-chip.is-all');
+    await sleep(500);
+    const sp2 = await spread([2, 3, 4]), c2b = await chipsOf(2);
+    yes(sp2 >= 0 && sp2 < 12 && J(c2b.pressed) === J(['0']) && c2b.dim.length === 0, 'GZ03 再點「整天路線」：回到看得到全部站的大小（不是停在剛剛那一區）', J({ sp2, c2b }));
+    await click('.rm-chip.is-area');
+    await sleep(400);
+    const sp3a = await spread([2, 3, 4]);
+    await click('.tm-home');
+    await sleep(500);
+    const sp3 = await spread([2, 3, 4]), c2c = await chipsOf(2);
+    yes(sp3a > 60 && sp3 >= 0 && sp3 < 12 && J(c2c.pressed) === J(['0']), 'GZ04 放大一區之後按地圖上的「回到整天路線」：也回到全部站', J({ sp3a, sp3, c2c }));
+
+    // GR：推薦景點的「哪一天」——這趟每一站都只有 Google 地點（記錄裡沒有 lat／lng），三天都要選得到
+    const noLat = await B.evaluate(async (t) => (await import('./js/store.js')).spotsOf(t).filter((s) => s.googlePlaceId).every((s) => s.lat == null && s.lng == null), TRIP_SORT);
+    await B.evaluate((h) => { location.hash = h; }, `#/trip/${TRIP_SORT}/findspot`);
+    await B.waitForSelector('.fs-reclink', { timeout: 10000 }).catch(() => {});
+    await B.evaluate(() => document.querySelector('.fs-reclink')?.click());
+    await B.waitForSelector('.fs-rec .fs-rec-day', { timeout: 10000 }).catch(() => {});
+    const rd = await B.evaluate(() => ({ days: [...document.querySelectorAll('.fs-rec .fs-rec-day option')].map((o) => o.value), msg: document.querySelector('.fs-rec .fs-recmsg')?.textContent || '' }));
+    yes(noLat && J(rd.days) === J(['1', '2', '3']), 'GR01 推薦景點的「哪一天」：只有 Google 地點、記錄裡沒座標的站也算有位置，三天都選得到', J({ noLat, rd }));
+    await B.evaluate(() => { const s = document.querySelector('.fs-rec .fs-rec-day'); s.value = '3'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+    await sleep(200);
+    const rq0 = mapsReqs.filter((r) => r.who === 'B' && r.op === 'recommend' && r.t === TRIP_SORT).length;
+    await B.evaluate(() => document.querySelector('.fs-rec-cats button[data-cat="food"]')?.click());
+    await sleep(1200);
+    const rqs = mapsReqs.filter((r) => r.who === 'B' && r.op === 'recommend' && r.t === TRIP_SORT);
+    let rb = {}; try { rb = JSON.parse(rqs[rqs.length - 1].body).args || {}; } catch { rb = {}; }
+    const stop3 = await B.evaluate(() => [...document.querySelectorAll('.fs-rec .fs-rec-stop option')].map((o) => o.textContent));
+    yes(rqs.length === rq0 + 1 && rb.cat === 'food' && rb.lat === GC[PZ[4]].lat && rb.lng === GC[PZ[4]].lng && J(stop3) === J(['合成第三天 附近']),
+      'GR02 選第 3 天、點「美食」：送出的查詢中心是那一站的 Google 座標', J({ n: rqs.length - rq0, rb, want: GC[PZ[4]], stop3 }));
+    const recAfter = await B.evaluate(async (t) => (await import('./js/store.js')).spotsOf(t).filter((s) => s.googlePlaceId).every((s) => s.lat == null && s.lng == null), TRIP_SORT);
+    yes(recAfter, 'GR03 取來的 Google 座標沒有寫進景點記錄');
   }
 
   // CSP：Maps JS 要的放寬（Yolin A 同意）

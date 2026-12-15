@@ -121,4 +121,31 @@ const modes = (spots) => dayMapModel(spots).segs.map((s) => `${s.from}→${s.to}
     `停留時間的字：180→「${stayText(180)}」、90→「${stayText(90)}」、45→「${stayText(45)}」`);
 }
 
+// ---------- 同一天分區（v1.125.0；js/daymap.js 的 dayAreas；Yolin 2026-12-15：長距離移動後那幾站擠成一點） ----------
+{
+  const { dayAreas, AREA_SPLIT, AREA_TIGHT } = await import('../js/daymap.js');
+  const P = (n, lat, lng) => ({ n, lat, lng });
+  const brief = (a) => a.map((x) => `${x.from}-${x.to}:${x.ns.join(',')}`).join('｜');
+  // 遠的一站（北邊約 110 公里）＋三站擠在 1 公里內
+  const far = [P(1, 44.06, 141.35), P(2, 43.060, 141.350), P(3, 43.064, 141.356), P(4, 43.062, 141.360)];
+  const a1 = dayAreas(far);
+  yes(brief(a1) === '2-4:2,3,4' && a1[0].pts.length === 3 && a1[0].pts[0].lat === 43.06,
+    '分區 DA1：先長距離移動、之後三站擠在一起 → 那三站是一區（第 2 到 4 站），遠的那一站不算', brief(a1));
+  // 整天都在附近走（每段差不多長）：沒有長距離 → 不分區
+  const near = [P(1, 43.06, 141.35), P(2, 43.063, 141.352), P(3, 43.066, 141.354), P(4, 43.069, 141.356), P(5, 43.072, 141.358)];
+  yes(dayAreas(near).length === 0, '分區 DA2：整天都在附近（沒有長距離的那一段）→ 不分區，畫面上不多東西', brief(dayAreas(near)));
+  // 兩頭各一群：兩區都列，站的編號照原本的（中間缺號照留）
+  const two = [P(1, 43.06, 141.35), P(2, 43.062, 141.352), P(4, 44.06, 141.35), P(5, 44.062, 141.353), P(6, 44.064, 141.351)];
+  yes(brief(dayAreas(two)) === '1-2:1,2｜4-6:4,5,6', '分區 DA3：上午一區、長距離移動、下午另一區 → 兩區都列，編號照當天第幾站', brief(dayAreas(two)));
+  // 每一站都離很遠（一站一段）：沒有「擠在一起」的 → 不分區
+  const hop = [P(1, 43.0, 141.0), P(2, 43.5, 141.0), P(3, 44.0, 141.0)];
+  yes(dayAreas(hop).length === 0, '分區 DA4：每一站都隔很遠（沒有兩站以上擠在一起的）→ 不分區', brief(dayAreas(hop)));
+  // 那一群自己就佔了整天跨度的一大塊（不夠擠）：不算一區
+  const loose = [P(1, 43.0, 141.0), P(2, 43.45, 141.0), P(3, 43.57, 141.0), P(4, 43.69, 141.0)];
+  yes(dayAreas(loose).length === 0, '分區 DA5：長距離之後那幾站自己也散得開（超過整天跨度的兩成）→ 不算一區', brief(dayAreas(loose)));
+  yes(dayAreas([]).length === 0 && dayAreas([P(1, 43, 141), P(2, 43, 141)]).length === 0 && dayAreas([P(1, 43, 141), P(2, 43, 141), P(3, 43, 141)]).length === 0
+    && AREA_SPLIT === 0.3 && AREA_TIGHT === 0.2,
+    '分區 DA6：沒有站、只有兩站、三站都在同一點 → 不分區（不會除以 0）', J([AREA_SPLIT, AREA_TIGHT]));
+}
+
 console.log(`\n交通方式等三組欄位：${pass} 項通過${process.exitCode ? '，有失敗' : ''}`);
