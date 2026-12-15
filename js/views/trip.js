@@ -2182,7 +2182,7 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
           h('span', { class: 'dc-row1' }, h('span', { class: 'dc-daynum' }, '總覽')),
           h('span', { class: 'dc-meta' }, h('span', {}, `全部 ${dayNums.length} 天 · ${spots.length} 個景點`)))),
         h('div', { class: 'dc-body' }, h('div', { class: 'dc-inner' },
-          (isGoogleTrip(t, spots) ? googleOverviewMap(tripId, byDay, spotDays, { onPickDay: pickDay }) : tripOverviewMap(byDay, spotDays, { onPickDay: pickDay })))));
+          (isGoogleTrip(t, spots) ? googleOverviewMap(tripId, byDay, spotDays, { onPickDay: pickDay, playKey: `${tripId}:overview` }) : tripOverviewMap(byDay, spotDays, { onPickDay: pickDay, playKey: `${tripId}:overview` })))));
       secs.set(0, ov);
       planPane.append(ov);
     }

@@ -1,0 +1,83 @@
+[
+  {
+    "name": "overplay127 換天也畫移動",
+    "why": "（事前寫 2026-12-15，跑之前）拿掉 skipMove。換天時游標會從前一天最後一站滑到隔天第一站（等於畫了一條我們不知道的路）。預期只紅 GO07（狀態序列出現 move:6、move:10）。到站後的畫面一樣，GO03、GO05 不紅。",
+    "expect": ["GO07 "],
+    "file": "js/overmap.js",
+    "find": "    skipMove: (from, s) => from.d !== s.d,",
+    "replace": "",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "overplay127 播到哪一天不放大到那一天",
+    "why": "（事前寫 2026-12-15，跑之前）playView 不 fit（只標天）。地圖全程是整趟的大小。預期紅 GO03（第 2 天遠近兩頭相距不到 80）、GO04（那一區沒拉開）、GO09（前置要先放大）。GO06 本來就是整趟的大小，不紅。",
+    "expect": ["GO03 ", "GO04 ", "GO09 "],
+    "file": "js/overmap.js",
+    "find": "    map.fit(z >= 0 ? areas[z].pts : day.placed.map((p) => ({ lat: p.lat, lng: p.lng })));",
+    "replace": "",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "overplay127 一天裡擠在一起的那一區不再放大",
+    "why": "（事前寫 2026-12-15，跑之前）總覽的回放不看 dayAreas（每天都當成沒有分區）。第 2 天全程是整天的大小。預期紅 GO04 與 GO09（前置要先放大到那一區）；GO03 不紅。",
+    "expect": ["GO04 ", "GO09 "],
+    "file": "js/overmap.js",
+    "find": "  const areasOf = new Map(m.days.map((x) => [x.d, dayAreas(x.placed)]));",
+    "replace": "  const areasOf = new Map(m.days.map((x) => [x.d, []]));",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "overplay127 走完不回到整趟",
+    "why": "（事前寫 2026-12-15，跑之前）走完時不 fit 全部，地圖停在最後一天（第 3 天只有一站，放得很大）。預期只紅 GO06。GO09 重播時會自己重新框，不紅。",
+    "expect": ["GO06 "],
+    "file": "js/overmap.js",
+    "find": "      if (viewKey !== null) map.fit(allPts);              // 走完、或拖回最前面：回到整趟",
+    "replace": "",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "overplay127 回家鈕用引擎的回家",
+    "why": "（事前寫 2026-12-15，跑之前）總覽不給 onHome，回家鈕回到引擎記的最後一次 fit（那一區）。預期只紅 GO09。",
+    "expect": ["GO09 "],
+    "file": "js/overmap.js",
+    "find": "({ height: 300, onHome: () => { map.fit(allPts); viewKey = null; } });",
+    "replace": "({ height: 300 });",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "overplay127 播放列的字用當日的寫法",
+    "why": "（事前寫 2026-12-15，跑之前）不給 label，播放列寫成「6. 站名」（整趟的流水號，看不出第幾天）。預期紅 GO02、GO03、GO05（都比對「第 N 天・」開頭）。",
+    "expect": ["GO02 ", "GO03 ", "GO05 "],
+    "file": "js/overmap.js",
+    "find": "    label: (s) => `${label(s.d)}・${s.dn}. ${s.name}`,",
+    "replace": "",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "overplay127 沒位置的站不進回放",
+    "why": "（事前寫 2026-12-15，跑之前）回放只收有位置的站。整趟變 9 步，後面的步數全部往前一格。預期紅 GO01（共 10 站）、GO08（沒有 missing:5）；步數對不上，GO03、GO04、GO05、GO06、GO07、GO09 也會跟著紅（等不到那一步或內容不對）。這條的重點是 GO08。",
+    "expect": ["GO01 ", "GO08 ", "GO03 ", "GO04 ", "GO05 ", "GO06 ", "GO07 ", "GO09 "],
+    "file": "js/overmap.js",
+    "find": "missing: steps.filter((s) => !s.ok), segs: [] }, {",
+    "replace": "missing: [], segs: [] }, {",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "overplay127 高度保險不看差距就動",
+    "why": "（事前寫 2026-12-15，跑之前）門檻條件拿掉：高度正常也捲、也記。預期只紅 GV02。",
+    "expect": ["GV02 "],
+    "file": "js/install.js",
+    "find": "    if (!standalone || !ih || !sh || iw > ih || gap <= VP_GAP) return { fixed: false, gap };",
+    "replace": "    if (!standalone || !ih || !sh || iw > ih) return { fixed: false, gap };",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "overplay127 高度保險量到了也不動",
+    "why": "（事前寫 2026-12-15，跑之前）量到錯位只記不捲。預期只紅 GV01。",
+    "expect": ["GV01 "],
+    "file": "js/install.js",
+    "find": "    win.scrollTo(0, y + 1);\n    win.scrollTo(0, y);",
+    "replace": "",
+    "cmd": "node scripts/gmaptest.mjs"
+  }
+]

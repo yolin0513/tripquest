@@ -684,6 +684,94 @@ try {
     yes(recAfter, 'GR03 取來的 Google 座標沒有寫進景點記錄');
   }
 
+  // ================= GO：總覽地圖的整趟回放（v1.127.0） =================
+  // 從行程分頁的「總覽」進去。TRIP_SORT：第 1 天 5 站（4 站有位置、1 站沒有）、第 2 天 4 站（遠 1＋擠在一起 3）、第 3 天 1 站。
+  {
+    await B.evaluate((h) => { location.hash = h; }, `#/trip/${TRIP_SORT}/itinerary`);
+    await B.waitForSelector('.dc-overview', { timeout: 10000 }).catch(() => {});
+    await B.evaluate(() => { const c = document.querySelector('.daystrip [data-day="0"], .ds-day[data-day="0"], .ds-ov'); if (c) c.click(); });
+    await B.waitForFunction(() => document.querySelector('.dc-overview .daymap .tm.is-google .om-pin'), { timeout: 15000 }).catch(() => {});
+    await sleep(600);
+    // 讀總覽現在的樣子：每一天的圖釘位置（照那一天的順序）、播放列、哪一天被標出來
+    const omRead = () => {
+      const o = document.querySelector('.dc-overview .daymap');
+      if (!o) return null;
+      const xy = (el) => { const m = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(el.style.transform); return m ? [Number(m[1]), Number(m[2])] : null; };
+      const of = (d) => [...o.querySelectorAll(`.om-pin[data-day="${d}"]`)].map(xy);
+      const dist = (a, b) => (a && b ? Math.round(Math.hypot(a[0] - b[0], a[1] - b[1])) : -1);
+      const d1 = of(1), d2 = of(2), d3 = of(3);
+      const b = o.querySelector('.dm-player');
+      return { pins: o.querySelectorAll('.om-pin').length, n1: d1.length, n2: d2.length, n3: d3.length,
+        near: dist(d2[1], d2[3]),          // 第 2 天擠在一起的那幾站，頭尾相距幾像素
+        far: dist(d2[0], d2[1]),           // 第 2 天遠的那一站到近的
+        whole: dist(d1[0], d3[0]),         // 第 1 天第一站到第 3 天那一站（整趟的尺度）
+        playday: o.dataset.playday || '', dimDays: [...new Set([...o.querySelectorAll('.om-pin.is-dim')].map((p) => p.dataset.day))].sort(),
+        nowDay: [...o.querySelectorAll('.om-day.is-now')].map((x) => x.dataset.day),
+        phase: b ? b.dataset.phase : '', step: b ? b.dataset.step : '', where: b ? (b.querySelector('.dm-where')?.textContent || '') : '', prog: b ? (b.querySelector('.dm-prog')?.textContent || '') : '',
+        clock: b ? !b.querySelector('.dm-clock')?.hidden : null, cursor: !o.querySelector('.rm-cursor')?.hidden };
+    };
+    const o0 = await B.evaluate(omRead);
+    yes(!!o0 && o0.pins === 9 && o0.n1 === 4 && o0.n2 === 4 && o0.n3 === 1 && o0.phase === 'idle' && o0.prog === '共 10 站' && o0.playday === '' && !o0.cursor,
+      'GO01 總覽地圖下面有播放列：整趟 10 站（9 根圖釘＋1 站沒有位置），還沒播時沒有游標、沒有哪一天被標出來', J(o0));
+    yes(!!o0 && o0.near >= 0 && o0.near < 12 && o0.whole > 60, 'GO01 前置：整趟的大小下，第 2 天擠在一起的那幾站相距不到 12 像素', J(o0));
+    // 把播放列走過的每一個狀態記下來（phase:step），之後看換天有沒有畫移動
+    await B.evaluate(() => {
+      const b = document.querySelector('.dc-overview .daymap .dm-player');
+      window.__omSeq = [];
+      const push = () => { const k = b.dataset.phase + ':' + b.dataset.step; if (window.__omSeq[window.__omSeq.length - 1] !== k) window.__omSeq.push(k); };
+      new MutationObserver(push).observe(b, { attributes: true, attributeFilter: ['data-phase', 'data-step'] });
+    });
+    await B.evaluate(`window.__omRead = ${omRead.toString()}`);
+    const omAt = (ph, st) => B.waitForFunction((p, s) => {
+      const r = window.__omRead();
+      return r && r.phase === p && r.step === s ? r : false;
+    }, { timeout: 20000, polling: 30 }, ph, st).then((hd) => hd.jsonValue(), () => null);
+    await B.evaluate(() => { const o = document.querySelector('.dc-overview .daymap'); o.querySelector('.dm-speed').click(); o.querySelector('.dm-play').click(); });   // ×2 再播
+    const a1 = await omAt('stop', '1');
+    yes(!!a1 && a1.playday === '1' && J(a1.dimDays) === J(['2', '3']) && J(a1.nowDay) === J(['1']) && a1.where.startsWith('第 1 天・1. ') && a1.cursor && a1.clock === false,
+      'GO02 播到第 1 天第 1 站：播放列寫「第 1 天・1. 站名」、不顯示時刻，別天的圖釘退後、下面第 1 天那一格標出來', J(a1));
+    const a5 = await omAt('stop', '6');
+    yes(!!a5 && a5.playday === '2' && a5.where.startsWith('第 2 天・1. ') && a5.near >= 0 && a5.near < 12 && a5.far > 80,
+      'GO03 換到第 2 天第 1 站（遠的那一站）：地圖框的是第 2 天整天（遠近兩頭都在，近的三站還擠著）', J(a5));
+    const a6 = await omAt('stop', '7');
+    yes(!!a6 && a6.playday === '2' && a6.near > 60, 'GO04 第 2 天走到擠在一起的那一區：地圖再放大到那一區（三站拉開超過 60 像素）', J(a6));
+    const a9 = await omAt('stop', '10');
+    yes(!!a9 && a9.playday === '3' && a9.where.startsWith('第 3 天・1. ') && J(a9.nowDay) === J(['3']), 'GO05 換到第 3 天（只有一站）：標出第 3 天', J(a9));
+    const ad = await omAt('done', '10');
+    await sleep(300);
+    const o9 = await B.evaluate(omRead);
+    const seq = await B.evaluate(() => window.__omSeq);
+    yes(!!ad && ad.where === '整趟走完了' && !!o9 && o9.playday === '' && o9.dimDays.length === 0 && Math.abs(o9.whole - o0.whole) <= 3 && Math.abs(o9.near - o0.near) <= 3 && !o9.cursor,
+      'GO06 整趟走完：地圖回到整趟的大小（跟播之前一樣）、游標收起來、沒有哪一天被標著', J({ ad: ad && ad.where, o9, whole0: o0.whole }));
+    yes(seq.includes('move:2') && seq.includes('move:7') && !seq.includes('move:6') && !seq.includes('move:10') && seq.includes('stop:6') && seq.includes('stop:10'),
+      'GO07 同一天裡的站之間有畫移動（第 2、7 步），換天不畫移動（第 6、10 步直接到站）——天與天之間怎麼走我們不知道', J(seq));
+    yes(seq.includes('missing:5'), 'GO08 沒有位置的那一站（第 1 天第 5 站）照樣停一步、寫明沒有位置，不默默跳過', J(seq));
+    // 放大著的時候按地圖上的「回到整趟」
+    await B.evaluate(() => document.querySelector('.dc-overview .daymap .dm-play').click());
+    const b7 = await omAt('stop', '7');
+    await B.evaluate(() => { const o = document.querySelector('.dc-overview .daymap'); o.querySelector('.dm-play').click(); o.querySelector('.tm-home').click(); });
+    await sleep(500);
+    const oh = await B.evaluate(omRead);
+    yes(!!b7 && b7.near > 60 && !!oh && Math.abs(oh.whole - o0.whole) <= 3, 'GO09 回放放大著的時候按地圖上的回家鈕：回到整趟（不是停在那一區）', J({ b7near: b7 && b7.near, oh, whole0: o0.whole }));
+  }
+
+  // ================= GV：畫面高度錯位的保險（v1.127.0；原因是猜的，這裡只驗「量到才動、量不到不動」） =================
+  {
+    const vp = await B.evaluate(async () => {
+      const { checkViewport, VP_KEY, VP_GAP } = await import('./js/install.js');
+      const fake = (ih, sh, iw = 440) => { const calls = []; const st = {}; return { w: { innerHeight: ih, innerWidth: iw, scrollY: 120, screen: { height: sh }, visualViewport: { height: ih, offsetTop: 0 }, scrollTo: (x, y) => calls.push(y), localStorage: { setItem: (k, v) => { st[k] = v; } } }, calls, st }; };
+      const bad = fake(700, 956), ok = fake(956, 956), edge = fake(956 - VP_GAP, 956), land = fake(440, 956, 956), browser = fake(700, 956);
+      const r = { bad: checkViewport(bad.w, true), ok: checkViewport(ok.w, true), edge: checkViewport(edge.w, true), land: checkViewport(land.w, true), browser: checkViewport(browser.w, false) };
+      let rec = null; try { rec = JSON.parse(bad.st[VP_KEY]); } catch { rec = null; }
+      return { fixed: Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.fixed])), badCalls: bad.calls, okCalls: ok.calls.length + edge.calls.length + land.calls.length + browser.calls.length,
+        rec: rec && { ih: rec.ih, sh: rec.sh, y: rec.y }, otherRec: [ok, edge, land, browser].some((f) => Object.keys(f.st).length > 0) };
+    });
+    yes(vp.fixed.bad === true && J(vp.badCalls) === J([121, 120]) && J(vp.rec) === J({ ih: 700, sh: 956, y: 120 }),
+      'GV01 主畫面 App、直放、視窗比螢幕矮很多：捲 1px 再捲回原位，並記下當時的高度', J(vp));
+    yes(vp.fixed.ok === false && vp.fixed.edge === false && vp.fixed.land === false && vp.fixed.browser === false && vp.okCalls === 0 && vp.otherRec === false,
+      'GV02 高度正常、差距剛好在門檻上、橫放、在瀏覽器裡（不是主畫面 App）：都不動、不記', J(vp));
+  }
+
   // CSP：Maps JS 要的放寬（Yolin A 同意）
   const csp = await B.evaluate(() => document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || '');
   yes(/script-src[^;]*maps\.googleapis\.com/.test(csp) && /script-src[^;]*'unsafe-eval'/.test(csp) && /worker-src[^;]*blob:/.test(csp) && /frame-src[^;]*google\.com/.test(csp) && /object-src 'none'/.test(csp),

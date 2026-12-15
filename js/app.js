@@ -231,6 +231,8 @@ setNotFound(() => {
   await initIdentity();       // 讓裝置身分與 localStorage / IndexedDB 一致
   startRouter();
   renderTabs();
+  // 畫面高度錯位的保險（底部功能列浮在中間；見 js/install.js 的 checkViewport）
+  import('./install.js').then((m) => m.watchViewport()).catch(() => {});
 
   // 離線同步佇列：網路一好就自動補傳 / 補收
   import('./outbox.js').then((o) => o.startAutoDrain()).catch(() => {});

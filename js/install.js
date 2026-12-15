@@ -143,3 +143,34 @@ function plusBoxIcon(size = 26) {
   return svg;
 }
 export const ICONS = { shareIcon, dotsIcon, plusBoxIcon };
+
+// ---------- 畫面高度錯位的保險（v1.127.0） ----------
+// Yolin 2026-12-15 實機（iPhone 主畫面 App）：剛開啟時底部功能列和 🆘 浮在畫面中間，內容照常畫到底；「滑一下或切換頁面會自己好」。
+// **原因沒有重現、沒有證實**。猜測是開啟（或更新後重載）的那一刻，瀏覽器拿來擺 position: fixed 的那個視窗高度比螢幕矮。
+// 所以只在「量得到錯位」時才動：主畫面 App、直放、視窗高度比螢幕矮超過 VP_GAP → 照使用者說會好的做法捲 1px 再捲回來，
+// 並把當時的數值記在 localStorage（VP_KEY），之後要查有沒有發生過、動完有沒有變好，讀它就知道。
+// 量不到錯位就什麼都不做。這不是修好了——是保險；還會出現的話，要拿記下來的數值重新判斷。
+export const VP_GAP = 60, VP_KEY = 'tripquest.vpfix';
+export function checkViewport(win = window, standalone = isStandalone()) {
+  try {
+    const ih = Number(win.innerHeight) || 0, iw = Number(win.innerWidth) || 0;
+    const sh = Number(win.screen && win.screen.height) || 0;
+    const vv = win.visualViewport || null;
+    const gap = sh - ih;
+    if (!standalone || !ih || !sh || iw > ih || gap <= VP_GAP) return { fixed: false, gap };
+    const y = Number(win.scrollY) || 0;
+    win.scrollTo(0, y + 1);
+    win.scrollTo(0, y);
+    const rec = { at: Date.now(), ih, sh, vvh: vv ? Math.round(vv.height) : null, vvTop: vv ? Math.round(vv.offsetTop) : null, y, after: Number(win.innerHeight) || 0 };
+    try { win.localStorage.setItem(VP_KEY, JSON.stringify(rec)); } catch { /* 記不下來不影響 */ }
+    return { fixed: true, gap, rec };
+  } catch { return { fixed: false, gap: 0 }; }
+}
+// 開啟後量兩次（剛畫好、稍後），回到前景再量一次
+export function watchViewport(win = window) {
+  const run = () => checkViewport(win);
+  win.setTimeout(run, 400);
+  win.setTimeout(run, 1500);
+  win.addEventListener('pageshow', () => win.setTimeout(run, 300));
+  win.document.addEventListener('visibilitychange', () => { if (win.document.visibilityState === 'visible') win.setTimeout(run, 300); });
+}

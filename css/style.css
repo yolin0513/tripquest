@@ -881,6 +881,11 @@ button.card { appearance: none; font: inherit; }
 .ds-day.ds-all { border-style: dashed; }
 .om-seg { stroke-width: 3; stroke-dasharray: 7 6; stroke-linecap: round; }
 .om-seg.is-gap { stroke-width: 2; opacity: .45; }
+/* 整趟回放（v1.127.0）：播到某一天時，別天的圖釘與線退後、下面那一天的格子標出來 */
+.om-pin.is-dim { opacity: .3; }
+.om-seg.is-dim { opacity: .18; }
+.om-day.is-now { border-color: var(--primary-text); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 35%, transparent); }
+.om-player { margin-top: 8px; }
 .om-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; border: 0; background: none; pointer-events: auto; }
 .om-pin-dot { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff;
   box-shadow: 0 1px 3px rgba(0,0,0,.45); display: grid; place-items: center; font-size: 13px; font-weight: 900; }

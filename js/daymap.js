@@ -275,6 +275,9 @@ export function dayPlayer(m, ad, g, playKey) {
   let i = -1, timer = 0, playing = false, last = null;   // last：上一個放得上地圖的站（游標停的地方）
   let gen = 0;                                             // 每次跳站／停下就換一代：舊的移動動畫看到代數變了就收手
   const ms = (k) => PLAY_MS[k] / speed;
+  // 總覽的回放（js/overmap.js）要寫「第 N 天・第幾站」、換天時不畫移動：ad 另外可給 label(站)、moveLabel(站)、doneText、skipMove(上一站, 這一站)。
+  // 都沒給時每一個字跟原本一樣（當日的播放測試照舊）。
+  const nameOf = (s) => (ad.label ? ad.label(s) : `${s.n}. ${s.name}`);
   const set = (phase, step, clk, text) => {
     box.dataset.phase = phase; box.dataset.step = String(step);
     if (phase !== 'move') box.dataset.mode = '';             // 到站、停下：游標回到圓點
@@ -289,7 +292,7 @@ export function dayPlayer(m, ad, g, playKey) {
     playing = false; clearTimeout(timer); timer = 0;
     if (playKey) live.delete(playKey);
     btn.textContent = done ? '↺ 再播一次' : '▶ 繼續';
-    if (done) { set('done', total, '', '這一天走完了'); i = -1; last = null; step(null); }
+    if (done) { set('done', total, '', ad.doneText || '這一天走完了'); i = -1; last = null; step(null); }
   };
   // 不在畫面上了（整頁重畫、換頁）：這一份就停，但**不清掉**進度——重畫出來的新播放器會接著播
   const alive = () => { if (g.isConnected) return true; playing = false; clearTimeout(timer); return false; };
@@ -297,10 +300,10 @@ export function dayPlayer(m, ad, g, playKey) {
   const arrive = () => {
     const s = steps[i];
     if (playKey && playing) live.set(playKey, { n: s.n, total, at: Date.now() });
-    if (s.pin) { ad.show(s, false); last = s; set('stop', s.n, s.time, `${s.n}. ${s.name}`); }
+    if (s.pin) { ad.show(s, false); last = s; set('stop', s.n, s.time, nameOf(s)); }
     else {
       if (last) ad.show(last, true);
-      set('missing', s.n, s.time, `${s.n}. ${s.name}\n這一站沒有位置，地圖上沒畫`);
+      set('missing', s.n, s.time, `${nameOf(s)}\n這一站沒有位置，地圖上沒畫`);
     }
     step(s);
     if (playing) timer = setTimeout(next, ms('stop'));
@@ -312,13 +315,13 @@ export function dayPlayer(m, ad, g, playKey) {
     if (i >= total) return stop(true);
     const s = steps[i];
     // 移動：只有「上一個放得上的站」到「這一個放得上的站」才畫移動；減少動態效果時直接跳
-    if (s.pin && last && !reducesMotion()) {
+    if (s.pin && last && !reducesMotion() && !(ad.skipMove && ad.skipMove(last, s))) {
       const from = last, my = gen;
       // 這一段設了交通方式（而且還算數，見 dayMapModel）才換圖示；沒設、或中間夾著沒位置的站，游標維持圓點
       const seg = m.segs.find((x) => x.from === from.n && x.to === s.n);
       const mode = (seg && seg.mode) || null;
       // 播放列的字跟著寫怎麼去（只寫使用者選的；沒選就只寫「往第 N 站」）
-      set('move', s.n, '', `往第 ${s.n} 站` + (mode && LEG_LABEL[mode] ? `\n${LEG_ICON[mode] ? LEG_ICON[mode] + ' ' : ''}${LEG_LABEL[mode]}` : ''));
+      set('move', s.n, '', (ad.moveLabel ? ad.moveLabel(s) : `往第 ${s.n} 站`) + (mode && LEG_LABEL[mode] ? `\n${LEG_ICON[mode] ? LEG_ICON[mode] + ' ' : ''}${LEG_LABEL[mode]}` : ''));
       box.dataset.mode = mode || '';
       // 跟播放列同一刻把游標換成這一段的樣子（停在起點）：原本等到下一個畫面才換，
       // 中間約一個畫面的空檔裡播放列寫「移動中」、游標還是圓點（2026-11-06 legviewtest 偶發紅，HEAD 6 次紅 1 次）
