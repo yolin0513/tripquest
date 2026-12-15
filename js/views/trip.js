@@ -2272,7 +2272,10 @@ function itinSignature(tripId) {
   const fl = flightsOf(tripId).map((f) => [f.id, f.flightNo, f.depDate, f.depTime].join(',')).join(';');
   const sp = store.spotsOf(tripId).map((s) => [s.id, s.name, s.emoji, s.day, s.order, s.startMin, s.startTime, s.stayMin, s.endTime,
     s.legFrom, s.legMode, s.legMin, s.legMinOf, s.lat, s.lng].join(',')).join(';');
-  return [t.title, t.startDate, t.endDate, staysOf(tripId).length, total, left, fl, sp, store.submissionsOfTrip(tripId).length].join('|');
+  // v1.130.0：住宿看內容、不只看幾間——路線圖從前一晚的住宿出發（v1.129.0），旅伴同步進來換了一間、改了日期、
+  // 重新用 Google 選過，間數都沒變；只看間數的話這一頁不會重畫，出發點與圖下那句話停在舊的（gmaptest GH08 基準跑紅在這）。
+  const st = staysOf(tripId).map((s) => [s.id, s.name, s.checkIn, s.checkOut, s.placeId, s.lat, s.lng].join(',')).join(';');
+  return [t.title, t.startDate, t.endDate, st, total, left, fl, sp, store.submissionsOfTrip(tripId).length].join('|');
 }
 
 const advOpen = new Set();   // 旅程設定「進階」打開過的行程（同一次開 App 內記得；重開 App 照舊收著）

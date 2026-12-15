@@ -25,5 +25,14 @@
     "find": "Math.max(2, Math.min(FIT_ZMAX, Math.floor(f))) : FIT_ZONE;",
     "replace": "Math.max(2, Math.min(FIT_ZMAX, f)) : FIT_ZONE;",
     "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "smooth130 行程頁簽章不看住宿的地點代號",
+    "why": "（事前寫 2026-12-15，跑之前；這條是基準跑紅 GH08 之後才知道要守的）住宿只改地點代號時行程頁不重畫，第 3 天圖下那句話停在舊的。預期只紅 GH08。GH07 那一步同時新增了一間住宿（id 變了），照樣重畫，不紅。",
+    "expect": ["GH08 "],
+    "file": "js/views/trip.js",
+    "find": "[s.id, s.name, s.checkIn, s.checkOut, s.placeId, s.lat, s.lng].join(',')",
+    "replace": "[s.id, s.name, s.checkIn, s.checkOut, s.lat, s.lng].join(',')",
+    "cmd": "node scripts/gmaptest.mjs"
   }
 ]

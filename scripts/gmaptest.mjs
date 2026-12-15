@@ -933,16 +933,15 @@ try {
     await B.waitForFunction(() => {
       const dm = document.querySelector('.daycollapse[data-day="1"] .itin-mapfold .daymap') || document.querySelector('.daycollapse.open .itin-mapfold .daymap');
       const b = dm && dm.querySelector('.dm-player');
-      return b && b.dataset.phase === 'stop' && b.dataset.step === '2';
+      return b && b.dataset.phase === 'stop' && b.dataset.step === '2' && !dm.querySelector('.tm[data-fly]');   // 鏡頭滑完才量（v1.130.0）
     }, { timeout: 15000, polling: 30 }).catch(() => {});
-    await sleep(800);
     const s2 = await spread1();
     await B.evaluate(() => { const dm = document.querySelector('.daycollapse[data-day="1"] .itin-mapfold .daymap') || document.querySelector('.daycollapse.open .itin-mapfold .daymap'); dm?.querySelector('.dm-play')?.click(); });
     yes(s0.origin === 'stay' && s0.n === 4 && s0.spread >= 0 && s0.spread < 12, 'GH07 前置：住宿在 110 公里外、當天四站在 3 公里內——整天的地圖上四站擠在 12 像素內', J(s0));
     yes(s2.phase === 'stop' && s2.step === '2' && s2.spread > 60, 'GH07 換住宿那天（長距離是住宿到第 1 站）：播到站上時地圖放大到那幾站（四站拉開超過 60 像素），不是一路擠成一點', J({ s0, s2 }));
     await openDay(B, TRIP_SORT, 3);
-    // 第 3 天的地圖前面（GH03）畫過一次：等「重畫出來的那一張」（v1.129.0 這裡直接讀，讀到的是舊的那一張，2026-12-15 基準跑紅在這）。
-    // 等不到就照樣往下讀，讓下面那條斷言去紅。
+    // 第 3 天的地圖前面（GH03）畫過一次：等「重畫出來的那一張」。2026-12-15 基準跑紅在這——不是讀太早，是行程頁的簽章只看住宿有幾間，
+    // 只改地點代號時根本不重畫（v1.130.0 修 itinSignature）。等不到就照樣往下讀，讓下面那條斷言去紅。
     await B.waitForFunction(() => {
       const dm = document.querySelector('.daycollapse[data-day="3"] .itin-mapfold .daymap');
       return !!dm && (dm.querySelector('.rm-staynote')?.textContent || '').includes('這次取不到');
