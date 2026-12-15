@@ -70,6 +70,9 @@ const GC = { [PA]: { lat: C.lat + 0.001, lng: C.lng + 0.001 }, [PB]: { lat: C.la
 // 這五站都只有 Google 地點、記錄裡沒有 lat／lng（有開 Google 的行程用 Google 加入的站就是這樣）
 const PZ = ['ChIJgmZoomFar01', 'ChIJgmZoomNearA', 'ChIJgmZoomNearB', 'ChIJgmZoomNearC', 'ChIJgmZoomDay3A'];
 [[1.0, 0], [0, 0], [0.004, 0.006], [0.002, 0.010], [0.5, 0.5]].forEach(([a, b], i) => { GC[PZ[i]] = { lat: C.lat + a, lng: C.lng + b }; });
+// v1.129.0 從前一晚的住宿出發（GH 段）：合成甲館在第 1 天那一帶的東邊；第 2 天第 1 站在北邊約 110 公里 → 從住宿出發是一段長距離
+const PSTAY = 'ChIJgmStayHotelA';
+GC[PSTAY] = { lat: C.lat + 0.03, lng: C.lng + 0.06 };
 const OSMC = { lat: C.lat - 0.05, lng: C.lng + 0.05 };
 const ins = db.prepare('INSERT INTO records (group_id, id, seq, type, updated_at, device_id, json) VALUES (?, ?, 1, ?, 0, ?, ?)');
 db.prepare('INSERT INTO groups (id, secret, seq, created_at) VALUES (?, ?, 0, 0)').run(G, S);
@@ -776,6 +779,101 @@ try {
       'GV01 主畫面 App、直放、視窗比螢幕矮很多：捲 1px 再捲回原位，並記下當時的高度', J(vp));
     yes(vp.fixed.ok === false && vp.fixed.edge === false && vp.fixed.land === false && vp.fixed.browser === false && vp.okCalls === 0 && vp.otherRec === false,
       'GV02 高度正常、差距剛好在門檻上、橫放、在瀏覽器裡（不是主畫面 App）：都不動、不記', J(vp));
+  }
+
+  // ================= GH：路線圖從前一晚的住宿出發（v1.129.0；Yolin 2026-12-15 選 2） =================
+  // 放在最後才加住宿：前面 GO／GZ 的行程沒有住宿（換天不畫移動那些照舊驗）。
+  // TRIP_SORT 5/20～5/22：甲館住 5/20 那一晚（＝第 2 天的出發點，有 Google 地點）；乙館住 5/21 那一晚（＝第 3 天的出發點，手動打的、沒有 Google 地點，但記錄裡留著以前免費地圖查的座標——那份不准畫上 Google 地圖）。
+  {
+    const before = await B.evaluate(async (o) => {
+      const s = await import('./js/store.js');
+      const n0 = s.spotsOf(o.t).length;
+      await s.put({ id: o.t + '-stayA', type: 'stay', tripId: o.t, name: '合成甲館', checkIn: '2031-05-20', checkOut: '2031-05-21', placeId: o.pid });
+      await s.put({ id: o.t + '-stayB', type: 'stay', tripId: o.t, name: '合成乙館', checkIn: '2031-05-21', checkOut: '2031-05-22', lat: o.c.lat + 0.5, lng: o.c.lng + 0.4 });   // 記錄裡有舊座標（以前免費地圖查的）、沒有 Google 地點
+      return { n0 };
+    }, { t: TRIP_SORT, pid: PSTAY, c: C });
+    const stayUp0 = upCalls.filter((c) => c.url.includes(PSTAY)).length;
+    const dayRead = (d) => B.evaluate((day) => {
+      const dm = document.querySelector(`.daycollapse[data-day="${day}"] .itin-mapfold .daymap`) || document.querySelector('.daycollapse.open .itin-mapfold .daymap');
+      if (!dm) return null;
+      const xy = (el) => { const m = el && /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(el.style.transform); return m ? [Number(m[1]), Number(m[2])] : null; };
+      const b = dm.querySelector('.dm-player');
+      const st = xy(dm.querySelector('.rm-stay')), p1 = xy(dm.querySelector('.rm-pin[data-n="1"]'));
+      return { origin: dm.dataset.origin || '', stays: dm.querySelectorAll('.rm-stay').length, staySeg: dm.querySelectorAll('.rm-seg.is-stay').length,
+        pins: [...dm.querySelectorAll('.rm-pin')].map((p) => p.dataset.n), chips: [...dm.querySelectorAll('.rm-chip')].map((c) => c.dataset.n),
+        stayLabel: dm.querySelector('.rm-stay')?.getAttribute('aria-label') || '', note: dm.querySelector('.rm-staynote')?.textContent || '',
+        gap: st && p1 ? Math.round(Math.hypot(st[0] - p1[0], st[1] - p1[1])) : -1, prog: b?.querySelector('.dm-prog')?.textContent || '' };
+    }, d);
+    // 播一天，記下播放列走過的每個狀態（phase:step:from）與出發那一段寫的字
+    const playDay = async (d) => {
+      await B.evaluate((day) => {
+        const dm = document.querySelector(`.daycollapse[data-day="${day}"] .itin-mapfold .daymap`) || document.querySelector('.daycollapse.open .itin-mapfold .daymap');
+        const b = dm.querySelector('.dm-player');
+        window.__ghSeq = []; window.__ghText = '';
+        const push = () => { const k = b.dataset.phase + ':' + b.dataset.step + ':' + (b.dataset.from || ''); if (window.__ghSeq[window.__ghSeq.length - 1] !== k) window.__ghSeq.push(k);
+          if (b.dataset.from === 'stay') window.__ghText = b.querySelector('.dm-where')?.textContent || ''; };
+        new MutationObserver(push).observe(b, { attributes: true, attributeFilter: ['data-phase', 'data-step', 'data-from'] });
+        dm.querySelector('.dm-speed').click(); dm.querySelector('.dm-speed').click();   // ×4
+        dm.querySelector('.dm-play').click();
+      }, d);
+      await B.waitForFunction(() => window.__ghSeq.some((k) => k.startsWith('stop:2')), { timeout: 15000, polling: 30 }).catch(() => {});
+      const r = await B.evaluate(() => ({ seq: window.__ghSeq.slice(0, 4), text: window.__ghText }));
+      await B.evaluate((day) => { const dm = document.querySelector(`.daycollapse[data-day="${day}"] .itin-mapfold .daymap`) || document.querySelector('.daycollapse.open .itin-mapfold .daymap'); dm?.querySelector('.dm-play')?.click(); }, d);   // 暫停
+      return r;
+    };
+
+    await openDay(B, TRIP_SORT, 1);
+    const h1 = await dayRead(1);
+    const p1 = await playDay(1);
+    yes(!!h1 && h1.origin === '' && h1.stays === 0 && h1.staySeg === 0 && h1.note === '' && p1.seq[0] === 'stop:1:' && !p1.seq.some((k) => k.endsWith(':stay')),
+      'GH00 對照：第 1 天前一晚沒有住宿——地圖上沒有住宿圖釘，播放直接從第 1 站開始（沒有「從住宿出發」那一段）', J({ h1, p1 }));
+
+    await openDay(B, TRIP_SORT, 2);
+    const h2 = await dayRead(2);
+    yes(!!h2 && h2.origin === 'stay' && h2.stays === 1 && h2.staySeg === 1 && h2.stayLabel.includes('合成甲館') && J(h2.pins) === J(['1', '2', '3', '4']) && J(h2.chips) === J(['0', '1', '2', '3', '4']) && h2.prog === '共 4 站' && h2.gap > 40,
+      'GH01 第 2 天前一晚住合成甲館（有 Google 地點）：地圖多一根不編號的住宿圖釘、一條線接到第 1 站；站數、編號、標籤列都沒有多（住宿不是一站）', J(h2));
+    yes(upCalls.filter((c) => c.url.includes(PSTAY)).length > stayUp0,
+      'GH05 住宿的座標是畫圖時用地點代號向 Google 取的（上游有收到那一筆）', J({ before: stayUp0, after: upCalls.filter((c) => c.url.includes(PSTAY)).length }));
+    const p2 = await playDay(2);
+    yes(p2.seq[0] === 'move:1:stay' && p2.seq[1] === 'stop:1:' && p2.text.includes('從住宿出發') && p2.text.includes('往第 1 站') && !/\d{1,2}:\d{2}/.test(p2.text),
+      'GH02 第 2 天按播放：先從住宿出發、移動到第 1 站才到站；那一段寫「從住宿出發」、不寫時間', J(p2));
+
+    await openDay(B, TRIP_SORT, 3);
+    const h3 = await dayRead(3);
+    yes(!!h3 && h3.origin === 'nopos' && h3.stays === 0 && h3.staySeg === 0 && h3.note.includes('合成乙館') && h3.note.includes('沒有地圖位置'),
+      'GH03 第 3 天前一晚住合成乙館（沒有 Google 地點、記錄裡只有舊的免費地圖座標）：不拿舊座標畫上 Google 地圖、不畫出發點，圖下寫明哪一間沒有地圖位置', J(h3));
+
+    // 總覽：第 2 天從住宿出發（畫移動）；第 3 天不知道從哪出發，照舊不畫移動
+    await B.evaluate((h) => { location.hash = h; }, `#/trip/${TRIP_SORT}/itinerary`);
+    await B.waitForSelector('.dc-overview', { timeout: 10000 }).catch(() => {});
+    await B.evaluate(() => { const c = document.querySelector('.daystrip [data-day="0"], .ds-day[data-day="0"], .ds-ov'); if (c) c.click(); });
+    await B.waitForFunction(() => document.querySelector('.dc-overview .daymap .tm.is-google .om-pin'), { timeout: 15000 }).catch(() => {});
+    await sleep(600);
+    const ov = await B.evaluate(() => {
+      const o = document.querySelector('.dc-overview .daymap');
+      const b = o.querySelector('.dm-player');
+      window.__ghSeq = [];
+      const push = () => { const k = b.dataset.phase + ':' + b.dataset.step + ':' + (b.dataset.from || ''); if (window.__ghSeq[window.__ghSeq.length - 1] !== k) window.__ghSeq.push(k); };
+      new MutationObserver(push).observe(b, { attributes: true, attributeFilter: ['data-phase', 'data-step', 'data-from'] });
+      const r = { origins: o.dataset.origins || '', stays: [...o.querySelectorAll('.om-stay')].map((x) => x.dataset.day), staySeg: [...o.querySelectorAll('.om-seg.is-stay')].map((x) => x.getAttribute('data-day')),
+        pins: o.querySelectorAll('.om-pin').length, prog: b.querySelector('.dm-prog')?.textContent || '' };
+      o.querySelector('.dm-speed').click(); o.querySelector('.dm-speed').click(); o.querySelector('.dm-play').click();
+      return r;
+    });
+    await B.waitForFunction(() => document.querySelector('.dc-overview .daymap .dm-player')?.dataset.phase === 'done', { timeout: 40000, polling: 50 }).catch(() => {});
+    const oseq = await B.evaluate(() => window.__ghSeq);
+    yes(ov.origins === '2' && J(ov.stays) === J(['2']) && J(ov.staySeg) === J(['2']) && ov.pins === 9 && ov.prog === '共 10 站'
+      && oseq.includes('move:6:stay') && oseq.indexOf('move:6:stay') < oseq.indexOf('stop:6:') && !oseq.some((k) => k.startsWith('move:10:')) && oseq.includes('stop:10:') && !oseq.some((k) => k.startsWith('move:1:')),
+      'GH04 總覽：只有第 2 天有住宿出發點（圖釘 9 根、10 站都沒變）；回放換到第 2 天時從住宿出發（第 6 步有移動），換到第 3 天不知道從哪出發、照舊不畫移動', J({ ov, oseq }));
+    await B.screenshot({ path: '.logs/gh_overview_390.png' }).catch(() => {});   // 觀感只有看圖才知道（不是斷言）
+
+    const after = await B.evaluate(async (o) => {
+      const s = await import('./js/store.js');
+      const a = s.get(o.t + '-stayA');
+      return { n: s.spotsOf(o.t).length, lat: a.lat, lng: a.lng, hasLat: 'lat' in a };
+    }, { t: TRIP_SORT });
+    yes(after.n === before.n0 && after.n === 10 && after.lat == null && after.lng == null,
+      'GH06 景點數沒有變（住宿沒有變成一站）；住宿記錄裡照舊沒有座標（Google 的座標不存）', J({ before, after }));
   }
 
   // CSP：Maps JS 要的放寬（Yolin A 同意）

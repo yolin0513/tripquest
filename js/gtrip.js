@@ -74,11 +74,22 @@ function deferred(build, fallbackItems) {
   return box;
 }
 
+// 前一晚的住宿（v1.129.0）：住宿只存 place ID（Google 的座標照條款不存），座標跟景點走同一條路——每支手機畫圖時取、只存本機 30 天。
+// 回「只帶 Google 座標」的副本；住宿上以前存的座標（免費地圖查的）一律不帶上 Google 地圖。
+const stayPid = (st) => (st ? googlePlaceIdOf({ googlePlaceId: st.placeId }) : null);
+function stayWithCoords(st, coords) {
+  if (!st) return null;
+  const pid = stayPid(st);
+  const c = pid ? coords.get(pid) : null;
+  return c ? { name: st.name, lat: c.lat, lng: c.lng } : { name: st.name };
+}
+
 export function googleDayMap(tripId, daySpots, timeOf, opts = {}) {
-  const pids = daySpots.map((s) => googlePlaceIdOf(s)).filter(Boolean);
+  const oPid = stayPid(opts.originStay);
+  const pids = [...daySpots.map((s) => googlePlaceIdOf(s)).filter(Boolean), ...(oPid ? [oPid] : [])];
   const names = () => daySpots.map((s, i) => `${i + 1}. ${s.name || '（沒有名字）'}`);
   const fb = (reason) => listOnly(names(), reason);
-  const make = (gm, coords) => dayRealMap(withGoogleCoords(daySpots, coords), timeOf, { ...opts, engine: (o) => googleMap(gm, o) });
+  const make = (gm, coords) => dayRealMap(withGoogleCoords(daySpots, coords), timeOf, { ...opts, originStay: stayWithCoords(opts.originStay, coords), engine: (o) => googleMap(gm, o) });
   const now = syncReady(tripId, pids);
   if (now) return make(now.gm, now.coords);
   return deferred(async () => {
@@ -90,14 +101,16 @@ export function googleDayMap(tripId, daySpots, timeOf, opts = {}) {
 
 export function googleOverviewMap(tripId, byDay, dayNums, opts = {}) {
   const all = dayNums.flatMap((d) => byDay.get(d) || []);
-  const pids = all.map((s) => googlePlaceIdOf(s)).filter(Boolean);
+  const oStays = opts.originStays || new Map();
+  const pids = [...new Set([...all.map((s) => googlePlaceIdOf(s)).filter(Boolean), ...[...oStays.values()].map(stayPid).filter(Boolean)])];
+  const remapStays = (coords) => new Map([...oStays].map(([d, st]) => [d, stayWithCoords(st, coords)]));
   const remap = (coords) => new Map(dayNums.map((d) => [d, withGoogleCoords(byDay.get(d) || [], coords)]));
-  const make = (gm, coords) => tripOverviewMap(remap(coords), dayNums, { ...opts, engine: (o) => googleMap(gm, o) });
+  const make = (gm, coords) => tripOverviewMap(remap(coords), dayNums, { ...opts, originStays: remapStays(coords), engine: (o) => googleMap(gm, o) });
   const now = syncReady(tripId, pids);
   if (now) return make(now.gm, now.coords);
   // 退路：照樣列出每一天（點了看那一天），只是不畫地圖；不退回免費地圖
   const fb = (reason) => {
-    const el = tripOverviewMap(remap(new Map()), dayNums, opts);
+    const el = tripOverviewMap(remap(new Map()), dayNums, { ...opts, originStays: null });
     const e = el.querySelector('.om-empty');
     if (e) { e.textContent = LIST_ONLY_TEXT[reason] || LIST_ONLY_TEXT.error; e.classList.add('rm-offline'); e.setAttribute('role', 'status'); }
     el.classList.add('is-listonly'); el.dataset.reason = String(reason || 'error');

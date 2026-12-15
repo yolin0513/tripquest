@@ -280,7 +280,7 @@ export function dayPlayer(m, ad, g, playKey) {
   const nameOf = (s) => (ad.label ? ad.label(s) : `${s.n}. ${s.name}`);
   const set = (phase, step, clk, text) => {
     box.dataset.phase = phase; box.dataset.step = String(step);
-    if (phase !== 'move') box.dataset.mode = '';             // 到站、停下：游標回到圓點
+    if (phase !== 'move') { box.dataset.mode = ''; box.dataset.from = ''; }   // 到站、停下：游標回到圓點
     clock.textContent = clk; clock.hidden = !clk; where.textContent = text;
     prog.textContent = step ? `第 ${step} / ${total} 站` : `共 ${total} 站`;
     seek.value = String(phase === 'done' ? total : (phase === 'move' ? Math.max(0, step - 1) : step));
@@ -315,13 +315,18 @@ export function dayPlayer(m, ad, g, playKey) {
     if (i >= total) return stop(true);
     const s = steps[i];
     // 移動：只有「上一個放得上的站」到「這一個放得上的站」才畫移動；減少動態效果時直接跳
-    if (s.pin && last && !reducesMotion() && !(ad.skipMove && ad.skipMove(last, s))) {
-      const from = last, my = gen;
+    // v1.129.0：ad.originOf(這一站, 上一站) 回一個點（前一晚的住宿）時，這一站從那個點出發——就算沒有上一站、或 skipMove 說不畫也照畫。
+    // 住宿不是一站：不進 steps、不佔編號、不停留；那一段沒有交通方式與時間的資料，所以只寫「從住宿出發」。
+    const org = s.pin && ad.originOf ? ad.originOf(s, last) : null;
+    if (s.pin && (org || last) && !reducesMotion() && (org || !(ad.skipMove && ad.skipMove(last, s)))) {
+      const from = org || last, my = gen;
       // 這一段設了交通方式（而且還算數，見 dayMapModel）才換圖示；沒設、或中間夾著沒位置的站，游標維持圓點
-      const seg = m.segs.find((x) => x.from === from.n && x.to === s.n);
+      const seg = org ? null : m.segs.find((x) => x.from === from.n && x.to === s.n);
       const mode = (seg && seg.mode) || null;
       // 播放列的字跟著寫怎麼去（只寫使用者選的；沒選就只寫「往第 N 站」）
-      set('move', s.n, '', (ad.moveLabel ? ad.moveLabel(s) : `往第 ${s.n} 站`) + (mode && LEG_LABEL[mode] ? `\n${LEG_ICON[mode] ? LEG_ICON[mode] + ' ' : ''}${LEG_LABEL[mode]}` : ''));
+      const moveText = ad.moveLabel ? ad.moveLabel(s) : `往第 ${s.n} 站`;
+      set('move', s.n, '', org ? `從住宿出發\n${moveText}` : moveText + (mode && LEG_LABEL[mode] ? `\n${LEG_ICON[mode] ? LEG_ICON[mode] + ' ' : ''}${LEG_LABEL[mode]}` : ''));
+      box.dataset.from = org ? 'stay' : '';
       box.dataset.mode = mode || '';
       // 跟播放列同一刻把游標換成這一段的樣子（停在起點）：原本等到下一個畫面才換，
       // 中間約一個畫面的空檔裡播放列寫「移動中」、游標還是圓點（2026-11-06 legviewtest 偶發紅，HEAD 6 次紅 1 次）

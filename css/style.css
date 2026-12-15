@@ -886,6 +886,13 @@ button.card { appearance: none; font: inherit; }
 .om-seg.is-dim { opacity: .18; }
 .om-day.is-now { border-color: var(--primary-text); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 35%, transparent); }
 .om-player { margin-top: 8px; }
+/* 前一晚的住宿（v1.129.0）：不編號的方形「住」，線用點線 */
+.rm-stay, .om-stay { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.rm-stay-dot, .om-stay-dot { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; border-radius: 7px; border: 2px solid #fff; background: #37474f; color: #fff;
+  font-size: 13px; font-weight: 800; line-height: 22px; text-align: center; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
+.rm-seg.is-stay { stroke: #37474f; stroke-dasharray: 1 7; }
+.om-seg.is-stay { stroke-dasharray: 1 7; }
+.om-stay.is-dim { opacity: .3; }
 .om-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; border: 0; background: none; pointer-events: auto; }
 .om-pin-dot { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff;
   box-shadow: 0 1px 3px rgba(0,0,0,.45); display: grid; place-items: center; font-size: 13px; font-weight: 900; }

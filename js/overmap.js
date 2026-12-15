@@ -1,6 +1,8 @@
 // 總覽地圖：整趟行程的所有天畫在同一張真實地圖上（2026-11-05，Yolin 選 A：「總覽／每一天」分開看）。
 // 每一天一個顏色；同一天的站用直線虛線連起來（不是真的路線），**天與天之間不連線**——
-// 我們不知道晚上住哪、隔天從哪出發，連起來就是猜。圖釘只寫「第幾天」（數字），站名在地圖下的天數列裡。
+// 我們不知道晚上住哪、隔天從哪出發，連起來就是猜。
+// v1.129.0（Yolin 2026-12-15「路線圖自動從前一晚住宿出發」）：**知道前一晚住哪、而且那一間有位置時**，那一天從住宿畫一條點線到當天第一站，
+// 回放也從住宿出發——這是使用者填的住宿，不是猜。不知道（沒填住宿、住宿沒位置）的那幾天照舊不連。圖釘只寫「第幾天」（數字），站名在地圖下的天數列裡。
 // 點天數列的一天 → 切到那一天（跟日期列點那天一樣）；點圖釘 → 也切到那一天。
 // 沒網路、圖磚全部載不到 → 不畫示意圖（整趟的範圍可能跨城市，示意圖讀不出來），改成寫明＋照樣列出天數。
 import { h } from './ui.js';
@@ -24,7 +26,8 @@ export function overviewModel(byDay, dayNums) {
   return { days, any: days.some((x) => x.placed.length > 0) };
 }
 
-export function tripOverviewMap(byDay, dayNums, { onPickDay = () => {}, label = (d) => `第 ${d} 天`, engine = null, playKey = '' } = {}) {
+// originStays：Map(第幾天 → 前一晚住的那一間 { name, lat?, lng? })；沒有位置的不畫
+export function tripOverviewMap(byDay, dayNums, { onPickDay = () => {}, label = (d) => `第 ${d} 天`, engine = null, playKey = '', originStays = null } = {}) {
   const m = overviewModel(byDay, dayNums);
   const wrap = h('div', { class: 'daymap is-real is-overview' });
   const list = h('div', { class: 'om-days', role: 'group', 'aria-label': '選一天看那一天的地圖' },
@@ -37,7 +40,13 @@ export function tripOverviewMap(byDay, dayNums, { onPickDay = () => {}, label = 
     return wrap;
   }
   // 「整趟」一律明講框進全部的站：引擎的 fit 會把「回家」改成最後一次 fit 的那幾點，回放放大過某一天之後 home() 會停在那一天
-  const allPts = m.days.flatMap((x) => x.placed.map((p) => ({ lat: p.lat, lng: p.lng })));
+  const origins = new Map();                              // 第幾天 → 出發點（那一天至少有一站放得上地圖才算）
+  for (const x of m.days) {
+    const st = originStays && originStays.get(x.d);
+    if (st && hasPos(st) && x.placed.length) origins.set(x.d, { stay: true, d: x.d, name: st.name || '住宿', lat: Number(st.lat), lng: Number(st.lng) });
+  }
+  wrap.dataset.origins = [...origins.keys()].join(',');
+  const allPts = [...m.days.flatMap((x) => x.placed.map((p) => ({ lat: p.lat, lng: p.lng }))), ...[...origins.values()].map((o) => ({ lat: o.lat, lng: o.lng }))];
   const map = (engine || tileMap)({ height: 300, onHome: () => { map.fit(allPts); viewKey = null; } });   // engine：有開 Google 的行程由 js/gtrip.js 給（v1.112）
   const lines = svg('svg', { class: 'rm-lines', 'aria-hidden': 'true' });
   const pinLayer = h('div', { class: 'rm-pins' });
@@ -46,6 +55,15 @@ export function tripOverviewMap(byDay, dayNums, { onPickDay = () => {}, label = 
   map.over.append(lines, pinLayer, cursor);
   const pins = [], segs = [];
   for (const x of m.days) {
+    const o = origins.get(x.d);
+    if (o) {
+      const el = h('div', { class: 'om-stay', role: 'img', dataset: { day: String(x.d) }, 'aria-label': `${label(x.d)}從前一晚的住宿 ${o.name} 出發` }, h('span', { class: 'om-stay-dot' }, '住'));
+      pinLayer.append(el);
+      pins.push({ p: o, el, d: x.d });
+      const ln = svg('line', { class: 'om-seg is-stay ' + x.color, 'data-day': x.d, 'data-from': 'stay' });
+      lines.append(ln);
+      segs.push({ a: o, b: x.placed[0], ln, d: x.d });
+    }
     x.placed.forEach((p, i) => {
       const el = h('button', { class: 'om-pin', type: 'button', dataset: { day: String(x.d), spot: p.id },
         'aria-label': `${label(x.d)}第 ${p.n} 站 ${p.name}，點了看這一天`, onclick: () => onPickDay(x.d) },
@@ -102,9 +120,18 @@ export function tripOverviewMap(byDay, dayNums, { onPickDay = () => {}, label = 
     markDay(d);
     map.fit(z >= 0 ? areas[z].pts : day.placed.map((p) => ({ lat: p.lat, lng: p.lng })));
   };
+  // 從住宿出發的那一段：框進住宿和那一整天
+  const playFrom = (o) => {
+    const day = m.days.find((x) => x.d === o.d);
+    const key = `${o.d}:o`;
+    if (!day || key === viewKey) return;
+    viewKey = key;
+    markDay(o.d);
+    map.fit([{ lat: o.lat, lng: o.lng }, ...day.placed.map((p) => ({ lat: p.lat, lng: p.lng }))]);
+  };
   const player = dayPlayer({ placed: steps.filter((s) => s.ok), missing: steps.filter((s) => !s.ok), segs: [] }, {
     show: (p, dim) => { playView(p.d, [p.dn]); cur = { lat: p.lat, lng: p.lng }; cursor.hidden = false; cursor.classList.toggle('is-dim', !!dim); draw(); },
-    between: (a, b, t) => { playView(a.d, [a.dn, b.dn]); cur = { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t }; cursor.hidden = false; cursor.classList.remove('is-dim'); draw(); },
+    between: (a, b, t) => { if (a.stay) playFrom(a); else playView(a.d, [a.dn, b.dn]); cur = { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t }; cursor.hidden = false; cursor.classList.remove('is-dim'); draw(); },
     onStep: (s) => {
       if (s) { if (!s.pin) markDay(s.d); return; }
       cur = null; cursor.hidden = true; markDay(0);
@@ -112,6 +139,8 @@ export function tripOverviewMap(byDay, dayNums, { onPickDay = () => {}, label = 
       viewKey = null;
     },
     skipMove: (from, s) => from.d !== s.d,
+    // 換到新的一天（或整趟的第一站）：知道前一晚住哪就從住宿出發；不知道就照上面那條不畫移動
+    originOf: (s, last) => ((!last || last.d !== s.d) ? (origins.get(s.d) || null) : null),
     label: (s) => `${label(s.d)}・${s.dn}. ${s.name}`,
     moveLabel: (s) => `${label(s.d)}・往第 ${s.dn} 站`,
     doneText: '整趟走完了',

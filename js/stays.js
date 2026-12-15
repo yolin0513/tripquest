@@ -36,6 +36,17 @@ export function staysOf(tripId) {
       || String(a.id).localeCompare(String(b.id)));
 }
 
+// 前一晚住哪（v1.129.0；路線圖從前一晚的住宿出發）：iso 是那一天的日期，回「前一天晚上」住的那一間，沒有就 null。
+// 判斷跟行程頁「今晚住」同一條：入住日 <= 那一晚 < 退房日；沒填退房日的只算入住那一晚。用 UTC 算前一天（日期字串沒有時區）。
+export function prevNightOf(stays, iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(String(iso))) return null;
+  const d = new Date(iso + 'T00:00:00Z');
+  if (Number.isNaN(d.getTime())) return null;
+  d.setUTCDate(d.getUTCDate() - 1);
+  const prev = d.toISOString().slice(0, 10);
+  return (stays || []).find((s) => s.checkIn && (s.checkOut ? s.checkIn <= prev && prev < s.checkOut : s.checkIn === prev)) || null;
+}
+
 // 兩個日期都有、退房晚於入住才回晚數；其餘 null（畫面就不寫晚數）
 export function nightsOf(s) {
   const a = normDate(s.checkIn), b = normDate(s.checkOut);

@@ -6,7 +6,7 @@
 // 🔶 樣式（圖釘卡片、粉紅色、標籤排版）依 Dispatch 轉述、原圖未核；這一版先做骨架與互動，樣式最後定。
 import { h } from './ui.js';
 import { tileMap } from './tilemap.js';
-import { dayMapModel, dayMap, dayPlayer, missingNote, dayAreas } from './daymap.js';
+import { dayMapModel, dayMap, dayPlayer, missingNote, dayAreas, hasPos } from './daymap.js';
 import { LEG_ICON } from './legs.js';
 import { listOnly } from './gmapengine.js';
 
@@ -16,13 +16,18 @@ export const Z_STOP = 15;                 // 點一站時至少放大到街區�
 
 export function dayRealMap(daySpots, timeOf, opts = {}) {
   // engine：底圖。不給＝免費地圖（tileMap）；有開 Google 的行程由 js/gtrip.js 給 Google 那一個（v1.112）
-  const { hasPhoto = () => false, photoOf = null, playKey = '', engine = null } = opts;
+  // originStay（v1.129.0，Yolin 2026-12-15「路線圖自動從前一晚住宿出發」）：前一晚住的那一間 { name, lat?, lng? }。
+  // 有位置 → 地圖上多一根不編號的「住」圖釘、一條線接到當天第一個有位置的站，回放從它出發；它不是一站（不進標籤列、不佔編號、不產生任務）。
+  // 沒位置 → 不畫；Google 底圖時在圖下寫明（免費地圖的行程住宿本來就沒有位置資料，不每天提醒）。
+  const { hasPhoto = () => false, photoOf = null, playKey = '', engine = null, originStay = null } = opts;
   const m = dayMapModel(daySpots, timeOf, hasPhoto);
   if (!m.placed.length) return dayMap(daySpots, timeOf, opts);          // 全部沒座標：沿用示意圖那份「畫不出地圖」的說明
 
   const wrap = h('div', { class: 'daymap is-real', dataset: { sel: '0' } });
   // 「整天」一律明講框進全部的站：引擎的 fit 會把「回家」改成最後一次 fit 的那幾點，放大過一區之後 home() 會回到那一區
-  const allPts = m.placed.map((p) => ({ lat: p.lat, lng: p.lng }));
+  const origin = originStay && hasPos(originStay) ? { stay: true, name: originStay.name || '住宿', lat: Number(originStay.lat), lng: Number(originStay.lng) } : null;
+  wrap.dataset.origin = origin ? 'stay' : (originStay ? 'nopos' : '');
+  const allPts = [...(origin ? [{ lat: origin.lat, lng: origin.lng }] : []), ...m.placed.map((p) => ({ lat: p.lat, lng: p.lng }))];
   const map = (engine || tileMap)({ height: 280, onHome: () => { map.fit(allPts); playZone = null; select(0, false); } });
   const lines = svg('svg', { class: 'rm-lines', 'aria-hidden': 'true' });
   const pinLayer = h('div', { class: 'rm-pins' });
@@ -60,6 +65,11 @@ export function dayRealMap(daySpots, timeOf, opts = {}) {
     return { a, b, ln };
   });
 
+  // 前一晚的住宿：不是按鈕（點了沒有東西可選）、不編號；線用點線，跟站與站之間的虛線分得出來
+  const stayPin = origin ? h('div', { class: 'rm-stay', role: 'img', 'aria-label': `前一晚住宿 ${origin.name}` }, h('span', { class: 'rm-stay-dot' }, '住')) : null;
+  const staySeg = origin ? svg('line', { class: 'rm-seg is-stay', 'data-from': 'stay', 'data-to': m.placed[0].n }) : null;
+  if (origin) { pinLayer.append(stayPin); lines.append(staySeg); }
+
   let cur = null;                                         // 回放游標的經緯度
   function draw() {
     const w = map.el.clientWidth || 340, hh = 280;
@@ -68,6 +78,11 @@ export function dayRealMap(daySpots, timeOf, opts = {}) {
     for (const { a, b, ln } of segs) {
       const qa = map.project(a.lat, a.lng), qb = map.project(b.lat, b.lng);
       ln.setAttribute('x1', qa.x.toFixed(1)); ln.setAttribute('y1', qa.y.toFixed(1)); ln.setAttribute('x2', qb.x.toFixed(1)); ln.setAttribute('y2', qb.y.toFixed(1));
+    }
+    if (origin) {
+      const qo = map.project(origin.lat, origin.lng), q1 = map.project(m.placed[0].lat, m.placed[0].lng);
+      stayPin.style.transform = `translate(${qo.x.toFixed(1)}px,${qo.y.toFixed(1)}px)`;
+      staySeg.setAttribute('x1', qo.x.toFixed(1)); staySeg.setAttribute('y1', qo.y.toFixed(1)); staySeg.setAttribute('x2', q1.x.toFixed(1)); staySeg.setAttribute('y2', q1.y.toFixed(1));
     }
     if (cur) { const q = map.project(cur.lat, cur.lng); cursor.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px)`; }
   }
@@ -126,12 +141,15 @@ export function dayRealMap(daySpots, timeOf, opts = {}) {
       for (const c of chips) c.classList.toggle('is-now', !!s && c.dataset.n === String(s.n));
       if (!s) { cur = null; cursor.hidden = true; if (playZone !== null && playZone >= 0) map.fit(allPts); playZone = null; }   // 走完：回到整天
     },
+    // 這一天第一個放得上地圖的站，從前一晚的住宿出發（還沒有「上一站」的時候）
+    originOf: (s, last) => (origin && !last ? origin : null),
   }, map.el, playKey);
 
   const hasGap = segs.some((s) => s.b.n - s.a.n > 1);
   // 地圖底下那句直線說明 2026-12-11 10:01 Yolin 點名刪掉；有沒位置的站時那一句照留（它講的是淡色線，不是同一件事）
   const note = hasGap ? h('p', { class: 'dm-note' }, '淡色線中間有沒位置的站。') : null;
   wrap.append(map.el, strip, selNote, player, ...(note ? [note] : []));
+  if (originStay && !origin && engine) wrap.append(h('p', { class: 'dm-note rm-staynote' }, `前一晚住「${originStay.name || '住宿'}」沒有地圖位置，地圖上沒畫出發點。住宿用「用 Google 找」選過就會有。`));
   const miss = missingNote(m);
   if (miss) wrap.append(miss);
 

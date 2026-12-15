@@ -1,0 +1,65 @@
+[
+  {
+    "name": "stayorigin129 當日回放不從住宿出發",
+    "why": "（事前寫 2026-12-15，跑之前）當日地圖的 originOf 永遠回 null：圖釘和線還在，但播放直接從第 1 站開始。預期只紅 GH02。",
+    "expect": ["GH02 "],
+    "file": "js/realmap.js",
+    "find": "    originOf: (s, last) => (origin && !last ? origin : null),",
+    "replace": "    originOf: () => null,",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "stayorigin129 當日地圖不替住宿取座標",
+    "why": "（事前寫 2026-12-15，跑之前）googleDayMap 不把住宿的地點代號放進要取座標的清單。第 2 天的住宿變成沒位置：GH01（沒有圖釘）、GH05（當日地圖那時上游沒收到）、GH02（沒有出發那一段）紅。總覽自己另外取，GH04 不紅；GH03 那一間本來就沒位置，不紅。",
+    "expect": ["GH01 ", "GH05 ", "GH02 "],
+    "file": "js/gtrip.js",
+    "find": "  const pids = [...daySpots.map((s) => googlePlaceIdOf(s)).filter(Boolean), ...(oPid ? [oPid] : [])];",
+    "replace": "  const pids = [...daySpots.map((s) => googlePlaceIdOf(s)).filter(Boolean)];",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "stayorigin129 住宿沒位置不寫明",
+    "why": "（事前寫 2026-12-15，跑之前）住宿沒有位置時圖下那一行不寫。預期只紅 GH03。",
+    "expect": ["GH03 "],
+    "file": "js/realmap.js",
+    "find": "  if (originStay && !origin && engine) wrap.append(",
+    "replace": "  if (false) wrap.append(",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "stayorigin129 總覽回放不從住宿出發",
+    "why": "（事前寫 2026-12-15，跑之前）總覽的 originOf 永遠回 null：第 2 天照舊不畫移動。預期只紅 GH04。",
+    "expect": ["GH04 "],
+    "file": "js/overmap.js",
+    "find": "    originOf: (s, last) => ((!last || last.d !== s.d) ? (origins.get(s.d) || null) : null),",
+    "replace": "    originOf: () => null,",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "stayorigin129 有出發點也照 skipMove 不畫",
+    "why": "（事前寫 2026-12-15，跑之前）播放器裡「有出發點就不看 skipMove」那一半拿掉。總覽換天時 skipMove 說不畫，於是第 2 天不從住宿出發：GH04 紅。當日地圖沒有 skipMove，GH02 不紅。",
+    "expect": ["GH04 "],
+    "file": "js/daymap.js",
+    "find": "!reducesMotion() && (org || !(ad.skipMove && ad.skipMove(last, s)))) {",
+    "replace": "!reducesMotion() && !(ad.skipMove && last && ad.skipMove(last, s))) {",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "stayorigin129 前一晚算成當晚",
+    "why": "（事前寫 2026-12-15，跑之前）prevNightOf 不往前一天。第 1 天變成從甲館出發（GH00 紅）、第 2 天的出發點變成沒位置的乙館（GH01、GH02 紅）、第 3 天沒有住宿所以不寫那一行（GH03 紅）、總覽變成第 1 天有出發點（GH04 紅）。GH05 不紅（第 1 天的地圖就會去取）。",
+    "expect": ["GH00 ", "GH01 ", "GH02 ", "GH03 ", "GH04 "],
+    "file": "js/stays.js",
+    "find": "  d.setUTCDate(d.getUTCDate() - 1);\n  const prev = d.toISOString().slice(0, 10);\n  return (stays || []).find(",
+    "replace": "  const prev = d.toISOString().slice(0, 10);\n  return (stays || []).find(",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "stayorigin129 住宿的舊座標畫上 Google 地圖",
+    "why": "（事前寫 2026-12-15，跑之前）住宿存過的舊座標被帶上 Google 地圖：stayWithCoords 取不到 Google 座標時退回記錄裡的 lat／lng。測試的乙館記錄裡留著舊座標、沒有地點代號：第 3 天會冒出出發點。預期紅 GH03（當日）與 GH04（總覽多一個第 3 天的出發點）。",
+    "expect": ["GH03 ", "GH04 "],
+    "file": "js/gtrip.js",
+    "find": "  return c ? { name: st.name, lat: c.lat, lng: c.lng } : { name: st.name };",
+    "replace": "  return c ? { name: st.name, lat: c.lat, lng: c.lng } : { name: st.name, lat: st.lat, lng: st.lng };",
+    "cmd": "node scripts/gmaptest.mjs"
+  }
+]
