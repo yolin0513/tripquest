@@ -705,6 +705,7 @@ try {
         near: dist(d2[1], d2[3]),          // 第 2 天擠在一起的那幾站，頭尾相距幾像素
         far: dist(d2[0], d2[1]),           // 第 2 天遠的那一站到近的
         whole: dist(d1[0], d3[0]),         // 第 1 天第一站到第 3 天那一站（整趟的尺度）
+        d1span: dist(d1[0], d1[3]),        // 第 1 天頭尾兩站相距幾像素
         playday: o.dataset.playday || '', dimDays: [...new Set([...o.querySelectorAll('.om-pin.is-dim')].map((p) => p.dataset.day))].sort(),
         nowDay: [...o.querySelectorAll('.om-day.is-now')].map((x) => x.dataset.day),
         phase: b ? b.dataset.phase : '', step: b ? b.dataset.step : '', where: b ? (b.querySelector('.dm-where')?.textContent || '') : '', prog: b ? (b.querySelector('.dm-prog')?.textContent || '') : '',
@@ -730,6 +731,8 @@ try {
     const a1 = await omAt('stop', '1');
     yes(!!a1 && a1.playday === '1' && J(a1.dimDays) === J(['2', '3']) && J(a1.nowDay) === J(['1']) && a1.where.startsWith('第 1 天・1. ') && a1.cursor && a1.clock === false,
       'GO02 播到第 1 天第 1 站：播放列寫「第 1 天・1. 站名」、不顯示時刻，別天的圖釘退後、下面第 1 天那一格標出來', J(a1));
+    // 補（跑過突變之後才加，見 overplay127.json 第 2 條的註）：GO03 分不出「框第 2 天」與「整趟」——第 2 天遠的那一站本來就撐滿整趟。用第 1 天驗。
+    yes(!!a1 && o0.d1span > 0 && a1.d1span > o0.d1span * 2, 'GO10 播到第 1 天：地圖放大到第 1 天的範圍（第 1 天頭尾兩站的距離比整趟時大一倍以上）', J({ now: a1 && a1.d1span, whole: o0.d1span }));
     const a5 = await omAt('stop', '6');
     yes(!!a5 && a5.playday === '2' && a5.where.startsWith('第 2 天・1. ') && a5.near >= 0 && a5.near < 12 && a5.far > 80,
       'GO03 換到第 2 天第 1 站（遠的那一站）：地圖框的是第 2 天整天（遠近兩頭都在，近的三站還擠著）', J(a5));
