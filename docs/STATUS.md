@@ -606,6 +606,12 @@
   - **沒驗的**：真的 Google 地圖上的觀感；`.logs/gh_overview_390.png` 是假地圖、看不出東西。總覽上連住幾天，同一間住宿會疊好幾顆「住」和好幾條點線。`pickertest` B01「以前就偶發」是推論（依據 STATUS 舊紀錄與 `findspot` 這版沒動），沒有在 origin/main 上對照。違規再補：p129c 又用 heredoc；`pickertest` 單跑三次與 `mut_art122` 那一條會開瀏覽器，「准跑」那句裡沒點名。連住時住宿圖釘跟第 1 站幾乎疊在一起（Yolin 的行程第 2、3 天），實機才看得出礙不礙眼。免費地圖行程那條路（住宿記錄有座標才畫）沒有測試。`pickertest` B01 的偶發沒修。
   - **違規**：`gmaptest` 單跑會開瀏覽器，照規定算重負載，我沒先拿許可就跑了一次（約 2 分鐘）。又用了兩次 heredoc python 補丁（p129、p129b）。
   - **v1.129.0 已上線**（12-15 16:49 Yolin 告知；curl 線上 `sw.js` ＝ `tripquest-v1.129.0`、`origin/main` ＝ `390a2f6`，實測）。新討論串從這裡接手。**等 Yolin 實機回饋，要改的他會一起提，在那之前不開工。** 待他看的：① 第 4 天刪掉多放的前一晚飯店後，是否從 Tomamu 的「住」出發、到旭川自動放大；② 第 2、3 天「住」圖釘離第 1 站很近礙不礙眼；③ 總覽同一間住宿疊多顆「住」與點線會不會太亂；④ iPhone 開 App 時底部功能列跑上來（保險在 `install.js`、還沒掛）。
+- **v1.130.0（12-15 16:53 Yolin：「放大前畫面會閃一下才放大，沒有辦法順順的放大縮小，不要直接瞬過去的感覺」；分支 `zoomarea-1215`，本機 commit、沒 push）**：
+  - `js/gmapengine.js`：`fit`／`focus` 改成約 0.4 秒滑過去（`fly`，自己算終點 `fitTarget`、`moveCamera` 逐格、開 `isFractionalZoomEnabled`、終點整數層級；減少動態、元素不在頁面上、第一次 fit 都直接到位）。**免費地圖（`tilemap.js`）沒改，照舊直接換**。`js/overmap.js`：從住宿出發的那一天到站時跟出發那段框同一個範圍，鏡頭不動第二次。`js/views/trip.js` `itinSignature`：住宿看內容（原本只看幾間，旅伴改住宿不重畫——基準跑 GH08 紅的真因）。
+  - **實測**：基準（`390a2f6`）`gmaptest` 91 綠 1 紅（GH08，GH07 綠）；改完 `gmaptest` 94 項綠（含新的 GF01、GF02）；受影響 45 支一次連跑全綠（預估 1835／實際 1907 秒，`.logs/affected_130.log`，在 `efde774` 上）。
+  - **沒跑**：突變 `tools/mutations/smooth130.json` 4 條（預期事前寫）、`stayorigin129.json` 後加的兩條。用量上限到了，停在這裡。`node scripts/mutate.mjs tools/mutations/smooth130.json`，會開瀏覽器、要 Yolin 准。
+  - **沒驗**：真的 Google 點陣底圖上 `moveCamera`＋小數層級順不順、圖磚會不會中途空白（測試是假地圖）。
+  - poster22a（新提示詞、沒修圖）結果與兩條新規則寫在 ART 第 0.6 節。違規：兩次空的 heredoc（其中一次卡住 120 秒）。
 - **v1.128.0（12-15 14:06 Yolin：「v1.127.0已上線，另外這段文字是APP產生的複製給你的，我認為附圖這些不該有，應該是給個提示讓你知道要去哪個資料夾取吉祥物或範例圖片等等」；寫好、`artprompttest` 60 項綠，其餘還沒測、沒 push）**：
   - v1.127.0 上線已驗（curl `tripquest-v1.127.0`、origin/main `973a0ec`）。
   - `js/artprompt.js`：`SIMPLE_OPENING` 改成「照 ART 文件第 0.6 節、樣式範例在 `art-inbox/ref/`、吉祥物圖在 `docs/art-ref/`（四個檔名）」；`SIMPLE_RULES` 的「附圖的七隻角色…照附圖」改成「七隻吉祥物…照吉祥物樣板」。ART 第 0.6 節補一段：Claude 組給 codex 的提示詞時要把開頭換回「附圖是…」的寫法。測試 AS08、AS09；突變 `tools/mutations/art128.json` 3 條（預期事前寫，還沒跑）。
