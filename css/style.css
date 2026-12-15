@@ -869,7 +869,6 @@ button.card { appearance: none; font: inherit; }
 .rm-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 12px 4px 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg-elev); color: var(--text); font-size: 0.95rem; font-weight: 700; }
 .rm-chip-n { min-width: 24px; height: 24px; border-radius: 6px; background: #c2185b; color: #fff; display: inline-grid; place-items: center; font-size: 0.85rem; font-weight: 800; padding: 0 4px; }
 .rm-chip.is-all .rm-chip-n { background: #f5c518; color: #2a1a00; }
-.rm-chip.is-area .rm-chip-n { background: #1f7a8c; color: #fff; }
 .rm-chip.is-missing { border-style: dashed; }
 .rm-chip.is-missing .rm-chip-n { background: var(--bg); color: var(--text); border: 1px dashed var(--muted); }
 .rm-chip[aria-pressed="true"] { border: 2px solid var(--primary-text); }
@@ -1844,10 +1843,6 @@ textarea.field { resize: vertical; line-height: 1.6; }
 }
 .pd-day, .pd-count { flex: 0 0 auto; white-space: nowrap; }
 .pd-count { margin-right: auto; }
-/* v1.126.0：按鈕一律在標題下面那一行（每天一樣）；這一天沒有任何按鈕時不佔位 */
-.pd-break { flex: 0 0 100%; height: 0; }
-.pd-break ~ .btn { margin-top: -6px; }   /* 換行元素自己佔一行（高 0），上下各一個 row-gap；收回一點，別讓標題和按鈕離太遠 */
-.pd-break:last-child { display: none; }
 .plan-divider:first-child { margin-top: 4px; }
 .pd-day { font-size: 1.15rem; font-weight: 800; }
 .pd-count { font-size: 0.85rem; font-weight: 700; color: var(--muted); }
@@ -2741,7 +2736,10 @@ textarea.field { resize: vertical; line-height: 1.6; }
   margin-top: 4px; padding: 6px 8px; border-radius: 8px;
   background: color-mix(in srgb, #ffb14e 14%, transparent); }
 .plan-pin.on { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 18%, transparent); }
-.pd-opt { min-height: 44px; padding: 4px 12px; white-space: nowrap; flex: 0 0 auto; }
+/* v1.126.0（Yolin 2026-12-15「兩個按鈕不要換行，可以適當縮小」）：字與左右留白縮小，
+   讓「第 N 天／N 個景點／排順序／大眾運輸」在 390px 排進同一行；高度仍 44px（觸控底線）。 */
+.pd-opt { min-height: 44px; padding: 4px 7px; font-size: 0.8rem; white-space: nowrap; flex: 0 0 auto; }
+.plan-divider:has(.pd-opt ~ .pd-opt) { column-gap: 6px; }
 .opt-list {
   margin: 0; line-height: 1.9;
   /* 用 em 不用 px：標記寬度是跟著字級走的。固定 22px 在特大字級下只夠放一位數，

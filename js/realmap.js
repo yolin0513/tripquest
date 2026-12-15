@@ -23,7 +23,7 @@ export function dayRealMap(daySpots, timeOf, opts = {}) {
   const wrap = h('div', { class: 'daymap is-real', dataset: { sel: '0' } });
   // 「整天」一律明講框進全部的站：引擎的 fit 會把「回家」改成最後一次 fit 的那幾點，放大過一區之後 home() 會回到那一區
   const allPts = m.placed.map((p) => ({ lat: p.lat, lng: p.lng }));
-  const map = (engine || tileMap)({ height: 280, onHome: () => { map.fit(allPts); select(0, false); } });
+  const map = (engine || tileMap)({ height: 280, onHome: () => { map.fit(allPts); playZone = null; select(0, false); } });
   const lines = svg('svg', { class: 'rm-lines', 'aria-hidden': 'true' });
   const pinLayer = h('div', { class: 'rm-pins' });
   const cursor = h('div', { class: 'rm-cursor', 'aria-hidden': 'true' });
@@ -77,14 +77,10 @@ export function dayRealMap(daySpots, timeOf, opts = {}) {
   const steps = [...m.placed.map((p) => ({ ...p, pin: true })), ...m.missing.map((x) => ({ ...x, pin: false }))].sort((a, b) => a.n - b.n);
   const chip = (n, label, extra = '') => h('button', { class: 'rm-chip' + extra, type: 'button', dataset: { n: String(n) }, 'aria-pressed': 'false', onclick: () => select(n, true) },
     h('span', { class: 'rm-chip-n' }, n ? String(n) : '全'), h('span', { class: 'rm-chip-t' }, label));
-  // 「放大這一區」（v1.125.0）：同一天有長距離移動、之後幾站擠成一點時（daymap.js 的 dayAreas），每一區一顆，排在「整天路線」後面。
-  // 標籤只寫站的編號（不猜地名）。代號用 a0、a1…，跟站的編號（數字）分開。
+  // 分區（daymap.js 的 dayAreas）：同一天有長距離移動、之後幾站擠成一點時，回放走到那一區會自動放大（見下面 playView）。
+  // v1.125.0 原本另有「N–M 站一帶」的按鈕，v1.126.0 Yolin 2026-12-15：「路線圖會自動放大的話就不需要按鈕了」，拿掉。
   const areas = dayAreas(m.placed);
-  const areaKey = (a) => `${m.placed.find((p) => p.n === a.from)?.id || ''}|${m.placed.find((p) => p.n === a.to)?.id || ''}`;
-  const areaChips = areas.map((a, i) => h('button', { class: 'rm-chip is-area', type: 'button', dataset: { n: 'a' + i }, 'aria-pressed': 'false',
-    'aria-label': `放大第 ${a.from} 到 ${a.to} 站那一帶`, onclick: () => selectArea(i, true) },
-    h('span', { class: 'rm-chip-n' }, '🔍'), h('span', { class: 'rm-chip-t' }, `${a.from}–${a.to} 站一帶`)));
-  const chips = [chip(0, '整天路線', ' is-all'), ...areaChips, ...steps.map((s) => chip(s.n, s.name, s.pin ? '' : ' is-missing'))];
+  const chips = [chip(0, '整天路線', ' is-all'), ...steps.map((s) => chip(s.n, s.name, s.pin ? '' : ' is-missing'))];
   const strip = h('div', { class: 'rm-strip', role: 'group', 'aria-label': '選一站看地圖' }, ...chips);
   const selNote = h('p', { class: 'rm-selnote', 'aria-live': 'polite' });
   selNote.hidden = true;
@@ -109,25 +105,6 @@ export function dayRealMap(daySpots, timeOf, opts = {}) {
     // 只橫向捲標籤列，把選中的那顆捲到中間；不用 scrollIntoView（標籤列不完全在畫面上時，它會連整頁一起上下捲、可能把地圖捲到黏住的日期列底下）
     if (on && fromUser) strip.scrollTo({ left: Math.max(0, on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2), behavior: 'smooth' });
   }
-  // 選一區：那一區以外的圖釘變淡，地圖縮放到剛好裝下那一區的站
-  function markArea(i) {
-    const a = areas[i];
-    if (!a) return null;
-    wrap.dataset.sel = 'a' + i;
-    for (const c of chips) c.setAttribute('aria-pressed', String(c.dataset.n === 'a' + i));
-    for (const { p, el } of pins) { el.classList.remove('is-sel'); el.classList.toggle('is-dim', !a.ns.includes(p.n)); }
-    selNote.hidden = true;
-    return a;
-  }
-  function selectArea(i, fromUser) {
-    const a = markArea(i);
-    if (!a) return;
-    map.fit(a.pts);
-    if (fromUser) playZone = null;   // 使用者自己換了畫面：回放下一步重新判斷要不要跟
-    remember();
-    const on = areaChips[i];
-    if (on && fromUser) strip.scrollTo({ left: Math.max(0, on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2), behavior: 'smooth' });
-  }
   chips[0].setAttribute('aria-pressed', 'true');
 
   // 回放：游標用經緯度內插（使用者縮放、拖地圖時照樣跟得上）；標籤列跟著標出目前那一站，但不移動地圖（v1）
@@ -140,14 +117,14 @@ export function dayRealMap(daySpots, timeOf, opts = {}) {
     const z = areas.findIndex((a) => ns.every((n) => a.ns.includes(n)));
     if (z === playZone) return;
     playZone = z;
-    if (z >= 0) { markArea(z); map.fit(areas[z].pts); } else { mark(0); map.fit(allPts); }
+    map.fit(z >= 0 ? areas[z].pts : allPts);
   }
   const player = dayPlayer(m, {
     show: (p, dim) => { playView([p.n]); cur = { lat: p.lat, lng: p.lng }; cursor.hidden = false; cursor.classList.toggle('is-dim', !!dim); setMode(null); draw(); },
     between: (a, b, t, mode) => { playView([a.n, b.n]); cur = { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t }; cursor.hidden = false; cursor.classList.remove('is-dim'); setMode(mode); draw(); },
     onStep: (s) => {
       for (const c of chips) c.classList.toggle('is-now', !!s && c.dataset.n === String(s.n));
-      if (!s) { cur = null; cursor.hidden = true; if (playZone !== null && playZone >= 0) { mark(0); map.fit(allPts); } playZone = null; }   // 走完：回到整天
+      if (!s) { cur = null; cursor.hidden = true; if (playZone !== null && playZone >= 0) map.fit(allPts); playZone = null; }   // 走完：回到整天
     },
   }, map.el, playKey);
 
@@ -174,17 +151,14 @@ export function dayRealMap(daySpots, timeOf, opts = {}) {
   // 行程頁會因為同步進來整頁重畫：同一天重畫出來的地圖，接著用剛剛的視野與選中的那一站（用景點 id 對，站被重排也不會選錯）
   function remember() {
     if (!playKey) return;
-    const sel = String(wrap.dataset.sel || '0');
-    const ai = sel.startsWith('a') ? Number(sel.slice(1)) : -1;
-    const n = ai >= 0 ? 0 : Number(sel);
-    kept.set(playKey, { selId: n ? steps.find((x) => x.n === n)?.id || '' : '', area: ai >= 0 && areas[ai] ? areaKey(areas[ai]) : '', view: map.view() && { ...map.view() } });
+    const n = Number(wrap.dataset.sel);
+    kept.set(playKey, { selId: n ? steps.find((x) => x.n === n)?.id || '' : '', view: map.view() && { ...map.view() } });
   }
   const saved = playKey && kept.get(playKey);
   if (saved) {
     const s = saved.selId ? steps.find((x) => x.id === saved.selId) : null;
-    const ai = saved.area ? areas.findIndex((a) => areaKey(a) === saved.area) : -1;   // 用頭尾兩站的 id 對，站被重排、區不見了就回「整天」
     if (saved.view) map.setView(saved.view);
-    if (ai >= 0) markArea(ai); else mark(s ? s.n : 0);
+    mark(s ? s.n : 0);
   }
   map.onRender(remember);
   return wrap;

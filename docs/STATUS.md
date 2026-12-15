@@ -592,7 +592,8 @@
   - 調整行程頁（`js/views/plan.js`、`css/style.css` `.pd-break`）：每天標題列的按鈕一律排在「第 N 天」下面那一行、靠左。原本排得下就在標題右邊、排不下第二顆自己掉下去。**我選的讀法**：統一成「都在下一行」（不是「都擠在同一行」，390px 兩顆加標題排不下）。
   - 測試（寫好、**沒跑**）：`gmaptest` GZ05～GZ09、GP01（另存 `.logs/gp01_plan_390.png` 看間距）；突變 `tools/mutations/playzoom126.json` 4 條，預期事前寫。受影響 51 支預估 1973 秒、會開瀏覽器，等 Yolin 許可。
   - **沒驗**：`.pd-start`／`.pd-check`（出發時刻、檢查）出現時一天會有三四顆按鈕，在 390px 會在按鈕那一行再換行，測試行程沒有這種情形；真的 Google 地圖上連續 fit 的觀感（會不會太晃）。
-  - 違規紀錄：這一輪打了一次空的 heredoc（沒內容）、用 python heredoc 改了突變清單的三個字串、用 `node -e` 印清單檢查。該用 Edit。
+  - **10:41 Yolin 改方向（以這段為準，上面兩點的按鈕排法與放大鈕作廢）**：「我希望調整行程的兩個按鈕不要換行，可以適當縮小／路線圖會自動放大的話就不需要按鈕了」。① `.pd-opt` 字 0.8rem、左右留白 7px（高度仍 44px），標題與兩顆按鈕同一行；`.pd-break` 拿掉。② v1.125.0 的「N–M 站一帶」按鈕、`markArea`／`selectArea`、記住選了哪一區，全部拿掉；`dayAreas` 留著給回放用；回放放大時不改標籤選中的樣子、不把區外圖釘變淡。⌂ 與使用者點標籤會清 `playZone`（下一步重新判斷）。測試改成 GZ00～GZ10（GZ02 沒了）、GP01；`zoomarea125.json` 刪「點分區不縮放」那條、另兩條 find 跟著改；`playzoom126.json` 5 條。都還沒跑。
+  - 違規紀錄：改這一段時用了幾支放在 scratchpad 的 python 補丁腳本（照 CLAUDE.md「含中文的 patch 腳本寫進 scratchpad 檔案再執行」，但腳本本身是用 heredoc 寫出去的，該用 Write）。另外這一輪打了一次空的 heredoc（沒內容）、用 python heredoc 改了突變清單的三個字串、用 `node -e` 印清單檢查。該用 Edit。
 - **12-15 上午實跑結果（Yolin 08:55「准跑」）**：
   - 受影響測試 52 支（`run-affected --base main --approved`），**分兩段、沒有一次 52 支連跑全綠**：① 前 19 支綠、第 20 支 `gmaptest` 紅 6 項（GZ00～GZ04；預估 2044／實際 1321 秒，`.logs/affected_125.log`）——原因是測試前置：排順序那一趟沒存畫地圖用的第二把，那一天只列站名、沒有圖釘可量（功能沒改）。補一行前置後 `gmaptest` 單跑 63 項綠（`.logs/gmaptest_125b.log`）；② `--only` 跑 `gmaptest` 之後的 32 支全綠（預估 737／實際 660 秒，`.logs/affected_125b.log`）。①②之間只改 `scripts/gmaptest.mjs`，前 19 支沒重跑（推論不受影響）。
   - 突變 6 條：第一次（`.logs/mut_zoomarea125.log`）只成立 3 條——`legtest` 那兩條「原樣不成立」（清單沒寫它的總結行樣式 `done`），「推薦景點不取 Google 座標」沒跑完（GR02 前面選單不在時丟例外）。兩處都是測試寫法，補完重跑（`.logs/mut_zoomarea125b.log`）：**紅 6、紅在預期 5、另有非預期的紅 1 行**——「不要求那一區夠擠」多紅 DA2。逐行看過：是對的，預期寫漏了。預期是在我把多餘的 `runs.length < 2` 拿掉之前寫的；拿掉之後「只有一段的日子不分區」也靠 AREA_TIGHT 擋，所以 DA2 一起紅。沒有事後改預期，照實記在這裡。跑完工作區＝HEAD。

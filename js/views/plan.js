@@ -157,9 +157,6 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
       list.append(h('div', { class: 'plan-divider', dataset: { day: String(d) } },
         h('span', { class: 'pd-day' }, `第 ${d} 天`),
         h('span', { class: 'pd-count' }, inDay.length ? `${inDay.length} 個景點` : '尚未安排'),
-        // v1.126.0（Yolin 2026-12-15「第十天的大眾運輸換行了，請統一固定」）：按鈕一律排在標題下面那一行。
-        // 原本「排得下就跟標題同一行、排不下才換行」，兩顆按鈕的日子第二顆自己掉到下一行，每天長得不一樣。
-        h('span', { class: 'pd-break', 'aria-hidden': 'true' }),
         inDay.length >= 3 ? h('button', {
           class: 'btn btn-soft pd-opt',
           onclick: () => suggestDay(d),

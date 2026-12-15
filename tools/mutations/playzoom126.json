@@ -1,8 +1,8 @@
 [
   {
     "name": "playzoom126 回放不跟著放大",
-    "why": "（事前寫 2026-12-15，跑之前）playView 一進來就返回。預期紅 GZ06、GZ09（到第 2 站沒放大、區內移動沒放大）；GZ05、GZ07 本來就是整天的大小，不紅；GZ08 對照不紅。",
-    "expect": ["GZ06 ", "GZ09 "],
+    "why": "（事前寫 2026-12-15，跑之前）playView 一進來就返回。預期紅 GZ06、GZ09、GZ10（到第 2 站沒放大、區內移動沒放大、繼續播沒放大）與 GZ04（它的前置要先放大）；GZ05、GZ03、GZ07 本來就是整天的大小，不紅；GZ08 對照不紅。",
+    "expect": ["GZ06 ", "GZ09 ", "GZ10 ", "GZ04 "],
     "file": "js/realmap.js",
     "find": "    if (!areas.length) return;\n    const z = areas.findIndex((a) => ns.every((n) => a.ns.includes(n)));",
     "replace": "    return;\n    const z = areas.findIndex((a) => ns.every((n) => a.ns.includes(n)));",
@@ -10,29 +10,38 @@
   },
   {
     "name": "playzoom126 走完不回到整天",
-    "why": "（事前寫 2026-12-15，跑之前）走完時不 fit 全部、也不改選中。預期只紅 GZ07（停在那一區）。",
+    "why": "（事前寫 2026-12-15，跑之前）走完時不 fit 全部。預期只紅 GZ07（停在那一區）。GZ04 之後重播：第 1 站在區外，playView 會自己縮回整天再放大，不紅。",
     "expect": ["GZ07 "],
     "file": "js/realmap.js",
-    "find": "if (playZone !== null && playZone >= 0) { mark(0); map.fit(allPts); } playZone = null;",
+    "find": "if (playZone !== null && playZone >= 0) map.fit(allPts); playZone = null;",
     "replace": "playZone = null;",
     "cmd": "node scripts/gmaptest.mjs"
   },
   {
     "name": "playzoom126 區內移動當成離開那一區",
-    "why": "（事前寫 2026-12-15，跑之前）移動中只看起點那一站以外……改成移動時一律算整天（between 傳空的區）。預期只紅 GZ09（區內 2→3 移動時縮回整天）；GZ06（停在第 2 站）照樣放大、不紅。",
-    "expect": ["GZ09 "],
+    "why": "（事前寫 2026-12-15，跑之前）移動時一律算整天。預期紅 GZ09（區內 2→3 移動時縮回整天）與 GZ10（繼續播 3→4 的移動也是整天）；GZ06（停在第 2 站）照樣放大、不紅。",
+    "expect": ["GZ09 ", "GZ10 "],
     "file": "js/realmap.js",
     "find": "between: (a, b, t, mode) => { playView([a.n, b.n]);",
     "replace": "between: (a, b, t, mode) => { playView([-1]);",
     "cmd": "node scripts/gmaptest.mjs"
   },
   {
-    "name": "playzoom126 按鈕不固定在下一行",
-    "why": "（事前寫 2026-12-15，跑之前）拿掉換行那個元素的整行寬度。只有一顆按鈕的日子按鈕回到標題右邊（不在下面）。預期只紅 GP01。",
+    "name": "playzoom126 自己縮回整天之後不再跟",
+    "why": "（事前寫 2026-12-15，跑之前）點標籤時不清 playZone。暫停點「整天路線」後繼續播，還在同一區 → 不會再放大。預期只紅 GZ10。",
+    "expect": ["GZ10 "],
+    "file": "js/realmap.js",
+    "find": "    if (fromUser) playZone = null;   // 使用者自己換了畫面：回放下一步重新判斷要不要跟",
+    "replace": "",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "playzoom126 按鈕不縮小",
+    "why": "（事前寫 2026-12-15，跑之前）把每天標題列按鈕的字與留白改回原本的大小。390px 下兩顆按鈕的那一天排不進同一行，第二顆掉到下一行。預期只紅 GP01。（不確定的地方：測試行程那一天是「第 2 天」，比實機的「第 10 天」窄一個字；若原本的大小在這裡剛好排得下，這條會不紅——那代表測試的那一天不夠寬，要改測試。）",
     "expect": ["GP01 "],
     "file": "css/style.css",
-    "find": ".pd-break { flex: 0 0 100%; height: 0; }",
-    "replace": ".pd-break { flex: 0 0 0; height: 0; }",
+    "find": ".pd-opt { min-height: 44px; padding: 4px 7px; font-size: 0.8rem; white-space: nowrap; flex: 0 0 auto; }",
+    "replace": ".pd-opt { min-height: 44px; padding: 4px 12px; white-space: nowrap; flex: 0 0 auto; }",
     "cmd": "node scripts/gmaptest.mjs"
   }
 ]

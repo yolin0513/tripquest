@@ -579,33 +579,19 @@ try {
         pressed: [...dm.querySelectorAll('.rm-chip[aria-pressed="true"]')].map((c) => c.dataset.n), dim: [...dm.querySelectorAll('.rm-pin.is-dim')].map((p) => p.dataset.n), pins: dm.querySelectorAll('.rm-pin').length } : null;
     }, day);
     const click = (sel) => B.evaluate((s) => { const dm = document.querySelector('.daycollapse[data-day="2"] .itin-mapfold .daymap') || document.querySelector('.daycollapse.open .itin-mapfold .daymap'); const el = dm && dm.querySelector(s); if (el) el.click(); return !!el; }, sel);
-    // 對照：第 1 天四站一條線上等距（沒有擠成一點的）→ 沒有分區標籤
+    // 對照：第 1 天四站一條線上等距（沒有擠成一點的）
     const z1 = await openDay(B, TRIP_SORT, 1);
     const c1z = await chipsOf(1);
-    yes(!!z1 && z1.google && !!c1z && c1z.pins === 4 && c1z.area.length === 0, 'GZ00 對照：四站等距的那一天沒有「放大這一區」的標籤', J(c1z));
+    yes(!!z1 && z1.google && !!c1z && c1z.pins === 4 && c1z.area.length === 0, 'GZ00 對照：四站等距的那一天地圖畫得出來（四根圖釘）、沒有放大鈕', J(c1z));
     const z2 = await openDay(B, TRIP_SORT, 2);
     const c2z = await chipsOf(2);
     const sp0 = await spread([2, 3, 4]), full0 = await spread([1, 2]);
-    yes(!!z2 && z2.google && !!c2z && c2z.pins === 4 && c2z.area.length === 1 && c2z.area[0].includes('2–4 站一帶') && c2z.all[0] === '0' && c2z.all[1] === 'a0',
-      'GZ01 同一天先長距離移動、之後三站擠在一起：「整天路線」後面多一顆「2–4 站一帶」', J(c2z));
+    // v1.126.0 Yolin：「路線圖會自動放大的話就不需要按鈕了」——標籤列只有「整天路線」＋每一站
+    yes(!!z2 && z2.google && !!c2z && c2z.pins === 4 && c2z.area.length === 0 && J(c2z.all) === J(['0', '1', '2', '3', '4']),
+      'GZ01 同一天先長距離移動、之後三站擠在一起：標籤列只有「整天路線」和四站，沒有另外的放大鈕', J(c2z));
     yes(sp0 >= 0 && sp0 < 12 && full0 > 80, 'GZ01 前置：整天的地圖上那三站擠在 12 像素內（這就是看不出路線的樣子），遠的那一站離很遠', J({ sp0, full0 }));
-    const hit = await click('.rm-chip.is-area');
-    await sleep(500);
-    const sp1 = await spread([2, 3, 4]), c2a = await chipsOf(2);
-    yes(hit && sp1 > 60 && J(c2a.pressed) === J(['a0']) && J(c2a.dim) === J(['1']), 'GZ02 點「2–4 站一帶」：地圖放大到那三站（彼此拉開超過 60 像素）、標籤選中、區外的那一站變淡', J({ sp1, c2a }));
-    await click('.rm-chip.is-all');
-    await sleep(500);
-    const sp2 = await spread([2, 3, 4]), c2b = await chipsOf(2);
-    yes(sp2 >= 0 && sp2 < 12 && J(c2b.pressed) === J(['0']) && c2b.dim.length === 0, 'GZ03 再點「整天路線」：回到看得到全部站的大小（不是停在剛剛那一區）', J({ sp2, c2b }));
-    await click('.rm-chip.is-area');
-    await sleep(400);
-    const sp3a = await spread([2, 3, 4]);
-    await click('.tm-home');
-    await sleep(500);
-    const sp3 = await spread([2, 3, 4]), c2c = await chipsOf(2);
-    yes(sp3a > 60 && sp3 >= 0 && sp3 < 12 && J(c2c.pressed) === J(['0']), 'GZ04 放大一區之後按地圖上的「回到整天路線」：也回到全部站', J({ sp3a, sp3, c2c }));
 
-    // GZ05～07 回放跟著放大（v1.126.0）：按播放 → 停在第 1 站（遠的那一站）時是整天；到第 2 站（進了那一區）放大；走完回到整天
+    // 回放跟著放大（v1.126.0）：停在第 1 站（遠的那一站）時是整天；到第 2 站（進了那一區）放大；區內移動維持；走完回到整天
     const phaseIs = (ph, st) => B.waitForFunction((p, s) => {
       const dm = document.querySelector('.daycollapse[data-day="2"] .itin-mapfold .daymap') || document.querySelector('.daycollapse.open .itin-mapfold .daymap');
       const b = dm && dm.querySelector('.dm-player');
@@ -617,21 +603,40 @@ try {
       const b = dm && dm.querySelector('.dm-player');
       if (!b || b.dataset.phase !== p || b.dataset.step !== s) return false;
       const ps = [2, 3, 4].map((n) => dm.querySelector(`.rm-pin[data-n="${n}"]`)).map((x) => { const m = x && /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(x.style.transform); return m ? [Number(m[1]), Number(m[2])] : null; });
-      if (ps.some((q) => !q)) return { sp: -1, pressed: [] };
+      if (ps.some((q) => !q)) return { sp: -1 };
       let mx = 0; for (const a of ps) for (const c of ps) mx = Math.max(mx, Math.hypot(a[0] - c[0], a[1] - c[1]));
-      return { sp: Math.round(mx), pressed: [...dm.querySelectorAll('.rm-chip[aria-pressed="true"]')].map((c) => c.dataset.n) };
+      return { sp: Math.round(mx) };
     }, { timeout: 15000, polling: 30 }, ph, st).then((hd) => hd.jsonValue(), () => null);
     await click('.dm-play');
     const s1 = await snapAt('stop', '1');
-    yes(!!s1 && s1.sp >= 0 && s1.sp < 12 && J(s1.pressed) === J(['0']), 'GZ05 播放停在第 1 站（區外）：地圖是整天的大小', J(s1));
+    yes(!!s1 && s1.sp >= 0 && s1.sp < 12, 'GZ05 播放停在第 1 站（區外）：地圖是整天的大小', J(s1));
     const s2 = await snapAt('stop', '2');
-    yes(!!s2 && s2.sp > 60 && J(s2.pressed) === J(['a0']), 'GZ06 播放到第 2 站（長距離之後進了那一區）：地圖自動放大到那一區，三站拉開', J(s2));
+    yes(!!s2 && s2.sp > 60, 'GZ06 播放到第 2 站（長距離之後進了那一區）：地圖自動放大到那一區，三站拉開超過 60 像素', J(s2));
     const s3 = await snapAt('move', '3');
     yes(!!s3 && s3.sp > 60, 'GZ09 區內從第 2 站往第 3 站移動的當下：維持放大（線看得出來）', J(s3));
+    // 放大著的時候暫停、點「整天路線」：回到全部站（不是停在那一區）
+    const at3 = await phaseIs('stop', '3');
+    await click('.dm-play');
+    await click('.rm-chip.is-all');
+    await sleep(500);
+    const sp2 = await spread([2, 3, 4]), c2b = await chipsOf(2);
+    yes(at3 && sp2 >= 0 && sp2 < 12 && J(c2b.pressed) === J(['0']), 'GZ03 放大著的時候暫停、點「整天路線」：回到看得到全部站的大小（不是停在那一區）', J({ at3, sp2, c2b }));
+    // 繼續播：使用者剛剛自己縮回整天，下一步還在那一區 → 再放大
+    await click('.dm-play');
+    const s4 = await snapAt('move', '4');
+    yes(!!s4 && s4.sp > 60, 'GZ10 自己縮回整天之後繼續播、下一步還在那一區：地圖再放大回去', J(s4));
     const end = await phaseIs('done', '');
     await sleep(300);
     const spP4 = await spread([2, 3, 4]), cP4 = await chipsOf(2);
     yes(end && spP4 >= 0 && spP4 < 12 && J(cP4.pressed) === J(['0']), 'GZ07 這一天走完：地圖回到整天', J({ end, spP4, cP4 }));
+    // 再播一次到第 2 站（放大著）、暫停、按地圖上的「回到整天路線」
+    await click('.dm-play');
+    const s5 = await snapAt('stop', '2');
+    await click('.dm-play');
+    await click('.tm-home');
+    await sleep(500);
+    const sp3 = await spread([2, 3, 4]);
+    yes(!!s5 && s5.sp > 60 && sp3 >= 0 && sp3 < 12, 'GZ04 放大著的時候按地圖上的「回到整天路線」：也回到全部站', J({ s5, sp3 }));
     // 對照：沒有分區的那一天播放，地圖不動
     await openDay(B, TRIP_SORT, 1);
     const view0 = await B.evaluate(() => { const p = [...document.querySelectorAll('.daycollapse.open .itin-mapfold .daymap .rm-pin')].map((x) => x.style.transform); return p.join('|'); });
@@ -641,19 +646,19 @@ try {
     await B.evaluate(() => document.querySelector('.daycollapse.open .itin-mapfold .daymap .dm-play')?.click());   // 暫停
     yes(view1.step === '2' && view0.length > 0 && view1.v === view0, 'GZ08 對照：沒有分區的那一天播放，地圖不跟著動（圖釘位置沒變）', J({ step: view1.step, same: view1.v === view0 }));
 
-    // GP01 調整行程頁每一天的標題列（v1.126.0）：按鈕一律在「第 N 天」下面那一行、同一天的按鈕同一行
+    // GP01 調整行程頁每一天的標題列（v1.126.0；Yolin「兩個按鈕不要換行，可以適當縮小」）：按鈕都跟「第 N 天」同一行、不超出畫面
     await B.evaluate((h) => { location.hash = h; }, `#/trip/${TRIP_SORT}/plan`);
     await B.waitForSelector('.plan-divider .pd-opt', { timeout: 10000 }).catch(() => {});
     await sleep(400);
     const pdl = await B.evaluate(() => [...document.querySelectorAll('.plan-divider')].map((d) => {
       const t = d.querySelector('.pd-day').getBoundingClientRect();
-      const bs = [...d.querySelectorAll('button')].map((b) => { const r = b.getBoundingClientRect(); return { top: Math.round(r.top), left: Math.round(r.left), right: Math.round(r.right) }; });
-      return { day: d.dataset.day, n: bs.length, below: bs.every((b) => b.top >= t.bottom - 1), sameRow: new Set(bs.map((b) => b.top)).size <= 1, inside: bs.every((b) => b.right <= innerWidth), firstLeft: bs[0] ? bs[0].left - Math.round(d.getBoundingClientRect().left) : null };
+      const bs = [...d.querySelectorAll('.pd-opt')].map((b) => { const r = b.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), right: Math.round(r.right), h: Math.round(r.height) }; });
+      return { day: d.dataset.day, n: bs.length, titleH: Math.round(t.height), sameRow: bs.every((b) => b.top < t.bottom && b.bottom > t.top), inside: bs.every((b) => b.right <= innerWidth), h44: bs.every((b) => b.h >= 44), w: innerWidth };
     }));
-    await B.screenshot({ path: '.logs/gp01_plan_390.png', fullPage: true }).catch(() => {});   // 間距只有看圖才知道（不是斷言）
+    await B.screenshot({ path: '.logs/gp01_plan_390.png', fullPage: true }).catch(() => {});   // 觀感只有看圖才知道（不是斷言）
     const withBtn = pdl.filter((x) => x.n > 0);
-    yes(withBtn.length >= 2 && withBtn.every((x) => x.below && x.sameRow && x.inside) && new Set(withBtn.map((x) => x.firstLeft)).size === 1,
-      'GP01 調整行程頁：每一天的按鈕都在「第 N 天」下面那一行、同一天的在同一行、每天從同一個位置開始（不會有的天在右邊、有的天換行）', J(pdl));
+    yes(withBtn.some((x) => x.n === 2) && withBtn.every((x) => x.sameRow && x.inside && x.h44 && x.titleH < 40),
+      'GP01 調整行程頁（390px）：有兩顆按鈕的那一天，兩顆都跟「第 N 天」同一行、沒換行、沒超出畫面、標題沒被擠成兩行、按鈕高度仍 ≥ 44', J(pdl));
 
     // GR：推薦景點的「哪一天」——這趟每一站都只有 Google 地點（記錄裡沒有 lat／lng），三天都要選得到
     const noLat = await B.evaluate(async (t) => (await import('./js/store.js')).spotsOf(t).filter((s) => s.googlePlaceId).every((s) => s.lat == null && s.lng == null), TRIP_SORT);
