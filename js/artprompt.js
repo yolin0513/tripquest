@@ -130,14 +130,20 @@ export function mdw(iso) {
   return `${d.getUTCMonth() + 1}/${d.getUTCDate()}（${WEEK[d.getUTCDay()]}）`;
 }
 const md = (iso) => mdw(iso).replace(/（.）$/, '');
-export const SIMPLE_OPENING = '附圖是我希望的樣子以及角色照片，請你根據以下行程內容照做一版，並用這些角色設計出對應的動作，如滑雪、吃拉麵等等。';
+// v1.128.0（Yolin 2026-12-15：「這段文字是APP產生的複製給你的，我認為附圖這些不該有，應該是給個提示讓你知道要去哪個資料夾取吉祥物或範例圖片」）：
+// 這段是貼到討論串給 Claude 的，不是連圖一起丟給生圖工具的——貼的人手上沒有附圖。所以不再寫「附圖」，改成寫明照哪一份流程、圖去哪個資料夾拿。
+// 路徑都是專案裡的相對位置（樣式範例圖有真實行程的日期，只放本機那個資料夾、不進 repo）。Claude 組給生圖工具的提示詞時，再把「附圖順序」那一段補上（ART 第 0.6 節）。
+export const SIMPLE_OPENING = '請照 TripQuest 專案的 docs/ART_行程海報生圖流程.md 第 0.6 節，用下面的行程生一張行程圖。'
+  + '樣式範例圖在 art-inbox/ref/（主範本 style_ref_1214.jpg）；吉祥物的樣板與設定圖在 docs/art-ref/'
+  + '（mascots_poses_A_1214.jpg、mascots_poses_B_1214.jpg、mascots6_front_sheet.png、mascot7_feifei_sheet.jpg）。'
+  + '請用這七隻吉祥物設計出對應這趟行程的動作，如滑雪、吃拉麵等等。';
 export const SIMPLE_RULES = [
   '要求：',
   '- 文字用繁體中文，標題、日期、地名、飯店名照上面逐字寫，不要增刪改字；日期旁的星期照上面寫，不要自己算。',
   '- 每天的小框照天數「由上往下」排：左欄由上往下排完，再接右欄，右欄也是由上往下。不要由下往上排。',
   '- 小框只寫地點，不寫時間、不寫交通方式。',
   '- 底部讓角色排排坐、各吃一樣當地美食，每隻表情不同。',
-  '- 附圖的七隻角色每隻都要出現：地圖上各一次、底部各一次，同一隻不要重複出現；毛色與特徵照附圖，可以換裝。',
+  '- 七隻吉祥物每隻都要出現：地圖上各一次、底部各一次，同一隻不要重複出現；毛色與特徵照吉祥物樣板，可以換裝。',
   '- 地圖上各地點的位置示意即可，不用精準。',
 ];
 export function buildArtPromptSimple({ trip, place = '', spots = [], stays = [] }) {

@@ -1,0 +1,29 @@
+[
+  {
+    "name": "art128 開頭又寫回附圖",
+    "why": "（事前寫 2026-12-15，跑之前）開頭最後一句改回「用附圖的角色」。整份出現「附圖」。預期只紅 AS08。",
+    "expect": ["AS08 "],
+    "file": "js/artprompt.js",
+    "find": "  + '請用這七隻吉祥物設計出對應這趟行程的動作，如滑雪、吃拉麵等等。';",
+    "replace": "  + '請用附圖的角色設計出對應這趟行程的動作，如滑雪、吃拉麵等等。';",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art128 開頭點名的檔名寫錯",
+    "why": "（事前寫 2026-12-15，跑之前）第七隻的設定圖檔名寫成 repo 裡沒有的名字。預期紅 AS08（少了那個檔名）與 AS09（點名的檔不存在）。",
+    "expect": ["AS08 ", "AS09 "],
+    "file": "js/artprompt.js",
+    "find": "mascots6_front_sheet.png、mascot7_feifei_sheet.jpg）。'",
+    "replace": "mascots6_front_sheet.png、mascot7_sheet.jpg）。'",
+    "cmd": "node scripts/artprompttest.mjs"
+  },
+  {
+    "name": "art128 開頭不寫照哪一份流程",
+    "why": "（事前寫 2026-12-15，跑之前）開頭拿掉流程文件與節次。預期只紅 AS08。",
+    "expect": ["AS08 "],
+    "file": "js/artprompt.js",
+    "find": "'請照 TripQuest 專案的 docs/ART_行程海報生圖流程.md 第 0.6 節，用下面的行程生一張行程圖。'",
+    "replace": "'請用下面的行程生一張行程圖。'",
+    "cmd": "node scripts/artprompttest.mjs"
+  }
+]

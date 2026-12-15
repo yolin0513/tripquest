@@ -194,8 +194,19 @@ yes(!/\d{1,2}:\d{2}/.test(sp) && !/搭車|走路|鐵路|從上一站/.test(sp) &
 const tm = buildArtPromptSimple({ trip, place: '合成道', spots, stays });
 yes(!tm.includes('14:30') && tm.includes('第 1 天 7/10（四）\n・合成港町\n・合成運河\n') && tm.includes('（日期沒填）合成青年旅館') && tm.includes('（不在行程日期內）合成機場旅館（2031-08-01～2031-08-02）')
   && tm.includes('7/10 ～ 7/11（共2晚）合成溫泉旅館'), 'AS05 原本那份合成行程：有時間也不寫；沒填日期、日期不在行程裡的住宿照實列出', tm);
-yes(SIMPLE_RULES.every((r) => spLines.includes(r)) && /由上往下/.test(sp) && /不要由下往上/.test(sp) && /繁體中文/.test(sp) && /當地美食/.test(sp) && /示意即可/.test(sp) && /七隻角色每隻都要出現/.test(sp) && /同一隻不要重複/.test(sp),
+yes(SIMPLE_RULES.every((r) => spLines.includes(r)) && /由上往下/.test(sp) && /不要由下往上/.test(sp) && /繁體中文/.test(sp) && /當地美食/.test(sp) && /示意即可/.test(sp) && /七隻吉祥物每隻都要出現/.test(sp) && /同一隻不要重複/.test(sp),
   'AS06 結尾的要求：繁中逐字、星期照寫、小框由上往下、底部吃當地美食、地圖示意即可、七隻都要出現不重複', SIMPLE_RULES.join(' / '));
+// v1.128.0：這段是貼給 Claude 的，貼的人沒有附圖——整份不能出現「附圖」，開頭要寫明照哪一份流程、圖在哪兩個資料夾、是哪幾個檔
+yes(!sp.includes('附圖') && !tm.includes('附圖') && spLines[0].includes('docs/ART_行程海報生圖流程.md 第 0.6 節') && spLines[0].includes('art-inbox/ref/') && spLines[0].includes('docs/art-ref/')
+  && ['style_ref_1214.jpg', 'mascots_poses_A_1214.jpg', 'mascots_poses_B_1214.jpg', 'mascots6_front_sheet.png', 'mascot7_feifei_sheet.jpg'].every((f) => spLines[0].includes(f)),
+  'AS08 開頭不寫「附圖」：寫明照哪一份流程、樣式範例與吉祥物圖各在哪個資料夾、是哪幾個檔', spLines[0]);
+// 開頭點名的吉祥物檔真的在 repo 裡（檔名改了、這句沒跟上就會紅）
+{
+  const { existsSync } = await import('node:fs');
+  const named = spLines[0].match(/mascot[\w]*\.(?:jpg|png)/g) || [];
+  yes(named.length === 4 && named.every((f) => existsSync(new URL('../docs/art-ref/' + f, import.meta.url))) && existsSync(new URL('../docs/ART_行程海報生圖流程.md', import.meta.url)),
+    'AS09 開頭點名的四個吉祥物檔與流程文件，repo 裡真的有', J(named));
+}
 const nd2 = buildArtPromptSimple({ trip: { title: '合成' }, spots: [{ id: 'x', day: 2, name: '合成乙' }], stays: [] });
 yes(nd2.includes('日期：沒有填日期（2 天）') && nd2.includes('第 1 天\n（沒有排景點）') && nd2.includes('第 2 天\n・合成乙') && !nd2.includes('住宿安排：') && !/（[日一二三四五六]）/.test(nd2),
   'AS07 沒填日期：不寫日期與星期、沒排的那天照實寫、沒住宿就沒有住宿安排', nd2);
