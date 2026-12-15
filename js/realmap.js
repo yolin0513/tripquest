@@ -103,6 +103,7 @@ export function dayRealMap(daySpots, timeOf, opts = {}) {
     const s = mark(n);
     if (n === 0) { if (fromUser) map.fit(allPts); }
     else if (s && s.pin) map.focus(s.lat, s.lng, Z_STOP);
+    if (fromUser) playZone = null;   // 使用者自己換了畫面：回放下一步重新判斷要不要跟
     remember();
     const on = chips.find((c) => c.dataset.n === String(n));
     // 只橫向捲標籤列，把選中的那顆捲到中間；不用 scrollIntoView（標籤列不完全在畫面上時，它會連整頁一起上下捲、可能把地圖捲到黏住的日期列底下）
@@ -122,6 +123,7 @@ export function dayRealMap(daySpots, timeOf, opts = {}) {
     const a = markArea(i);
     if (!a) return;
     map.fit(a.pts);
+    if (fromUser) playZone = null;   // 使用者自己換了畫面：回放下一步重新判斷要不要跟
     remember();
     const on = areaChips[i];
     if (on && fromUser) strip.scrollTo({ left: Math.max(0, on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2), behavior: 'smooth' });
@@ -129,10 +131,24 @@ export function dayRealMap(daySpots, timeOf, opts = {}) {
   chips[0].setAttribute('aria-pressed', 'true');
 
   // 回放：游標用經緯度內插（使用者縮放、拖地圖時照樣跟得上）；標籤列跟著標出目前那一站，但不移動地圖（v1）
+  // 回放跟著放大（v1.126.0；Yolin 2026-12-15 影片：播到長距離之後的那幾站，游標在同一個點上原地不動）：
+  // 游標在某一區裡（停在區內的站、或在區內兩站之間移動）→ 地圖放大到那一區；離開那一區（長距離那一段）→ 回到整天。
+  // 這一天沒有分區（dayAreas 回空）時完全不動地圖，照舊。playZone：null＝還沒開始、-1＝整天、其餘＝第幾區。
+  let playZone = null;
+  function playView(ns) {
+    if (!areas.length) return;
+    const z = areas.findIndex((a) => ns.every((n) => a.ns.includes(n)));
+    if (z === playZone) return;
+    playZone = z;
+    if (z >= 0) { markArea(z); map.fit(areas[z].pts); } else { mark(0); map.fit(allPts); }
+  }
   const player = dayPlayer(m, {
-    show: (p, dim) => { cur = { lat: p.lat, lng: p.lng }; cursor.hidden = false; cursor.classList.toggle('is-dim', !!dim); setMode(null); draw(); },
-    between: (a, b, t, mode) => { cur = { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t }; cursor.hidden = false; cursor.classList.remove('is-dim'); setMode(mode); draw(); },
-    onStep: (s) => { for (const c of chips) c.classList.toggle('is-now', !!s && c.dataset.n === String(s.n)); if (!s) { cur = null; cursor.hidden = true; } },
+    show: (p, dim) => { playView([p.n]); cur = { lat: p.lat, lng: p.lng }; cursor.hidden = false; cursor.classList.toggle('is-dim', !!dim); setMode(null); draw(); },
+    between: (a, b, t, mode) => { playView([a.n, b.n]); cur = { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t }; cursor.hidden = false; cursor.classList.remove('is-dim'); setMode(mode); draw(); },
+    onStep: (s) => {
+      for (const c of chips) c.classList.toggle('is-now', !!s && c.dataset.n === String(s.n));
+      if (!s) { cur = null; cursor.hidden = true; if (playZone !== null && playZone >= 0) { mark(0); map.fit(allPts); } playZone = null; }   // 走完：回到整天
+    },
   }, map.el, playKey);
 
   const hasGap = segs.some((s) => s.b.n - s.a.n > 1);

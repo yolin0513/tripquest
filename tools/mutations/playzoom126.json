@@ -1,0 +1,38 @@
+[
+  {
+    "name": "playzoom126 回放不跟著放大",
+    "why": "（事前寫 2026-12-15，跑之前）playView 一進來就返回。預期紅 GZ06、GZ09（到第 2 站沒放大、區內移動沒放大）；GZ05、GZ07 本來就是整天的大小，不紅；GZ08 對照不紅。",
+    "expect": ["GZ06 ", "GZ09 "],
+    "file": "js/realmap.js",
+    "find": "    if (!areas.length) return;\n    const z = areas.findIndex((a) => ns.every((n) => a.ns.includes(n)));",
+    "replace": "    return;\n    const z = areas.findIndex((a) => ns.every((n) => a.ns.includes(n)));",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "playzoom126 走完不回到整天",
+    "why": "（事前寫 2026-12-15，跑之前）走完時不 fit 全部、也不改選中。預期只紅 GZ07（停在那一區）。",
+    "expect": ["GZ07 "],
+    "file": "js/realmap.js",
+    "find": "if (playZone !== null && playZone >= 0) { mark(0); map.fit(allPts); } playZone = null;",
+    "replace": "playZone = null;",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "playzoom126 區內移動當成離開那一區",
+    "why": "（事前寫 2026-12-15，跑之前）移動中只看起點那一站以外……改成移動時一律算整天（between 傳空的區）。預期只紅 GZ09（區內 2→3 移動時縮回整天）；GZ06（停在第 2 站）照樣放大、不紅。",
+    "expect": ["GZ09 "],
+    "file": "js/realmap.js",
+    "find": "between: (a, b, t, mode) => { playView([a.n, b.n]);",
+    "replace": "between: (a, b, t, mode) => { playView([-1]);",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "playzoom126 按鈕不固定在下一行",
+    "why": "（事前寫 2026-12-15，跑之前）拿掉換行那個元素的整行寬度。只有一顆按鈕的日子按鈕回到標題右邊（不在下面）。預期只紅 GP01。",
+    "expect": ["GP01 "],
+    "file": "css/style.css",
+    "find": ".pd-break { flex: 0 0 100%; height: 0; }",
+    "replace": ".pd-break { flex: 0 0 0; height: 0; }",
+    "cmd": "node scripts/gmaptest.mjs"
+  }
+]
