@@ -20,7 +20,7 @@ import { placeIconForSpot, placeIconImg, placeEmojiForSpot, spotMark } from '../
 import { loadEmergency } from '../emergency.js';
 import { aiConfigCard, mapsConfigCard, keyNotice, AI_WHY } from './ai-config.js';
 import { mapsDirUrl, mapsSearchUrl, googlePlaceIdOf } from '../maps.js';
-import { runAutoLegs, altLegs, minutesFor, round5, storedLegMin } from '../autolegs.js';
+import { runAutoLegs, legOnDemand, altLegs, minutesFor, round5, storedLegMin } from '../autolegs.js';
 import { spotTimes, stayText, etaChain, fmtHHMM, dayStartOf } from '../spottime.js';
 import { tripPhase, countdownText, defaultDay, weekdayLabel, dayRoute, timelineStates, takeDayJump } from '../tripday.js';
 import { paperPlane, mascotBadge, reducedMotion } from '../glyphs.js';
@@ -28,7 +28,7 @@ import { sayRow, departLine, endLine, weatherLine, WHO_PX } from '../says.js';
 import { dayRealMap } from '../realmap.js';
 import { tripOverviewMap } from '../overmap.js';
 import { isGoogleTrip, googleDayMap, googleOverviewMap } from '../gtrip.js';
-import { LEG_MODES, LEG_LABEL, LEG_ICON, LEG_NO_DURATION, legModeOf } from '../legs.js';
+import { LEG_MODES, LEG_LABEL, LEG_ART, LEG_NO_DURATION, legModeOf } from '../legs.js';
 import { buyCounts } from '../buylist.js';
 import { staysOf, stayMapUrl, prevNightOf } from '../stays.js';
 import { flightsOf, nextFlight, flightCountdown } from '../flights.js';
@@ -1062,10 +1062,22 @@ function dayMap(daySpots, tripId, day) {
   });
 }
 
+// v1.134.0 使用者選方式時補查一次約略時間：只有開了 Google 共用的行程（跟 autoLegsFor 同一個條件）
+const LEG_ASK = ['walk', 'car', 'train', 'bus', 'boat'];
+async function askLeg(prev, s) {
+  const t = store.get(s.tripId);
+  if (!t || t.mapsShared !== true) return null;
+  try {
+    const mp = await (await import('../mapsproxy.js')).live();
+    return await legOnDemand(t.id, prev, s, { pidOf: googlePlaceIdOf, legs: (id, from, to, dep) => mp.legs(id, from, to, dep), departOf: (a) => departOf(t, a) });
+  } catch { return null; }
+}
+// 吉祥物交通圖示（js/legs.js LEG_ART）：裝飾用，字在旁邊，所以 alt 空、aria-hidden
+const legArt = (k, px) => h('img', { class: 'tl-leg-art', src: LEG_ART[k], alt: '', width: px, height: px, 'aria-hidden': 'true', decoding: 'async', draggable: 'false' });
+
 function legRow(prev, s, i) {
   const cur = legModeOf(prev, s);
   const name = (x) => x.name || '（沒有名字）';
-  const label = cur ? `${LEG_ICON[cur] ? LEG_ICON[cur] + ' ' : ''}${LEG_LABEL[cur]}` : '怎麼去：還沒設定';
   const pick = h('div', { class: 'tl-leg-pick', role: 'group', 'aria-label': `第 ${i} 站到第 ${i + 1} 站怎麼去` });
   pick.hidden = true;
   // v1.113：改方式時，自動查過的那一段（模組層 altLegs）有那一種的時間就一起存約略值；沒有就清掉舊的分鐘數。
@@ -1077,6 +1089,15 @@ function legRow(prev, s, i) {
       ? { legFrom: prev.id, legMode: k, legMin: m != null ? round5(m) : null, legMinOf: m != null ? `${prev.id}>${k}` : null }
       : { legFrom: null, legMode: null, legMin: null, legMinOf: null });
     refreshPage();
+    // v1.134.0：這一段這次開 App 還沒查過（alt 沒有）、選的又是 Google 查得到的方式（飛機、其他沒有）→ 方式先存、畫面先動，
+    // 背景查一次（js/autolegs.js legOnDemand；沒開共用就零請求）。回來時那一段還是同一個「前一站>方式」、而且還沒有時間才補——
+    // 等的時候他改選別的、清除、自己填了分鐘，都不蓋。
+    if (!k || alt || !LEG_ASK.includes(k)) return;
+    const got = minutesFor(await askLeg(prev, s), k);
+    const now = store.get(s.id);
+    if (got == null || !now || now.legFrom !== prev.id || now.legMode !== k || now.legMinOf) return;
+    await store.patch(s.id, { legMin: round5(got), legMinOf: `${prev.id}>${k}` });
+    if (!legPickOpen()) refreshPage();               // 選單開著就不重畫（會把它關掉）；收起來時簽章變了會補畫（watchHere）
   };
   // 2026-11-11 Yolin 選 A：點開後是兩欄格子，最上面一行寫「甲 → 乙 怎麼去？」；每格圖示在上、名字在下（名字一律一行，見 css）。
   // 顯示的名字（LEG_LABEL）與存進去的代號（dataset.mode／save(k)）是兩件事：改名只動 LEG_LABEL，代號一律用 k。
@@ -1085,23 +1106,31 @@ function legRow(prev, s, i) {
   pick.append(...LEG_MODES.map((k) => h('button', {
     class: 'tl-leg-opt' + (k === cur ? ' is-on' : ''), type: 'button', dataset: { mode: k }, 'aria-pressed': String(k === cur),
     onclick: () => save(k),
-  }, h('span', { class: 'tl-leg-ic', 'aria-hidden': 'true' }, LEG_ICON[k] || ''), h('span', { class: 'tl-leg-name' }, LEG_LABEL[k]),
+  }, h('span', { class: 'tl-leg-ic', 'aria-hidden': 'true' }, legArt(k, 48)), h('span', { class: 'tl-leg-name' }, LEG_LABEL[k]),
     minutesFor(alt, k) != null ? h('span', { class: 'tl-leg-alt' }, `約 ${fmtLegMin(round5(minutesFor(alt, k)))}`) : null)));
+  // v1.134.0（Yolin 2026-12-16：「上方走路圖示及約一小時這兩個資訊整合在一起」）：時間寫進按鈕裡（fillLegMinutes 填），不另起一行。
+  const minEl = cur ? h('span', { class: 'tl-leg-min', dataset: { from: prev.id, to: s.id, mode: cur } }) : null;
   // v1.113 C5「可以手改」：選了方式才有；存的是使用者打的分鐘數（不再取整），綁現在的「前一站>方式」
   if (cur) {
     const inp = h('input', { class: 'field tl-leg-mininp', type: 'number', inputmode: 'numeric', min: '1', max: '1440', step: '1',
       value: storedLegMin(prev, s) ?? '', 'aria-label': `${name(prev)} 到 ${name(s)} 大約幾分鐘` });
-    pick.append(h('div', { class: 'tl-leg-minedit' }, h('span', { class: 'tl-leg-minlbl' }, '大約幾分鐘'), inp,
-      h('button', { class: 'btn btn-soft tl-leg-minsave', type: 'button', onclick: async () => {
-        const n = Math.round(Number(inp.value));
-        const okN = inp.value !== '' && Number.isFinite(n) && n >= 1 && n <= 1440;
-        await store.patch(s.id, okN ? { legMin: n, legMinOf: `${prev.id}>${cur}` } : { legMin: null, legMinOf: null });
-        refreshPage();
-      } }, '存')));
+    // v1.134.0（Yolin 2026-12-16 實機：「底下輸入框、存、清除樣式調整並統一」）：一排「約 [60] 分鐘　清除」。
+    // 分鐘打完就存（change：離開輸入框或按鍵盤的完成），不另外放「存」；「清除」（清掉這一段的方式與時間）放同一排右邊、跟一般按鈕同一個樣式。
+    // 「清除」只在選過的時候才有（沒選過就沒東西可清）——整排都在 if (cur) 裡。
+    inp.addEventListener('change', async () => {
+      const n = Math.round(Number(inp.value));
+      const okN = inp.value !== '' && Number.isFinite(n) && n >= 1 && n <= 1440;
+      // 不整頁重畫：離開輸入框常常就是去點「清除」或另一種方式，這時候重畫會把選單關掉、那一下點空。
+      // 按鈕上的時間就地改；選單收起來時簽章變了（legMin 在 itinSignature 裡）會整頁補畫。
+      if (minEl) { minEl.textContent = okN ? `約 ${fmtLegMin(n)}` : ''; minEl.dataset.src = 'saved'; }
+      await store.patch(s.id, okN ? { legMin: n, legMinOf: `${prev.id}>${cur}` } : { legMin: null, legMinOf: null });
+    });
+    pick.append(h('div', { class: 'tl-leg-minedit' }, h('span', { class: 'tl-leg-minlbl' }, '約'), inp, h('span', { class: 'tl-leg-minlbl' }, '分鐘'),
+      h('button', { class: 'btn btn-soft tl-leg-clear', type: 'button', onclick: () => save(null) }, '清除')));
   }
-  // 「清除」只在選過的時候才有（沒選過就沒東西可清）。不能寫成 append(..., cur ? 鈕 : null)：
-  // 原生 append() 會把 null 印成文字「null」（h() 會略過 null，append 不會）——2026-11-11 Yolin 截圖就是這樣。
-  if (cur) pick.append(h('button', { class: 'tl-leg-opt tl-leg-clear', type: 'button', onclick: () => save(null) }, h('span', { class: 'tl-leg-name' }, '清除')));
+  const label = cur
+    ? [legArt(cur, 30), h('span', { class: 'tl-leg-lbl' }, LEG_LABEL[cur]), minEl]
+    : ['怎麼去：還沒設定'];
   const btn = h('button', {
     class: 'tl-leg-btn' + (cur ? '' : ' is-unset'), type: 'button', 'aria-expanded': 'false',
     ...(cur ? { dataset: { mode: cur } } : {}),   // 和紙主題照選的方式上色（css .tl-leg-btn[data-mode]）
@@ -1110,15 +1139,11 @@ function legRow(prev, s, i) {
       pick.hidden = !pick.hidden; btn.setAttribute('aria-expanded', String(!pick.hidden));
       if (pick.hidden && flushHere) flushHere();     // 收起來：選項開著時擋下的背景重畫補上（見 watchHere 上面）
     },
-  }, label, h('span', { class: 'tl-leg-chev', 'aria-hidden': 'true' }, ' ▸'));
-  // 選了交通方式才多一行「甲 → 乙」（錄影那批：站與站之間一行交通）。放在按鈕外面，按鈕的字不變。
-  // 分鐘數只在走路／開車、而且路線服務真的算出來（src 'osrm'）時才補上（fillLegMinutes）；
+  }, ...label, h('span', { class: 'tl-leg-chev', 'aria-hidden': 'true' }, ' ▸'));
+  // 分鐘數（按鈕裡的 .tl-leg-min）：存著的約略時間優先；沒有存的只在走路／開車、而且路線服務真的算出來（src 'osrm'）時才補上（fillLegMinutes）；
   // 電車、公車、船、飛機沒有班次資料——不拿開車時間冒充，就不寫分鐘。
-  // v1.133.0（Yolin 2026-12-16：「景點與景點中間只要顯示交通方式就好，不用再寫出如『臺灣桃園國際機場 → 新千歲機場』」）：
-  // 那一行「甲 → 乙」拿掉——上下兩張卡就是甲和乙。這一行只剩分鐘數（沒有分鐘就整行不佔位，見 css .tl-leg-route）。
-  const route = cur ? h('div', { class: 'tl-leg-route' },
-    h('span', { class: 'tl-leg-min', dataset: { from: prev.id, to: s.id, mode: cur } })) : null;
-  return h('li', { class: 'tl-leg', dataset: { spot: s.id, mode: cur || '' } }, btn, route, pick);
+  // v1.133.0（Yolin 2026-12-16）：站與站中間不寫「甲 → 乙」——上下兩張卡就是甲和乙。v1.134.0 起連那一行也沒有了，時間在按鈕裡。
+  return h('li', { class: 'tl-leg', dataset: { spot: s.id, mode: cur || '' } }, btn, pick);
 }
 
 // v1.113「約 N 分」「約 1 小時 5 分」

@@ -511,12 +511,13 @@ try {
     yes(w && w.mode === 'walk' && w.min === '約 35 分' && rw.legMin === 35 && rw.legMinOf === L(1) + '>walk', 'GL03 改成走路：存走路的約略時間', J({ w, rw }));
     // 手改分鐘數
     await B.evaluate((sid) => document.querySelector(`.tl-leg[data-spot="${sid}"] .tl-leg-btn`).click(), L(2));
-    await B.evaluate((sid) => { const i = document.querySelector(`.tl-leg[data-spot="${sid}"] .tl-leg-mininp`); i.value = '42'; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector(`.tl-leg[data-spot="${sid}"] .tl-leg-minsave`).click(); }, L(2));
+    await B.evaluate((sid) => { const i = document.querySelector(`.tl-leg[data-spot="${sid}"] .tl-leg-mininp`); i.value = '42'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); }, L(2));
     await sleep(600);
+    // v1.134.0：沒有「存」按鈕，打完（change）就存；選單不關，按鈕上的時間就地換
     const m = await leg(L(2)), rm = await rec(L(2));
-    yes(m && m.min === '約 42 分' && rm.legMin === 42 && rm.legMinOf === L(1) + '>walk', 'GL04 手改成 42 分：照他打的存、照他打的顯示', J({ m, rm }));
-    // 清除之後重新打開 App：不會再自動查、也不會被填回來
-    await B.evaluate((sid) => document.querySelector(`.tl-leg[data-spot="${sid}"] .tl-leg-btn`).click(), L(2));
+    const openM = await B.evaluate((sid) => document.querySelector(`.tl-leg[data-spot="${sid}"] .tl-leg-pick`)?.hidden === false, L(2));
+    yes(m && m.min === '約 42 分' && m.btn.includes('走路') && m.btn.includes('約 42 分') && rm.legMin === 42 && rm.legMinOf === L(1) + '>walk' && openM, 'GL04 手改成 42 分：打完就存、照他打的顯示在按鈕上（選單還開著）', J({ m, rm, openM }));
+    // 清除之後重新打開 App：不會再自動查、也不會被填回來（選單還開著，直接點清除）
     await B.evaluate((sid) => document.querySelector(`.tl-leg[data-spot="${sid}"] .tl-leg-clear`).click(), L(2));
     await sleep(600);
     await B.reload({ waitUntil: 'networkidle0' });
@@ -525,12 +526,40 @@ try {
     await sleep(1500);
     const c = await leg(L(2)), rc = await rec(L(2));
     yes(c && c.mode === '' && rc.legMode == null && rc.legMin == null && legReq(TRIP_LEG) === 1, 'GL05 清掉之後重開 App：不再自動查、不被填回來', J({ c, rc, legs: legReq(TRIP_LEG) }));
+    // v1.134.0（Yolin 2026-12-16：「這些交通工具移動時間無法透過Google 取得嗎？」）：重開 App 之後這一段沒有查過的記憶（altLegs 是空的），
+    // 使用者自己選方式 → 這時候補查一次。先選飛機（Google 沒有飛機的時間）：一個請求都不能多；再選公車：多一次、帶回公車 20 分。
+    // 前提：上一條確認過重開後沒有自動查（legReq 還是 1）、那一段是空的。
+    const choose = async (sid, mode) => {
+      await B.evaluate((id) => document.querySelector(`.tl-leg[data-spot="${id}"] .tl-leg-btn`).click(), sid);
+      await B.evaluate((id, k) => document.querySelector(`.tl-leg[data-spot="${id}"] .tl-leg-opt[data-mode="${k}"]`).click(), sid, mode);
+      await B.waitForFunction((id, k) => document.querySelector(`.tl-leg[data-spot="${id}"]`)?.dataset.mode === k, { timeout: 8000 }, sid, mode).catch(() => {});
+    };
+    await choose(L(2), 'plane');
+    await sleep(1200);
+    const pp = await leg(L(2)), rp = await rec(L(2));
+    yes(c && c.mode === '' && pp && pp.mode === 'plane' && pp.min === '' && rp.legMode === 'plane' && rp.legMin == null && legReq(TRIP_LEG) === 1, 'GL12 重開後選飛機：存了方式、沒有時間，一個交通時間請求都沒多（Google 沒有飛機的時間）', J({ pp, rp, legs: legReq(TRIP_LEG) }));
+    await choose(L(2), 'bus');
+    await B.waitForFunction((id) => (document.querySelector(`.tl-leg[data-spot="${id}"] .tl-leg-min`)?.textContent || '') !== '', { timeout: 8000 }, L(2)).catch(() => {});
+    const pb = await leg(L(2)), rb = await rec(L(2));
+    yes(pb && pb.mode === 'bus' && pb.min === '約 20 分' && rb.legMode === 'bus' && rb.legMin === 20 && rb.legMinOf === L(1) + '>bus' && legReq(TRIP_LEG) === 2, 'GL11 重開後選公車：這時候補查一次（多一次 legs），帶回公車約 20 分', J({ pb, rb, legs: legReq(TRIP_LEG) }));
+    // 同一次開 App 再改成走路：用剛才查到的，不再查第二次
+    await choose(L(2), 'walk');
+    await sleep(800);
+    const pw = await leg(L(2));
+    yes(pb && pb.mode === 'bus' && pw && pw.mode === 'walk' && pw.min === '約 35 分' && legReq(TRIP_LEG) === 2, 'GL13 同一次開 App 再改成走路：用剛才查到的（約 35 分），不再查', J({ pw, legs: legReq(TRIP_LEG) }));
     // 沒開共用、兩站都有 Google 地點的那一趟：打開行程分頁，一個交通時間請求都不能有
     await B.evaluate((h) => { location.hash = h; }, `#/trip/${TRIP_LEG}x/itinerary`);
     await B.waitForSelector('.daycollapse', { timeout: 10000 });
     await sleep(1500);
     const offRec = await B.evaluate(async (t) => (await import('./js/store.js')).spotsOf(t).map((s) => s.legAutoFrom || ''), TRIP_LEG + 'x');
     yes(offRec.length === 2 && legReq(TRIP_LEG + 'x') === 0 && offRec.every((v) => v === ''), 'GL06 沒開 Google 共用的行程（兩站都有 Google 地點）：一個交通時間請求都沒有、也不記查過', J({ n: legReq(TRIP_LEG + 'x'), offRec }));
+    // v1.134.0：沒開共用的那一趟自己選走路 → 照樣一個請求都沒有（js/views/trip.js askLeg 的 mapsShared 那一道；
+    // 這一道與 mapsproxy.query 的 shared() 互為備援，單獨移除不會讓這條紅）
+    const offId = await B.evaluate(async (t) => (await import('./js/store.js')).spotsOf(t)[1].id, TRIP_LEG + 'x');
+    await choose(offId, 'walk');
+    await sleep(1200);
+    const ow = await leg(offId);
+    yes(ow && ow.mode === 'walk' && legReq(TRIP_LEG + 'x') === 0, 'GL14 沒開 Google 共用的行程自己選走路：存了方式、一個交通時間請求都沒有', J({ ow, n: legReq(TRIP_LEG + 'x') }));
     // v1.114（第 6 點）：有開 Google 的行程加入之後只有一種狀態——設定頁沒有「補齊」、規劃頁沒有「自動找出景點位置」；沒開的照舊有（對照）
     const btnTxt = async (t, pg, sel) => {
       await B.evaluate((h) => { location.hash = h; }, `#/trip/${t}/${pg}`);

@@ -91,6 +91,25 @@ export async function runAutoLegs(tripId, deps) {
   return wrote;
 }
 
+// v1.134.0（Yolin 2026-12-16：「這些交通工具移動時間無法透過Google 取得嗎？」）：使用者自己選方式、而這一段在這次開 App 沒查過
+// （重開過 App、或當初已經有方式所以沒自動查）→ 這時候查一次，拿那一種的約略時間。規則跟上面同一套：
+// 兩站都要有 Google 地點；這次開 App 已知不能查（stopped）就不送；同一段正在查就不重送；查到的放進 altLegs（同一次開 App 不再查第二次）。
+// deps：{ pidOf, legs(tripId, from, to, depart), departOf(a) }。回 Worker 的 leg 或 null（不能查、查不到）。不寫任何記錄——存不存由呼叫端決定。
+export async function legOnDemand(tripId, a, b, deps) {
+  const k = `${a.id}>${b.id}`;
+  if (altLegs.has(k)) return altLegs.get(k);
+  if (stopped || inflight.has(k)) return null;
+  const from = deps.pidOf(a), to = deps.pidOf(b);
+  if (!from || !to || from === to) return null;
+  inflight.add(k);
+  try {
+    const r = await deps.legs(tripId, from, to, deps.departOf ? deps.departOf(a) : '');
+    if (!r || !r.ok) { if (!(r && r.reason === 'offline')) stopped = (r && r.reason) || 'error'; return null; }
+    altLegs.set(k, r.leg);
+    return r.leg;
+  } finally { inflight.delete(k); }
+}
+
 // 這一段要顯示的約略分鐘數：legMinOf 對得上現在的「前一站>方式」才算
 export function storedLegMin(prev, spot) {
   const mode = legModeOf(prev, spot);

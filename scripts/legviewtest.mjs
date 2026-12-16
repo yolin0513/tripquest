@@ -19,7 +19,9 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import puppeteer from 'puppeteer';
 import { blankTextScan } from './blanktext.mjs';
-const { LEG_ICON } = await import(new URL('../js/legs.js', import.meta.url));
+const { LEG_ICON, LEG_ART, LEG_MODES } = await import(new URL('../js/legs.js', import.meta.url));
+import fs from 'node:fs';
+import path from 'node:path';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const WEB = 5781;
@@ -59,6 +61,51 @@ function fakeTable(pathname) {
   if (!idx.length || idx.some((i) => i < 0)) return null;
   const sec = (a, b) => (a === b ? 0 : Math.abs(a - b) === 1 ? ETA_SEC[Math.min(a, b)] : 3000);
   return JSON.stringify({ code: 'Ok', durations: idx.map((a) => idx.map((b) => sec(a, b))) });
+}
+
+// v1.134.0 吉祥物交通圖示（js/legs.js LEG_ART）跟離線清單（sw.js SHELL_ASSETS）要一致：少列一張，那一張離線就是破圖；
+// 多列一張不存在的，Service Worker 預快取整個失敗、新版裝不起來。圖檔要真的在、是 PNG、每張不超過 12 KB。
+// legArtCheck(表, 離線清單裡 media/legs 底下的路徑, 讀檔) → 問題清單（空的＝沒問題）
+function legArtCheck(art, shell, read) {
+  const P = [];
+  const want = Object.values(art);
+  for (const k of LEG_MODES) if (!art[k]) P.push(`表上沒有 ${k}`);
+  for (const k of Object.keys(art)) if (!LEG_MODES.includes(k)) P.push(`表上多了不認得的 ${k}`);
+  if (new Set(want).size !== want.length) P.push('表上有兩種方式用同一張圖');
+  for (const v of want) if (!shell.includes(v)) P.push(`${v} 不在 SHELL_ASSETS`);
+  for (const u of shell) if (!want.includes(u)) P.push(`SHELL_ASSETS 的 ${u} 不在表上`);
+  for (const v of want) {
+    let b = null;
+    try { b = read(v); } catch { b = null; }
+    if (!b) { P.push(`${v} 讀不到檔`); continue; }
+    if (!(b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47)) P.push(`${v} 不是 PNG`);
+    if (b.length > 12 * 1024) P.push(`${v} 超過 12 KB（${b.length}）`);
+  }
+  return P;
+}
+{
+  const swText = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  const blk = swText.slice(swText.indexOf('const SHELL_ASSETS'), swText.indexOf('];', swText.indexOf('const SHELL_ASSETS')));
+  const shell = blk.split('\n').map((l) => l.trim()).filter((l) => l.startsWith("'./media/legs/")).map((l) => l.slice(1, l.indexOf("'", 1)));
+  const read = (v) => fs.readFileSync(path.join(ROOT, v));
+  const real = legArtCheck(LEG_ART, shell, read);
+  yes(blk.length > 0 && shell.length === LEG_MODES.length && real.length === 0, `LA0 吉祥物交通圖示：表上 ${Object.keys(LEG_ART).length} 張、離線清單 ${shell.length} 張，兩邊一致、檔都在`, real.join('；'));
+  // 對照組（合成）：每一種壞法各自要被點名
+  const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0]);
+  const A2 = { walk: './media/legs/walk.png', train: './media/legs/train.png', bus: './media/legs/bus.png', car: './media/legs/car.png', boat: './media/legs/boat.png', plane: './media/legs/plane.png', other: './media/legs/other.png' };
+  const S2 = Object.values(A2);
+  const ctl = [
+    ['原樣', legArtCheck(A2, S2, () => png), ''],
+    ['離線清單少一張', legArtCheck(A2, S2.slice(1), () => png), '不在 SHELL_ASSETS'],
+    ['離線清單多一張', legArtCheck(A2, [...S2, './media/legs/x.png'], () => png), '不在表上'],
+    ['檔不見了', legArtCheck(A2, S2, (v) => { if (v.endsWith('boat.png')) throw new Error('x'); return png; }), 'boat.png 讀不到檔'],
+    ['不是 PNG', legArtCheck(A2, S2, () => Buffer.from('GIF89a')), '不是 PNG'],
+    ['太大', legArtCheck(A2, S2, () => Buffer.concat([png, Buffer.alloc(13 * 1024)])), '超過 12 KB'],
+    ['表上少一種', legArtCheck({ ...A2, boat: undefined }, S2, () => png), '表上沒有 boat'],
+    ['兩種同一張', legArtCheck({ ...A2, boat: A2.bus }, S2, () => png), '同一張圖'],
+  ];
+  const bad = ctl.filter(([, got, want]) => (want === '' ? got.length !== 0 : !got.some((g) => g.includes(want))));
+  yes(bad.length === 0, `LA0 對照組：${ctl.length} 種（原樣不報、其餘各自被點名）`, bad.map(([n, got]) => `${n}→${got.join('／') || '沒報'}`).join('；'));
 }
 
 const page = await browser.newPage();
@@ -265,14 +312,85 @@ try {
   yes(byS[E]?.mode === 'bus' && byS[E].text.includes('公車'), `丁→戊 設成公車（${byS[E]?.text}）`);
   yes(byS[C]?.unset && byS[D]?.unset, '沒設的兩列（乙→丙、丙→丁）仍是「還沒設定」');
   // v1.133.0（Yolin 2026-12-16：站與站中間只顯示交通方式，不再寫「甲 → 乙」）：設好的那一列，按鈕以外看得到的字裡沒有站名、沒有箭頭
-  // （選項面板收著，不算）；按鈕本身照樣寫交通方式。母體：設好的兩列都要有那一行（.tl-leg-route）。
+  // （選項面板收著，不算）；按鈕本身照樣寫交通方式。
+  // v1.134.0（Yolin 2026-12-16：「上方走路圖示及約一小時這兩個資訊整合在一起」）：那一行整個沒有了，時間的位置（.tl-leg-min）在按鈕裡面。
+  // 母體：設好的兩列。看的是「按鈕與選項面板以外」看得到的字（outside）——那一行要是回來、或又寫出站名，這裡就有字。
   const lr = await page.evaluate((dc, ids) => ids.map((id) => {
     const li = document.querySelector(`${dc} .tl-leg[data-spot="${id}"]`);
-    const r = li && li.querySelector('.tl-leg-route');
-    return { has: !!r, text: r ? r.textContent : null, ends: li ? li.querySelectorAll('.tl-leg-ends').length : -1, btn: li?.querySelector('.tl-leg-btn')?.textContent || '' };
+    if (!li) return null;
+    const outside = [...li.children].filter((c) => !c.matches('.tl-leg-btn, .tl-leg-pick')).map((c) => c.className + '｜' + c.textContent).join('；');
+    const btn = li.querySelector('.tl-leg-btn');
+    return { outside, kids: li.children.length, minIn: btn.querySelectorAll('.tl-leg-min').length, minAll: li.querySelectorAll('.tl-leg-min').length, btn: btn.textContent };
   }), DC, [B, E]);
-  yes(lr.length === 2 && lr.every((x) => x.has && x.ends === 0 && !x.text.includes('→') && !/[甲乙丙丁戊]/.test(x.text)) && lr[0].btn.includes('鐵路') && lr[1].btn.includes('公車'),
-    `LR1 設好交通方式的那一列只寫交通方式：下面沒有「甲 → 乙」那行字（${J(lr)}）`);
+  yes(lr.length === 2 && lr.every((x) => x && x.kids === 2 && x.outside === '' && !x.btn.includes('→') && !/[甲乙丙丁戊]/.test(x.btn)) && lr[0].btn.includes('鐵路') && lr[1].btn.includes('公車'),
+    `LR1 設好交通方式的那一列只有一顆按鈕：按鈕外面沒有別的字、按鈕上沒有站名（${J(lr)}）`);
+  yes(lr.length === 2 && lr.every((x) => x && x.minIn === 1 && x.minAll === 1),
+    `LR2 時間的位置在按鈕裡面（每一列正好一個、而且在按鈕裡）（${J(lr)}）`);
+  // 吉祥物圖示（js/legs.js LEG_ART）：按鈕上那一張是選的那一種、真的載得到（naturalWidth > 0，不是破圖）
+  const artOf = (id) => page.evaluate(async (dc, sid) => {
+    const im = document.querySelector(`${dc} .tl-leg[data-spot="${sid}"] .tl-leg-btn img.tl-leg-art`);
+    if (!im) return null;
+    if (!im.complete) await new Promise((r) => { im.onload = r; im.onerror = r; });
+    return { src: im.getAttribute('src'), w: im.naturalWidth, alt: im.getAttribute('alt'), box: Math.round(im.getBoundingClientRect().width) };
+  }, DC, id);
+  const aB = await artOf(B), aE = await artOf(E);
+  yes(!!aB && !!aE && aB.src === LEG_ART.train && aE.src === LEG_ART.bus && aB.w > 0 && aE.w > 0 && aB.alt === '' && aB.box >= 24,
+    `LA1 按鈕上是選的那一種的吉祥物圖示、圖載得到（鐵路 ${J(aB)}、公車 ${J(aE)}）`);
+  // 選項格：七種各一張、各是自己那一種、都載得到
+  await pickVia(B);
+  const tiles = await page.evaluate(async (dc, sid) => {
+    const out = [];
+    for (const b of document.querySelectorAll(`${dc} .tl-leg[data-spot="${sid}"] .tl-leg-opt[data-mode]`)) {
+      const im = b.querySelector('img.tl-leg-art');
+      if (im && !im.complete) await new Promise((r) => { im.onload = r; im.onerror = r; });
+      out.push({ mode: b.dataset.mode, src: im ? im.getAttribute('src') : null, w: im ? im.naturalWidth : 0 });
+    }
+    return out;
+  }, DC, B);
+  yes(tiles.length === LEG_MODES.length && tiles.every((t) => t.src === LEG_ART[t.mode] && t.w > 0) && new Set(tiles.map((t) => t.src)).size === LEG_MODES.length,
+    `LA2 選項格七種各有自己的吉祥物圖示、都載得到（${tiles.map((t) => `${t.mode}:${t.w}`).join('、')}）`, J(tiles));
+  // 底下那一排（Yolin 2026-12-16：「底下輸入框、存、清除樣式調整並統一」）：約 [  ] 分鐘＋清除，同一排；沒有「存」；清除是一般的按鈕樣式
+  const rowB = `${DC} .tl-leg[data-spot="${B}"]`;
+  const me = await page.evaluate((r) => {
+    const row = document.querySelector(`${r} .tl-leg-minedit`);
+    if (!row) return null;
+    const inp = row.querySelector('input.tl-leg-mininp'), clr = row.querySelector('button.tl-leg-clear');
+    const ri = inp && inp.getBoundingClientRect(), rc = clr && clr.getBoundingClientRect();
+    return { text: row.textContent, btns: [...row.querySelectorAll('button')].map((b) => b.textContent), save: document.querySelectorAll(`${r} .tl-leg-minsave`).length,
+      clrCls: clr ? clr.className : '', sameRow: !!ri && !!rc && Math.abs((ri.top + ri.bottom) / 2 - (rc.top + rc.bottom) / 2) <= 2 && rc.left >= ri.right,
+      clrH: rc ? Math.round(rc.height) : 0, inpH: ri ? Math.round(ri.height) : 0, clrStyle: clr ? getComputedStyle(clr).borderTopStyle : '' };
+  }, rowB);
+  yes(!!me && me.save === 0 && me.btns.join() === '清除' && me.text.includes('約') && me.text.includes('分鐘') && me.clrCls.split(' ').includes('btn') && me.sameRow
+    && me.clrH >= 44 && me.inpH >= 44 && me.clrStyle !== 'dashed',
+    `LM1 底下一排「約 [ ] 分鐘　清除」：沒有「存」、清除跟輸入框同一排、是一般按鈕（不是虛線格）、兩個都 ≥ 44px（${J(me)}）`);
+  // 分鐘打完就存（change）：選單不關、按鈕上的時間就地換、資料存進去
+  const tl0 = await page.evaluateHandle((dc) => document.querySelector(`${dc} .timeline`), DC);
+  await page.click(`${rowB} .tl-leg-mininp`);
+  await page.keyboard.type('25');
+  await page.keyboard.press('Tab');                     // 離開輸入框 → change
+  await page.waitForFunction(async (id) => (await import('./js/store.js')).get(id).legMin === 25, { timeout: 5000 }, B).catch(() => {});
+  const am = await page.evaluate(async (dc, id, tl) => {
+    const li = document.querySelector(`${dc} .tl-leg[data-spot="${id}"]`), x = (await import('./js/store.js')).get(id);
+    return { legMin: x.legMin, legMinOf: x.legMinOf, open: li.querySelector('.tl-leg-pick').hidden === false, btn: li.querySelector('.tl-leg-btn').textContent,
+      sameTl: document.querySelector(`${dc} .timeline`) === tl };
+  }, DC, B, tl0);
+  yes(am.legMin === 25 && am.legMinOf === `${A}>train` && am.open && am.sameTl && am.btn.includes('鐵路') && am.btn.includes('約 25 分'),
+    `LM2 分鐘打 25、離開輸入框就存：存進去 25、選單還開著（沒整頁重畫）、按鈕寫「鐵路…約 25 分」（${J(am)}）`);
+  // 接著直接點「清除」（選單還開著才點得到）：方式與時間都清掉
+  // 用真的點擊（page.click 要按鈕看得到、點得到）：選單要是被重畫關掉了，這一下點不到、方式就還在 → 下一條紅
+  const clicked = await page.click(`${rowB} .tl-leg-clear`).then(() => true, () => false);
+  if (clicked) await modeIs(B, '');
+  await stable(`${DC} .timeline`);
+  const ac = await page.evaluate(async (dc, id) => {
+    const li = document.querySelector(`${dc} .tl-leg[data-spot="${id}"]`), x = (await import('./js/store.js')).get(id);
+    return { legMode: x.legMode, legMin: x.legMin, unset: li.querySelector('.tl-leg-btn').classList.contains('is-unset'), art: li.querySelectorAll('.tl-leg-btn img').length };
+  }, DC, B);
+  yes(am.legMin === 25 && ac.legMode == null && ac.legMin == null && ac.unset && ac.art === 0, `LM3 打完分鐘直接點「清除」：方式與時間都清掉、按鈕回到「還沒設定」（${J(ac)}）`);
+  // 後面的小節要甲→乙是鐵路：設回去
+  await pickVia(B);
+  await page.click(`${DC} .tl-leg[data-spot="${B}"] .tl-leg-opt[data-mode="train"]`);
+  await modeIs(B, 'train');
+  await stable(`${DC} .timeline`);
   const rec = await page.evaluate(async (id) => { const s = await import('./js/store.js'); const x = s.get(id); return { legFrom: x.legFrom, legMode: x.legMode, f: !!(x._f && x._f.leg) }; }, B);
   yes(rec.legFrom === A && rec.legMode === 'train' && rec.f, `存下去的是「前一站＝甲」＋電車，而且 _f.leg 有時間戳（${JSON.stringify(rec)}）`);
   const blank1 = await blankTextScan(page);

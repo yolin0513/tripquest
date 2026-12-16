@@ -4,7 +4,7 @@
  * - 維基百科等跨網域請求：不快取、直接 network（失敗就失敗，非關鍵路徑）
  * - 例外：OpenStreetMap 地圖圖磚進獨立的 TILE_CACHE（只存看過的，見 tile()）
  */
-const VERSION = 'tripquest-v1.133.0';
+const VERSION = 'tripquest-v1.134.0';
 const SHELL = `${VERSION}-shell`;
 // 內建配樂：獨立快取、跨版本保留（檔名即版本，內容不會變）—— 15MB 不進 SHELL，
 // 不預快取、點了才下載；升版不重抓。
@@ -165,6 +165,14 @@ const SHELL_ASSETS = [
   './media/art/a/nature.png',
   './media/art/a/shopping.png',
   './media/art/a/view.png',
+  // v1.134.0 行程頁「怎麼去」的吉祥物交通圖示（js/legs.js 的 LEG_ART；七張約 54 KB；scripts/legviewtest.mjs LA0 驗這裡跟那張表一致）
+  './media/legs/walk.png',
+  './media/legs/train.png',
+  './media/legs/bus.png',
+  './media/legs/car.png',
+  './media/legs/boat.png',
+  './media/legs/plane.png',
+  './media/legs/other.png',
   // v1.93.0 行程海報「全部一張」的頁首插圖（組 D；1240×620 JPEG 約 68 KB；同樣由 placeicontest 驗）
   './media/art/d/poster-header.jpg',
 ];

@@ -196,7 +196,8 @@
       "GL04 "
     ],
     "file": "js/views/trip.js",
-    "find": "        await store.patch(s.id, okN ? { legMin: n, legMinOf: `${prev.id}>${cur}` } : { legMin: null, legMinOf: null });",
+    "note": "2026-12-16 v1.134.0：「存」按鈕拿掉、改成打完（change）就存；同一句 patch 縮排少兩格，find 跟著改。壞法與預期不變（GL04 看存進去的 legMin）。",
+    "find": "      await store.patch(s.id, okN ? { legMin: n, legMinOf: `${prev.id}>${cur}` } : { legMin: null, legMinOf: null });",
     "replace": "",
     "cmd": "node scripts/gmaptest.mjs"
   },

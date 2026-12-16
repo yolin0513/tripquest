@@ -680,6 +680,11 @@ button.card { appearance: none; font: inherit; }
 .tl-leg-btn { min-height: 44px; padding: 6px 12px; border-radius: 999px; border: 2px solid var(--line); background: var(--bg);
   color: var(--text); font: inherit; font-size: 0.9rem; font-weight: 800; cursor: pointer; }
 .tl-leg-btn.is-unset { border-style: dashed; color: var(--muted); font-weight: 700; }
+/* v1.134.0：按鈕裡是「吉祥物圖示＋方式＋・約 N 分」排成一行；圖比字高，所以按鈕上下留白縮小、圖往外凸一點也不撐高太多 */
+.tl-leg-btn:not(.is-unset) { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 8px; white-space: nowrap; max-width: 100%; }
+.tl-leg-art { display: block; flex: none; object-fit: contain; }
+.tl-leg-btn .tl-leg-min:not(:empty)::before { content: '・'; }
+.tl-leg-btn .tl-leg-min { font-weight: 700; }
 /* 選了交通方式：一種一色（和紙；深色等於原本的底）。只照使用者自己選的 data-mode 上色。 */
 .tl-leg-btn[data-mode="walk"] { background: var(--mode-walk); }
 .tl-leg-btn[data-mode="train"] { background: var(--mode-train); }
@@ -707,10 +712,7 @@ button.card { appearance: none; font: inherit; }
 .tl-leg-opt.is-on::after { content: '✓'; position: absolute; top: 4px; right: 8px; font-weight: 900; color: var(--primary-text); }
 .tl-leg-ic { font-size: 1.6rem; line-height: 1; min-height: 1em; }
 .tl-leg-name { white-space: nowrap; font-size: min(1rem, calc(10vw - 16px)); line-height: 1.25; }
-.tl-leg-clear { color: var(--muted); border-style: dashed; }
-.tl-leg-route { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 4px 0 0 6px; font-size: 0.9rem; color: var(--muted); font-weight: 700; }
 .tl-leg-min:empty { display: none; }
-.tl-leg-route:has(> .tl-leg-min:empty) { margin-top: 0; }
 .tl-leg-min { color: var(--text); }
 /* 待買清單（js/views/buy.js） */
 .buy-addrow { display: flex; gap: 8px; align-items: stretch; }
@@ -3057,9 +3059,11 @@ details[open] > .fold-arrow::after { transform: rotate(45deg); }
 /* v1.113 自動帶的交通時間：選項上另外兩種的約略時間、可以手改的分鐘數 */
 .tl-leg-alt { display: block; font-size: 12px; color: var(--muted); }
 .tl-leg-minedit { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: 6px; }
-.tl-leg-minlbl { color: var(--text); white-space: nowrap; }
-.tl-leg-mininp { width: 6em; min-height: 44px; }
-.tl-leg-minsave { min-height: 44px; min-width: 56px; }
+.tl-leg-minlbl { color: var(--text); white-space: nowrap; font-weight: 700; }
+.tl-leg-mininp { width: 5em; min-height: 44px; text-align: center; }
+/* v1.134.0：「清除」跟輸入框同一排、靠右，樣式是一般的 btn-soft（以前是選項格裡一顆虛線大格子） */
+.tl-leg-minedit .tl-leg-clear { margin-left: auto; min-height: 44px; min-width: 64px; padding: 6px 14px; white-space: nowrap; }
+.tl-leg-ic .tl-leg-art { margin: 0 auto; }
 /* v1.115.0 批四介面小圖示（js/uiicons.js）：按鈕、列表裡跟字並排，取代原本「表情符號＋空格」。
    圖的墨線、填色、奶油白外圈都寫在 SVG 裡（兩個主題都看得到輪廓），所以不跟字的顏色走。 */
 .ui-ic { display: inline-flex; flex: none; line-height: 0; vertical-align: -0.3em; }

@@ -1,0 +1,125 @@
+[
+  {
+    "name": "legart134 按鈕上的圖示不照選的方式",
+    "why": "（事前寫 2026-12-16，跑之前）按鈕上的吉祥物圖示一律用走路那一張。選項格用的是另一行（legArt(k, 48)），不受影響。預期只紅 LA1。",
+    "expect": ["LA1 "],
+    "file": "js/views/trip.js",
+    "find": "    ? [legArt(cur, 30),",
+    "replace": "    ? [legArt('walk', 30),",
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
+  },
+  {
+    "name": "legart134 選項格的圖示都用同一張",
+    "why": "（事前寫 2026-12-16，跑之前）七個選項格都畫走路那一張。按鈕那一張是另一行，不受影響。預期只紅 LA2。",
+    "expect": ["LA2 "],
+    "file": "js/views/trip.js",
+    "find": "legArt(k, 48)",
+    "replace": "legArt('walk', 48)",
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
+  },
+  {
+    "name": "legart134 離線清單漏了船那一張",
+    "why": "（事前寫 2026-12-16，跑之前）sw.js 的 SHELL_ASSETS 少列 boat.png：離線時那一張是破圖。測試跑的是 python 的檔案伺服器、圖照樣載得到，所以 LA1、LA2 不紅；只有比對清單的那一條紅。預期只紅「LA0 吉祥物交通圖示」（對照組那一條用合成的清單，不紅）。",
+    "expect": ["LA0 吉祥物交通圖示"],
+    "file": "sw.js",
+    "find": "  './media/legs/boat.png',\n",
+    "replace": "",
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
+  },
+  {
+    "name": "legart134 時間又放回按鈕外面",
+    "why": "（事前寫 2026-12-16，跑之前）時間那一格從按鈕裡搬到按鈕下面（一個節點只能有一個父節點，再放一次就是搬走）。LR1：設好的列多一個子節點；LR2：按鈕裡數不到；LM2：按鈕上的字沒有「約 25 分」。預期紅 LR1、LR2、LM2。",
+    "expect": ["LR1 ", "LR2 ", "LM2 "],
+    "file": "js/views/trip.js",
+    "find": "  return h('li', { class: 'tl-leg', dataset: { spot: s.id, mode: cur || '' } }, btn, pick);",
+    "replace": "  return h('li', { class: 'tl-leg', dataset: { spot: s.id, mode: cur || '' } }, btn, minEl, pick);",
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
+  },
+  {
+    "name": "legart134 分鐘打完就整頁重畫",
+    "why": "（事前寫 2026-12-16，跑之前）改分鐘之後整頁重畫（v1.133 以前按「存」的做法）：選單被關掉、時間軸換成新節點，接著要點的「清除」點不到。預期紅 LM2（選單沒開著）、LM3（清除沒點到，方式還在）。",
+    "expect": ["LM2 ", "LM3 "],
+    "file": "js/views/trip.js",
+    "find": "      await store.patch(s.id, okN ? { legMin: n, legMinOf: `${prev.id}>${cur}` } : { legMin: null, legMinOf: null });\n    });",
+    "replace": "      await store.patch(s.id, okN ? { legMin: n, legMinOf: `${prev.id}>${cur}` } : { legMin: null, legMinOf: null });\n      refreshPage();\n    });",
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
+  },
+  {
+    "name": "legart134 清除又變回選項格的樣子",
+    "why": "（事前寫 2026-12-16，跑之前）「清除」的 class 改回選項格（不是一般按鈕）。位置沒變，所以只有看樣式的那一條紅。預期只紅 LM1。",
+    "expect": ["LM1 "],
+    "file": "js/views/trip.js",
+    "find": "h('button', { class: 'btn btn-soft tl-leg-clear', type: 'button', onclick: () => save(null) }, '清除')",
+    "replace": "h('button', { class: 'tl-leg-opt tl-leg-clear', type: 'button', onclick: () => save(null) }, '清除')",
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
+  },
+  {
+    "name": "legart134 選方式時不補查",
+    "why": "（事前寫 2026-12-16，跑之前）自己選方式時不向 Google 補查。GL11：選公車後沒有多一次請求、沒有時間；GL13：接著改走路，記憶裡沒有那一段、也沒有時間。GL12（飛機本來就不查）、GL14（沒開共用本來就不查）不紅。預期紅 GL11、GL13。",
+    "expect": ["GL11 ", "GL13 "],
+    "file": "js/views/trip.js",
+    "find": "    if (!k || alt || !LEG_ASK.includes(k)) return;",
+    "replace": "    return;",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "legart134 選飛機也去查",
+    "why": "（事前寫 2026-12-16，跑之前）飛機也列進會補查的方式：選飛機就多花一次請求。GL11 接著選公車時記憶裡已經有那一段，直接帶 20 分、請求數剛好也是 2，不紅；GL13 照樣用記憶，不紅。預期只紅 GL12。",
+    "expect": ["GL12 "],
+    "file": "js/views/trip.js",
+    "find": "const LEG_ASK = ['walk', 'car', 'train', 'bus', 'boat'];",
+    "replace": "const LEG_ASK = ['walk', 'car', 'train', 'bus', 'boat', 'plane'];",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "legart134 補查到的不記下來",
+    "why": "（事前寫 2026-12-16，跑之前）補查到的那一段不放進這次開 App 的記憶：同一段再問會再送一次。預期只紅 AL12。",
+    "expect": ["AL12 "],
+    "file": "js/autolegs.js",
+    "find": "    altLegs.set(k, r.leg);\n    return r.leg;",
+    "replace": "    return r.leg;",
+    "cmd": "node scripts/autolegtest.mjs"
+  },
+  {
+    "name": "legart134 補查不看兩端是不是同一個地點",
+    "why": "（事前寫 2026-12-16，跑之前）兩端是同一個 Google 地點也送。一端沒有地點的照樣擋。預期只紅 AL13。",
+    "expect": ["AL13 "],
+    "file": "js/autolegs.js",
+    "find": "  if (!from || !to || from === to) return null;",
+    "replace": "  if (!from || !to) return null;",
+    "cmd": "node scripts/autolegtest.mjs"
+  },
+  {
+    "name": "legart134 補查沒網路也記成不能查",
+    "why": "（事前寫 2026-12-16，跑之前）沒網路那一次也記成「這次開 App 不能查」：下一次不再問。預期只紅 AL14。",
+    "expect": ["AL14 "],
+    "file": "js/autolegs.js",
+    "find": "if (!(r && r.reason === 'offline')) stopped = (r && r.reason) || 'error'; return null; }",
+    "replace": "stopped = (r && r.reason) || 'error'; return null; }",
+    "cmd": "node scripts/autolegtest.mjs"
+  },
+  {
+    "name": "legart134 補查不看這次開 App 已經不能查",
+    "why": "（事前寫 2026-12-16，跑之前）額度用完之後補查照樣送（同一段、別段各再送一次）。預期只紅 AL15。",
+    "expect": ["AL15 "],
+    "file": "js/autolegs.js",
+    "find": "  if (stopped || inflight.has(k)) return null;",
+    "replace": "  if (inflight.has(k)) return null;",
+    "cmd": "node scripts/autolegtest.mjs"
+  },
+  {
+    "name": "legart134 補查同一段正在查也重送",
+    "why": "（事前寫 2026-12-16，跑之前）同一段還在查的時候再問，又送一次。預期只紅 AL16。",
+    "expect": ["AL16 "],
+    "file": "js/autolegs.js",
+    "find": "  if (stopped || inflight.has(k)) return null;",
+    "replace": "  if (stopped) return null;",
+    "cmd": "node scripts/autolegtest.mjs"
+  }
+]

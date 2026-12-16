@@ -1,7 +1,7 @@
 // 自動帶交通方式與時間的邏輯（npm run autolegtest；js/autolegs.js；Yolin 2026-12-11 C5）。
 // 純函式＋假依賴、秒級、不開瀏覽器。從畫面走一遍的那一條在 gmaptest 的 GL 段。
 // 輸出：每項一行，行首 ✓／✗，訊息開頭是固定編號（AL01…）給突變的 expect 當錨點。
-import { pickLeg, round5, minutesFor, pairsToQuery, runAutoLegs, storedLegMin, altLegs, _resetForTest, WALK_MAX } from '../js/autolegs.js';
+import { pickLeg, round5, minutesFor, pairsToQuery, runAutoLegs, legOnDemand, storedLegMin, altLegs, _resetForTest, WALK_MAX } from '../js/autolegs.js';
 
 let pass = 0, fail = 0;
 const yes = (c, m, x = '') => {
@@ -89,6 +89,45 @@ yes(r.asked.length === 4, 'AL10 一次最多查 max 段（其餘下次畫面）'
   const m1 = mergeRecord(A, B).rec, m2 = mergeRecord(B, A).rec;
   yes(m1.name === '新名' && m1.legMin === 42 && m2.name === '新名' && m2.legMin === 42 && m1.legMinOf === 'a>walk',
     'AL11 兩支手機一個改站名、一個改分鐘數：兩邊都留下（約略時間自成一組同步）', J({ m1: [m1.name, m1.legMin], m2: [m2.name, m2.legMin] }));
+}
+
+// ---- v1.134.0 legOnDemand：使用者自己選方式時補查一次（Yolin 2026-12-16：「這些交通工具移動時間無法透過Google 取得嗎？」） ----
+{
+  const a = { id: 'a', pid: 'ChIJa' }, b = { id: 'b', pid: 'ChIJb' }, n = { id: 'n' };
+  const LEG = { walk: 36, car: 10, transit: 22, transitKind: 'bus' };
+  const mk = (answer) => { const calls = []; return { calls, deps: { pidOf: pid, departOf: () => 'T', legs: async (t, f, to, d) => { calls.push([t, f, to, d].join('|')); return answer(calls.length); } } }; };
+  // 查得到：送一次（帶兩端的 Google 地點與出發時間）、回那一段、放進 altLegs；同一段再問不送第二次
+  _resetForTest();
+  let x = mk(() => ({ ok: true, leg: LEG }));
+  const r1 = await legOnDemand('T1', a, b, x.deps), r2 = await legOnDemand('T1', a, b, x.deps);
+  yes(J(r1) === J(LEG) && J(r2) === J(LEG) && J(x.calls) === J(['T1|ChIJa|ChIJb|T']) && J(altLegs.get('a>b')) === J(LEG),
+    'AL12 補查：送一次、回那一段、記進這次開 App 的記憶；同一段再問不送第二次', J({ r1, r2, calls: x.calls }));
+  // 兩端有一端沒有 Google 地點、或兩端同一個地點：不送
+  _resetForTest();
+  x = mk(() => ({ ok: true, leg: LEG }));
+  const r3 = await legOnDemand('T1', a, n, x.deps), r4 = await legOnDemand('T1', n, b, x.deps), r5 = await legOnDemand('T1', a, { id: 'a2', pid: 'ChIJa' }, x.deps);
+  yes(r3 === null && r4 === null && r5 === null && x.calls.length === 0, 'AL13 補查：有一端沒有 Google 地點、或兩端是同一個地點 → 不送', J({ r3, r4, r5, n: x.calls.length }));
+  // 沒網路：這次回 null，下一次照樣可以再問（不記成「不能查」）
+  _resetForTest();
+  x = mk((k) => (k === 1 ? { ok: false, reason: 'offline' } : { ok: true, leg: LEG }));
+  const r6 = await legOnDemand('T1', a, b, x.deps), r7 = await legOnDemand('T1', a, b, x.deps);
+  yes(r6 === null && J(r7) === J(LEG) && x.calls.length === 2, 'AL14 補查：沒網路那次回空、下一次照樣再問', J({ r6, r7, n: x.calls.length }));
+  // 額度用完（或沒開、伺服器錯）：這次開 App 不再送——同一段、別段都不送；自動查（runAutoLegs）也跟著不送
+  _resetForTest();
+  x = mk(() => ({ ok: false, reason: 'quota' }));
+  const c = { id: 'c', pid: 'ChIJc' };
+  const r8 = await legOnDemand('T1', a, b, x.deps), r9 = await legOnDemand('T1', a, b, x.deps), r10 = await legOnDemand('T1', b, c, x.deps);
+  const auto = await runAutoLegs('T1', { spots: [{ ...a, day: 1 }, { ...b, day: 1 }], pidOf: pid, legs: x.deps.legs, patch: async () => {} });
+  yes(r8 === null && r9 === null && r10 === null && auto === 0 && x.calls.length === 1, 'AL15 補查：額度用完之後這次開 App 不再送（同一段、別段、自動查都不送）', J({ n: x.calls.length, auto }));
+  // 同一段正在查的時候再問：不重送
+  _resetForTest();
+  let release; const gate = new Promise((res) => { release = res; });
+  const calls = [];
+  const slow = { pidOf: pid, legs: async () => { calls.push(1); await gate; return { ok: true, leg: LEG }; } };
+  const p1 = legOnDemand('T1', a, b, slow), p2 = legOnDemand('T1', a, b, slow);   // 第二次不先等：重送了的話它也卡在同一道閘上
+  release(); const [r12, r11] = await Promise.all([p1, p2]);
+  yes(r11 === null && J(r12) === J(LEG) && calls.length === 1, 'AL16 補查：同一段正在查的時候再問，不重送（第二次回空、第一次照樣拿到）', J({ r11, r12, n: calls.length }));
+  _resetForTest();
 }
 
 console.log(`\n${pass} 項通過，${fail} 項失敗`);
