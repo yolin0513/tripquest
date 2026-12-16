@@ -4,8 +4,8 @@
     "why": "（事前寫 2026-12-16，跑之前）按鈕上的吉祥物圖示一律用走路那一張。選項格用的是另一行（legArt(k, 48)），不受影響。預期只紅 LA1。",
     "expect": ["LA1 "],
     "file": "js/views/trip.js",
-    "find": "    ? [legArt(cur, 30),",
-    "replace": "    ? [legArt('walk', 30),",
+    "find": "    ? [legArt(cur, 36),",
+    "replace": "    ? [legArt('walk', 36),",
     "cmd": "node scripts/legviewtest.mjs",
     "done": "^交通方式畫面：\\d+ 項通過"
   },

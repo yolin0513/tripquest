@@ -1129,7 +1129,7 @@ function legRow(prev, s, i) {
       h('button', { class: 'btn btn-soft tl-leg-clear', type: 'button', onclick: () => save(null) }, '清除')));
   }
   const label = cur
-    ? [legArt(cur, 30), h('span', { class: 'tl-leg-lbl' }, LEG_LABEL[cur]), minEl]
+    ? [legArt(cur, 36), h('span', { class: 'tl-leg-lbl' }, LEG_LABEL[cur]), minEl]
     : ['怎麼去：還沒設定'];
   const btn = h('button', {
     class: 'tl-leg-btn' + (cur ? '' : ' is-unset'), type: 'button', 'aria-expanded': 'false',

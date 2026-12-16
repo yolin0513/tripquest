@@ -681,7 +681,7 @@ button.card { appearance: none; font: inherit; }
   color: var(--text); font: inherit; font-size: 0.9rem; font-weight: 800; cursor: pointer; }
 .tl-leg-btn.is-unset { border-style: dashed; color: var(--muted); font-weight: 700; }
 /* v1.134.0：按鈕裡是「吉祥物圖示＋方式＋・約 N 分」排成一行；圖比字高，所以按鈕上下留白縮小、圖往外凸一點也不撐高太多 */
-.tl-leg-btn:not(.is-unset) { display: inline-flex; align-items: center; gap: 6px; padding: 3px 12px 3px 8px; white-space: nowrap; max-width: 100%; }
+.tl-leg-btn:not(.is-unset) { display: inline-flex; align-items: center; gap: 6px; padding: 2px 12px 2px 6px; white-space: nowrap; max-width: 100%; }
 .tl-leg-art { display: block; flex: none; object-fit: contain; }
 .tl-leg-btn .tl-leg-min:not(:empty)::before { content: '・'; }
 .tl-leg-btn .tl-leg-min { font-weight: 700; }
