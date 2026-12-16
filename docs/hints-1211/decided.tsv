@@ -34,7 +34,7 @@ js/views/ai-config.js	這支手機直連（大眾運輸、停車場再查一次�
 js/views/ai-config.js	沒有也照常用，只是沒有大眾運輸班次。先複製金鑰再按，	縮縮刪	縮	沒有也照常用，只是查不到班次。		A:與短句重複｜B:重複短句｜C:與短句重複
 js/views/ai-config.js	向 Google 查 	留留留	留			A:底線2
 js/views/ai-config.js	Google 回來的筆數對不上，先不配（請再試一次）	縮留縮	縮	Google 回傳筆數不對，請再試一次		A:底線3｜C:底線3
-js/views/ai-config.js	每個景點預選評論最多的那一個。不對就改，或選「不配」。只會存 Google 的地點代號，讓導航直接開對的那一間。	縮縮縮	縮	預選評論最多的那間，不對就改或選「不配」。		A:縮短｜B:精簡｜C:太長
+js/views/ai-config.js	每個景點預選評論最多的那一個。不對就改，或選「不配」。只會存 Google 的地點代號，讓導航直接開對的那一間。	縮縮縮	縮	已先選評論最多的那間（打勾的），不對就點別間，或點「不配」。		A:縮短｜B:精簡｜C:太長｜2026-12-16 v1.132.0 下拉改成候選按鈕（Yolin 09:52），句子跟著改（原定：預選評論最多的那間，不對就改或選「不配」。）
 js/views/ai-config.js	還沒有配好 Google 地點的景點，先按「幫景點配 Google 地點」	縮留縮	縮	先按「幫景點配 Google 地點」		A:底線3｜C:底線3留下一步
 js/views/ai-config.js	檢查 	留留留	留			A:已夠短
 js/views/ai-config.js	資料來源 Google，以現場為準；結果不會存下來，要再看就再按一次。	縮縮縮	縮	資料來源 Google，以現場為準。		A:底線4｜B:底線4｜C:底線4
