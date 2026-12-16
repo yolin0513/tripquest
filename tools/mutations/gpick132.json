@@ -16,5 +16,14 @@
     "find": "onclick: () => { sel.value = o.v; paint(); } },",
     "replace": "onclick: () => { sel.value = o.v; } },",
     "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "gpick132 有開 Google 的行程照樣顯示地圖位置",
+    "why": "（事前寫 2026-12-16，跑之前）景點設定不分行程都顯示「地圖位置」那一塊。預期只紅 U36。",
+    "expect": ["U36 "],
+    "file": "js/views/spot.js",
+    "find": "isGoogleTrip(t, store.spotsOf(tripId)) ? null : h('div', { class: 'form-field spot-pos' },",
+    "replace": "h('div', { class: 'form-field spot-pos' },",
+    "cmd": "node scripts/mapsuitest.mjs"
   }
 ]

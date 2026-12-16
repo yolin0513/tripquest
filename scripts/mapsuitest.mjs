@@ -876,6 +876,22 @@ try {
   yes(hasResolve && dlg && rows.some((x) => x.includes('小樽運河')), 'U18 P1 待配清單列出景點庫的景點（以前看 placeId 有沒有值，景點庫的從來不會列進來）', J({ errs: mapsReqs.filter((r) => r.err).slice(-3).map((r) => r.who + ' ' + r.op + ' ' + r.status + ' ' + r.err), hasResolve, dlg, rows }));
   yes(otaru && otaru.gp === 'ChIJuiTest00001' && otaru.pid === 'sap-otaru', 'U18 P1 存進 googlePlaceId、景點庫編號 placeId 不動', J(otaru));
 
+  // U36（v1.132.0；Yolin 2026-12-16 選 B）：有開 Google 的行程，景點設定頁沒有「地圖位置」那一塊（查位置／貼座標／清除位置）——
+  // 那裡查到的座標 Google 路線圖不會用；配地點統一走旅程設定。頁面其他部分照常（有「儲存」）。沒開 Google 的行程照舊有三顆：geotest 在驗。
+  const sid36 = await A.evaluate(async (tid) => { const st = await import('./js/store.js'); return st.spotsOf(tid).find((x) => x.name === '小樽運河')?.id || ''; }, TRIP);
+  await go(A, 'spot/' + sid36);
+  await A.waitForFunction(() => [...document.querySelectorAll('.page.form button')].some((b) => b.textContent.trim() === '儲存'), { timeout: 8000 }).catch(() => {});
+  const u36 = await A.evaluate(() => ({
+    hash: location.hash,
+    save: [...document.querySelectorAll('.page.form button')].some((b) => b.textContent.trim() === '儲存'),
+    labels: [...document.querySelectorAll('.page.form .form-label')].map((x) => x.textContent.trim()),
+    btns: [...document.querySelectorAll('button')].map((b) => b.textContent.trim()).filter((x) => /查位置|貼座標|清除位置/.test(x)),
+    hint: [...document.querySelectorAll('.form-hint')].map((x) => x.textContent).filter((x) => x.includes('位置')),
+  }));
+  yes(!!sid36 && u36.hash.includes('/spot/') && u36.save && u36.labels.includes('停留多久') && !u36.labels.includes('地圖位置') && u36.btns.length === 0 && u36.hint.length === 0,
+    'U36 有開 Google 的行程：景點設定沒有「地圖位置」那一塊（查位置／貼座標／清除位置都不在），其餘照常', J(u36));
+  await go(A, 'home');
+
   // U15（v1.103，SPEC_簡化排行程 §13-1）：開這趟的手機有 Google 金鑰（裝置金鑰）、這趟還沒開共用 →
   // 找景點有一顆「用這支手機的 Google 金鑰為這趟開啟」；**不按就不上傳**，按了才 PUT /maps/key、共用開起來、之後搜尋先問 Google。
   // 對照：這趟不是這支手機開的 → 沒有那顆鈕（旅伴不能拿自己的金鑰替別人的行程開）。

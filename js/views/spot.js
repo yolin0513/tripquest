@@ -13,6 +13,7 @@ import { navigate, back } from '../router.js';
 import { enrichSpot } from '../enrich.js';
 import { spotTimes, stayOptions } from '../spottime.js';
 import { markDayJump } from '../tripday.js';
+import { isGoogleTrip } from '../gtrip.js';
 
 export default async function spot(tripId, spotId, { drawPage, setTop }) {
   const s = store.get(spotId);
@@ -203,7 +204,10 @@ export default async function spot(tripId, spotId, { drawPage, setTop }) {
       h('div', { class: 'tag-row' },
         tagToggle('important', '⭐ 重要', '☆ 標成重要'),
         tagToggle('booked', '✅ 訂好位', '訂好位了嗎？'))),
-    h('div', { class: 'form-field' },
+    // v1.132.0（Yolin 2026-12-16 選 B：「盡量簡化功能及按鈕，可以自動或是統一入口的就自動、統一」）：有開 Google 的行程，
+    // 路線圖只認 Google 地點——這裡查到、貼上的免費地圖座標不會畫上去，「還沒有位置」那句也不對。整塊不顯示；
+    // 配 Google 地點統一走旅程設定的「📍 幫景點配 Google 地點」。沒開 Google 的行程照舊。
+    isGoogleTrip(t, store.spotsOf(tripId)) ? null : h('div', { class: 'form-field spot-pos' },
       h('span', { class: 'form-label' }, '地圖位置'),
       posLine, posBtns, posClear),
 
