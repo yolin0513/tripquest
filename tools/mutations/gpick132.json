@@ -1,8 +1,8 @@
 [
   {
     "name": "gpick132 不預選任何一間",
-    "why": "（事前寫 2026-12-16，跑之前）確認清單一開始停在「不配」。預期紅 U35 第一條（每站要預選一間）、U18「存進 googlePlaceId」（直接按存起來就什麼都沒配）。U35 第二條自己點、不看預選，不紅。",
-    "expect": ["U35 確認 Google 地點", "U18 P1 存進 googlePlaceId"],
+    "why": "（事前寫 2026-12-16，跑之前）確認清單一開始停在「不配」。預期紅 U35 第一條（每站要預選一間）、U18「存進 googlePlaceId」（直接按存起來就什麼都沒配）。U35 第二條自己點、不看預選，不紅。〔事後更正 2026-12-16：實跑只紅 U35 第一條。U18 沒紅是預期寫錯——U35 第二條最後點回第一間，值被設回去，U18 存到的照樣是那一間。expect 改成只列 U35；這一條的 expect 從此算事後。〕",
+    "expect": ["U35 確認 Google 地點"],
     "file": "js/views/ai-config.js",
     "find": "const sel = { value: def ? def.placeId : '' };",
     "replace": "const sel = { value: '' };",
