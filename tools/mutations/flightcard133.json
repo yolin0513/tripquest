@@ -15,6 +15,7 @@
     "file": "js/views/trip.js",
     "find": "  const route = cur ? h('div', { class: 'tl-leg-route' },\n    h('span', { class: 'tl-leg-min',",
     "replace": "  const route = cur ? h('div', { class: 'tl-leg-route' }, `${name(prev)} → ${name(s)}`,\n    h('span', { class: 'tl-leg-min',",
-    "cmd": "node scripts/legviewtest.mjs"
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
   }
 ]
