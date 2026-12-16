@@ -812,7 +812,7 @@ try {
     madeC = await A.evaluate(async (tid) => {
       const s = await import('./js/store.js');
       const sp = s.spotsOf(tid).find((x) => x.name === '小樽運河');
-      return sp ? { src: sp.source, pid: sp.placeId, q: s.questsOf(sp.id).length, mi: sp.matchInput === undefined ? '(沒有)' : sp.matchInput } : null;
+      return sp ? { id: sp.id, src: sp.source, pid: sp.placeId, gp: sp.googlePlaceId || null, q: s.questsOf(sp.id).length, mi: sp.matchInput === undefined ? '(沒有)' : sp.matchInput } : null;
     }, TRIP);
     if (madeC && madeC.q > 0) break; await sleep(200);   // 景點先存、任務後存：等到任務也寫進去
   }
@@ -820,6 +820,13 @@ try {
     'U14 從景點資料庫那一塊加入小樽運河：存成景點庫那一筆（placeId sap-otaru）、有拍照任務', J({ addC, madeC }));
   // 帶景點庫 id 進去＝跟階層選擇同一條路，沒有拿名字再比一次 → matchInput 是 null（名字比對才會留下送去比對的那串字）
   yes(madeC && madeC.mi === null, 'U14 這一筆不是靠名字比對來的（matchInput＝null，跟階層選擇一樣）', J(madeC));
+
+  // U34（v1.131.0；Yolin 2026-12-16 實機：這樣加的站在 Google 路線圖上「沒有位置」）：排在 Google 結果前面的景點庫那一筆，
+  // 加入時一併帶上同名那筆 Google 結果的地點代號（有開 Google 的行程，地圖只認它）
+  yes(madeC && madeC.gp === 'ChIJuiTest00001' && madeC.pid === 'sap-otaru' && madeC.q > 0,
+    'U34 從「資料庫也有」加入同名的小樽運河：也帶上 Google 那一筆的地點代號（路線圖才畫得出來），景點庫編號與任務照舊', J(madeC));
+  // U18 要的是「還沒有 Google 地點的景點庫景點」（v1.131.0 以前加的站就是這樣）：把剛剛帶上的那個拿掉，回到舊資料的樣子
+  if (madeC && madeC.id) await A.evaluate(async (id) => { const s = await import('./js/store.js'); await s.patch(id, { googlePlaceId: '' }); }, madeC.id);
 
   // U18 P1「幫景點配 Google 地點」：景點庫的景點也列進來配；存進 googlePlaceId，景點庫編號 placeId 原樣不動（§0-9）
   await go(A, 'home'); await go(A, 'settings');

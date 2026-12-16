@@ -474,7 +474,12 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     if (same.length) {
       const list = h('div', {});
       top.append(h('p', { class: 'form-hint fs-ghead fs-curhead fs-curtop' }, '資料庫也有（有拍照任務）：'), list);
-      drawResults(same, list);
+      // v1.131.0（Yolin 2026-12-16：小樽運河、大通公園、白色戀人公園在路線圖上說沒有位置，「這些行程都是用Google 找的」）：
+      // 這一塊排在 Google 結果前面，從這裡加入的只有景點庫編號、沒有 Google 地點——有開 Google 的行程，地圖只認 Google 地點，就畫不出來。
+      // 既然已經認定它跟 Google 的那一筆是同一個地方（上面 same 的條件），加入時把那一筆的 Google 地點一起帶上：
+      // 先找名字完全一樣的；沒有才用「Google 名字裡含整個景點庫名字」的第一筆（gs 已依評論數排）。任務、景點庫編號照舊。
+      const gFor = (c) => { const n = norm(c.name); return gs.find((g) => norm(g.name) === n) || gs.find((g) => n.length >= 4 && norm(g.name).includes(n)) || null; };
+      drawResults(same.map((c) => { const g = gFor(c); return g && g.placeId ? { ...c, googlePlaceId: g.placeId } : c; }), list);
       curated = curated.filter((c) => !same.includes(c));
     }
     results.replaceChildren(top, ...googleRows(gs), cur, osmBtn);

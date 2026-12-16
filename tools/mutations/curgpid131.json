@@ -1,0 +1,11 @@
+[
+  {
+    "name": "curgpid131 景點庫那筆不帶 Google 地點",
+    "why": "（事前寫 2026-12-16，跑之前）從「資料庫也有」加入時不帶同名 Google 結果的地點代號（等於 v1.130 的樣子）。預期只紅 U34。U14 看的是景點庫編號與任務、U18 之前測試自己把 Google 地點拿掉，都不紅。",
+    "expect": ["U34 "],
+    "file": "js/views/findspot.js",
+    "find": "return g && g.placeId ? { ...c, googlePlaceId: g.placeId } : c; }), list);",
+    "replace": "return c; }), list);",
+    "cmd": "node scripts/mapsuitest.mjs"
+  }
+]
