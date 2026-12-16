@@ -1717,6 +1717,18 @@ textarea.field { resize: vertical; line-height: 1.6; }
   color: var(--text); border-radius: 14px; padding: 14px; font-weight: 700; cursor: pointer; min-height: var(--tap);
 }
 .music-pick button.on { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 16%, transparent); }
+/* 「幫景點配 Google 地點」的確認清單（v1.132.0）：每個候選一顆看得到全文的按鈕，選到的框成主色 */
+.gp-row { margin-top: 14px; }
+.gp-row > .form-label { display: block; margin-bottom: 6px; }
+.gp-opts { display: flex; flex-direction: column; gap: 6px; }
+.gp-opt {
+  appearance: none; display: block; width: 100%; text-align: left; border: 2px solid var(--line); background: var(--bg-elev);
+  color: var(--text); border-radius: 12px; padding: 8px 12px; cursor: pointer; min-height: var(--tap); font: inherit;
+}
+.gp-opt.on { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 16%, transparent); }
+.gp-opt.on .gp-name::before { content: '✓ '; }
+.gp-name { display: block; font-weight: 700; overflow-wrap: anywhere; }
+.gp-meta { display: block; font-size: 0.82rem; color: var(--muted); overflow-wrap: anywhere; }
 .mp-head { font-size: 0.82rem; color: var(--muted); margin: 6px 0 0; }
 .mp-row { display: grid; grid-template-columns: 1fr 52px 52px; gap: 8px; }
 .mp-row.compact { grid-template-columns: 1fr 52px; }

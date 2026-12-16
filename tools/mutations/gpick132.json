@@ -1,0 +1,20 @@
+[
+  {
+    "name": "gpick132 不預選任何一間",
+    "why": "（事前寫 2026-12-16，跑之前）確認清單一開始停在「不配」。預期紅 U35 第一條（每站要預選一間）、U18「存進 googlePlaceId」（直接按存起來就什麼都沒配）。U35 第二條自己點、不看預選，不紅。",
+    "expect": ["U35 確認 Google 地點", "U18 P1 存進 googlePlaceId"],
+    "file": "js/views/ai-config.js",
+    "find": "const sel = { value: def ? def.placeId : '' };",
+    "replace": "const sel = { value: '' };",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "gpick132 點了不重畫",
+    "why": "（事前寫 2026-12-16，跑之前）點候選只改值、畫面上的打勾不動。預期只紅 U35 第二條（點「不配」只剩它打勾）。值照樣有改、最後點回第一間，U18 不紅。",
+    "expect": ["U35 點「不配」"],
+    "file": "js/views/ai-config.js",
+    "find": "onclick: () => { sel.value = o.v; paint(); } },",
+    "replace": "onclick: () => { sel.value = o.v; } },",
+    "cmd": "node scripts/mapsuitest.mjs"
+  }
+]

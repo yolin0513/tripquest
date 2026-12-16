@@ -341,16 +341,24 @@ async function resolvePlaces(tripId, mp) {
   const rows = todo.map((s, i) => {
     const res = r.results[i] || { candidates: [] };
     const def = pickDefault(res.candidates);
-    const sel = h('select', { class: 'field mp-pick' },
-      h('option', { value: '' }, '不配（區域、菜名或都不對）'),
-      ...res.candidates.map((c) => h('option', { value: c.placeId, selected: def && c.placeId === def.placeId },
-        `${c.name}｜${c.addr}｜${c.reviews} 則評論`)));
+    // v1.132.0（Yolin 2026-12-16 實機截圖）：以前是一個下拉——這一列用的 class（mp-row）跟配樂挑選器撞名，下拉被擠成 52px 的空框，
+    // 看起來像沒有資料；就算不擠，「店名｜地址｜評論數」一行也放不下。改成每個候選一顆看得到全文的按鈕（店名一行、地址與評論數一行，會折行），
+    // 點哪顆選哪顆；最後一顆是「不配」。sel.value＝選到的 place ID（空字串＝不配）。
+    const sel = { value: def ? def.placeId : '' };
+    const opts = [...res.candidates.map((c) => ({ v: c.placeId, name: c.name, meta: [c.addr, `${c.reviews || 0} 則評論`].filter(Boolean).join('｜') })),
+      { v: '', name: '不配', meta: res.candidates.length ? '區域、菜名，或上面都不對' : 'Google 找不到這個名字' }];
+    const group = h('div', { class: 'gp-opts', role: 'radiogroup', 'aria-label': `${s.name} 的 Google 地點` });
+    const paint = () => { for (const b of group.children) { const on = b.dataset.pid === sel.value; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); } };
+    group.append(...opts.map((o) => h('button', { class: 'gp-opt', type: 'button', role: 'radio', dataset: { pid: o.v },
+      onclick: () => { sel.value = o.v; paint(); } },
+    h('span', { class: 'gp-name' }, o.name), h('span', { class: 'gp-meta' }, o.meta))));
+    paint();
     sels.push([s, sel]);
-    return h('label', { class: 'mp-row' }, h('span', { class: 'form-label' }, `第 ${s.day || 1} 天 · ${s.name}`), sel);
+    return h('div', { class: 'gp-row' }, h('span', { class: 'form-label' }, `第 ${s.day || 1} 天 · ${s.name}`), group);
   });
   const ok = await modal({
     title: '確認 Google 地點',
-    body: h('div', {}, h('p', { class: 'form-hint' }, '預選評論最多的那間，不對就改或選「不配」。'), ...rows),
+    body: h('div', {}, h('p', { class: 'form-hint' }, '已先選評論最多的那間（打勾的），不對就點別間，或點「不配」。'), ...rows),
     actions: [{ label: '取消', value: false }, { label: '存起來', value: true, primary: true }],
   });
   if (!ok) return;

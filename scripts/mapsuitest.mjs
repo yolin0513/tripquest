@@ -832,8 +832,37 @@ try {
   await go(A, 'home'); await go(A, 'settings');
   const hasResolve = await wait(A, '.mp-resolve', 10000);
   await tap(A, '.mp-resolve');
-  const dlg = await wait(A, '.modal-card .mp-pick', 10000);
-  const rows = await A.evaluate(() => [...document.querySelectorAll('.modal-card .mp-row .form-label')].map((x) => x.textContent));
+  const dlg = await wait(A, '.modal-card .gp-opts', 10000);
+  const rows = await A.evaluate(() => [...document.querySelectorAll('.modal-card .gp-row .form-label')].map((x) => x.textContent));
+  // U35（v1.132.0；Yolin 2026-12-16 實機截圖：下拉被擠成空框、像沒有資料）：每一站的候選直接攤開成按鈕、看得到店名，
+  // 每顆至少 200px 寬、44px 高、字沒被裁；每一站剛好一顆打勾（預選的那間）、最後一顆是「不配」；整個清單沒有橫向溢出
+  const u35 = await A.evaluate(() => {
+    const card = document.querySelector('.modal-card');
+    const groups = [...card.querySelectorAll('.gp-row')].map((r) => {
+      const bs = [...r.querySelectorAll('.gp-opt')];
+      return { n: bs.length, on: bs.filter((b) => b.classList.contains('on') && b.getAttribute('aria-checked') === 'true').length,
+        onPid: bs.find((b) => b.classList.contains('on'))?.dataset.pid ?? null, last: bs[bs.length - 1]?.querySelector('.gp-name')?.textContent || '',
+        names: bs.map((b) => b.querySelector('.gp-name')?.textContent || ''),
+        minW: Math.min(...bs.map((b) => Math.round(b.getBoundingClientRect().width))), minH: Math.min(...bs.map((b) => Math.round(b.getBoundingClientRect().height))),
+        clipped: bs.some((b) => b.scrollWidth > b.clientWidth + 1) };
+    });
+    return { groups, sel: card.querySelectorAll('select').length, over: card.scrollWidth > card.clientWidth + 1 };
+  });
+  yes(u35.groups.length >= 1 && u35.sel === 0 && !u35.over
+      && u35.groups.every((g) => g.n >= 2 && g.on === 1 && g.onPid && g.last === '不配' && g.names.every((x) => x) && g.minW >= 200 && g.minH >= 44 && !g.clipped),
+    'U35 確認 Google 地點：候選攤開成看得到店名的按鈕（≥200px 寬、≥44px 高、不裁字），每站預選一間、最後一顆是「不配」，沒有下拉', J(u35));
+  // 點「不配」→ 那一站改成只有「不配」打勾；再點回第一間 → 換回來（後面 U18 存的就是這一間）
+  const u35b = await A.evaluate(() => {
+    const r = [...document.querySelectorAll('.modal-card .gp-row')].find((x) => x.querySelector('.form-label')?.textContent.includes('小樽運河'));
+    if (!r) return null;
+    const bs = [...r.querySelectorAll('.gp-opt')];
+    const st = () => bs.map((b) => b.classList.contains('on'));
+    bs[bs.length - 1].click(); const none = st();
+    bs[0].click(); const first = st();
+    return { none, first };
+  });
+  yes(u35b && u35b.none.filter(Boolean).length === 1 && u35b.none[u35b.none.length - 1] && u35b.first.filter(Boolean).length === 1 && u35b.first[0],
+    'U35 點「不配」只剩它打勾，再點第一間換回來（一次只選一個）', J(u35b));
   await A.evaluate(() => [...document.querySelectorAll('.modal-actions .btn')].find((b) => b.textContent.includes('存起來'))?.click());
   let otaru = null;
   for (const t0 = Date.now(); Date.now() - t0 < 8000;) {
