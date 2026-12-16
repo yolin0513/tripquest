@@ -813,10 +813,23 @@ function dayIso(t, day) {
 function dayFlights(tripId, iso) {
   if (!iso) return [];
   const out = [];
+  // v1.133.0（Yolin 2026-12-16 實機：「航班起飛及抵達資訊可以合併在一起，如『JX850 起飛09:36-抵達13:36』…也可以在方框內適當加上吉祥物小圖」）：
+  // 一班一張卡（以前起飛、抵達各一行）。上面一行班號，下面左邊起飛、右邊抵達，中間一條虛線；右上角一顆吉祥物圓頭像（鷹）。
+  // 這一天只碰到其中一頭（隔天才抵達、或前一天起飛）：另一頭照樣寫出來，前面標它自己的日期（M/D）。
+  // 另一頭的日期、時間都沒填＝不寫那一頭（不從這一頭推）。
+  const md = (d) => { const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(d || ''); return m ? `${+m[1]}/${+m[2]}` : ''; };
+  const end = (label, date, time, place) => h('div', { class: 'if-end' },
+    h('span', { class: 'if-time' }, date && date !== iso ? h('span', { class: 'if-date' }, md(date) + ' ') : null, time || '—'),
+    h('span', { class: 'if-lbl' }, place ? `${label}・${place}` : label));
   for (const f of flightsOf(tripId)) {
-    const no = f.flightNo ? f.flightNo + ' ' : '';
-    if (f.depDate === iso) out.push(h('p', { class: 'itin-extra itin-flight' }, uiIcon('plane', 20, true), `${no}起飛${f.depTime ? ' ' + f.depTime : ''}${f.depPlace ? '・' + f.depPlace : ''}`));
-    if (f.arrDate === iso) out.push(h('p', { class: 'itin-extra itin-flight' }, `🛬 ${no}抵達${f.arrTime ? ' ' + f.arrTime : ''}${f.arrPlace ? '・' + f.arrPlace : ''}`));
+    if (f.depDate !== iso && f.arrDate !== iso) continue;
+    const hasDep = f.depDate === iso || !!(f.depDate || f.depTime), hasArr = f.arrDate === iso || !!(f.arrDate || f.arrTime);
+    out.push(h('div', { class: 'itin-extra itin-flight' },
+      h('div', { class: 'if-head' }, uiIcon('plane', 20, true), h('span', { class: 'if-no' }, f.flightNo || '航班'), mascotBadge('hawk', 36)),
+      h('div', { class: 'if-body' },
+        hasDep ? end('起飛', f.depDate, f.depTime, f.depPlace) : null,
+        hasDep && hasArr ? h('span', { class: 'if-line', 'aria-hidden': 'true' }) : null,
+        hasArr ? end('抵達', f.arrDate, f.arrTime, f.arrPlace) : null)));
   }
   return out;
 }
@@ -1101,8 +1114,9 @@ function legRow(prev, s, i) {
   // 選了交通方式才多一行「甲 → 乙」（錄影那批：站與站之間一行交通）。放在按鈕外面，按鈕的字不變。
   // 分鐘數只在走路／開車、而且路線服務真的算出來（src 'osrm'）時才補上（fillLegMinutes）；
   // 電車、公車、船、飛機沒有班次資料——不拿開車時間冒充，就不寫分鐘。
+  // v1.133.0（Yolin 2026-12-16：「景點與景點中間只要顯示交通方式就好，不用再寫出如『臺灣桃園國際機場 → 新千歲機場』」）：
+  // 那一行「甲 → 乙」拿掉——上下兩張卡就是甲和乙。這一行只剩分鐘數（沒有分鐘就整行不佔位，見 css .tl-leg-route）。
   const route = cur ? h('div', { class: 'tl-leg-route' },
-    h('span', { class: 'tl-leg-ends' }, `${name(prev)} → ${name(s)}`),
     h('span', { class: 'tl-leg-min', dataset: { from: prev.id, to: s.id, mode: cur } })) : null;
   return h('li', { class: 'tl-leg', dataset: { spot: s.id, mode: cur || '' } }, btn, route, pick);
 }

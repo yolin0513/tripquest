@@ -1,0 +1,20 @@
+[
+  {
+    "name": "flightcard133 航班卡只寫這一天那一頭",
+    "why": "（事前寫 2026-12-16，跑之前）同一天起降的航班只畫起飛那一格（抵達不畫）。預期紅 C05「航班出現在起飛、抵達那天」（卡裡沒有「抵達」）與 C08（兩格變一格、沒有中間那條線）。",
+    "expect": ["C05 航班出現在起飛", "C08 "],
+    "file": "js/views/trip.js",
+    "find": "hasArr = f.arrDate === iso || !!(f.arrDate || f.arrTime);",
+    "replace": "hasArr = false;",
+    "cmd": "node scripts/pickertest.mjs"
+  },
+  {
+    "name": "flightcard133 站間那一行又寫出甲 → 乙",
+    "why": "（事前寫 2026-12-16，跑之前）交通那一列下面又寫「前一站 → 這一站」。預期只紅 LR1。",
+    "expect": ["LR1 "],
+    "file": "js/views/trip.js",
+    "find": "  const route = cur ? h('div', { class: 'tl-leg-route' },\n    h('span', { class: 'tl-leg-min',",
+    "replace": "  const route = cur ? h('div', { class: 'tl-leg-route' }, `${name(prev)} → ${name(s)}`,\n    h('span', { class: 'tl-leg-min',",
+    "cmd": "node scripts/legviewtest.mjs"
+  }
+]

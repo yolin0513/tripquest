@@ -518,6 +518,10 @@ try {
         stay: [...sec.querySelectorAll('.itin-stay-night')].map((x) => x.textContent),
         meta: sec.querySelector('.dc-meta')?.textContent || '',
         flight: [...sec.querySelectorAll('.itin-flight')].map((x) => x.textContent),
+        // v1.133.0：一班一張卡——每張卡的班號、兩頭（時間＋起飛／抵達）、吉祥物、有沒有橫向溢出
+        fcard: [...sec.querySelectorAll('.itin-flight')].map((x) => ({ no: x.querySelector('.if-no')?.textContent || '',
+          ends: [...x.querySelectorAll('.if-end')].map((e) => [e.querySelector('.if-time')?.textContent || '', e.querySelector('.if-lbl')?.textContent || '']),
+          mascot: x.querySelectorAll('.gl-mascot[data-mascot]').length, line: x.querySelectorAll('.if-line').length, over: x.scrollWidth > x.clientWidth + 1 })),
         lastIsStay: (() => { const kids = [...(sec.querySelector('.dc-inner')?.children || [])]; const iS = kids.findIndex((k) => k.classList.contains('itin-stay-night')); const iT = kids.findIndex((k) => !k.classList.contains('itin-extra')); return iT >= 0 && iS > iT; })(),
       };
     }
@@ -655,10 +659,15 @@ try {
   yes(d['1'] && d['2'] && d['3'] && d['1'].stay.length === 1 && d['1'].stay[0].includes('今晚住 合成飯店') && d['2'].stay.length === 1 && d['2'].stay[0].includes('合成飯店')
       && !d['3'].stay.some((x) => x.includes('合成飯店')) && d['1'].lastIsStay && shown.spots === 2,
     'C05 住宿設一次（3/1 入住、3/3 退房）：第 1、2 天最後都有「🏨 今晚住 合成飯店」，退房那天沒有；不是景點（景點還是 2 個）', J(shown));
-  yes(d['1'] && d['1'].flight.length === 2 && d['1'].flight[0].includes('ZZ123') && d['1'].flight[0].includes('08:30') && d['1'].flight[1].includes('抵達') && d['2'].flight.length === 0,
+  yes(d['1'] && d['1'].flight.length === 1 && d['1'].flight[0].includes('ZZ123') && d['1'].flight[0].includes('08:30') && d['1'].flight[0].includes('抵達') && d['2'].flight.length === 0,
     'C05 航班出現在起飛、抵達那天（起飛 08:30、抵達 12:40），別天沒有', J(d));
+  // C08（v1.133.0；Yolin 2026-12-16：起飛、抵達合併成一張，方框裡加吉祥物小圖）：同一天起降的一班＝一張卡，
+  // 班號一格、左邊「08:30／起飛」、右邊「12:40／抵達」、中間一條線、一隻吉祥物、不溢出
+  const fc1 = d['1'] && d['1'].fcard[0];
+  yes(!!fc1 && d['1'].fcard.length === 1 && fc1.no === 'ZZ123' && J(fc1.ends) === J([['08:30', '起飛'], ['12:40', '抵達']]) && fc1.mascot === 1 && fc1.line === 1 && !fc1.over,
+    'C08 同一天起飛、抵達的航班合成一張卡：班號、「08:30 起飛」「12:40 抵達」各一格、一隻吉祥物，沒有溢出', J(d['1'] && d['1'].fcard));
   yes(d['3'] && d['3'].stay.length === 1 && d['3'].stay[0].includes('今晚住 合成民宿') && d['3'].meta.includes('還沒安排')
-      && d['4'] && d['4'].flight.length === 2 && d['4'].flight[0].includes('ZZ456') && d['4'].stay.length === 0,
+      && d['4'] && d['4'].flight.length === 1 && d['4'].flight[0].includes('ZZ456') && d['4'].stay.length === 0,
     'C06 還沒排景點的那天也畫出來：第 3 天只有「今晚住 合成民宿」、寫「還沒安排」；第 4 天只有回程航班', J({ d3: d['3'], d4: d['4'] }));
   yes(d['5'] && d['5'].meta.includes('還沒安排') && d['5'].flight.length === 0 && d['5'].stay.length === 0 && Object.keys(d).length === 5,
     'C07 5 天的行程 5 天都列出來：第 5 天什麼都沒有也在、寫「還沒安排」', J({ days: Object.keys(d), d5: d['5'] }));

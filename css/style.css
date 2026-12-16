@@ -710,6 +710,7 @@ button.card { appearance: none; font: inherit; }
 .tl-leg-clear { color: var(--muted); border-style: dashed; }
 .tl-leg-route { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 4px 0 0 6px; font-size: 0.9rem; color: var(--muted); font-weight: 700; }
 .tl-leg-min:empty { display: none; }
+.tl-leg-route:has(> .tl-leg-min:empty) { margin-top: 0; }
 .tl-leg-min { color: var(--text); }
 /* 待買清單（js/views/buy.js） */
 .buy-addrow { display: flex; gap: 8px; align-items: stretch; }
@@ -2885,6 +2886,18 @@ textarea.field { resize: vertical; line-height: 1.6; }
 
 /* 2026-12-10 每天行程裡的航班與「今晚住」（只顯示，trip.js dayFlights／dayStays） */
 .itin-extra { display: block; margin: 6px 0; padding: 10px 12px; min-height: 44px; border-radius: 12px; background: var(--bg-elev-2); color: var(--text); border: 1px solid var(--line); text-decoration: none; }
+/* 行程頁的航班卡（v1.133.0）：一班一張，上面班號＋吉祥物，下面起飛 ─ ─ 抵達 */
+.if-head { display: flex; align-items: center; gap: 8px; }
+.if-no { flex: 1 1 auto; min-width: 0; font-weight: 800; overflow-wrap: anywhere; }
+.if-head .gl-mascot { flex: none; }
+.if-body { display: flex; align-items: flex-start; gap: 10px; margin-top: 2px; }
+.if-end { display: flex; flex-direction: column; min-width: 0; flex: 0 1 auto; }
+.if-end:last-child { text-align: right; align-items: flex-end; }
+.if-end:first-child { text-align: left; align-items: flex-start; }
+.if-time { font-size: 1.35rem; font-weight: 800; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.if-date { font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+.if-lbl { font-size: 0.85rem; color: var(--muted); overflow-wrap: anywhere; }
+.if-line { flex: 1 1 24px; min-width: 24px; margin-top: 0.8rem; border-top: 2px dashed var(--line); }
 .cr-next-title { margin: 8px 0 6px; }
 
 /* 2026-12-10 Yolin 實機（iPhone）：日期／時間輸入框比卡片寬、右邊被切掉。iOS Safari 的原生 date/time 輸入框有自己的最小寬度，

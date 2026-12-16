@@ -264,6 +264,15 @@ try {
   yes(byS[B]?.mode === 'train' && byS[B].text.includes('鐵路') && !byS[B].unset, `甲→乙 設成鐵路（train）後那一列寫「${byS[B]?.text}」`);
   yes(byS[E]?.mode === 'bus' && byS[E].text.includes('公車'), `丁→戊 設成公車（${byS[E]?.text}）`);
   yes(byS[C]?.unset && byS[D]?.unset, '沒設的兩列（乙→丙、丙→丁）仍是「還沒設定」');
+  // v1.133.0（Yolin 2026-12-16：站與站中間只顯示交通方式，不再寫「甲 → 乙」）：設好的那一列，按鈕以外看得到的字裡沒有站名、沒有箭頭
+  // （選項面板收著，不算）；按鈕本身照樣寫交通方式。母體：設好的兩列都要有那一行（.tl-leg-route）。
+  const lr = await page.evaluate((dc, ids) => ids.map((id) => {
+    const li = document.querySelector(`${dc} .tl-leg[data-spot="${id}"]`);
+    const r = li && li.querySelector('.tl-leg-route');
+    return { has: !!r, text: r ? r.textContent : null, ends: li ? li.querySelectorAll('.tl-leg-ends').length : -1, btn: li?.querySelector('.tl-leg-btn')?.textContent || '' };
+  }), DC, [B, E]);
+  yes(lr.length === 2 && lr.every((x) => x.has && x.ends === 0 && !x.text.includes('→') && !/[甲乙丙丁戊]/.test(x.text)) && lr[0].btn.includes('鐵路') && lr[1].btn.includes('公車'),
+    `LR1 設好交通方式的那一列只寫交通方式：下面沒有「甲 → 乙」那行字（${J(lr)}）`);
   const rec = await page.evaluate(async (id) => { const s = await import('./js/store.js'); const x = s.get(id); return { legFrom: x.legFrom, legMode: x.legMode, f: !!(x._f && x._f.leg) }; }, B);
   yes(rec.legFrom === A && rec.legMode === 'train' && rec.f, `存下去的是「前一站＝甲」＋電車，而且 _f.leg 有時間戳（${JSON.stringify(rec)}）`);
   const blank1 = await blankTextScan(page);
