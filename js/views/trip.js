@@ -1,7 +1,7 @@
 import * as store from '../store.js';
 import { h, toast, mount, confirmDialog, promptDialog, modal, fmtDate, avatar, smoothScrollTo, KIND_META, qty, mountPeek, mountPose, unmountPeek, hintMore } from '../ui.js';
 import { uiIcon, iconText } from '../uiicons.js';
-import { navigate, back, navRestoredScroll, refreshPage } from '../router.js';
+import { navigate, back, navRestoredScroll, refreshPage, refreshPageHeld } from '../router.js';
 import { getPrefs } from '../prefs.js';
 import { uuid, hashHue, deviceId } from '../ids.js';
 import { shooterOf, earnedBadges } from '../badges.js';
@@ -1139,25 +1139,20 @@ async function askLeg(prev, s) {
 const IN_PLACE_MS = 600;
 const inPlaceSel = (el) => `${el.matches('.tl-leg') ? '.tl-leg' : '.qcollapse'}[data-spot="${CSS.escape(el.dataset.spot)}"]`;
 async function refreshInPlace(row = null) {
-  const view = document.getElementById('view');
   const hash = location.hash, y = window.scrollY;
   const barH = document.getElementById('topbar')?.offsetHeight || 0;
   const shown = (el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.bottom > barH && r.top < window.innerHeight; };
-  const el = row && row.isConnected ? row : [...view.querySelectorAll('.tl-leg[data-spot], .qcollapse[data-spot]')].find(shown);
+  const el = row && row.isConnected ? row : [...document.querySelectorAll('.tl-leg[data-spot], .qcollapse[data-spot]')].find(shown);
   const sel = el ? inPlaceSel(el) : '';
   let top = el ? el.getBoundingClientRect().top : 0;
   // 按「儲存」時那一列的上緣可能已經捲到日期列後面（面板很高）：收起來之後那一列要看得到，所以最高只放到日期列下面
-  if (el && el === row) top = Math.max(top, barH + ([...view.querySelectorAll('.daystrip')].find((x) => x.offsetHeight)?.offsetHeight || 0) + 8);
+  if (el && el === row) top = Math.max(top, barH + ([...document.querySelectorAll('.daystrip')].find((x) => x.offsetHeight)?.offsetHeight || 0) + 8);
   if (y <= 0) { await refreshPage(); return; }          // 本來就在最上面：沒有位置要留
-  view.style.minHeight = view.offsetHeight + 'px';
-  try { await refreshPage(); } finally {
-    if (location.hash === hash) window.scrollTo(0, y);
-    view.style.minHeight = '';
-  }
+  await refreshPageHeld(() => { if (location.hash === hash) window.scrollTo(0, y); });
   if (location.hash !== hash) return;
   let last = window.scrollY;
   const align = () => {
-    const now = sel ? view.querySelector(sel) : null;
+    const now = sel ? document.querySelector(sel) : null;
     if (!now || !now.getBoundingClientRect().height) return;
     const off = now.getBoundingClientRect().top - top;
     if (Math.abs(off) >= 1) window.scrollBy(0, off);

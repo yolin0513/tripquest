@@ -168,6 +168,16 @@ export function currentRoute() { return current; }
 // 呼叫的時候使用者若已經換到別頁，重畫的是別頁（無害），不會把舊頁蓋上去。
 export function refreshPage() { return resolve({ again: true }); }
 
+// 重畫期間先撐住原本的高度（v1.135.0，行程頁「停在原位」用）：重畫到一半頁面很短，捲動位置會被夾到頁尾。
+// restore 在拿掉撐住的高度「之前」叫，讓呼叫的人把捲動位置放回去。#view 只有這個檔碰（viewentrytest 盯著）。
+export async function refreshPageHeld(restore) {
+  view.style.minHeight = view.offsetHeight + 'px';
+  try { await refreshPage(); } finally {
+    restore();
+    view.style.minHeight = '';
+  }
+}
+
 function onHashChange() {
   const { raw } = parse();
   // 判斷是前進還是後退：新網址等於 trail 倒數第二 → 使用者按了返回
