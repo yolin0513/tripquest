@@ -81,7 +81,8 @@ export function toastDone(msg, moment) {
     if (el.hidden || el.textContent !== shown) return;   // 已經換成別則提示（或已經收掉）：不補掛
     // 一個畫面只放一張（規劃第 2 節）：頁面上已經有別張新姿勢（例：找景點搜不到時「手動輸入」上的湯圓）就只留字。
     // 精靈走完沒有景點那一種，這一道與 js/views/findspot.js 的「沒有景點就不給 wizard」互為備援，單獨移除不保證紅；移除前確認另一道仍在
-    if (document.querySelector('#app .pose-host > .gl-peek')) return;
+    // v1.142.2（Yolin 2026-12-18：「行李箱那邊維持，鬍鬚只是出來一下子沒關係」）：按鈕上固定坐著的那幾隻（js/perch.js）不算，完成提示照樣出來
+    if (document.querySelector('#app .pose-host > .gl-peek:not(.perch)')) return;
     const pose = pk.pose(kind, 'c');
     pose.classList.add('toast-pose');
     pose.dataset.moment = moment;   // 不吃點擊寫在 CSS（#toast > .toast-pose），只寫一處

@@ -112,9 +112,9 @@ const waitPose = (page) => page.waitForFunction(() => document.querySelector('#t
   await page.evaluate(() => [...document.querySelectorAll('.stay-actions .btn')].find((b) => b.textContent.trim() === '儲存')?.click());
   await waitPose(page);
   let a = await toastPose(page);
-  // v1.135.0 起住宿頁的「加一間住宿」上固定有一隻（js/perch.js）：一個畫面只放一張，所以提示只有字
+  // 住宿頁的「加一間住宿」上固定有一隻（js/perch.js）。v1.142.2（Yolin 12-18）：完成提示只出來一下子，照樣帶行李箱鬍鬍
   const perch = await page.evaluate(() => document.querySelectorAll('#app .pose-host > .gl-peek').length);
-  yes(!a.has && a.text.includes('已加上去') && perch === 1, 'DM00 住宿頁本來就有一隻：存好時提示只有字，不會同時兩隻', J({ a, perch }));
+  yes(a.has && a.kind === 'suitcase' && a.text.includes('已加上去') && perch === 1, 'DM00 住宿頁按鈕上本來就有一隻：存好時提示照樣帶行李箱鬍鬍（按鈕上那隻還在）', J({ a, perch }));
   // 提示上那一隻的樣子，到沒有別隻的頁面量
   await page.evaluate((t) => { location.hash = `#/trip/${t}/findspot?day=1`; }, tid);
   await page.waitForSelector('.fs-bar input', { timeout: 10000 }).catch(() => {});

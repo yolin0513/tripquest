@@ -1,5 +1,14 @@
 [
   {
+    "name": "done142 完成時刻：按鈕上坐著一隻就不出來",
+    "why": "（事前寫：2026-12-18，跑之前）擋的條件改回不分是不是 perch。住宿頁按鈕上有北北，存好時提示只剩字。預期紅 DM00。",
+    "expect": ["DM00 "],
+    "file": "js/ui.js",
+    "find": "'#app .pose-host > .gl-peek:not(.perch)'",
+    "replace": "'#app .pose-host > .gl-peek'",
+    "cmd": "node scripts/donemomenttest.mjs"
+  },
+  {
     "name": "done1211 完成時刻：住宿配錯圖（行李箱換成地圖）",
     "why": "（事前寫：2026-12-11，跑之前）DONE_POSE 的 stay 改成 map。存好住宿時提示上緣是抱地圖那張。預期紅 DM01（kind 不是 suitcase）；寬度跟著那張算，其餘照過。DM05、DM06 用 stay 但不看 kind。",
     "expect": ["DM01 "],
