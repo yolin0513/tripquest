@@ -619,7 +619,7 @@
   - **測試**：新斷言 C05b、C09b～C09f、AL17、AL18、LS1、LP1、LK1、LK2、GL15、C13、C14、S5、S6、U02b、U22c；U13、LM1～LM3、GL04 改寫。突變新檔 `fix135.json` 15 條、`quota135.json` 2 條，其餘重新錨定，預期都事前寫。
   - **實跑（12-17 09:40 Yolin「准跑」這一場；實測）**：受影響測試以 origin/main（`4b17514`）為底放大成全部 116 支，**116 支都綠過一次，但不是一口氣跑完**，中間紅了三支、都是靜態檢查，修好再從那一支續跑：
     1. 前 78 支綠（2831 秒）→ `palettetest` 紅：`.ds-bar` 兩條沒登記成「沒有字的色條」，補登記。
-    2. `viewentrytest` 紅：`refreshInPlace` 直接碰 `#view` → 撐住高度搬進 `js/router.js` `refreshPageHeld`。**這個改動之後，前 78 支只重跑了 `gmaptest`、`settletest`，加上後段的 `itinviewtest`、`hometest`、`legviewtest`**；其餘沒重跑（`refreshPage` 本身沒動，推論不受影響）。
+    2. `viewentrytest` 紅：`refreshInPlace` 直接碰 `#view` → 撐住高度搬進 `js/router.js` `refreshPageHeld`。**這個改動之後，前 78 支只重跑了 `gmaptest`、`settletest`、`itinviewtest`**，`palettetest` 之後的 38 支裡 `hometest`、`legviewtest` 也在改動後重跑過；其餘沒重跑（`refreshPage` 本身沒動，推論不受影響）。
     3. `placeicontest` 紅：下一站卡那一行的登記過期，改登記。
   - 突變 `fix135` 15 條、`quota135` 2 條全部紅在預期。其中「不留位置」第一次**沒紅**：headless Chrome 不會自己跳，LP1 原本驗不到東西；改成模擬「重畫到一半量版面時被夾到頁尾」之後才紅。也就是說 LP1 守的是我推論的原因，**不是在 iPhone 重現過的跳**。
   - 單跑時抓到並修的：補查時間時畫面重畫兩次、存著的分鐘重畫時會先消失一下、視窗打開 30 毫秒後把焦點搶回第一格（貼上視窗的字會打不進去）。截圖（390／320 × 和紙／深色）看過：進度條底色原本跟滑塊分不出來，改淡。
