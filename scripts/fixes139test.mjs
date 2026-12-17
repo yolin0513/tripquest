@@ -35,7 +35,7 @@ const yes = (c, m, x) => { if (c) { pass++; console.log('✓ ' + m); } else { fa
   const days = (t) => { const r = parseItinerary(t); return [r.items.map((i) => i.name + i.day), r.warnings.some((w) => /沒有讀到景點/.test(w))]; };
   const gap = days('第1天\n09:00 甲地\n第2天\n第3天\n09:00 丙地');
   yes(J(gap) === J([['甲地1', '丙地3'], true]), 'GX3c 中間一天沒有景點：那天留空並講出來，後面的不往前擠', gap);
-  const both = days('第1天\n9/12\n09:00 甲地\n第2天\n9/13\n09:00 乙地');
+  const both = days('第1天\n09:00 甲地\n第2天\n9/13\n09:00 乙地');
   yes(J(both) === J([['甲地1', '乙地2'], false]), 'GX3d 「第 2 天」下一行又寫日期：還是同一天', both);
   const blank = days('9/12\n09:00 甲地\n9/13\n9/14\n09:00 丙地');
   yes(J(blank) === J([['甲地1', '丙地3'], true]), 'GX3e 只寫日期、中間那天是空的：照日期算', blank);
@@ -160,9 +160,14 @@ try {
 
     // GX4
     await go(page, `#/trip/${T.t}/plan`, '.plan-day-tools');
-    await btn(page, '.plan-day-tools button', '加一天'); await sleep(300);
-    const e1 = (await rec(page, T.t)).endDate;
-    await btn(page, '.plan-day-tools button', '減一天'); await sleep(400);
+    // 兩下都按在同一份畫面上（不等它重畫）：重畫會把進頁時那一份換新，就測不到「拿舊的比」
+    const e1 = await page.evaluate(async (t) => {
+      const S = await import('./js/store.js'), b = (w) => [...document.querySelectorAll('.plan-day-tools button')].find((x) => x.textContent.includes(w));
+      const sub = b('減一天'); b('加一天').click();
+      for (let i = 0; i < 20 && S.get(t).endDate !== '2024-03-04'; i++) await new Promise((r) => setTimeout(r, 5));
+      const e = S.get(t).endDate; (b('減一天') || sub).click(); return e;
+    }, T.t);
+    await sleep(400);
     if (await modalOpen(page)) { await page.evaluate(() => [...document.querySelectorAll('.modal-overlay button')].pop().click()); await sleep(300); }
     const e2 = (await rec(page, T.t)).endDate;
     yes(e1 === '2024-03-04' && e2 === '2024-03-03', 'GX4 加一天再減一天：結束日回到原來那天', { e1, e2 });
