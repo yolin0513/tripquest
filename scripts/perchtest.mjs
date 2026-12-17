@@ -193,5 +193,5 @@ try {
     await ctx.close();
   }
 } finally { await browser.close(); web.kill(); }
-console.log(`\n${fail ? '✗' : '✓'} perchtest：過 ${pass}、沒過 ${fail}`);
+console.log(`\n${pass} 項通過${fail ? `、${fail} 項失敗` : ''}`);
 process.exit(fail ? 1 : 0);
