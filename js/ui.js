@@ -118,7 +118,8 @@ export function modal({ title, body, actions, closeX = false, expose = null }) {
     root.append(overlay);
     document.addEventListener('keydown', onKey);
     const focusable = card.querySelector('input, textarea, button.btn-primary, button');
-    if (focusable) setTimeout(() => focusable.focus(), 30);
+    // 人已經點進視窗裡的某一格（例：貼上視窗的輸入框）就不搶走
+    if (focusable) setTimeout(() => { if (!card.contains(document.activeElement)) focusable.focus(); }, 30);
   });
 }
 

@@ -323,6 +323,8 @@ try {
   await pickVia(E);
   await optOf(E, 'bus');
   const posOf = () => page.evaluate((r) => { const b = document.querySelector(`${r} .tl-leg-btn`); return { y: Math.round(window.scrollY), top: Math.round(b.getBoundingClientRect().top), view: window.innerHeight }; }, `${DC} .tl-leg[data-spot="${E}"]`);
+  // 戊是最後一段：面板收起來頁面會變短，螢幕太高時瀏覽器會把捲動位置往上夾（那是頁面到底，不是跳掉）→ 用矮一點的螢幕，下面才有東西
+  await page.setViewport({ width: 390, height: 600, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   const eSave = await page.$(`${DC} .tl-leg[data-spot="${E}"] .tl-leg-save`);
   await page.evaluate((r) => document.querySelector(`${r} .tl-leg-btn`).scrollIntoView({ block: 'center', behavior: 'instant' }), `${DC} .tl-leg[data-spot="${E}"]`);
   await sleep(200);
@@ -332,9 +334,12 @@ try {
   await modeIs(E, 'bus');
   await sleep(900);
   const q1 = await posOf();
+  const room = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight - window.scrollY);
   const redrawnPos = await page.evaluate((dc) => window.__tlPos !== document.querySelector(`${dc} .timeline`), DC);
-  yes(q0.y > 100 && redrawnPos && Math.abs(q1.top - q0.top) <= 3 && q1.top > 0 && q1.top < q1.view,
-    `LP1 按「儲存」整頁重畫之後停在原位：那顆按鈕在螢幕上的高度沒變（${J({ before: q0, after: q1, redrawnPos })}）`);
+  yes(q0.y > 100 && room > 10 && redrawnPos && Math.abs(q1.top - q0.top) <= 3 && q1.top > 0 && q1.top < q1.view,
+    `LP1 按「儲存」整頁重畫之後停在原位：那顆按鈕在螢幕上的高度沒變（${J({ before: q0, after: q1, room, redrawnPos })}）`);
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await stable(`${DC} .timeline`);
   await stable(`${DC} .timeline`);
   L = await legs();
   const byS = Object.fromEntries(L.map((x) => [x.spot, x]));

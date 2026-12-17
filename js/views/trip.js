@@ -1248,7 +1248,7 @@ function legRow(prev, s, i) {
     const got = googleMin(k), now = store.get(s.id);
     if (got == null || !now || now.legFrom !== prev.id || now.legMode !== k || (now.legMin ?? null) !== min) return;
     await store.patch(s.id, { legMin: got, legMinOf: `${prev.id}>${k}` });
-    if (!legPickOpen()) refreshInPlace();                // 選單開著就不重畫（會把它關掉）；收起來時簽章變了會補畫（watchHere）
+    // 不自己重畫：這一筆寫進去，watchHere 就會畫（選單開著時等收起來）；兩邊都畫會閃兩次
   }
   async function clear() {                               // 方式與時間一起清；只有設過才有這顆
     await store.patch(s.id, { legFrom: null, legMode: null, legMin: null, legMinOf: null });
@@ -1259,7 +1259,8 @@ function legRow(prev, s, i) {
   pick.append(h('div', { class: 'tl-leg-ttl' }, `${name(prev)} → ${name(s)} 怎麼去？`), ...opts, edit);
   reset();
   // v1.134.0（Yolin 2026-12-16：「上方走路圖示及約一小時這兩個資訊整合在一起」）：時間寫進按鈕裡（fillLegMinutes 填），不另起一行。
-  const minEl = cur ? h('span', { class: 'tl-leg-min', dataset: { from: prev.id, to: s.id, mode: cur } }) : null;
+  // 存著的分鐘當場就寫：等 fillLegMinutes 非同步補的話，每次重畫時間都會先消失一下
+  const minEl = cur ? h('span', { class: 'tl-leg-min', dataset: { from: prev.id, to: s.id, mode: cur } }, stored != null ? `約 ${fmtLegMin(stored)}` : '') : null;
   const label = cur
     ? [legArt(cur, 36), h('span', { class: 'tl-leg-lbl' }, LEG_LABEL[cur]), minEl]
     : ['怎麼去：還沒設定'];
