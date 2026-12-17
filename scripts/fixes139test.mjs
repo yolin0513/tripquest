@@ -232,12 +232,12 @@ try {
     const payer = await page.evaluate(() => [...document.querySelectorAll('.modal-overlay .form-field')].find((f) => f.getAttribute('aria-label') === '誰付的').querySelector('.on')?.textContent || '');
     await btn(page, '.modal-overlay button', '儲存'); await sleep(250);
     const s1 = await page.evaluate(() => document.querySelector('.modal-overlay input')?.value);
-    await page.evaluate(() => document.querySelector('.modal-overlay').click()); await sleep(250);
+    await page.evaluate(() => document.querySelector('.modal-overlay')?.click()); await sleep(250);
     const s2 = await page.evaluate(() => document.querySelector('.modal-overlay input')?.value);
     yes(s1 === '範例晚餐', 'GX14 金額沒填就按儲存：視窗留著，打好的品名還在', s1);
     yes(s2 === '範例晚餐', 'GX14b 手滑點到視窗外面：也不會關掉', s2);
     yes(/乙/.test(payer), 'GX14c 付款人預設是這支手機的人', payer);
-    await page.evaluate(() => [...document.querySelectorAll('.numpad-key')].find((k) => k.textContent === '5').click());
+    await page.evaluate(() => [...document.querySelectorAll('.numpad-key')].find((k) => k.textContent === '5')?.click());
     await btn(page, '.modal-overlay button', '儲存'); await sleep(400);
     const ex = await page.evaluate(async () => (await import('./js/store.js')).exportRecords().filter((r) => r.type === 'expense').map((r) => [r.title, r.amount]));
     yes(!await modalOpen(page) && J(ex) === J([['範例晚餐', 5]]), 'GX14d 補上金額再存：存成一筆（對照）', ex);
@@ -331,8 +331,9 @@ try {
     await page.evaluate(async (id, g) => {
       const db = await import('./js/db.js'), s = await import('./js/store.js'), o = await import('./js/outbox.js');
       await s.patch(id, { note139: '斷線後改的' }); await o.enqueuePush(g);
+      await new Promise((r) => setTimeout(r, 400));             // 存檔自己也會排一次，等它排完，下面只送一輪
       const e = await db.outboxGet('push:' + g); if (e) await db.outboxPut({ ...e, nextAt: 0 });
-      await o.drain({ force: true }); await o.idle(); await o.drain({ force: true });
+      await o.drain({ force: true });
     }, first, T.g);
     const sent = srv.push.slice(mid).flat().some((r) => r.id === first && r.note139 === '斷線後改的');
     yes(sent, 'GX10b 斷線後改了已經送過的那一段：重送時帶到（不是從第 80 筆接著送）', srv.push.map((x) => x.length));
@@ -558,7 +559,10 @@ try {
       for (const k of ['null', 'part', 'full']) { mode = k; out[k] = (await R.buildRecap(T.t)).weather; }
       const all = await R.buildRecap(T.t);
       await S.patch(T.sp2, { lat: null, lng: null });
+      const sp3 = '00000000-0000-4000-8000-00000000a013';       // 另外兩站有位置，照算會給一個偏少的數字
+      await S.put({ id: sp3, type: 'spot', tripId: T.t, name: '丙・遠的', day: 2, order: 1, lat: 25.2, lng: 121.7 });
       const miss = await R.buildRecap(T.t);
+      await S.remove(sp3);
       await S.patch(T.t, { startDate: days[0], endDate: days[1] });
       const now = (await R.buildRecap(T.t)).weather;
       await S.patch(T.t, { startDate: '2024-03-01', endDate: '2024-03-05' }); await S.patch(T.sp2, { lat: 25.05, lng: 121.51 });
@@ -633,6 +637,9 @@ try {
     await page.evaluate(() => document.querySelector('.pv-tag').click()); await sleep(500);
     const v18 = await page.evaluate(() => ({ tag: window.__tag, open: !!document.querySelector('.pv'), st: !!(history.state && history.state.tqViewer) }));
     yes(v18.tag === 1 && !v18.open && !v18.st, 'HX18 看照片按標記：開啟時多的那一筆歷史有退掉，返回不會空按', v18);
+
+    await page.evaluate(() => history.back()); await sleep(500);
+    yes(await page.evaluate(() => location.hash) === '#/', 'HX18b 標記完按返回：一次就離開這一頁');
 
     // HX20
     await go(page, `#/trip/${T.t}/findspot`, '.page');

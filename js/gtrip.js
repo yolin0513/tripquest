@@ -109,7 +109,7 @@ export function googleOverviewMap(tripId, byDay, dayNums, opts = {}) {
   const pids = [...new Set([...all.map((s) => googlePlaceIdOf(s)).filter(Boolean), ...[...oStays.values()].map(stayPid).filter(Boolean)])];
   const remapStays = (coords) => new Map([...oStays].map(([d, st]) => [d, stayWithCoords(st, coords)]));
   const remap = (coords) => new Map(dayNums.map((d) => [d, withGoogleCoords(byDay.get(d) || [], coords)]));
-  const make = (gm, coords) => tripOverviewMap(remap(coords), dayNums, { ...opts, originStays: remapStays(coords), noPos: '到旅程設定按「幫景點配 Google 地點」。', engine: (o) => googleMap(gm, o) });
+  const make = (gm, coords) => tripOverviewMap(remap(coords), dayNums, { ...opts, originStays: remapStays(coords), noPos: '景點都還沒有位置，畫不出地圖。到旅程設定按「幫景點配 Google 地點」。', engine: (o) => googleMap(gm, o) });
   const now = syncReady(tripId, pids);
   if (now) return make(now.gm, now.coords);
   // 退路：照樣列出每一天（點了看那一天），只是不畫地圖；不退回免費地圖

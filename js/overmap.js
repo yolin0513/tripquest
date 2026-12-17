@@ -27,7 +27,7 @@ export function overviewModel(byDay, dayNums) {
 }
 
 // originStays：Map(第幾天 → 前一晚住的那一間 { name, lat?, lng? })；沒有位置的不畫
-export function tripOverviewMap(byDay, dayNums, { onPickDay = () => {}, label = (d) => `第 ${d} 天`, engine = null, playKey = '', originStays = null, noPos = '到景點裡補上位置。' } = {}) {
+export function tripOverviewMap(byDay, dayNums, { onPickDay = () => {}, label = (d) => `第 ${d} 天`, engine = null, playKey = '', originStays = null, noPos = '景點都還沒有位置，畫不出地圖。到景點裡補上位置。' } = {}) {
   const m = overviewModel(byDay, dayNums);
   const wrap = h('div', { class: 'daymap is-real is-overview' });
   const list = h('div', { class: 'om-days', role: 'group', 'aria-label': '選一天看那一天的地圖' },
@@ -36,7 +36,7 @@ export function tripOverviewMap(byDay, dayNums, { onPickDay = () => {}, label = 
       h('span', { class: 'om-day-t' }, label(x.d)),
       h('span', { class: 'om-day-sub' }, x.placed.length === x.total ? `${x.total} 站` : `${x.total} 站，${x.total - x.placed.length} 站沒有位置`))));
   if (!m.any) {
-    wrap.append(h('p', { class: 'om-empty' },'景點都還沒有位置，畫不出地圖。' + noPos), list);
+    wrap.append(h('p', { class: 'om-empty' }, noPos), list);
     return wrap;
   }
   // 「整趟」一律明講框進全部的站：引擎的 fit 會把「回家」改成最後一次 fit 的那幾點，回放放大過某一天之後 home() 會停在那一天

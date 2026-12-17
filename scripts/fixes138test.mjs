@@ -269,10 +269,11 @@ try {
     const l1 = await lines('.empty p', '自動算誰還誰');
     await go('#/', '.btn');
     await page.evaluate(() => { const b = document.createElement('button'); b.className = 'btn btn-block'; b.id = 'fx13'; b.style.width = '170px'; b.textContent = '用邀請連結加入旅伴的旅程'; document.querySelector('.page').append(b); });
-    const l2 = await lines('#fx13', '邀請連結');
+    const l2 = [];                                             // 好幾種寬度都量：只量一種，字剛好平均時分不出來
+    for (let w = 120; w <= 240; w += 10) { await page.evaluate((w) => { document.getElementById('fx13').style.width = w + 'px'; }, w); const l = await lines('#fx13', '邀請連結'); if (l && l.length >= 2) l2.push(l); }
     const even = (l) => !!l && l.length >= 2 && l[l.length - 1] >= l[0] * 0.5;
     yes(even(l1), 'FX13 320 寬，空狀態的說明折行後最後一行不會只剩一個字', l1);
-    yes(even(l2), 'FX13b 按鈕上的字折行也一樣', l2);
+    yes(l2.length >= 4 && l2.every(even), 'FX13b 按鈕上的字折行也一樣', l2);
     await ctx.close();
   }
 

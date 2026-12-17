@@ -132,11 +132,14 @@ export async function updateNow(tripId, { force = false, high = false, sos = fal
   if (!force && cur && !cur.deleted && cur.lat != null
       && haversine({ lat: cur.lat, lng: cur.lng }, pos) < MIN_MOVE_M
       && now - (cur.at || 0) < 6 * 3600 * 1000) return null;
-  return putPos({
+  const rec = await putPos({
     id, type: 'memberPos', tripId, memberId: me,
     lat: +pos.lat.toFixed(COARSE), lng: +pos.lng.toFixed(COARSE),
     accM: Math.round(pos.acc || 0), at: now, sos: !!sos || undefined,
   });
+  // 寫進去的那一瞬間按了停止（兩筆同一毫秒，分不出先後）：再清一次，停了就一定沒有
+  if (!sharing(tripId)) { await stopSharing(tripId); return null; }
+  return rec;
 }
 
 // 順風更新：其他功能（SOS、找附近、天氣）拿到位置時順手更新，不另開高頻定位

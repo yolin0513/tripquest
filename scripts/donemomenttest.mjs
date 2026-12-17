@@ -111,9 +111,18 @@ const waitPose = (page) => page.waitForFunction(() => document.querySelector('#t
   await page.type('.stay-form input[data-k=name]', '合成旅店');
   await page.evaluate(() => [...document.querySelectorAll('.stay-actions .btn')].find((b) => b.textContent.trim() === '儲存')?.click());
   await waitPose(page);
-  const a = await toastPose(page);
+  let a = await toastPose(page);
+  // v1.135.0 起住宿頁的「加一間住宿」上固定有一隻（js/perch.js）：一個畫面只放一張，所以提示只有字
+  const perch = await page.evaluate(() => document.querySelectorAll('#app .pose-host > .gl-peek').length);
+  yes(!a.has && a.text.includes('已加上去') && perch === 1, 'DM00 住宿頁本來就有一隻：存好時提示只有字，不會同時兩隻', J({ a, perch }));
+  // 提示上那一隻的樣子，到沒有別隻的頁面量
+  await page.evaluate((t) => { location.hash = `#/trip/${t}/findspot?day=1`; }, tid);
+  await page.waitForSelector('.fs-bar input', { timeout: 10000 }).catch(() => {});
+  await page.evaluate(async () => { const u = await import('./js/ui.js'); u.toastDone('已加上去', 'stay'); });
+  await waitPose(page);
+  a = await toastPose(page);
   yes(a.has && a.kind === 'suitcase' && a.text.includes('已加上去') && Math.abs(a.w - a.want) <= 1 && a.dx <= 2 && a.sink > 0 && a.sink <= 16,
-    'DM01 存好住宿：提示「已加上去」上緣扣著行李箱鬍鬍，固定縮放、置中、邊線壓在提示上緣', J(a));
+    'DM01 住宿的完成提示「已加上去」上緣扣著行李箱鬍鬍，固定縮放、置中、邊線壓在提示上緣', J(a));
   yes(a.has && a.pe === 'none' && !a.hitPose && !a.overBar, 'DM02 不擋操作：圖不吃點擊、正中央點到的不是圖；沒蓋到底部分頁列', J(a));
   await sleep(3300);
   const gone = await page.evaluate(() => { const t = document.getElementById('toast'); return { hidden: t.hidden, pose: !!t.querySelector('.toast-pose'), cls: t.className }; });
@@ -139,8 +148,6 @@ const waitPose = (page) => page.waitForFunction(() => document.querySelector('#t
   await sleep(2800);
 
   // DM04 找景點手動輸入
-  await page.evaluate((t) => { location.hash = `#/trip/${t}/findspot?day=1`; }, tid);
-  await page.waitForSelector('.fs-bar input', { timeout: 10000 }).catch(() => {});
   await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('手動輸入地點'))?.click());
   await page.waitForSelector('.fs-manual input', { timeout: 5000 }).catch(() => {});
   await page.type('.fs-manual input', '合成小店');
