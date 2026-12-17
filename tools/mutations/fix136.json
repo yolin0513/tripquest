@@ -122,7 +122,8 @@
     "name": "fix136 貼上鈕排到輸入框左邊",
     "why": "（事前寫：2026-12-17 v1.136.0，跑之前）預期紅 transittest「「貼上」在輸入框右邊同一列」。",
     "expect": [
-      "「貼上」在輸入框右邊同一列"
+      "390px／m：「貼上」在輸入框右邊同一列",
+      "360px／l：「貼上」在輸入框右邊同一列"
     ],
     "file": "js/ui.js",
     "find": "{ class: 'paste-row' }, field, pasteButton(field, status))",
@@ -267,14 +268,15 @@
     "done": "^AI 文案測試結束$"
   },
   {
-    "name": "fix136 原因只在掛上畫面之後找",
-    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）進頁那一次從 document 找，那時頁面還沒掛上。預期只紅 AQ12。",
+    "name": "fix136 原因不顯示",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前；取代沒紅的「原因只在掛上畫面之後找」——那一道有備援）填了字但不打開。預期紅 AQ12、AQ13。",
     "expect": [
-      "AQ12 "
+      "AQ12 ",
+      "AQ13 "
     ],
     "file": "js/views/trip.js",
-    "find": "  paintAutoNotes(tripId, container).catch",
-    "replace": "  paintAutoNotes(tripId).catch",
+    "find": "    el.hidden = !el.textContent;",
+    "replace": "    el.hidden = true;",
     "cmd": "node scripts/aitest.mjs",
     "done": "^AI 文案測試結束$"
   },

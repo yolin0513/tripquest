@@ -660,6 +660,7 @@ try {
   const l16 = await page.evaluate(() => [...document.querySelectorAll('.modal-body .section-label, .modal-body .here-pick')].map((e) => (e.matches('.section-label') ? e.textContent : (e.matches('.here-stay') ? '住:' : '站:') + e.querySelector('.here-pick-name').textContent)));
   const i1 = l16.indexOf('第 1 天'), i2 = l16.indexOf('第 2 天');
   await page.evaluate(() => { const b = [...document.querySelectorAll('.here-stay')].pop(); if (b) b.click(); }); await sleep(900);
+  await page.evaluate(() => document.getElementById('modalRoot').replaceChildren());   // 沒挑到時選單還開著，會擋住後面每一條
   const a16 = await homeLayout(page);
   yes(!!hk && !!b16 && !/C連住旅館/.test(b16.nextName || '') && i1 >= 0 && i2 > i1 + 3 && l16[i2 - 1] === '住:C連住旅館' && l16[i2 + 1] === '住:C連住旅館' && l16.filter((x) => x.startsWith('住:')).length === 2 && !l16.includes('回飯店') && !l16.includes('第 3 天'),
     `C16 還沒出發：「換一站」每一天的最後列那一天晚上住的飯店（退房那天不列）：${JSON.stringify(l16)}`);

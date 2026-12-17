@@ -285,7 +285,9 @@ export default async function trip(tripId, { fresh = false, drawPage, setTop } =
 
   // 每天的天氣摘要原本填在「天」的標題卡上；v1.86.0 標題卡拿掉了（天氣在主頁的天氣條與天氣頁），任務頁不再抓天氣。
   drawPage(container);
-  paintAutoNotes(tripId, container).catch(() => {});   // 這時還沒掛上畫面，所以從 container 找
+  // 這時還沒掛上畫面，所以從 container 找。下面 warmTripContent 沒寫東西時會再填一次，兩道互為備援：
+  // 這一道讓字一進來就在，單獨移除不會讓任何測試紅
+  paintAutoNotes(tripId, container).catch(() => {});
 
   // 進來時把「今天」帶到眼前。原本要等天氣摘要填完（最多 700ms）再捲；任務頁不抓天氣之後，畫完就捲
   // （跟以前沒有座標的旅程同一個時機）。

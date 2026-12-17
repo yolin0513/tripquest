@@ -95,7 +95,8 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.endsWith('/directions/v2:computeRoutes')) {
     const b = JSON.parse(init.body || '{}');
     upCalls.push({ url: u, routes: 1, mode: b.travelMode, from: b.origin && b.origin.placeId, depart: b.departureTime || '' });
-    if (!b.origin || b.origin.placeId !== PL1) return new Response('no', { status: 404 });
+    // GL16～GL18 的五站（ChIJgmLegM…）也要有答案：查不到就不寫方式、畫面沒有東西可重畫，GL17 就測不到「每查到一段重畫一次」
+    if (!b.origin || (b.origin.placeId !== PL1 && !String(b.origin.placeId).startsWith('ChIJgmLegM'))) return new Response('no', { status: 404 });
     if (b.travelMode === 'WALK') return gOk({ routes: [{ duration: '2101s' }] });     // 36 分
     if (b.travelMode === 'DRIVE') return gOk({ routes: [{ duration: '600s' }] });     // 10 分
     return gOk({ routes: [{ duration: '1320s', legs: [{ steps: [{ transitDetails: { transitLine: { vehicle: { type: 'BUS' } } } }] }] }] });   // 22 分、公車
@@ -608,11 +609,11 @@ try {
     });
     await B.waitForFunction(() => !document.querySelector('.busy-cover'), { timeout: 15000 }).catch(() => {});
     await sleep(1500);
-    const dn = await B.evaluate(async (t) => ({ draws: window.__draws, cover: !!document.querySelector('.busy-cover'), seen: (await import('./js/store.js')).spotsOf(t).filter((s) => s.day === 2 && s.legAutoFrom).length }), TRIP_LEG);
+    const dn = await B.evaluate(async (t) => ({ draws: window.__draws, cover: !!document.querySelector('.busy-cover'), seen: (await import('./js/store.js')).spotsOf(t).filter((s) => s.day === 2 && s.legAutoFrom && s.legMode && s.legMin).length }), TRIP_LEG);
     yes(bc && bc.text === '資料載入中' && bc.full && bc.imgs === 4 && bc.skip && /段/.test(bc.sub) && !dn.cover, 'GL16 查交通時間的期間蓋上忙碌的吉祥物、寫「資料載入中」與第幾段、有「先看行程」；查完自己收掉', J({ bc, cover: dn.cover }));
     yes(bc && bc.draws === 1 && legReq(TRIP_LEG) - lg0 === 4 && dn.seen === 4 && dn.draws === 2, 'GL17 四段全部查完才重畫一次（進來畫一次、查完一次）', J({ first: bc && bc.draws, ...dn, legs: legReq(TRIP_LEG) - lg0 }));
     // 按「先看行程」：馬上收掉，背景照樣查完、最後還是只重畫一次
-    await B.evaluate(async (t) => { const s = await import('./js/store.js'); location.hash = `#/trip/${t}/home`; for (let i = 2; i <= 5; i++) await s.patch(`${t}-M${i}`, { legAutoFrom: null }); }, TRIP_LEG);
+    await B.evaluate(async (t) => { const s = await import('./js/store.js'); location.hash = `#/trip/${t}/home`; for (let i = 2; i <= 5; i++) await s.patch(`${t}-M${i}`, { legAutoFrom: null, legFrom: null, legMode: null, legMin: null, legMinOf: null }); }, TRIP_LEG);
     await sleep(800);
     await B.evaluate((h) => { window.__draws = 0; location.hash = h; }, `#/trip/${TRIP_LEG}/itinerary`);
     const up = await B.waitForSelector('.busy-skip', { timeout: 8000 }).then(() => true, () => false);
