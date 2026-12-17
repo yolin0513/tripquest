@@ -368,21 +368,33 @@ let putRes;
 const msgs = {};
 {
   nextDay();
-  // 這趟每分鐘 20 次
+  // 這趟每分鐘 60 次（v1.135.0，原 20）
   let last;
-  for (let i = 0; i < 21; i++) last = await q('nearby', { cat: 'parking', lat: 25, lng: 121.5 }, { body: { op: 'nearby', args: { cat: 'parking', lat: 25, lng: 121.5 }, deviceId: 'devMinute' + String(i).padStart(4, '0') } });
-  yes(last.status === 429 && last.j.reason === 'minute' && last.headers.get('retry-after') === '60', 'M10 這趟每分鐘第 21 次：429 reason minute', last.text);
+  let before = null;
+  for (let i = 0; i < 61; i++) { before = last; last = await q('nearby', { cat: 'parking', lat: 25, lng: 121.5 }, { body: { op: 'nearby', args: { cat: 'parking', lat: 25, lng: 121.5 }, deviceId: 'devMinute' + String(i).padStart(4, '0') } }); }
+  yes(before.status === 200 && last.status === 429 && last.j.reason === 'minute' && last.headers.get('retry-after') === '60', 'M10 這趟每分鐘第 61 次：429 reason minute（第 60 次照常）', before.status + ' ' + last.text);
   msgs.minute = last.j && last.j.message;
-  // 每支裝置每天 50 次（按上游請求數；resolve 20 個名稱＝20）
+  // 旅伴每支裝置每天 100 次；開行程者不算這一層（v1.135.0）
   nextMinute();
+  const devTk = G + '|' + TRIP;
+  const setDev = (d, n) => d1.raw.prepare('INSERT INTO rl (k, n, win) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET n = excluded.n, win = excluded.win').run('mapsdev:' + devTk + '|' + d, n, Math.floor(now / DAY));
+  const getDev = (d) => { const r = d1.raw.prepare('SELECT n, win FROM rl WHERE k = ?').get('mapsdev:' + devTk + '|' + d); return r && Number(r.win) === Math.floor(now / DAY) ? Number(r.n) : 0; };
+  const near1 = { cat: 'parking', lat: 25, lng: 121.5 };
+  const mateNear = () => call('POST', '/maps/q', { body: { op: 'nearby', args: near1, deviceId: 'devMateCap001' } });
+  setDev('devMateCap001', 99);
+  const m100 = await mateNear(), m101 = await mateNear();
+  yes(m100.status === 200 && m101.status === 429 && m101.j.reason === 'device' && m101.j.message.includes('每天 100 次'), 'M10 旅伴同一支裝置當天第 101 次：429 reason device（第 100 次照常）', [m100.status, m101.status, m101.text].join(' '));
+  msgs.device = m101.j && m101.j.message;
   const names = Array.from({ length: 20 }, (_, i) => ({ q: '合成' + i }));
   const r1 = await q('resolve', { names });
   nextMinute();
   const r2 = await q('resolve', { names });
   nextMinute();
   const r3 = await q('resolve', { names });
-  yes(r1.status === 200 && r2.status === 200 && r3.status === 429 && r3.j.reason === 'device', 'M10 同一支裝置當天第 41～60 個上游請求：429 reason device', [r1.status, r2.status, r3.status, r3.text].join(' '));
-  msgs.device = r3.j && r3.j.message;
+  yes(r1.status === 200 && r2.status === 200 && r3.status === 200, 'M10 開行程者一天配 3 批、每批 20 個地點（60 次）：都照常，不卡每支裝置那一層', [r1.status, r2.status, r3.status, r3.text.slice(0, 120)].join(' '));
+  setDev(DEV, 100);
+  const ownNear = await q('nearby', near1);
+  yes(ownNear.status === 200 && getDev(DEV) === 100, 'M10 開行程者這支裝置就算已經記了 100 次：帶對管理碼照常、也不再往上加', ownNear.status + ' ' + getDev(DEV));
   // 這趟每天 capDay
   nextDay();
   await call('PATCH', '/maps/key', { body: { owner: OWNER, capDay: 10 } });
@@ -537,7 +549,7 @@ const msgs = {};
 }
 
 // ===== M28 旅伴每人每天 20 次（v1.104，SPEC_簡化排行程 §0-3、§13-2）=====
-// 直接在 rl 預置計數：連打 21 次會先撞到每分鐘 20（mapsmin）或每支裝置 50（mapsdev），擋下的就不是這一層
+// 直接在 rl 預置計數：連打很多次會先撞到每分鐘（mapsmin）或每支裝置（mapsdev）那兩層，擋下的就不是這一層
 const dayWin = () => Math.floor(now / DAY);
 const preset = (k, n) => d1.raw.prepare('INSERT INTO rl (k, n, win) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET n = excluded.n, win = excluded.win').run(k, n, dayWin());
 const rlN = (k) => { const r = d1.raw.prepare('SELECT n, win FROM rl WHERE k = ?').get(k); return r && Number(r.win) === dayWin() ? Number(r.n) : 0; };
@@ -606,7 +618,7 @@ const mateQ = (dev, op, args, owner) => call('POST', '/maps/q', { body: { op, ar
   nextDay();
   nextMinute();
   const c0 = calls.length;
-  // 第 1 筆 mapsmin、第 2 筆才是 mapsmate（旅伴上限排在每裝置 50 之前）：只讓第 2 筆壞
+  // 第 1 筆 mapsmin、第 2 筆才是 mapsmate（旅伴上限排在每裝置那一層之前）：只讓第 2 筆壞
   let k = 0;
   d1.fail = (sql) => (sql.includes('INSERT INTO rl') && ++k === 2 ? new Error('synthetic D1 failure') : null);
   const r = await mateQ('devMateFail01', 'search', { q: '合成' });
@@ -614,19 +626,19 @@ const mateQ = (dev, op, args, owner) => call('POST', '/maps/q', { body: { op, ar
   yes(k >= 2 && r.status === 503 && r.j.reason === 'counter' && calls.length === c0, 'M30 旅伴計數出錯：503 counter、不打上游', k + ' ' + r.status + ' ' + r.text);
 }
 
-// ===== M31 被旅伴上限或八成擋下的 search 不吃這支手機的每天 50 次（nearby／SOS 也算在那 50 次裡）=====
+// ===== M31 被旅伴上限或八成擋下的 search 不吃這支手機的每天 100 次（nearby／SOS 也算在那 100 次裡）=====
 {
   nextDay();
   nextMinute();
   const tk = G + '|' + TRIP;
   preset('mapsmate:' + tk + '|devDevLeft01', 20);
-  preset('mapsdev:' + tk + '|devDevLeft01', 49);
+  preset('mapsdev:' + tk + '|devDevLeft01', 99);
   const s1 = await mateQ('devDevLeft01', 'search', { q: '合成' });
   const n1 = await mateQ('devDevLeft01', 'nearby', { cat: 'parking', lat: 25, lng: 121.5 });
-  yes(s1.status === 429 && s1.j.reason === 'mate' && n1.status === 200, 'M31 旅伴 20 次用完、這支手機每天 50 次只剩 1 次：被擋的 search 不吃那 1 次，nearby 照常',
+  yes(s1.status === 429 && s1.j.reason === 'mate' && n1.status === 200, 'M31 旅伴 20 次用完、這支手機每天 100 次只剩 1 次：被擋的 search 不吃那 1 次，nearby 照常',
     [s1.status, s1.j.reason, n1.status, n1.j.reason || ''].join(' '));
   preset('mapssearch:' + tk, Math.floor(1000 * 0.8));
-  preset('mapsdev:' + tk + '|devDevLeft02', 49);
+  preset('mapsdev:' + tk + '|devDevLeft02', 99);
   const s2 = await mateQ('devDevLeft02', 'search', { q: '合成' });
   const n2 = await mateQ('devDevLeft02', 'nearby', { cat: 'parking', lat: 25, lng: 121.5 });
   yes(s2.status === 429 && s2.j.reason === 'search-share' && n2.status === 200, 'M31 search 到八成、這支手機只剩 1 次：被擋的 search 不吃那 1 次，nearby 照常',
@@ -790,7 +802,7 @@ const mateQ = (dev, op, args, owner) => call('POST', '/maps/q', { body: { op, ar
     if (url.includes('/places/' + N)) return ok({ id: N });
     return defaultUpstream(url, init);
   };
-  const c0 = calls.length, day0 = rlN('mapsday:' + tk);
+  const c0 = calls.length, day0 = rlN('mapsday:' + tk), cd0 = rlN('mapscoord:' + tk);
   const r = await mateQ('devCoordMate1', 'coords', { ids: [A, B, A, 'bad id!', N] });
   upstream = null;
   const ups = calls.slice(c0);
@@ -800,7 +812,14 @@ const mateQ = (dev, op, args, owner) => call('POST', '/maps/q', { body: { op, ar
   yes(res.length === 3 && res[0].placeId === A && res[0].lat === 43.0686 && res[0].lng === 141.3508 && res[1].lat === 43.1907,
     'M33 回 placeId＋lat／lng', JSON.stringify(res));
   yes(res[2] && res[2].placeId === N && res[2].error === 'nolocation' && res[2].lat === undefined, 'M33 上游沒有座標的：回 error nolocation、不捏造', JSON.stringify(res[2]));
-  yes(rlN('mapsday:' + tk) === day0 + 3, 'M33 每個 ID 算一次這趟每天的額度', rlN('mapsday:' + tk) + ' vs ' + (day0 + 3));
+  yes(rlN('mapscoord:' + tk) === cd0 + 3 && rlN('mapsday:' + tk) === day0 && rlN('mapsdev:' + tk + '|devCoordMate1') === 0, 'M33 座標自己一格（每個 ID 算一次），不吃這趟每天與每支裝置的額度', JSON.stringify({ coord: rlN('mapscoord:' + tk) - cd0, day: rlN('mapsday:' + tk) - day0, dev: rlN('mapsdev:' + tk + '|devCoordMate1') }));
+  // 配地點、找景點把這趟今天用完了，路線圖的座標照樣取得到（2026-12-16 Yolin 實機：配完地點路線圖就不能用）
+  preset('mapsday:' + tk, 1000);
+  const still = await mateQ('devCoordMate1', 'coords', { ids: [A] });
+  yes(still.status === 200, 'M33 這趟今天的額度用完了：座標照樣取得到', still.status + ' ' + still.text.slice(0, 120));
+  preset('mapscoord:' + tk, 300);
+  const over = await mateQ('devCoordMate1', 'coords', { ids: [A] });
+  yes(over.status === 429 && over.j.reason === 'coords' && over.j.message.includes('每天 300 次') && over.j.message.includes('早上 8 點'), 'M33 座標自己那一格第 301 次：429 reason coords', over.status + ' ' + over.text);
   const none = await q('coords', { ids: ['x'] });
   yes(none.status === 400 && none.j.reason === 'ids', 'M33 沒有合格的 ID：400 ids', none.text);
 }

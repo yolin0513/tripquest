@@ -1,0 +1,20 @@
+[
+  {
+    "name": "quota135 開行程者照樣卡每支裝置那一層",
+    "why": "（事前寫：2026-12-17 v1.135.0，跑之前）拿掉開行程者的豁免。預期紅 M10 開行程者那一條（已記 100 次的裝置再查就被擋、也往上加）；一天配 3 批那一條也可能紅不了（60 次沒到 100）。",
+    "expect": ["M10 開行程者這支裝置就算已經記了 100 次"],
+    "file": "workers/worker.mjs",
+    "find": "      if (!isOwner) {\n        const l2",
+    "replace": "      if (true) {\n        const l2",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "quota135 座標又跟配地點用同一格",
+    "why": "（事前寫：2026-12-17 v1.135.0，跑之前）coords 不走自己那一格。預期紅 M33 自己一格、額度用完照樣取得到、第 301 次三條。",
+    "expect": ["M33 座標自己一格", "M33 這趟今天的額度用完了", "M33 座標自己那一格第 301 次"],
+    "file": "workers/worker.mjs",
+    "find": "    } else if (op === 'coords') {",
+    "replace": "    } else if (false && op === 'coords') {",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  }
+]

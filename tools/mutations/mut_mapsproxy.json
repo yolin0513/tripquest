@@ -64,8 +64,8 @@
   },
   {
     "name": "地圖：這趟每分鐘那層上限放大",
-    "why": "（事前寫：2026-12-09）預期紅 M10「每分鐘第 21 次」與 M10「三層的 429 文字各不相同」（拿不到 minute 的訊息）。",
-    "expect": ["M10 這趟每分鐘第 21 次", "M10 三層的 429 文字各不相同"],
+    "why": "（事前寫：2026-12-09）預期紅 M10「每分鐘第 61 次」與 M10「三層的 429 文字各不相同」（拿不到 minute 的訊息）。（2026-12-17 v1.135.0 改：開行程者不算每裝置那一層、上限數字改了；改寫在跑之前）",
+    "expect": ["M10 這趟每分鐘第 61 次", "M10 三層的 429 文字各不相同"],
     "file": "workers/worker.mjs",
     "find": "const l1 = await mapsBump(env, 'mapsmin', tk, 1, LIMITS.mapsmin.limit);",
     "replace": "const l1 = await mapsBump(env, 'mapsmin', tk, 1, 99999);",
@@ -73,20 +73,20 @@
   },
   {
     "name": "地圖：每支裝置每天那層上限放大",
-    "why": "（事前寫：2026-12-09）預期紅 M10「同一支裝置…429 reason device」與「三層的 429 文字各不相同」。",
-    "expect": ["M10 同一支裝置當天", "M10 三層的 429 文字各不相同"],
+    "why": "（事前寫：2026-12-09）預期紅 M10「旅伴同一支裝置…429 reason device」與「三層的 429 文字各不相同」。（2026-12-17 v1.135.0 改：開行程者不算每裝置那一層、上限數字改了；改寫在跑之前）",
+    "expect": ["M10 旅伴同一支裝置當天", "M10 三層的 429 文字各不相同"],
     "file": "workers/worker.mjs",
     "find": "const l2 = await mapsBump(env, 'mapsdev', tk + '|' + dev, ca.units, LIMITS.mapsdev.limit);",
     "replace": "const l2 = await mapsBump(env, 'mapsdev', tk + '|' + dev, ca.units, 99999);",
     "cmd": "node scripts/mapsworkertest.mjs"
   },
   {
-    "name": "地圖：裝置每天那層按次不按上游請求數",
-    "why": "（事前寫：2026-12-09）預期紅 M10「同一支裝置…」與「三層的 429 文字各不相同」：resolve 20 個名稱只算 1，第三次不會到 50。",
-    "expect": ["M10 同一支裝置當天", "M10 三層的 429 文字各不相同"],
+    "name": "地圖：座標那層按次不按上游請求數",
+    "why": "（事前寫：2026-12-17 v1.135.0；原本這一條改的是每裝置那層——開行程者不算那層之後，旅伴走得到的操作每次都只算 1，改了也不會有差別，換成驗座標那一格）coords 一次 3 個 ID 只算 1。預期只紅 M33 座標自己一格。",
+    "expect": ["M33 座標自己一格"],
     "file": "workers/worker.mjs",
-    "find": "tk + '|' + dev, ca.units, LIMITS.mapsdev.limit);",
-    "replace": "tk + '|' + dev, 1, LIMITS.mapsdev.limit);",
+    "find": "await mapsBump(env, 'mapscoord', tk, ca.units, LIMITS.mapscoord.limit);",
+    "replace": "await mapsBump(env, 'mapscoord', tk, 1, LIMITS.mapscoord.limit);",
     "cmd": "node scripts/mapsworkertest.mjs"
   },
   {
@@ -112,8 +112,8 @@
     "why": "（事前寫：2026-12-09）預期只紅 M10「三層的 429 文字各不相同」。",
     "expect": ["M10 三層的 429 文字各不相同"],
     "file": "workers/worker.mjs",
-    "find": "  mapsdev: () => '這支手機今天查地圖的次數用完了（每天 50 次，台灣時間早上 8 點歸零）。',",
-    "replace": "  mapsdev: () => '這趟行程查地圖太頻繁（每分鐘最多 20 次），等一分鐘再試。',",
+    "find": "  mapsdev: () => '這支手機今天查地圖的次數用完了（每天 100 次，台灣時間早上 8 點歸零）。',",
+    "replace": "  mapsdev: () => '這趟行程查地圖太頻繁（每分鐘最多 60 次），等一分鐘再試。',",
     "cmd": "node scripts/mapsworkertest.mjs"
   },
   {
@@ -332,8 +332,8 @@
     "why": "（事前寫：2026-12-09）預期只紅 M09「PATCH capDay 5 夾成 10」。",
     "expect": ["M09 PATCH capDay 5 夾成 10"],
     "file": "workers/worker.mjs",
-    "find": "  capMin: 10, capMax: 1000, capDefault: 100,",
-    "replace": "  capMin: 1, capMax: 1000, capDefault: 100,",
+    "find": "  capMin: 10, capMax: 1000, capDefault: 300,",
+    "replace": "  capMin: 1, capMax: 1000, capDefault: 300,",
     "cmd": "node scripts/mapsworkertest.mjs"
   },
   {
@@ -341,8 +341,8 @@
     "why": "（事前寫：2026-12-09）預期只紅 M09「PATCH capDay 99999 夾成 1000」。",
     "expect": ["M09 PATCH capDay 99999 夾成 1000"],
     "file": "workers/worker.mjs",
-    "find": "  capMin: 10, capMax: 1000, capDefault: 100,",
-    "replace": "  capMin: 10, capMax: 100000, capDefault: 100,",
+    "find": "  capMin: 10, capMax: 1000, capDefault: 300,",
+    "replace": "  capMin: 10, capMax: 100000, capDefault: 300,",
     "cmd": "node scripts/mapsworkertest.mjs"
   },
   {

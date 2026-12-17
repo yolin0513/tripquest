@@ -70,9 +70,14 @@ const LIMITS = {
   // 地圖代理（規格 §4.3）。這幾種**不走 limited()**（那個是計數壞掉就放行），走下面的 mapsBump()：
   // 計數出錯就擋下。列在這裡是為了讓 sweepRateLimits 照各自的 period 清得到。
   mapsput: { limit: 3, period: 60 },       // PUT /maps/key：每群組每分鐘 3 次（每次會打一次 Google 測金鑰）
-  mapsmin: { limit: 20, period: 60 },      // 這趟每分鐘 20 次查詢
-  mapsdev: { limit: 50, period: 86400 },   // 每支裝置每天 50 次上游請求（deviceId 可偽造，真的上限是下面那層）
-  mapsday: { limit: 200, period: 86400 },  // 這趟每天：上限是那一列的 cap_day（10～1000，預設 100），這裡的 200 只是 LIMITS 表的佔位（實際上限照那一列）
+  // v1.135.0（Yolin 2026-12-17「每日地圖用量請提高」）：每分鐘 20 → 60（開行程頁會連續取座標、查交通時間，20 很容易撞到）；
+  // 每支裝置 50 → 100，而且**開行程者不算這一層**（配地點一次就 20 個，50 次兩下就沒了；他有整趟的上限管著）。
+  mapsmin: { limit: 60, period: 60 },      // 這趟每分鐘 60 次查詢
+  mapsdev: { limit: 100, period: 86400 },  // 旅伴每支裝置每天 100 次上游請求（deviceId 可偽造，真的上限是下面那層）
+  mapsday: { limit: 200, period: 86400 },  // 這趟每天：上限是那一列的 cap_day（10～1000，預設 300），這裡的 200 只是 LIMITS 表的佔位（實際上限照那一列）
+  // v1.135.0 畫路線圖的座標（coords）另外計數、不吃 mapsdev／mapsday：Place Details Essentials 每月前 10,000 次免費
+  // （2026-12-17 讀官方價目頁），跟配地點、找景點（Enterprise，每月前 1,000 次）不是同一級；300 × 30 天＝9,000。
+  mapscoord: { limit: 300, period: 86400 },
   // v1.104「旅伴也能用」（SPEC_簡化排行程 §0-3、§13-2）：
   mapsmate: { limit: 20, period: 86400 },  // 旅伴（沒帶對管理碼）的 search，每支裝置每天 20 次；開行程者不算這一層
   mapssearch: { limit: 80, period: 86400 }, // 這趟的 search（開行程者＋旅伴）每天最多用到 cap_day 的八成（無條件捨去），留兩成給 SOS 找附近；80 只是佔位
@@ -672,7 +677,7 @@ async function handleAlbum(request, env, groupId, secret, albumId) {
 const MAPS = {
   // 預設 30（統籌 2026-12-09 先定、待 Yolin 確認）：resolve／search／status／nearby 都是 Places 的 Enterprise 計費，
   // 每月只有前 1,000 次免費；200 次／天 × 30 天會超過。要多由開行程者自己調高。
-  capMin: 10, capMax: 1000, capDefault: 100,   // 2026-12-10 Yolin 選乙：預設 30 → 100（已存在的列不改，開行程者可在設定頁自己調）
+  capMin: 10, capMax: 1000, capDefault: 300,   // 2026-12-10 Yolin 選乙：30 → 100；2026-12-17 Yolin「請提高」：100 → 300（已存在的列不改，開行程者可在設定頁自己調）
   maxRows: 20,                     // 每個群組最多 20 列（防亂灌）
   maxNames: 20, maxIds: 20, maxNearby: 5, minRadius: 100, maxRadius: 5000, defRadius: 1500,
   maxBody: 8192,
@@ -702,16 +707,17 @@ function jsKeyJson(key) {
 // 「每天」＝UTC 日，台灣早上 8 點歸零——介面要講出來，所以文字裡就寫。
 const MAPS_429 = {
   mapsput: () => '設定地圖金鑰太頻繁（每分鐘最多 3 次），等一下再試。',
-  mapsmin: () => '這趟行程查地圖太頻繁（每分鐘最多 20 次），等一分鐘再試。',
-  mapsdev: () => '這支手機今天查地圖的次數用完了（每天 50 次，台灣時間早上 8 點歸零）。',
+  mapsmin: () => '這趟行程查地圖太頻繁（每分鐘最多 60 次），等一分鐘再試。',
+  mapsdev: () => '這支手機今天查地圖的次數用完了（每天 100 次，台灣時間早上 8 點歸零）。',
   mapsday: (cap) => `這趟行程今天的地圖額度用完了（每天 ${cap} 次，台灣時間早上 8 點歸零）。`,
   mapsmate: (n) => `你今天用 Google 找景點的次數用完了（旅伴每人每天 ${n} 次，台灣時間早上 8 點歸零）。`,
   mapssearch: (n) => `這趟今天用 Google 找景點的次數到了（每天 ${n} 次；額度留兩成給緊急求助找附近，台灣時間早上 8 點歸零）。`,
   mapsjsk: () => '讀地圖金鑰太頻繁（每分鐘最多 30 次），等一分鐘再試。',
   mapsjsput: () => '設定地圖金鑰太頻繁（每分鐘最多 3 次），等一下再試。',
+  mapscoord: (n) => `這趟今天取地點座標的次數到了（每天 ${n} 次，台灣時間早上 8 點歸零）。`,
   mapslegs: (n) => `這趟今天自動查交通時間的次數到了（每天 ${n / 3} 段，台灣時間早上 8 點歸零）。`,
 };
-const MAPS_429_REASON = { mapsput: 'put', mapsmin: 'minute', mapsdev: 'device', mapsday: 'day', mapsmate: 'mate', mapssearch: 'search-share', mapsjsk: 'jskey', mapsjsput: 'put', mapslegs: 'legs' };
+const MAPS_429_REASON = { mapsput: 'put', mapsmin: 'minute', mapsdev: 'device', mapsday: 'day', mapsmate: 'mate', mapssearch: 'search-share', mapsjsk: 'jskey', mapsjsput: 'put', mapslegs: 'legs', mapscoord: 'coords' };
 // search 能用到這趟每天上限的幾成（Yolin 2026-12-10 §13-2：留給 SOS 找附近）。無條件捨去：cap 10 → 8、cap 100 → 80。
 const searchShare = (cap) => Math.floor(Number(cap) * 0.8);
 
@@ -1101,9 +1107,16 @@ async function handleMaps(request, env, url, path, groupId) {
       // 交通時間自成一格（見 LIMITS.mapslegs），不經過每裝置 50、這趟每天 cap_day
       const lg = await mapsBump(env, 'mapslegs', tk, ca.units, LIMITS.mapslegs.limit);
       if (lg) return lg;
+    } else if (op === 'coords') {
+      // 座標也自成一格（見 LIMITS.mapscoord）：配地點把額度用完，路線圖照樣畫得出來
+      const lc = await mapsBump(env, 'mapscoord', tk, ca.units, LIMITS.mapscoord.limit);
+      if (lc) return lc;
     } else {
-      const l2 = await mapsBump(env, 'mapsdev', tk + '|' + dev, ca.units, LIMITS.mapsdev.limit);
-      if (l2) return l2;
+      // 開行程者不算每裝置這一層（管理碼對得上才算；沒帶的照旅伴算）
+      if (!isOwner) {
+        const l2 = await mapsBump(env, 'mapsdev', tk + '|' + dev, ca.units, LIMITS.mapsdev.limit);
+        if (l2) return l2;
+      }
       const l3 = await mapsBump(env, 'mapsday', tk, ca.units, Number(cur.cap_day));
       if (l3) return l3;
     }

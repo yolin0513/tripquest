@@ -184,10 +184,10 @@
   {
     "name": "1210 Worker：旅伴上限與八成排在每裝置 50 之後（被擋的 search 吃掉 SOS 的次數）",
     "why": "（事前寫：2026-12-10，跑之前）把 search 那一段搬回 mapsdev 之後。預期只紅 M31 兩條。",
-    "expect": ["M31 旅伴 20 次用完、這支手機每天 50 次只剩 1 次", "M31 search 到八成、這支手機只剩 1 次"],
+    "expect": ["M31 旅伴 20 次用完、這支手機每天 100 次只剩 1 次", "M31 search 到八成、這支手機只剩 1 次"],
     "file": "workers/worker.mjs",
     "edits": [
-      { "find": "      const l2 = await mapsBump(env, 'mapsdev', tk + '|' + dev, ca.units, LIMITS.mapsdev.limit);\n      if (l2) return l2;\n", "replace": "" },
+      { "find": "        const l2 = await mapsBump(env, 'mapsdev', tk + '|' + dev, ca.units, LIMITS.mapsdev.limit);\n        if (l2) return l2;\n", "replace": "" },
       { "find": "    const l1 = await mapsBump(env, 'mapsmin', tk, 1, LIMITS.mapsmin.limit);\n    if (l1) return l1;\n", "replace": "    const l1 = await mapsBump(env, 'mapsmin', tk, 1, LIMITS.mapsmin.limit);\n    if (l1) return l1;\n    const l2 = await mapsBump(env, 'mapsdev', tk + '|' + dev, ca.units, LIMITS.mapsdev.limit);\n    if (l2) return l2;\n" }
     ],
     "cmd": "node scripts/mapsworkertest.mjs"

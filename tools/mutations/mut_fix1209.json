@@ -106,7 +106,7 @@
       "C03 預設每天上限"
     ],
     "file": "workers/worker.mjs",
-    "find": "capMax: 1000, capDefault: 100,",
+    "find": "capMax: 1000, capDefault: 300,",
     "replace": "capMax: 1000, capDefault: 30,",
     "cmd": "node scripts/mapsclienttest.mjs"
   }
