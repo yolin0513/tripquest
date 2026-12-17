@@ -341,6 +341,27 @@ try {
   yes(fit.n === 15, `S4 十五天：日期列 15 格都在、任務頁沒有總覽格（實得 ${fit.n}）`);
   yes(fit.onDay === '4' && fit.onInView, `S4 選中今天（第 4 天）那一格，而且捲進日期列看得到的範圍（${JSON.stringify(fit)}）`);
   yes(fit.scrollable, 'S4 塞不下時日期列可以橫向捲');
+  // v1.135.0（Yolin 2026-12-17：「橫軸請加上一個滾輪進度條，讓使用者看得出來那邊可以滑動」）
+  const barAt = async (left) => {
+    await page.evaluate((x) => { const t = document.querySelector('.daystrip .ds-track'); t.scrollTo({ left: x < 0 ? t.scrollWidth : x, behavior: 'instant' }); }, left);
+    await sleep(200);
+    return page.evaluate(() => {
+      const s = document.querySelector('.daystrip'), b = s.querySelector('.ds-bar'), t = s.querySelector('.ds-track');
+      const r = b.getBoundingClientRect(), i = b.querySelector('i').getBoundingClientRect(), c = [...s.querySelectorAll('.ds-day')].map((x) => x.getBoundingClientRect().bottom);
+      return { shown: r.width > 0 && r.height >= 3, l: Math.round(i.left - r.left), r: Math.round(r.right - i.right), part: +(i.width / r.width).toFixed(2), want: +(t.clientWidth / t.scrollWidth).toFixed(2),
+        clear: r.top >= Math.max(...c) - 0.5, inside: r.bottom <= s.getBoundingClientRect().bottom + 0.5 };
+    });
+  };
+  const b0 = await barAt(0), b1 = await barAt(-1);
+  yes(b0.shown && b0.clear && b0.inside && Math.abs(b0.part - b0.want) <= 0.02 && b0.l <= 1 && b0.r > 10 && b1.r <= 1 && b1.l > 10,
+    `S5 日期列下面有橫向進度條：長度照看得到的比例、捲到最左貼左、捲到最右貼右、不蓋到日期格（${JSON.stringify({ b0, b1 })}）`);
+  await page.setViewport({ width: 1600, height: 844, deviceScaleFactor: 1 });
+  await sleep(500);
+  const b2 = await page.evaluate(() => { const t = document.querySelector('.daystrip .ds-track'); return { fits: t.scrollWidth <= t.clientWidth + 1, w: document.querySelector('.ds-bar').getBoundingClientRect().width }; });
+  if (!b2.fits) await page.evaluate(() => { for (const c of [...document.querySelectorAll('.daystrip .ds-day')].slice(3)) c.style.display = 'none'; const t = document.querySelector('.daystrip .ds-track'); t.style.width = '90%'; });
+  await sleep(300);
+  const b3 = await page.evaluate(() => { const t = document.querySelector('.daystrip .ds-track'); return { fits: t.scrollWidth <= t.clientWidth + 1, w: document.querySelector('.ds-bar').getBoundingClientRect().width }; });
+  yes(b0.shown && b3.fits && b3.w === 0, `S6 整排看得完時沒有進度條（${JSON.stringify({ b2, b3 })}）`);
   console.log(`  （回報用、不設門檻）390px 寬的畫面一次看得到 ${fit.visible} 格／共 ${fit.n} 格`);
 
   await ctx.close();

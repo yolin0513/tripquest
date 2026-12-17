@@ -115,10 +115,11 @@ try {
     await shot(pg, 'standalone-empty');
 
     await mustClickText(pg,'button', '貼上邀請連結');
-    await pg.waitForSelector('.modal-card', { timeout: 8000 });
+    await pg.waitForSelector('.modal-card .paste-btn', { timeout: 8000 });
+    await mustClickText(pg,'.modal-card .paste-btn', '貼上');
     await shot(pg, 'standalone-clipboard');
 
-    await mustClickText(pg,'.modal-actions .btn', '就是它');
+    await mustClickText(pg,'.modal-actions .btn', '加入');
     await pg.waitForFunction(() => location.hash.startsWith('#/trip/'), { timeout: 30000 });
     await sleep(1200);
     await shot(pg, 'standalone-joined');

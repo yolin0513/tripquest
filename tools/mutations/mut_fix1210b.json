@@ -33,14 +33,14 @@
     "cmd": "node scripts/pickertest.mjs"
   },
   {
-    "name": "1210b 貼金鑰：讀到金鑰還是開對話框",
-    "why": "（事前寫：2026-12-10，跑之前）讀到像金鑰的也照舊開對話框（不直接存）。預期紅 U13「剪貼簿是金鑰：按一下就測試並存好、沒有開對話框」。（2026-12-10 v1.103.4 拆出 readPastedKey 後 find 改寫，行為同一件）",
+    "name": "fix135 貼上視窗一開就自己讀剪貼簿",
+    "why": "（事前寫：2026-12-17 v1.135.0，跑之前；取代「1210b 貼金鑰：讀到金鑰還是開對話框」——那個行為 Yolin 2026-12-17 要求改掉）開視窗時就自己把剪貼簿填進去，不等人按「📋 貼上」。預期只紅 U13 開視窗那一條（一開始不是空的）。",
     "expect": [
-      "U13 剪貼簿是金鑰"
+      "U13 按「更換」開貼上視窗"
     ],
-    "file": "js/views/ai-config.js",
-    "find": "    if (got && looks(got)) return got;",
-    "replace": "    if (got && looks(got)) why = 'notkey';",
+    "file": "js/ui.js",
+    "find": "  const res = await modal({\n    title,\n    body: h('div', {}, pasteButton(",
+    "replace": "  navigator.clipboard.readText().then((x) => { field.value = x; }).catch(() => {});\n  const res = await modal({\n    title,\n    body: h('div', {}, pasteButton(",
     "cmd": "node scripts/mapsuitest.mjs"
   }
 ]

@@ -1,0 +1,175 @@
+[
+  {
+    "name": "fix135 儲存後照舊整頁重畫、不留位置",
+    "why": "（事前寫：2026-12-17 v1.135.0，跑之前）refreshInPlace 變回直接重畫。預期紅 LP1。（推論：headless 裡也會跳；不紅就代表測試重現不了 Yolin 看到的跳，要改測法）",
+    "expect": [
+      "LP1 "
+    ],
+    "file": "js/views/trip.js",
+    "find": "  const view = document.getElementById('view');\n  const hash = location.hash, y = window.scrollY;",
+    "replace": "  return refreshPage();\n  const view = document.getElementById('view');\n  const hash = location.hash, y = window.scrollY;",
+    "cmd": "node scripts/legviewtest.mjs"
+  },
+  {
+    "name": "fix135 換方式就把分鐘清空",
+    "why": "（事前寫：2026-12-17 v1.135.0，跑之前）回到 v1.113 的行為。預期紅 LK1（欄位空了）、LK2（存過去沒有時間）、LM3（它的前提是 LK2 存到 25）。",
+    "expect": [
+      "LK1 ",
+      "LK2 ",
+      "LM3 "
+    ],
+    "file": "js/views/trip.js",
+    "find": "    src = inp.value !== '' ? 'kept' : '';",
+    "replace": "    inp.value = '';\n    src = inp.value !== '' ? 'kept' : '';",
+    "cmd": "node scripts/legviewtest.mjs"
+  },
+  {
+    "name": "fix135 沒儲存就收起來不還原",
+    "why": "（事前寫：2026-12-17 v1.135.0，跑之前）收起來時草稿留著。LK1 看面板亮的是不是鐵路。預期只紅 LK1。",
+    "expect": [
+      "LK1 "
+    ],
+    "file": "js/views/trip.js",
+    "find": "{ reset(); toast('沒有儲存，維持原本的設定'); }",
+    "replace": "{ toast('沒有儲存，維持原本的設定'); }",
+    "cmd": "node scripts/legviewtest.mjs"
+  },
+  {
+    "name": "fix135 今天拍完不接飯店",
+    "why": "（事前寫：2026-12-17 v1.135.0，跑之前）拿掉「今天拍完→飯店」。C今天拍完 那趟會跳去第 3 天的士林夜市。預期只紅 C13。",
+    "expect": [
+      "C13 "
+    ],
+    "file": "js/views/trip.js",
+    "find": "  if (tonight && !allDone && !undone.some(",
+    "replace": "  if (false && tonight && !allDone && !undone.some(",
+    "cmd": "node scripts/hometest.mjs"
+  },
+  {
+    "name": "fix135 還有站沒拍就先帶去飯店",
+    "why": "（事前寫：2026-12-17 v1.135.0，跑之前）不看今天還有沒有沒拍的站。C今天六站（今晚有旅店甲）的下一站變飯店。預期紅 C1、C2、C4（下一站卡與今晚住那一列都變了）、C14。",
+    "expect": [
+      "C1 ",
+      "C2 ",
+      "C4 ",
+      "C14 "
+    ],
+    "file": "js/views/trip.js",
+    "find": " && !undone.some((s) => (s.day || 1) === today)) return { stay: tonight };",
+    "replace": ") return { stay: tonight };",
+    "cmd": "node scripts/hometest.mjs"
+  },
+  {
+    "name": "fix135 同一間飯店又出現在今晚住",
+    "why": "（事前寫：2026-12-17 v1.135.0，跑之前）不過濾下一站卡已經帶去的那一間。預期紅 C13、C14。",
+    "expect": [
+      "C13 ",
+      "C14 "
+    ],
+    "file": "js/views/trip.js",
+    "find": ".filter((s) => s.id !== cardStayId)",
+    "replace": ".filter(() => true)",
+    "cmd": "node scripts/hometest.mjs"
+  },
+  {
+    "name": "fix135 日期列沒有進度條",
+    "why": "（事前寫：2026-12-17 v1.135.0，跑之前）進度條永遠藏著。預期只紅 S5、S6（S6 前提是 S5 量到過）。",
+    "expect": [
+      "S5 ",
+      "S6 "
+    ],
+    "file": "js/views/trip.js",
+    "find": "    bar.hidden = !(see > 0 && all > see + 1);",
+    "replace": "    bar.hidden = true;",
+    "cmd": "node scripts/itinviewtest.mjs"
+  },
+  {
+    "name": "fix135 進度條不跟著捲",
+    "why": "（事前寫：2026-12-17 v1.135.0，跑之前）捲動時不更新。預期只紅 S5。",
+    "expect": [
+      "S5 "
+    ],
+    "file": "js/views/trip.js",
+    "find": "  track.addEventListener('scroll', paintBar, { passive: true });",
+    "replace": "",
+    "cmd": "node scripts/itinviewtest.mjs"
+  },
+  {
+    "name": "fix135 看得完整排也畫進度條",
+    "why": "（事前寫：2026-12-17 v1.135.0，跑之前）不看能不能捲。預期只紅 S6。",
+    "expect": [
+      "S6 "
+    ],
+    "file": "js/views/trip.js",
+    "find": "    bar.hidden = !(see > 0 && all > see + 1);",
+    "replace": "    bar.hidden = false;",
+    "cmd": "node scripts/itinviewtest.mjs"
+  },
+  {
+    "name": "fix135 額度用完的記號不過期",
+    "why": "（事前寫：2026-12-17 v1.135.0，跑之前）回到要重開 App 才恢復（Yolin 看到的）。預期紅 C09b、C09d（10 分鐘後也不恢復）。",
+    "expect": [
+      "C09b ",
+      "C09d "
+    ],
+    "file": "js/mapsproxy.js",
+    "find": "if (v.until != null && Date.now() >= v.until)",
+    "replace": "if (false)",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "fix135 每分鐘太頻繁當成整天用完",
+    "why": "（事前寫：2026-12-17 v1.135.0，跑之前）minute 落回 quota。預期紅 C09c。",
+    "expect": [
+      "C09c "
+    ],
+    "file": "js/mapsproxy.js",
+    "find": "if (r.status === 429 && (r.reason === 'minute' || r.reason === 'jskey')) return 'minute';",
+    "replace": "",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "fix135 調高上限不當場恢復",
+    "why": "（事前寫：2026-12-17 v1.135.0，跑之前）預期只紅 C09e。",
+    "expect": [
+      "C09e "
+    ],
+    "file": "js/mapsproxy.js",
+    "find": "      if (r.ok && off.get(tripId) === 'quota') off.delete(tripId);",
+    "replace": "     ",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "fix135 開行程者的 nearby 不帶管理碼",
+    "why": "（事前寫：2026-12-17 v1.135.0，跑之前）預期只紅 C05b。",
+    "expect": [
+      "C05b "
+    ],
+    "file": "js/mapsproxy.js",
+    "find": " || op === 'nearby')) body.owner",
+    "replace": ")) body.owner",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "fix135 住宿查不了不講原因",
+    "why": "（事前寫：2026-12-17 v1.135.0，跑之前）回到籠統的一句。預期只紅 U22c。",
+    "expect": [
+      "U22c "
+    ],
+    "file": "js/views/stays.js",
+    "find": "const why = (fallbackNotice(r.reason) || '')",
+    "replace": "const why = ('')",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "fix135 金鑰卡不寫今天用了幾次",
+    "why": "（事前寫：2026-12-17 v1.135.0，跑之前）預期只紅 U02b。",
+    "expect": [
+      "U02b "
+    ],
+    "file": "js/views/ai-config.js",
+    "find": "    if (!s.ok || !s.on || s.usedToday == null || !s.capDay) return;",
+    "replace": "    return;",
+    "cmd": "node scripts/mapsuitest.mjs"
+  }
+]

@@ -60,11 +60,17 @@ export function pairsToQuery(spots, pidOf) {
 export const altLegs = new Map();
 const inflight = new Set();
 let stopped = '';                                    // 這次開 App 已知不能再查（額度、沒開）：不再送
+let stoppedDay = 0;                                  // 哪一個 UTC 日記的（v1.135.0：隔天＝台灣早上 8 點過後，額度歸零就再試，不用重開 App）
+const utcDay = () => Math.floor(Date.now() / 86400000);
+const isStopped = () => { if (stopped && stoppedDay !== utcDay()) stopped = ''; return !!stopped; };
+// 沒網路、每分鐘太頻繁：只是這一次不行，不停
+const passing = (r) => !!r && (r.reason === 'offline' || r.reason === 'minute');
+const stopFor = (r) => { stopped = (r && r.reason) || 'error'; stoppedDay = utcDay(); };
 
 // deps：{ trip, spots, pidOf, legs(tripId, from, to, depart) → Promise<{ok, leg, reason}>, patch(id, ch), departOf(a) → ISO 或 '' , max }
 // 回這次帶入了幾段方式（只記「查過」的不算：畫面不用重畫）。一次最多 max 段（預設 8），其餘下次畫面再查。
 export async function runAutoLegs(tripId, deps) {
-  if (stopped) return 0;
+  if (isStopped()) return 0;
   const todo = pairsToQuery(deps.spots, deps.pidOf).filter((p) => !inflight.has(`${p.a.id}>${p.b.id}`)).slice(0, deps.max || 8);
   let wrote = 0;
   for (const p of todo) {
@@ -77,7 +83,8 @@ export async function runAutoLegs(tripId, deps) {
         // 其他失敗（沒開／關了／到期／額度／伺服器錯——例如代理那把金鑰沒開 Routes API，Google 回拒絕）：
         // 這次開 App 不再送（不然每次重畫都再送 8 段、白吃每天 300 次）；這一段不記「查過」，下次開 App 再試
         if (r && r.reason === 'offline') continue;
-        stopped = (r && r.reason) || 'error'; break;
+        if (!passing(r)) stopFor(r);
+        break;                                       // 每分鐘太頻繁：這一輪先停，下次畫面再試
       }
       altLegs.set(k, r.leg);
       const pick = pickLeg(r.leg);
@@ -98,13 +105,13 @@ export async function runAutoLegs(tripId, deps) {
 export async function legOnDemand(tripId, a, b, deps) {
   const k = `${a.id}>${b.id}`;
   if (altLegs.has(k)) return altLegs.get(k);
-  if (stopped || inflight.has(k)) return null;
+  if (isStopped() || inflight.has(k)) return null;
   const from = deps.pidOf(a), to = deps.pidOf(b);
   if (!from || !to || from === to) return null;
   inflight.add(k);
   try {
     const r = await deps.legs(tripId, from, to, deps.departOf ? deps.departOf(a) : '');
-    if (!r || !r.ok) { if (!(r && r.reason === 'offline')) stopped = (r && r.reason) || 'error'; return null; }
+    if (!r || !r.ok) { if (!passing(r)) stopFor(r); return null; }
     altLegs.set(k, r.leg);
     return r.leg;
   } finally { inflight.delete(k); }
@@ -118,4 +125,4 @@ export function storedLegMin(prev, spot) {
   return Number.isFinite(spot.legMin) && spot.legMin > 0 && spot.legMin <= 24 * 60 ? spot.legMin : null;
 }
 
-export function _resetForTest() { altLegs.clear(); inflight.clear(); stopped = ''; }
+export function _resetForTest() { altLegs.clear(); inflight.clear(); stopped = ''; stoppedDay = 0; }

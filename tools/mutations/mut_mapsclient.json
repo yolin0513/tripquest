@@ -34,7 +34,7 @@
     "edits": [
       { "find": "await deps.secrets.set(tripId, { mapsOwner: owner });             // 3. 先落地", "replace": "// 突變：不先落地" },
       { "find": "if (s.mapsOwner !== owner) return { ok: false, reason: 'local', message: '這台手機存不了資料，沒有開成。' };", "replace": "// 突變：不驗讀回" },
-      { "find": "off.delete(tripId);", "replace": "off.delete(tripId); await deps.secrets.set(tripId, { mapsOwner: owner });" }
+      { "find": "      off.delete(tripId);\n", "replace": "      off.delete(tripId); await deps.secrets.set(tripId, { mapsOwner: owner });" }
     ],
     "cmd": "node scripts/mapsclienttest.mjs"
   },

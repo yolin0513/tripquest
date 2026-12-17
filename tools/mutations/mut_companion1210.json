@@ -13,8 +13,8 @@
     "why": "（事前寫：2026-12-10，跑之前）不分角色都算 mapsmate。預期只紅 M28「開行程者（帶對管理碼）不算旅伴的 20 次」。",
     "expect": ["M28 對照：開行程者"],
     "file": "workers/worker.mjs",
-    "find": "      if (!isOwner) {",
-    "replace": "      if (true) {",
+    "find": "      if (!isOwner) {\n        const lm =",
+    "replace": "      if (true) {\n        const lm =",
     "cmd": "node scripts/mapsworkertest.mjs"
   },
   {

@@ -60,8 +60,10 @@ export default async function staysView(tripId, { drawPage, setTop, query = {} }
     const gBox = h('div', { class: 'stay-gbox' });
     (async () => {
       try {
-        const mp = await (await import('../mapsproxy.js')).live();
-        if (!(mp.shared(tripId) && await mp.isOwner(tripId))) return;
+        const { live, fallbackNotice } = await import('../mapsproxy.js');
+        const mp = await live();
+        // 看行程的共用旗標、不看 mp.shared：今天額度用完時鈕照樣在，按了講明原因（v1.135.0；以前整顆鈕不見，看不出為什麼）
+        if (!((store.get(tripId) || {}).mapsShared === true && mp.available(tripId) && await mp.isOwner(tripId))) return;
         const btn = h('button', { class: 'btn btn-soft btn-sm stay-google', type: 'button', onclick: async () => {
           const q = String(v.name || '').trim();
           if (!q) { toast('先打飯店或民宿的名字'); return; }
@@ -71,7 +73,10 @@ export default async function staysView(tripId, { drawPage, setTop, query = {} }
           const list = h('div', { class: 'stay-glist' });
           gBox.querySelector('.stay-glist')?.remove();
           gBox.append(list);
-          if (!r.ok) { list.append(h('p', { class: 'form-hint' }, 'Google 搜尋暫時不能用，請直接手動輸入。')); return; }
+          if (!r.ok) {
+            const why = (fallbackNotice(r.reason) || '').replace(/[，；]先用免費的地圖資料/, '') || 'Google 搜尋暫時不能用。';
+            list.append(h('p', { class: 'form-hint stay-gwhy' }, why + '可以先直接手動輸入。')); return;
+          }
           if (!r.results.length) { list.append(h('p', { class: 'form-hint' }, `Google 找不到「${q}」，請直接手動輸入。`)); return; }
           list.append(...r.results.slice(0, 5).map((g) => h('button', { class: 'stay-grow', type: 'button', onclick: async () => {
             v.name = g.name; v.address = g.addr || v.address || ''; v.placeId = g.placeId || ''; v.lat = null; v.lng = null;

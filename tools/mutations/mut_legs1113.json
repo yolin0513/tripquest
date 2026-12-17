@@ -184,23 +184,26 @@
     "note": "2026-12-16 v1.134.0（事後補，只當下一次的基準）：新加的 GL13「同一次開 App 再改成走路：用剛才查到的」靠同一行，這條突變連它一起紅（第 874 次實測紅 GL03＋GL13）。",
     "expect": [
       "GL03 改成走路",
-      "GL13 "
+      "GL13 ",
+      "GL15 "
     ],
     "file": "js/views/trip.js",
-    "find": "    const m = k ? minutesFor(alt, k) : null;",
-    "replace": "    const m = null;",
+    "find": "    if (googleMin(k) != null) { fillGoogle(k); return; }",
+    "replace": "",
     "cmd": "node scripts/gmaptest.mjs"
   },
   {
     "name": "legs1113 手改的分鐘不存",
     "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）「存」按鈕不寫。預期紅 GL04。",
     "expect": [
-      "GL04 "
+      "GL04 ",
+      "GL03 改成走路",
+      "GL13 "
     ],
     "file": "js/views/trip.js",
-    "note": "2026-12-16 v1.134.0：「存」按鈕拿掉、改成打完（change）就存；同一句 patch 縮排少兩格，find 跟著改。壞法與預期不變（GL04 看存進去的 legMin）。",
-    "find": "      await store.patch(s.id, okN ? { legMin: n, legMinOf: `${prev.id}>${cur}` } : { legMin: null, legMinOf: null });",
-    "replace": "",
+    "note": "2026-12-16 v1.134.0：「存」按鈕拿掉、改成打完（change）就存；同一句 patch 縮排少兩格，find 跟著改。壞法與預期不變（GL04 看存進去的 legMin）。2026-12-17 v1.135.0（事前）：方式與分鐘改成同一次「儲存」寫，存的分鐘變成原本那個 → GL03、GL13（換成走路也拿不到 35）一起紅。",
+    "find": "legMode: k, legMin: min, legMinOf: okN ?",
+    "replace": "legMode: k, legMin: stored, legMinOf: okN ?",
     "cmd": "node scripts/gmaptest.mjs"
   },
   {
@@ -210,8 +213,8 @@
       "GL05 "
     ],
     "file": "js/views/trip.js",
-    "find": "      : { legFrom: null, legMode: null, legMin: null, legMinOf: null });",
-    "replace": "      : { legFrom: null, legMode: null, legMin: null, legMinOf: null, legAutoFrom: null });",
+    "find": "    await store.patch(s.id, { legFrom: null, legMode: null, legMin: null, legMinOf: null });",
+    "replace": "    await store.patch(s.id, { legFrom: null, legMode: null, legMin: null, legMinOf: null, legAutoFrom: null });",
     "cmd": "node scripts/gmaptest.mjs"
   },
   {

@@ -56,25 +56,28 @@
     "cmd": "node scripts/mapsuitest.mjs"
   },
   {
-    "name": "1209 #1：按「貼上金鑰」不讀剪貼簿（回到兩段式）",
-    "why": "（事前寫：2026-12-09）讀剪貼簿那一行拿掉：剪貼簿有金鑰也不會填。預期紅 U13 剪貼簿是金鑰那一條；不是金鑰那一條的字會變成「讀不到剪貼簿…長按」，仍含「長按」、照樣綠。",
+    "name": "1209 #1：按「📋 貼上」不讀剪貼簿",
+    "why": "（2026-12-17 v1.135.0 事前改寫，跑之前：貼上改成視窗裡的按鈕）按鈕不讀剪貼簿，欄位一直是空的。預期紅 U13 開視窗（沒填進去）、U13 按儲存（沒存）、U13 貼上的不是金鑰（變成「沒有貼上東西」）、U23（沒存進預設）。",
     "expect": [
-      "U13 剪貼簿是金鑰"
+      "U13 按「更換」開貼上視窗",
+      "U13 按儲存",
+      "U13 貼上的不是金鑰",
+      "U23 在旅程設定"
     ],
-    "file": "js/views/ai-config.js",
-    "find": "  try { if (navigator.clipboard && navigator.clipboard.readText) clip = navigator.clipboard.readText().catch(() => null); } catch { /* 沒有剪貼簿 API */ }",
-    "replace": "  try { if (false) clip = navigator.clipboard.readText().catch(() => null); } catch { /* 沒有剪貼簿 API */ }",
+    "file": "js/ui.js",
+    "find": "clip = navigator.clipboard.readText();",
+    "replace": "clip = null;",
     "cmd": "node scripts/mapsuitest.mjs"
   },
   {
     "name": "1209 #1：先等剪貼簿讀完才開貼上對話框",
-    "why": "（事前寫：2026-12-09）推送前實跑 transittest 抓到的那個錯：沒給剪貼簿權限時 readText() 不回，對話框開不出來。預期紅 transittest 的「剪貼簿權限沒給」那一條（對話框 15 秒內沒開，opened＝-1）；對話框沒開時底下 390／360 兩輪各 4 項版面斷言照樣記成紅（共 8 行連帶紅，不另列 expect）。",
+    "why": "（事前寫：2026-12-09；2026-12-17 v1.135.0 重新錨定到 js/ui.js 的 pasteDialog，壞法不變）沒給剪貼簿權限時 readText() 不回，視窗開不出來。預期紅 transittest「按「更換」馬上開貼上視窗」；視窗沒開時底下 390／360 兩輪各 4 項照樣記成紅（連帶，不另列）。",
     "expect": [
-      "剪貼簿權限沒給"
+      "按「更換」馬上開貼上視窗"
     ],
-    "file": "js/views/ai-config.js",
-    "find": "  const res = await modal({",
-    "replace": "  await clip;\n  const res = await modal({",
+    "file": "js/ui.js",
+    "find": "  const res = await modal({\n    title,\n    body: h('div', {}, pasteButton(",
+    "replace": "  await navigator.clipboard.readText().catch(() => {});\n  const res = await modal({\n    title,\n    body: h('div', {}, pasteButton(",
     "cmd": "node scripts/transittest.mjs"
   },
   {

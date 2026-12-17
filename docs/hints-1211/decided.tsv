@@ -21,8 +21,8 @@ js/views/ai-config.js	幫沒有內建資料的景點補一句介紹、幫回憶�
 js/views/ai-config.js	這趟的 AI 由建立者提供，你會直接看到成果。	縮縮縮	縮	這趟的 AI 由建立者提供。		A:後半多餘｜B:精簡｜C:太長
 js/views/ai-config.js	已用 $	留留留	留			A:底線2｜C:底線2
 js/views/ai-config.js	清除這台手機上的 Claude 金鑰？\n\n已產生的內容會留著。\n這趟的 Google 金鑰存在同一筆，會一起清掉；開了「Google 地圖全行程共用」的話也會一起關閉。\n本機刪除不等於停用 —— 擔心外流請到 Anthropic 網站 Delete。	縮縮縮	縮	清除這台手機上的 Claude 金鑰？\n\n已產生的內容會留著。\n這趟的 Google 金鑰也會一起清掉，全行程共用會關閉。\n本機刪除不等於停用，擔心外流請到 Anthropic 網站 Delete。		A:底線1｜B:底線1｜C:底線1
-js/views/ai-config.js	console.anthropic.com 申請，建議建專用的一把並設 Billing 上限。先複製金鑰再按，	縮縮縮	縮	到 console.anthropic.com 申請，記得設 Billing 上限。先複製金鑰再按，		A:底線2｜B:底線2｜C:底線2
-js/views/ai-config.js	iPhone 會跳出系統的「貼上」小框，點它一下就存好。	縮縮縮	縮	iPhone 會跳出「貼上」，點它就好。		A:縮短｜B:精簡｜C:太長
+js/views/ai-config.js	console.anthropic.com 申請，建議建專用的一把並設 Billing 上限。先複製金鑰再按，	縮縮縮	縮	到 console.anthropic.com 申請，記得設 Billing 上限。		A:底線2｜B:底線2｜C:底線2
+js/views/ai-config.js	iPhone 會跳出系統的「貼上」小框，點它一下就存好。	縮縮縮	刪			A:縮短｜B:精簡｜C:太長
 js/views/ai-config.js	開了之後，全行程的人在「找附近」「緊急求助」都先用 Google 的結果，你也能查大眾運輸班次。	刪刪刪	刪			A:與短句重複｜B:重複短句｜C:ⓘ不必要
 js/views/ai-config.js	開了會多兩個功能：行程頁的「🚆 大眾運輸」查實際班次，找附近的停車場可以用 Google 再查一次。	刪刪刪	刪			A:與短句重複｜B:重複短句｜C:ⓘ不必要
 js/views/ai-config.js	這趟由建立者提供。	留留留	留			A:已夠短｜B:已夠短｜C:夠短

@@ -191,7 +191,10 @@ export const LIST_ONLY_TEXT = {
   off: '這趟的 Google 地圖共用沒有開，先列出這幾站。',
   closed: '這趟的 Google 地圖共用已經關掉了，先列出這幾站。',
   expired: '這趟的 Google 地圖共用已經到期，先列出這幾站。',
-  quota: '今天的 Google 地圖額度用完了，先列出這幾站（明天會恢復）。',
+  quota: '今天的 Google 地圖額度用完了，先列出這幾站（台灣時間早上 8 點恢復）。',
+  coords: '這趟今天取 Google 座標的次數到了，先列出這幾站（台灣時間早上 8 點恢復）。',
+  minute: 'Google 查詢太頻繁了，先列出這幾站，等一分鐘再打開。',
+  'google-quota': 'Google 說這把金鑰的額度到了，先列出這幾站，過一陣子再打開。',
   auth: 'Google 拒絕了畫地圖用的金鑰（網址限制或沒啟用 Maps JavaScript API），先列出這幾站。',
   error: 'Google 地圖暫時載入不了，先列出這幾站。',
 };

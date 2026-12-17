@@ -63,7 +63,10 @@ async function prepare(tripId, pids) {
   try { gm = await loadGoogleMaps(k.key); }
   catch (e) { return { reason: e && e.message === 'auth' ? 'auth' : (navigator.onLine === false ? 'offline' : 'error') }; }
   const { coords, reason } = await gc.ensure(pids, (ids) => mp.coords(tripId, ids));
-  return { gm, coords, coordReason: reason };
+  // v1.135.0：一站都取不到座標、而且知道原因（額度到了、沒網路…）→ 講原因、列站名；
+  // 以前照樣畫一張空地圖、每一站都說「沒有位子」，看起來像景點沒配好
+  if (reason && !coords.size) return { reason };
+  return { gm, coords };
 }
 
 // 一個先佔位、準備好再換成地圖（或清單）的元素

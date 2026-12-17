@@ -610,6 +610,10 @@ button.card { appearance: none; font: inherit; }
 /* 紙飛機：在格子上方自己的一條、不疊在任何字上；不吃點擊。left 由 trip.js 設成選中那格的中心 */
 .ds-plane { position: absolute; top: 1px; left: 0; transform: translateX(-50%); line-height: 0; pointer-events: none; transition: left 0.45s ease-out; }
 .ds-track::-webkit-scrollbar { display: none; }
+/* v1.135.0 日期列下面的橫向進度條：疊在日期列原本的下邊距裡，不佔高度 */
+.ds-bar { position: absolute; left: 18px; right: 18px; bottom: 2px; height: 5px; border-radius: 3px; background: var(--line); pointer-events: none; }
+.ds-bar[hidden] { display: none; }
+.ds-bar > i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--muted); }
 .ds-day {
   appearance: none; flex: none; font: inherit; color: var(--text); cursor: pointer;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
@@ -3058,12 +3062,22 @@ details[open] > .fold-arrow::after { transform: rotate(45deg); }
 
 /* v1.113 自動帶的交通時間：選項上另外兩種的約略時間、可以手改的分鐘數 */
 .tl-leg-alt { display: block; font-size: 12px; color: var(--muted); }
-.tl-leg-minedit { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+/* v1.135.0：時間一排、下面「清除｜儲存」一排，兩顆一般按鈕 */
+.tl-leg-edit { grid-column: 1 / -1; margin-top: 6px; }
+.tl-leg-edit[hidden] { display: none; }
+.tl-leg-minedit { display: flex; align-items: center; gap: 8px; }
+.tl-leg-note { margin: 6px 0 0; }
+.tl-leg-note:empty { display: none; }
+.tl-leg-acts { display: flex; gap: 8px; margin-top: 8px; }
+.tl-leg-acts .btn { min-height: 48px; padding: 6px 14px; white-space: nowrap; }
+.tl-leg-acts .tl-leg-save { flex: 1; }
 .tl-leg-minlbl { color: var(--text); white-space: nowrap; font-weight: 700; }
 .tl-leg-mininp { width: 5em; min-height: 44px; text-align: center; }
-/* v1.134.0：「清除」跟輸入框同一排、靠右，樣式是一般的 btn-soft（以前是選項格裡一顆虛線大格子） */
-.tl-leg-minedit .tl-leg-clear { margin-left: auto; min-height: 44px; min-width: 64px; padding: 6px 14px; white-space: nowrap; }
 .tl-leg-ic .tl-leg-art { margin: 0 auto; }
+/* v1.135.0 貼上視窗（js/ui.js pasteDialog）：貼上鈕在最上面、夠大 */
+.paste-btn { min-height: 52px; font-size: 1.05rem; }
+.paste-status { margin: 6px 0 10px; }
+
 /* v1.115.0 批四介面小圖示（js/uiicons.js）：按鈕、列表裡跟字並排，取代原本「表情符號＋空格」。
    圖的墨線、填色、奶油白外圈都寫在 SVG 裡（兩個主題都看得到輪廓），所以不跟字的顏色走。 */
 .ui-ic { display: inline-flex; flex: none; line-height: 0; vertical-align: -0.3em; }

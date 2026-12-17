@@ -282,7 +282,6 @@ try {
   await A.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent.includes('貼上 Google 金鑰')), { timeout: 10000 });
   yes(await A.evaluate(() => !document.querySelector('.mp-enable')), 'U02 還沒有金鑰：沒有「開啟」鈕（要先貼金鑰）');
   await A.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('貼上 Google 金鑰')).click());
-  // 這時候還沒給剪貼簿權限：readText 不回，等 PASTE_WAIT_MS（5 秒）才開對話框
   await A.waitForSelector('.modal-card input', { timeout: 12000 });
   await A.type('.modal-card input', KEY);
   const saveLabel = await A.evaluate(() => document.querySelector('.modal-card .btn-primary')?.textContent || '');
@@ -296,8 +295,11 @@ try {
   }));
   yes(countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key') === 1 && !!keyRow() && tA.mapsShared === true,
     'U02 貼上金鑰一個動作：PUT 一次、伺服器有那一列、行程旗標 mapsShared 開了', J({ put: countMaps('A', (r) => r.method === 'PUT'), row: keyRow(), shared: tA.mapsShared }));
-  yes(cardA.off && cardA.resolve && keyRow()?.cap_day === 100 && cardA.cap.includes('100'),
-    'U02 開了之後卡上有「關閉」、P1 鈕，共用每天上限顯示預設 100', J(cardA));
+  yes(cardA.off && cardA.resolve && keyRow()?.cap_day === 300 && cardA.cap.includes('300'),
+    'U02 開了之後卡上有「關閉」、P1 鈕，共用每天上限顯示預設 300', J(cardA));
+  await A.waitForFunction(() => (document.querySelector('.mp-cap')?.textContent || '').includes('今天用了'), { timeout: 8000 }).catch(() => {});
+  const capT = await A.evaluate(() => document.querySelector('.mp-cap')?.textContent || '');
+  yes(/今天用了 \d+ \/ 300 次/.test(capT) && capT.includes('早上 8 點歸零'), 'U02b 卡上寫今天用了幾次／上限、幾點歸零（Yolin 2026-12-17 第 1 點）', capT);
 
   // U03 找附近：Google 優先、每筆標 Google、可切回地圖資料
   await go(A, 'home'); await go(A, 'nearby');
@@ -450,6 +452,19 @@ try {
   yes(!!u22b && u22b.dir.includes('destination_place_id=ChIJuiStar00002') && u22b.dir.includes('destination=') && u22b.search.includes('query_place_id=ChIJuiStar00002')
       && !u22b.plain.includes('place_id'),
     'U22b 住宿的 Google 地圖連結帶 place ID（導航、查詢兩種；沒有 place ID 的照名稱查）', J(u22b));
+
+  // U22c（Yolin 2026-12-17 第 4 點：「現在找飯店沒辦法用Google 查詢，但我猜可能是因為沒有用量了嗎？」）：今天額度用完時鈕還在、按了講明原因與幾點恢復
+  await A.evaluate(async (tid) => { (await (await import('./js/mapsproxy.js')).live())._off.set(tid, 'quota'); }, TRIP);
+  await go(A, 'home'); await go(A, 'stays');
+  await A.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('加一間住宿'))?.click());
+  await A.waitForSelector('.stay-google', { timeout: 8000 }).catch(() => {});
+  const sq22c = countMaps('A', (r) => r.op === 'search');
+  await A.evaluate(() => { const i = document.querySelector('.stay-form input[data-k="name"]'); i.value = '合成星野'; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.stay-google')?.click(); });
+  await A.waitForSelector('.stay-gwhy', { timeout: 8000 }).catch(() => {});
+  const why22 = await A.evaluate(() => ({ btn: !!document.querySelector('.stay-google'), why: document.querySelector('.stay-gwhy')?.textContent || '' }));
+  await A.evaluate(async (tid) => { (await (await import('./js/mapsproxy.js')).live())._off.delete(tid); }, TRIP);
+  yes(why22.btn && why22.why.includes('次數用完了') && why22.why.includes('早上 8 點') && why22.why.includes('手動輸入') && !why22.why.includes('免費的地圖') && countMaps('A', (r) => r.op === 'search') === sq22c,
+    'U22c 今天額度用完：住宿的「用 Google 找」還在、按了寫明次數用完與恢復時間、不送請求', J(why22));
 
   // U11 Google 失敗（上游 500）：退回免費地圖、講出原因、留一顆「用 Google 找」可以重試
   searchMode = 'fail';
@@ -701,9 +716,9 @@ try {
   yes(sC2 === sC1 && note2.includes('旅伴每人每天 20 次'), 'U17 被旅伴上限擋下之後，再搜尋不再送 search（零請求），照樣講明原因', J({ sC1, sC2, note2 }));
 
 
-  // ================= 2026-12-09 Yolin 實機回報 #1：貼上金鑰按一次就讀剪貼簿 =================
-  // U13（2026-12-10 Yolin 實機改）：剪貼簿是金鑰 → 按「更換」（沒金鑰時是「＋ 貼上」，同一支 pasteKey）、點系統「貼上」就直接測試並存好，
-  // **不開對話框、不用再按儲存**；剪貼簿不是金鑰才開對話框教長按貼上。對話框裡不再有會變成系統小框的「📋 貼上」
+  // ================= 貼上金鑰 =================
+  // U13（v1.135.0，Yolin 2026-12-17：「請回復成按下按鈕後跑出貼上的視窗以及貼上按鈕」）：按「更換」（沒金鑰時是「＋ 貼上」，同一支 pasteKey）
+  // → 馬上開視窗、輸入框是空的、什麼都還沒存 → 按「📋 貼上」填進去 → 按儲存才測試並存好
   await A.browserContext().overridePermissions(ORIGIN, ['geolocation', 'clipboard-read', 'clipboard-write', 'clipboard-sanitized-write']);
   await go(A, 'home'); await go(A, 'settings');
   await wait(A, '.mp-off', 10000);
@@ -717,7 +732,18 @@ try {
   };
   const KEY2 = 'AI' + 'za' + rand(35);                                     // 換一把，才分得出「真的存了」
   const putB = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
+  const tripKey = () => A.evaluate(async (t) => ((await (await import('./js/aikeys.js')).getTripKey(t)) || {}).mapsKey || '', TRIP);
+  const inModal = () => A.evaluate(() => ({ modal: !!document.querySelector('.modal-card'), val: document.querySelector('.modal-card input')?.value || '', btns: [...document.querySelectorAll('.modal-card .paste-btn')].length, status: document.querySelector('.modal-card .paste-status')?.textContent || '' }));
+  const clickPaste = async () => { await A.evaluate(() => document.querySelector('.modal-card .paste-btn')?.click()); await A.waitForFunction(() => document.querySelector('.modal-card input')?.value, { timeout: 5000 }).catch(() => {}); };
   await pressPaste(KEY2);
+  await A.waitForSelector('.modal-card .paste-btn', { timeout: 5000 }).catch(() => {});
+  await sleep(600);
+  const o1 = await inModal(), keyB = await tripKey();
+  await clickPaste();
+  const o2 = await inModal(), keyM = await tripKey();
+  yes(o1.modal && o1.btns === 1 && o1.val === '' && o2.val === KEY2 && o2.status.includes('已貼上') && keyB !== KEY2 && keyM !== KEY2,
+    'U13 按「更換」開貼上視窗（空的、有「📋 貼上」）；按「📋 貼上」把剪貼簿填進去；還沒按儲存就不存', J({ o1, o2: { same: o2.val === KEY2, status: o2.status } }));
+  await A.evaluate(() => document.querySelector('.modal-card .btn-primary')?.click());
   let saved1 = null;
   for (const t0 = Date.now(); Date.now() - t0 < 8000;) {
     saved1 = await A.evaluate(async (t) => ((await (await import('./js/aikeys.js')).getTripKey(t)) || {}).mapsKey || '', TRIP);
@@ -727,18 +753,15 @@ try {
   const p1 = await A.evaluate(() => ({ modal: !!document.querySelector('.modal-card') }));
   const putA = countMaps('A', (r) => r.method === 'PUT' && r.path === '/maps/key');
   yes(saved1 === KEY2 && !p1.modal && putA === putB + 1,
-    'U13 剪貼簿是金鑰：按一下就測試並存好、沒有開對話框；這趟正在共用，伺服器那一份也跟著換（PUT 一次）', J({ same: saved1 === KEY2, ...p1, put: putA - putB }));
+    'U13 按儲存：測試並存好、視窗關掉；這趟正在共用，伺服器那一份也跟著換（PUT 一次）', J({ same: saved1 === KEY2, ...p1, put: putA - putB }));
   await pressPaste('不是金鑰的一段字');
-  await A.waitForFunction(() => { const t = document.querySelector('.modal-card .key-paste-status')?.textContent || ''; return !!t; }, { timeout: 8000 }).catch(() => {});
-  const p2 = await A.evaluate(() => ({
-    val: document.querySelector('.modal-card input')?.value || '',
-    status: document.querySelector('.modal-card .key-paste-status')?.textContent || '',
-    clipBtn: [...document.querySelectorAll('.modal-card button')].some((b) => b.textContent.includes('📋')),
-  }));
-  await A.evaluate(() => [...document.querySelectorAll('.modal-actions .btn')].find((b) => b.textContent.includes('取消'))?.click());
-  await sleep(300);
-  yes(p2.val === '' && p2.status.includes('不像金鑰') && p2.status.includes('長按') && !p2.clipBtn,
-    'U13 剪貼簿不是金鑰：才開對話框，不填、教他長按輸入框貼上，對話框裡沒有「📋 貼上」', J(p2));
+  await A.waitForSelector('.modal-card .paste-btn', { timeout: 5000 }).catch(() => {});
+  await clickPaste();
+  await A.evaluate(() => document.querySelector('.modal-card .btn-primary')?.click());
+  await sleep(600);
+  const p2 = await A.evaluate(() => ({ toast: document.getElementById('toast')?.textContent || '', modal: !!document.querySelector('.modal-card') }));
+  yes(p2.toast.includes('不像 Google 金鑰') && !p2.modal && (await tripKey()) === KEY2,
+    'U13 貼上的不是金鑰：講明不像金鑰、原本那一把不動', J(p2));
 
   // U14（2026-12-10 簡化排行程 §0-11）：預設走 Google 時，景點庫也有的那一塊講明「會自動出拍照任務」；
   // 從那一塊加入 → 用景點庫那一筆（source curated、placeId＝景點庫 id、有任務），不靠名字再比一次
@@ -940,8 +963,8 @@ try {
       keySame: (await ak.getMapsKey(o.TRIP2)) === o.KEY, why: document.querySelector('.fs-gwhy')?.textContent || '' };
   }, { TRIP2, KEY });
   const put2 = countMaps('D', (r) => r.method === 'PUT' && r.path === '/maps/key');
-  yes(!d2.btn && put2 === 1 && keyRow2() && keyRow2().cap_day === 100 && d2.shared === true && d2.keySame && !d2.why,
-    'U15 按了：PUT 一次、伺服器有這趟那一列（上限 100）、行程 mapsShared 開了、這趟存的金鑰就是這支手機的、「為什麼用免費地圖」那句拿掉', J({ d2, put2, row: keyRow2() }));
+  yes(!d2.btn && put2 === 1 && keyRow2() && keyRow2().cap_day === 300 && d2.shared === true && d2.keySame && !d2.why,
+    'U15 按了：PUT 一次、伺服器有這趟那一列（上限 300）、行程 mapsShared 開了、這趟存的金鑰就是這支手機的、「為什麼用免費地圖」那句拿掉', J({ d2, put2, row: keyRow2() }));
   searchMode = 'ok';
   const sq2 = countMaps('D', (r) => r.op === 'search');
   await D.evaluate(() => { const i = document.querySelector('.fs-bar input'); i.value = '小樽運河'; document.querySelector('.fs-bar button').click(); });
@@ -1152,6 +1175,9 @@ try {
   await A.bringToFront();
   await A.evaluate((v) => navigator.clipboard.writeText(v), CK2);
   await A.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('貼上 Claude 金鑰'))?.click());
+  await A.waitForSelector('.modal-card .paste-btn', { timeout: 5000 }).catch(() => {});
+  await clickPaste();
+  await A.evaluate(() => document.querySelector('.modal-card .btn-primary')?.click());
   let u23 = null;
   for (const t0 = Date.now(); Date.now() - t0 < 10000;) {
     u23 = await A.evaluate(async (o) => { const ak = await import('./js/aikeys.js'); return { dev: (((await ak.getDeviceKey()) || {}).key === o.k), trip: (((await ak.getTripKey(o.tid)) || {}).key === o.k) }; }, { k: CK2, tid: u21b.tid });

@@ -218,13 +218,17 @@ try {
     yes(create && !create.c.includes('btn-primary'), '空的主畫面 App：「建立新旅程」退成次要');
     yes(!(await has(pg, '把 TripQuest 放到主畫面')), '空的主畫面 App：不會再叫他安裝一次');
 
-    // 剪貼簿裡就是那條邀請 → 一路加入成功
+    // v1.135.0（Yolin 2026-12-17）：按了馬上開貼上視窗 → 按「📋 貼上」→ 按「加入」
     await mustClickText(pg,'button', '貼上邀請連結');
-    await pg.waitForSelector('.modal-card', { timeout: 8000 });
-    yes(await has(pg, '找到一個邀請連結'), '剪貼簿有連結時直接問「是不是這個」');
-    await mustClickText(pg,'.modal-actions .btn', '就是它');
+    await pg.waitForSelector('.modal-card .paste-btn', { timeout: 8000 });
+    const before = await pg.$eval('.modal-card textarea', (x) => x.value);
+    await mustClickText(pg,'.modal-card .paste-btn', '貼上');
+    await pg.waitForFunction(() => document.querySelector('.modal-card textarea').value !== '', { timeout: 5000 }).catch(() => {});
+    const after = await pg.$eval('.modal-card textarea', (x) => x.value);
+    yes(before === '' && after === invite, '貼上視窗：一開始是空的，按「📋 貼上」把剪貼簿的連結填進去');
+    await mustClickText(pg,'.modal-actions .btn', '加入');
     await pg.waitForFunction(() => location.hash.startsWith('#/trip/'), { timeout: 30000 });
-    ok('按兩下就加入成功（不用自己貼）');
+    ok('按「📋 貼上」再按「加入」就加入成功（不用自己長按貼）');
     const got = await pg.evaluate(async () => {
       const s = await import('./js/store.js');
       const t = s.trips();
@@ -248,7 +252,9 @@ try {
     await pg.waitForSelector('.join-hint', { timeout: 10000 });
     await mustClickText(pg,'button', '貼上邀請連結');
     await pg.waitForSelector('.modal-card textarea, .modal-card input', { timeout: 8000 });
-    yes(await has(pg, '貼上邀請連結'), '剪貼簿沒東西時退回手動貼上，不會卡住');
+    await mustClickText(pg,'.modal-card .paste-btn', '貼上');
+    await sleep(400);
+    yes(await has(pg, '剪貼簿是空的') && await pg.$('.modal-card textarea') !== null, '剪貼簿沒東西時視窗裡講明、輸入框照樣能自己貼，不會卡住');
     await pg.close();
   }
 

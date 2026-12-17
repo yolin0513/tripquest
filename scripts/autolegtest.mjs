@@ -119,6 +119,22 @@ yes(r.asked.length === 4, 'AL10 一次最多查 max 段（其餘下次畫面）'
   const r8 = await legOnDemand('T1', a, b, x.deps), r9 = await legOnDemand('T1', a, b, x.deps), r10 = await legOnDemand('T1', b, c, x.deps);
   const auto = await runAutoLegs('T1', { spots: [{ ...a, day: 1 }, { ...b, day: 1 }], pidOf: pid, legs: x.deps.legs, patch: async () => {} });
   yes(r8 === null && r9 === null && r10 === null && auto === 0 && x.calls.length === 1, 'AL15 補查：額度用完之後這次開 App 不再送（同一段、別段、自動查都不送）', J({ n: x.calls.length, auto }));
+  // v1.135.0：額度用完的記號只管到那一個 UTC 日——隔天（台灣早上 8 點過後）沒重開 App 也再試；每分鐘太頻繁不停
+  {
+    const real = Date.now; const t0 = real();
+    _resetForTest();
+    x = mk((n) => (n === 1 ? { ok: false, reason: 'legs' } : { ok: true, leg: LEG }));
+    const d1 = await legOnDemand('T1', a, b, x.deps), d2 = await legOnDemand('T1', a, b, x.deps);
+    const n1 = x.calls.length;
+    Date.now = () => t0 + 86400000;
+    const d3 = await legOnDemand('T1', a, b, x.deps);
+    Date.now = real;
+    yes(d1 === null && d2 === null && n1 === 1 && J(d3) === J(LEG) && x.calls.length === 2, 'AL17 額度用完的隔天：沒重開 App 也再試一次、拿得到', J({ n1, d3, n: x.calls.length }));
+    _resetForTest();
+    x = mk((n) => (n === 1 ? { ok: false, reason: 'minute' } : { ok: true, leg: LEG }));
+    const m1 = await legOnDemand('T1', a, b, x.deps), m2 = await legOnDemand('T1', a, b, x.deps);
+    yes(m1 === null && J(m2) === J(LEG) && x.calls.length === 2, 'AL18 每分鐘太頻繁：只是這一次不行，下一次照問', J({ m1, m2, n: x.calls.length }));
+  }
   // 同一段正在查的時候再問：不重送
   _resetForTest();
   let release; const gate = new Promise((res) => { release = res; });

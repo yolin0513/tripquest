@@ -506,18 +506,24 @@ try {
     const alts = await B.evaluate((sid) => Object.fromEntries([...document.querySelectorAll(`.tl-leg[data-spot="${sid}"] .tl-leg-opt[data-mode]`)].map((b) => [b.dataset.mode, b.querySelector('.tl-leg-alt')?.textContent || ''])), L(2));
     yes(alts.walk === '約 35 分' && alts.car === '約 10 分' && alts.bus === '約 20 分' && alts.train === '', 'GL03 「怎麼去」的選項上看得到查到的那幾種約略時間（沒查到的不寫）', J(alts));
     await B.evaluate((sid) => document.querySelector(`.tl-leg[data-spot="${sid}"] .tl-leg-opt[data-mode="walk"]`).click(), L(2));
+    const g35 = await B.evaluate((sid) => { const li = document.querySelector(`.tl-leg[data-spot="${sid}"]`); return { v: li.querySelector('.tl-leg-mininp').value, note: li.querySelector('.tl-leg-note').textContent }; }, L(2));
+    yes(g35.v === '35' && g35.note.includes('Google'), 'GL15 點走路（還沒存）：分鐘欄帶出 Google 查過的 35、寫明是 Google 的約略時間', J(g35));
+    const saveB = (sid) => B.evaluate((id) => document.querySelector(`.tl-leg[data-spot="${id}"] .tl-leg-save`).click(), sid);
+    await saveB(L(2));
     await sleep(600);
     const w = await leg(L(2)), rw = await rec(L(2));
     yes(w && w.mode === 'walk' && w.min === '約 35 分' && rw.legMin === 35 && rw.legMinOf === L(1) + '>walk', 'GL03 改成走路：存走路的約略時間', J({ w, rw }));
     // 手改分鐘數
     await B.evaluate((sid) => document.querySelector(`.tl-leg[data-spot="${sid}"] .tl-leg-btn`).click(), L(2));
     await B.evaluate((sid) => { const i = document.querySelector(`.tl-leg[data-spot="${sid}"] .tl-leg-mininp`); i.value = '42'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); }, L(2));
+    await sleep(400);
+    const rm0 = await rec(L(2));                       // v1.135.0：打完還沒存，按「儲存」才存
+    await saveB(L(2));
     await sleep(600);
-    // v1.134.0：沒有「存」按鈕，打完（change）就存；選單不關，按鈕上的時間就地換
     const m = await leg(L(2)), rm = await rec(L(2));
-    const openM = await B.evaluate((sid) => document.querySelector(`.tl-leg[data-spot="${sid}"] .tl-leg-pick`)?.hidden === false, L(2));
-    yes(m && m.min === '約 42 分' && m.btn.includes('走路') && m.btn.includes('約 42 分') && rm.legMin === 42 && rm.legMinOf === L(1) + '>walk' && openM, 'GL04 手改成 42 分：打完就存、照他打的顯示在按鈕上（選單還開著）', J({ m, rm, openM }));
-    // 清除之後重新打開 App：不會再自動查、也不會被填回來（選單還開著，直接點清除）
+    yes(m && m.min === '約 42 分' && m.btn.includes('走路') && m.btn.includes('約 42 分') && rm0.legMin === 35 && rm.legMin === 42 && rm.legMinOf === L(1) + '>walk', 'GL04 手改成 42 分：按「儲存」才存、照他打的顯示在按鈕上', J({ m, rm0, rm }));
+    // 清除之後重新打開 App：不會再自動查、也不會被填回來
+    await B.evaluate((sid) => document.querySelector(`.tl-leg[data-spot="${sid}"] .tl-leg-btn`).click(), L(2));
     await B.evaluate((sid) => document.querySelector(`.tl-leg[data-spot="${sid}"] .tl-leg-clear`).click(), L(2));
     await sleep(600);
     await B.reload({ waitUntil: 'networkidle0' });
@@ -532,6 +538,7 @@ try {
     const choose = async (sid, mode) => {
       await B.evaluate((id) => document.querySelector(`.tl-leg[data-spot="${id}"] .tl-leg-btn`).click(), sid);
       await B.evaluate((id, k) => document.querySelector(`.tl-leg[data-spot="${id}"] .tl-leg-opt[data-mode="${k}"]`).click(), sid, mode);
+      await saveB(sid);
       await B.waitForFunction((id, k) => document.querySelector(`.tl-leg[data-spot="${id}"]`)?.dataset.mode === k, { timeout: 8000 }, sid, mode).catch(() => {});
     };
     await choose(L(2), 'plane');

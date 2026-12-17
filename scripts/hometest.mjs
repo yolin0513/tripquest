@@ -185,6 +185,7 @@ const homeLayout = (page) => page.evaluate(() => {
       label: tn.querySelector('.tn-label')?.textContent || '',
       items: [...tn.querySelectorAll('.tn-item')].map((li) => ({ time: li.querySelector('.tn-time')?.textContent || '', name: li.querySelector('.tn-name')?.textContent || '' })),
       all: tn.querySelector('.tn-all')?.textContent || '' } : null; })(),
+    nextHref: card ? card.querySelector('a.nextstn-btn')?.getAttribute('href') || '' : '',
     stays: [...pg.querySelectorAll('a.th-stay')].map((a) => ({ t: a.querySelector('.th-stay-t')?.textContent || '', s: a.querySelector('.th-stay-s')?.textContent ?? null, href: a.getAttribute('href') || '' })),
     buy: q('.th-buy') ? q('.th-buy').textContent : null,
     moneySlot: !!q('.th-money-slot'), moneyChecked: q('.th-money-slot')?.dataset.checked === '1',
@@ -344,6 +345,10 @@ try {
     const cFx = await mk('C匯率查不到', D.m10, D.m9, [{ name: '象山', day: 1 }], false, g3, { baseCurrency: 'TWD' });
     await spend(cFx.t, g3, a3, 300, 'TWD', [a3, b3]); await spend(cFx.t, g3, b3, 1000, 'JPY', [a3, b3]);
     await mk('R旅程中', D.m1, D.p1, [{ name: '龍山寺', day: 1 }, { name: '台北101', day: 2 }, { name: '士林夜市', day: 3 }], false);
+    // v1.135.0 今天的站拍完了、今晚有住宿（第 3 天還有沒拍的）→ 下一站是飯店，不跳去明天
+    const cIn = await mk('C今天拍完', D.m1, D.p1, [{ name: '龍山寺', day: 1 }, { name: '台北101', day: 2 }, { name: '士林夜市', day: 3 }], false);
+    await finish(cIn, '龍山寺'); await finish(cIn, '台北101');
+    await stay(cIn.t, 'C旅店戊', D.m1, D.p1, '合成市示範路 5 號');
     await mk('R全部拍完', D.m1, D.p1, [{ name: '中正紀念堂', day: 1 }, { name: '永康街', day: 2 }], true);
     await mk('R已結束', D.m10, D.m9, [{ name: '象山', day: 1 }, { name: '龍山寺', day: 2 }], false);
     await mk('R沒結束日', D.m1, null, [{ name: '台北101', day: 1 }, { name: '士林夜市', day: 2 }], false);
@@ -625,6 +630,22 @@ try {
   const nameHref = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent('C民宿');
   yes(!!cNoAddr && cNoAddr.stays.length === 1 && cNoAddr.stays[0].t === '🛏️ 今晚住：C民宿' && cNoAddr.stays[0].s === null && cNoAddr.stays[0].href === nameHref,
     `C5 今晚住沒填地址：不寫地址那一行、用名稱帶路（${cNoAddr ? JSON.stringify(cNoAddr.stays.map((x) => ({ t: x.t, s: x.s, hrefOk: x.href === nameHref }))) : '沒讀到'}）`);
+
+  // C13～C15（Yolin 2026-12-17：「「帶我去下一站」功能請自動加入當天的飯店」）
+  hk = await openTrip(page, 'C今天拍完');
+  const cDone = hk ? await homeLayout(page) : null;
+  const stay5 = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent('合成市示範路 5 號');
+  yes(!!cDone && cDone.card && cDone.nextName === '🛏️ C旅店戊' && cDone.nextHref === stay5 && cDone.stays.length === 0 && cDone.tn === null,
+    `C13 今天的站都拍完、今晚有住宿：「帶我去下一站」是飯店（${cDone ? cDone.nextName : '沒讀到'}）、帶到它的地址、不跳去第 3 天；同一間不再另外放一列「今晚住」（${JSON.stringify(cDone && { href: cDone.nextHref === stay5, stays: cDone.stays.length })}）`);
+  // 照片還沒拍完就要回飯店：「換一站」裡挑得到；再按「自動」回到照順序
+  const tapStay = async (label) => { const a = await tap(page, '.nextstn-switch', '換一站'); await sleep(400); const b = a && await tap(page, label[0], label[1]); await sleep(900); return b ? homeLayout(page) : null; };
+  hk = await openTrip(page, 'C今天六站');
+  const s0 = hk ? await homeLayout(page) : null;
+  const s1 = hk ? await tapStay(['.here-stay', 'C旅店甲']) : null;
+  const here1 = await page.evaluate(async () => (await import('./js/store.js')).getHereSpot(location.hash.split('/')[2]) || '');
+  const s2 = s1 ? await tapStay(['.modal-actions .btn', '自動']) : null;
+  yes(!!s0 && /龍山寺/.test(s0.nextName) && !!s1 && s1.nextName === '🛏️ C旅店甲' && s1.stays.length === 0 && here1 === '' && !!s2 && /龍山寺/.test(s2.nextName) && s2.stays.length === 1,
+    `C14 「換一站」挑今晚住的飯店：下一站變成它（${s1 ? s1.nextName : '沒點到'}）、沒有寫進會同步的「現在這一站」；按「自動」回到 ${s2 ? s2.nextName : '沒點到'}`);
 
   // 待買（出發前）
   hk = await openTrip(page, 'H還沒出發');

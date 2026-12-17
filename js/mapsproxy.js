@@ -25,13 +25,17 @@ export const OWNER_OPS = new Set(['resolve', 'status']);                 // 對 
 // 'off'（這趟根本沒開）刻意沒有文字：沒開時畫面完全照舊，不提 Google。
 export const FALLBACK_TEXT = {
   closed: '這趟的 Google 地圖共用已經關掉了，先用免費的地圖資料。',
-  quota: '今天的 Google 查詢次數用完了，先用免費的地圖資料（明天會恢復）。',
+  quota: '今天的 Google 查詢次數用完了，先用免費的地圖資料（台灣時間早上 8 點恢復）。',
+  // v1.135.0：這三種跟「今天用完」不同——等一下就好、或只有座標那一格滿了，所以分開講、也不把整趟標成今天不能用
+  minute: 'Google 查詢太頻繁了，等一分鐘再試；先用免費的地圖資料。',
+  coords: '這趟今天取 Google 座標的次數到了（台灣時間早上 8 點恢復）。',
+  'google-quota': 'Google 說這把金鑰的額度到了，過一陣子再試；先用免費的地圖資料。',
   expired: '這趟的 Google 地圖共用已經到期，先用免費的地圖資料。',
   offline: '現在沒有網路，先用存在手機裡的地圖資料。',
   error: 'Google 查詢暫時不能用，先用免費的地圖資料。',
   // v1.104（旅伴也能用 Google 找景點）：這兩種只擋 search，SOS 找附近照常——所以不把整趟標成不能用
-  mate: '你今天用 Google 找景點的次數用完了（旅伴每人每天 20 次），先用免費的地圖資料（明天會恢復）。',
-  'search-share': '這趟今天用 Google 找景點的次數到了（留兩成給緊急求助找附近），先用免費的地圖資料（明天會恢復）。',
+  mate: '你今天用 Google 找景點的次數用完了（旅伴每人每天 20 次），先用免費的地圖資料（台灣時間早上 8 點恢復）。',
+  'search-share': '這趟今天用 Google 找景點的次數到了（留兩成給緊急求助找附近），先用免費的地圖資料（台灣時間早上 8 點恢復）。',
   // 新的 App 碰到還沒更新的同步伺服器（Worker 先部署、客戶端後推；兩邊不會同時換）
   'owner-only': '同步伺服器還沒更新，旅伴暫時不能用 Google 找景點，先用免費的地圖資料。',
 };
@@ -48,6 +52,25 @@ export function newOwnerCode() {
   return b64url(a);
 }
 
+// 「這次畫面已知不能用」的記憶（v1.135.0；Yolin 2026-12-17：「已經9點了，但用量沒有更新」）。
+// 以前是一個普通的 Map：額度用完記一次，App 沒關掉重開就永遠不再送，隔天伺服器歸零了也一樣。
+// 現在額度類會過期：quota 到下一個 UTC 日（台灣早上 8 點，跟 Worker 的計數視窗同一刻）、google-quota 10 分鐘；
+// closed／expired 不過期（要開行程者重新開，enable 會清掉）。
+const DAY_MS = 86400000;
+const GOOGLE_QUOTA_MS = 10 * 60000;
+function offMap() {
+  const m = new Map();                                                    // tripId → { reason, until }（until null＝不過期）
+  const until = (reason) => (reason === 'quota' ? (Math.floor(Date.now() / DAY_MS) + 1) * DAY_MS
+    : reason === 'google-quota' ? Date.now() + GOOGLE_QUOTA_MS : null);
+  const get = (id) => {
+    const v = m.get(id);
+    if (!v) return undefined;
+    if (v.until != null && Date.now() >= v.until) { m.delete(id); return undefined; }
+    return v.reason;
+  };
+  return { get, has: (id) => get(id) !== undefined, set: (id, reason) => { m.set(id, { reason, until: until(reason) }); }, delete: (id) => m.delete(id) };
+}
+
 // deps：
 //   fetch(url, init)                    —— 正式是 globalThis.fetch；測試接到 worker.fetch()
 //   config() → { mode, url }            —— sync.getConfig
@@ -60,7 +83,7 @@ export function newOwnerCode() {
 //   online() → bool                     —— navigator.onLine（拿不到就當 true）
 //   timeout(ms) → AbortSignal | undefined
 export function createMapsClient(deps) {
-  const off = new Map();                                                  // tripId → reason：這次畫面已知不能用，不再送
+  const off = offMap();                                                   // tripId → reason：這次畫面已知不能用，不再送（額度類會過期）
   // tripId → { reason, day }：只擋 search 的三種（旅伴 20 次、這趟 search 八成、舊 Worker 不給旅伴 search）。
   // 今天（UTC 日，跟 Worker 的計數視窗同一天）這支手機不再送 search；nearby 不受影響，所以不放進 off。
   const searchStop = new Map();
@@ -188,6 +211,7 @@ export function createMapsClient(deps) {
       const s = (await deps.secrets.get(tripId)) || {};
       if (!c || !s.mapsOwner) return { ok: false, reason: 'not-owner' };
       const r = await call(c, 'PATCH', '/maps/key', tripId, { owner: s.mapsOwner, capDay });
+      if (r.ok && off.get(tripId) === 'quota') off.delete(tripId);            // 剛調高上限：不用等到明天
       return r.ok ? { ok: true, capDay: r.j.capDay } : { ok: false, reason: r.reason || ('http' + r.status), message: r.message };
     },
 
@@ -199,7 +223,7 @@ export function createMapsClient(deps) {
       return r.ok ? { ok: true, ...r.j } : { ok: false, reason: r.reason || (r.status ? 'error' : 'offline') };
     },
 
-    // 查詢。回 { ok:true, results, src:'google' } 或 { ok:false, reason }，reason ∈ off | closed | expired | quota | mate | search-share | offline | error | owner-only
+    // 查詢。回 { ok:true, results, src:'google' } 或 { ok:false, reason }，reason ∈ off | closed | expired | quota | google-quota | minute | coords | legs | mate | search-share | offline | error | owner-only
     async query(tripId, op, args, { timeoutMs = 10000 } = {}) {
       if (!api.shared(tripId)) return { ok: false, reason: off.get(tripId) || 'off' };   // 1. 零請求
       // recommend（v1.108）跟 search 同一組額度（旅伴 20 次、這趟八成都是兩者合計）：今天已知會被擋就兩種都不送
@@ -211,8 +235,8 @@ export function createMapsClient(deps) {
       const body = { op, args, deviceId: deps.deviceId() };
       const s = await deps.secrets.get(tripId);
       if (OWNER_OPS.has(op) && (!s || !s.mapsOwner)) return { ok: false, reason: 'owner-only' };   // 旅伴那台不送注定被擋的請求
-      // 開行程者這台的 search 也帶管理碼：Worker 才知道不算旅伴的每人 20 次
-      if (s && s.mapsOwner && (OWNER_OPS.has(op) || op === 'search' || op === 'recommend')) body.owner = s.mapsOwner;
+      // 開行程者這台的 search 也帶管理碼：Worker 才知道不算旅伴的每人 20 次；nearby 也帶（v1.135.0：不算每支手機每天那一層）
+      if (s && s.mapsOwner && ((OWNER_OPS.has(op) || op === 'search' || op === 'recommend') || op === 'nearby')) body.owner = s.mapsOwner;
       const r = await call(c, 'POST', '/maps/q', tripId, body, timeoutMs);
       if (r.ok) return { ok: true, src: 'google', results: Array.isArray(r.j.results) ? r.j.results : [], ...(op === 'legs' ? { leg: r.j.leg || null } : {}) };
       const reason = await classify(tripId, r);
@@ -298,6 +322,11 @@ export function createMapsClient(deps) {
     if (r.status === 429 && (r.reason === 'mate' || r.reason === 'search-share')) return r.reason;
     // v1.113：交通時間自己的每天上限到了——只停自動查交通時間，不把整趟標成不能用（找景點、SOS 照常）
     if (r.status === 429 && r.reason === 'legs') return 'legs';
+    // v1.135.0：座標也有自己的一格（Worker 的 mapscoord），滿了只影響還沒取過座標的地圖
+    if (r.status === 429 && r.reason === 'coords') return 'coords';
+    // 每分鐘那兩層：等一下就好，不記
+    if (r.status === 429 && (r.reason === 'minute' || r.reason === 'jskey')) return 'minute';
+    if (r.status === 429 && r.reason === 'google-quota') { off.set(tripId, 'google-quota'); return 'google-quota'; }
     if (r.status === 429) { off.set(tripId, 'quota'); return 'quota'; }
     if (r.status === 403 && r.reason === 'owner-only') return 'owner-only';
     return 'error';                                                       // 502／503／504／其他：第五種，不冒充上面四種

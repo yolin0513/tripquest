@@ -34,18 +34,18 @@
     "why": "（事前寫 2026-12-16，跑之前）時間那一格從按鈕裡搬到按鈕下面（一個節點只能有一個父節點，再放一次就是搬走）。LR1：設好的列多一個子節點；LR2：按鈕裡數不到；LM2：按鈕上的字沒有「約 25 分」。預期紅 LR1、LR2、LM2。",
     "expect": ["LR1 ", "LR2 ", "LM2 "],
     "file": "js/views/trip.js",
-    "find": "  return h('li', { class: 'tl-leg', dataset: { spot: s.id, mode: cur || '' } }, btn, pick);",
-    "replace": "  return h('li', { class: 'tl-leg', dataset: { spot: s.id, mode: cur || '' } }, btn, minEl, pick);",
+    "find": "  const row = h('li', { class: 'tl-leg', dataset: { spot: s.id, mode: cur || '' } }, btn, pick);",
+    "replace": "  const row = h('li', { class: 'tl-leg', dataset: { spot: s.id, mode: cur || '' } }, btn, minEl, pick);",
     "cmd": "node scripts/legviewtest.mjs",
     "done": "^交通方式畫面：\\d+ 項通過"
   },
   {
-    "name": "legart134 分鐘打完就整頁重畫",
-    "why": "（事前寫 2026-12-16，跑之前）改分鐘之後整頁重畫（v1.133 以前按「存」的做法）：選單被關掉、時間軸換成新節點，接著要點的「清除」點不到。預期紅 LM2（選單沒開著）、LM3（清除沒點到，方式還在）。",
-    "expect": ["LM2 ", "LM3 "],
+    "name": "leg135 沒按儲存就寫進去",
+    "why": "（事前寫 2026-12-17，跑之前；取代 legart134「分鐘打完就整頁重畫」——v1.135.0 改成按「儲存」才寫，那一段沒有了）點方式那一下就直接存。LS1：點了還沒存、資料已經有；LK1：沒儲存就收起來，方式變成公車。預期紅 LS1、LK1；LK2 前置要求上一步還是鐵路，也紅。",
+    "expect": ["LS1 ", "LK1 ", "LK2 "],
     "file": "js/views/trip.js",
-    "find": "      await store.patch(s.id, okN ? { legMin: n, legMinOf: `${prev.id}>${cur}` } : { legMin: null, legMinOf: null });\n    });",
-    "replace": "      await store.patch(s.id, okN ? { legMin: n, legMinOf: `${prev.id}>${cur}` } : { legMin: null, legMinOf: null });\n      refreshPage();\n    });",
+    "find": "    onclick: () => choose(k),",
+    "replace": "    onclick: () => { choose(k); store.patch(s.id, { legFrom: prev.id, legMode: k }); },",
     "cmd": "node scripts/legviewtest.mjs",
     "done": "^交通方式畫面：\\d+ 項通過"
   },
@@ -54,8 +54,8 @@
     "why": "（事前寫 2026-12-16，跑之前）「清除」的 class 改回選項格（不是一般按鈕）。位置沒變，所以只有看樣式的那一條紅。預期只紅 LM1。",
     "expect": ["LM1 "],
     "file": "js/views/trip.js",
-    "find": "h('button', { class: 'btn btn-soft tl-leg-clear', type: 'button', onclick: () => save(null) }, '清除')",
-    "replace": "h('button', { class: 'tl-leg-opt tl-leg-clear', type: 'button', onclick: () => save(null) }, '清除')",
+    "find": "h('button', { class: 'btn btn-soft tl-leg-clear', type: 'button', onclick: () => clear() }, '清除')",
+    "replace": "h('button', { class: 'tl-leg-opt tl-leg-clear', type: 'button', onclick: () => clear() }, '清除')",
     "cmd": "node scripts/legviewtest.mjs",
     "done": "^交通方式畫面：\\d+ 項通過"
   },
@@ -64,8 +64,8 @@
     "why": "（事前寫 2026-12-16，跑之前）自己選方式時不向 Google 補查。GL11：選公車後沒有多一次請求、沒有時間；GL13：接著改走路，記憶裡沒有那一段、也沒有時間。GL12（飛機本來就不查）、GL14（沒開共用本來就不查）不紅。預期紅 GL11、GL13。",
     "expect": ["GL11 ", "GL13 "],
     "file": "js/views/trip.js",
-    "find": "    if (!k || alt || !LEG_ASK.includes(k)) return;",
-    "replace": "    return;",
+    "find": "!LEG_ASK.includes(k) || !t || t.mapsShared !== true) return;",
+    "replace": "true) return;",
     "cmd": "node scripts/gmaptest.mjs"
   },
   {
@@ -100,16 +100,16 @@
     "why": "（事前寫 2026-12-16，跑之前）沒網路那一次也記成「這次開 App 不能查」：下一次不再問。預期只紅 AL14。",
     "expect": ["AL14 "],
     "file": "js/autolegs.js",
-    "find": "if (!(r && r.reason === 'offline')) stopped = (r && r.reason) || 'error'; return null; }",
-    "replace": "stopped = (r && r.reason) || 'error'; return null; }",
+    "find": "if (!passing(r)) stopFor(r); return null; }",
+    "replace": "if (!(r && r.reason === 'minute')) stopFor(r); return null; }",
     "cmd": "node scripts/autolegtest.mjs"
   },
   {
     "name": "legart134 補查不看這次開 App 已經不能查",
-    "why": "（事前寫 2026-12-16，跑之前）額度用完之後補查照樣送（同一段、別段各再送一次）。預期只紅 AL15。",
-    "expect": ["AL15 "],
+    "why": "（事前寫 2026-12-16，跑之前）額度用完之後補查照樣送（同一段、別段各再送一次）。預期只紅 AL15。（2026-12-17 v1.135.0 加 AL17：同一道，事前補）",
+    "expect": ["AL15 ", "AL17 "],
     "file": "js/autolegs.js",
-    "find": "  if (stopped || inflight.has(k)) return null;",
+    "find": "  if (isStopped() || inflight.has(k)) return null;",
     "replace": "  if (inflight.has(k)) return null;",
     "cmd": "node scripts/autolegtest.mjs"
   },
@@ -118,8 +118,8 @@
     "why": "（事前寫 2026-12-16，跑之前）同一段還在查的時候再問，又送一次。預期只紅 AL16。",
     "expect": ["AL16 "],
     "file": "js/autolegs.js",
-    "find": "  if (stopped || inflight.has(k)) return null;",
-    "replace": "  if (stopped) return null;",
+    "find": "  if (isStopped() || inflight.has(k)) return null;",
+    "replace": "  if (isStopped()) return null;",
     "cmd": "node scripts/autolegtest.mjs"
   }
 ]

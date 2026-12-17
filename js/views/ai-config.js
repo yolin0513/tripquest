@@ -11,11 +11,13 @@
 //   · v1.71 移除語音（TTS）：Google 金鑰從兩把（語音／地圖）合併成唯一一把。
 
 import * as store from '../store.js';
-import { h, toast, modal, confirmDialog, hintMore } from '../ui.js';
+import { h, toast, modal, confirmDialog, pasteDialog, hintMore } from '../ui.js';
 import { myDeviceId } from '../identity.js';
 import { getTripKey, setTripKey, clearTripKey, usageOf, looksLikeAnthropicKey, looksLikeGoogleKey, maskKey, MAPS_CAP_DEFAULT } from '../aikeys.js';
 import { aiTestKey } from '../ai.js';
 import { navigate } from '../router.js';
+
+const MAPS_SHARED_CAP_DEFAULT = 300;   // 跟 workers/worker.mjs 的 capDefault 一致
 
 // 文案沒更新時的原因對照表。trip.js 的狀態列與 aiStaleNote() 共用同一份 ——
 // 兩邊講的話不一樣的話，使用者會更困惑。
@@ -138,7 +140,7 @@ export function aiConfigCard(tripId, refresh) {
         kids.push(h('div', { class: 'setting-row' },
           h('div', {}, h('div', { style: 'font-weight:700' }, 'Claude 金鑰'),
             h('div', { class: 'form-hint mono' }, maskKey(k.key))),
-          h('button', { class: 'btn btn-soft sm-btn', onclick: (e) => pasteKey(tripId, 'anthropic', draw, e.currentTarget) }, '更換')));
+          h('button', { class: 'btn btn-soft sm-btn', onclick: () => pasteKey(tripId, 'anthropic', draw) }, '更換')));
 
         const pct = u && u.capUsd ? Math.min(100, (u.usedUsd / u.capUsd) * 100) : 0;
         kids.push(
@@ -156,8 +158,8 @@ export function aiConfigCard(tripId, refresh) {
             } }, '🔑 清除')),
         );
       } else {
-        kids.push(h('button', { class: 'btn btn-primary btn-block', onclick: (e) => pasteKey(tripId, 'anthropic', draw, e.currentTarget) }, '＋ 貼上 Claude 金鑰'));
-        kids.push(h('p', { class: 'form-hint' }, '到 console.anthropic.com 申請，記得設 Billing 上限。先複製金鑰再按，' + PASTE_HINT_IOS));
+        kids.push(h('button', { class: 'btn btn-primary btn-block', onclick: () => pasteKey(tripId, 'anthropic', draw) }, '＋ 貼上 Claude 金鑰'));
+        kids.push(h('p', { class: 'form-hint' }, '到 console.anthropic.com 申請，記得設 Billing 上限。'));
       }
     }
 
@@ -206,7 +208,7 @@ export function mapsConfigCard(tripId) {
       kids.push(h('div', { class: 'setting-row' },
         h('div', {}, h('div', { style: 'font-weight:700' }, 'Google 金鑰'),
           h('div', { class: 'form-hint mono' }, maskKey(k.mapsKey))),
-        h('button', { class: 'btn btn-soft sm-btn', onclick: (e) => pasteKey(tripId, 'maps', draw, e.currentTarget) }, '更換')));
+        h('button', { class: 'btn btn-soft sm-btn', onclick: () => pasteKey(tripId, 'maps', draw) }, '更換')));
 
       // ---- 全行程共用（經同步伺服器代理）：一個動作開、一個動作關；上限收在次要位置 ----
       if (canShare) {
@@ -228,7 +230,7 @@ export function mapsConfigCard(tripId) {
             ? h('div', { class: 'setting-row mp-js' },
                 h('div', {}, h('div', { style: 'font-weight:700' }, '畫地圖用的金鑰'), h('div', { class: 'form-hint mono' }, k.mapsJsMask)),
                 h('div', { class: 'key-acts' },
-                  h('button', { class: 'btn btn-soft sm-btn mp-js-set', onclick: (e) => pasteJsKey(tripId, mp, draw, e.currentTarget) }, '更換'),
+                  h('button', { class: 'btn btn-soft sm-btn mp-js-set', onclick: () => pasteJsKey(tripId, mp, draw) }, '更換'),
                   h('button', { class: 'btn btn-ghost sm-btn mp-js-clear', onclick: async () => {
                     if (!(await confirmDialog('拿掉畫地圖用的金鑰？\n\n這趟的地圖會先只列站名，直到再貼一把。', { danger: true, okLabel: '拿掉' }))) return;
                     // 拿掉之前先向伺服器問這一把是哪一把（本機只有遮過的）：拿掉成功後記成「清過」，下一趟不再自動帶入
@@ -243,7 +245,7 @@ export function mapsConfigCard(tripId) {
                     toast(r.ok ? '已拿掉' : r.message); draw();
                   } }, '拿掉')))
             : h('div', {},
-                h('button', { class: 'btn btn-primary btn-block mp-js-set', onclick: (e) => pasteJsKey(tripId, mp, draw, e.currentTarget) }, '＋ 貼上畫地圖用的金鑰'),
+                h('button', { class: 'btn btn-primary btn-block mp-js-set', onclick: () => pasteJsKey(tripId, mp, draw) }, '＋ 貼上畫地圖用的金鑰'),
                 hintMore('地圖要用另一把金鑰才畫得出來。', '這把會到旅伴的手機上，所以要另外建、只勾 Maps JavaScript API、網站限制填 App 的網址。不要貼上面那一把。', { cls: 'sm muted' })));
           kids.push(gmapsTermsLine());
         } else if (shared && !iOwn) {
@@ -270,8 +272,7 @@ export function mapsConfigCard(tripId) {
         // 兩條路各管各的（規格 §5）：這一行是這支手機直連的；全行程共用的是伺服器的每天上限
         h('p', { class: 'sm muted' }, `這支手機直連：這個月 ${used} / ${cap} 次`
           + (used >= cap ? '（已達上限，這個月先停）' : '')),
-        (canShare && shared && iOwn) ? h('p', { class: 'sm muted mp-cap' },
-          `全行程共用：每天最多 ${k.mapsCapDay || 100} 次（全部人合計）`) : null,
+        (canShare && shared && iOwn) ? sharedUsageLine(tripId, mp, k.mapsCapDay) : null,
         h('div', { class: 'key-acts' },
           h('button', { class: 'btn btn-ghost sm-btn', onclick: () => setMapsCap(tripId, draw, canShare && shared && iOwn) }, '調整上限'),
           h('button', { class: 'btn btn-ghost sm-btn', onclick: async () => {
@@ -284,9 +285,9 @@ export function mapsConfigCard(tripId) {
           } }, '🔑 清除')),
       );
     } else {
-      kids.push(h('button', { class: 'btn btn-primary btn-block', onclick: (e) => pasteKey(tripId, 'maps', draw, e.currentTarget) },
+      kids.push(h('button', { class: 'btn btn-primary btn-block', onclick: () => pasteKey(tripId, 'maps', draw) },
         '＋ 貼上 Google 金鑰'));
-      kids.push(hintMore('先複製金鑰再按。', '沒有也照常用，只是查不到班次。' + PASTE_HINT_IOS));
+      kids.push(h('p', { class: 'form-hint' }, '沒有也照常用，只是查不到班次。'));
       if (canShare && shared) kids.push(h('p', { class: 'sm muted' }, '共用是在另一台手機開的，要從那台關。'));
     }
     card.replaceChildren(...kids.filter(Boolean));
@@ -304,8 +305,8 @@ function gmapsTermsLine() {
 
 // 貼上第二把（畫地圖用）。不向 Google 測：它鎖了網址，只有從 App 的網址載地圖才會過。
 // 擋掉「貼成代理那一把」：那把沒鎖網址，到旅伴手機上就等於交出去了。
-async function pasteJsKey(tripId, mp, refresh, btn) {
-  const val = await readPastedKey(true, btn, async () => '儲存', {
+async function pasteJsKey(tripId, mp, refresh) {
+  const val = await readPastedKey(true, '儲存', {
     title: '貼上畫地圖用的金鑰',
     hint: 'Google Cloud 另建一把：API 限制只勾 Maps JavaScript API；應用程式限制選「網站」，填 App 的網址（…/tripquest/*）。這把會到旅伴的手機上，不要貼代理用的那一把。',
   });
@@ -404,94 +405,31 @@ async function checkStatus(tripId, mp) {
 }
 
 // ---------- 貼上金鑰 ----------
-// 2026-12-09 Yolin 實機 #1：「按了沒反應，要再點一次出現的貼上才可以，像是那個按鈕變成對話框了」。
-// 原本是兩段：按「＋ 貼上金鑰」只開對話框，再按對話框裡的「📋 貼上」才讀剪貼簿——而 iPhone 的 readText()
-// 會在按鈕旁跳出系統的「貼上」小框、要再點一下（Apple 規定、跳不掉，join.js 也有寫），看起來就像按鈕沒反應。
-// 現在：按「＋ 貼上金鑰」那一下就讀剪貼簿（必須在第一個 await 之前發出，才算在使用者的這一下裡），
-// 讀到像金鑰的就直接填好打開；讀不到（拒絕、沒權限、剪貼簿是別的東西）才開空的對話框，用一句話教長按貼上。
-// 對話框裡不再放那顆會變成系統小框的「📋 貼上」。
-// 2026-12-10 Yolin 實機（v1.103）：「點了貼上按鈕後還是會先跑出貼上，且在貼上頁面處貼上按鈕不見了」。
-// 原因（推論，沒有 iPhone 可實測）：那時按下去同時做兩件事——readText() 叫出系統「貼上」小框、App 馬上開對話框；
-// 對話框一蓋上來，系統小框就不見了（或被蓋住），剪貼簿永遠讀不到，只剩空的輸入框。
-// 系統小框是 iOS 對「網頁用程式讀剪貼簿」強制的確認，網頁關不掉（user-select／-webkit-touch-callout 管的是長按文字的
-// 「拷貝」選單，不是這個）。所以改成最少步驟：按鈕 → 點系統「貼上」→ 是金鑰就直接測試並存好（不開對話框、不用再按儲存）；
-// 讀不到、不是金鑰、或 PASTE_WAIT_MS 內沒點，才開對話框教長按貼上。
-const PASTE_HINT_IOS = 'iPhone 會跳出「貼上」，點它就好。';
-const PASTE_WAIT_MS = 5000;
-async function pasteKey(tripId, provider, refresh, btn) {
+// v1.135.0（Yolin 2026-12-17）：按鈕 → 開視窗 → 按視窗裡的「📋 貼上」→ 按儲存（js/ui.js 的 pasteDialog，跟貼邀請連結同一個視窗）。
+// 之前兩版：v1.103 按下去同時讀剪貼簿又開視窗，iPhone 的系統「貼上」小框被視窗蓋掉；v1.103.4 改成按了就讀、讀到直接存，
+// 按鈕旁跳出的系統小框看起來像按鈕變了樣——Yolin 說會造成誤會，改回視窗。
+async function pasteKey(tripId, provider, refresh) {
   const isMaps = provider === 'maps';
-  // 對話框的按鈕字要問 mapsClient（會 await）——放進函式、開對話框時才算：在 readText 之前 await 會讓 iPhone 不認這一下是使用者按的
-  const saveLabel = async () => (isMaps && (await peekMapsAvailable(tripId)) && !(store.get(tripId) || {}).mapsShared ? '測試、儲存並開啟共用' : '測試並儲存');
-  const val = await readPastedKey(isMaps, btn, saveLabel);
+  const saveLabel = isMaps && (await peekMapsAvailable(tripId)) && !(store.get(tripId) || {}).mapsShared ? '測試、儲存並開啟共用' : '測試並儲存';
+  const val = await readPastedKey(isMaps, saveLabel);
   if (val) await saveKey(tripId, isMaps, val, refresh);
 }
 async function peekMapsAvailable(tripId) { try { return (await mapsClient()).available(tripId); } catch { return false; } }
 
-// 建行程頁（2026-12-10 Yolin 11:34 第 4 點）：行程還不存在，貼的金鑰測過就記成這支手機的預設，建好時複製進那一趟。回 { ok, message }
-export async function pasteDeviceKey(provider, btn) {
-  const isMaps = provider === 'maps';
-  const val = await readPastedKey(isMaps, btn, async () => '測試並儲存');
-  if (!val) return { ok: false };
-  toast('測試中…');
-  const t = isMaps ? await (await import('../transit.js')).testMapsKey(val) : await aiTestKey(val);
-  if (!t.ok) { toast(t.message); return { ok: false, message: t.message }; }
-  const ak = await import('../aikeys.js');
-  if (isMaps) await ak.rememberDeviceMapsKey(val); else await ak.setDeviceKey({ key: val });
-  toast(t.message);
-  return { ok: true };
-}
-
-// 一步貼上：按鈕 → 點系統「貼上」→ 是金鑰就回它；讀不到、不是金鑰、PASTE_WAIT_MS 內沒點才開對話框。按取消或沒貼東西回 null
-// （readText 必須在第一個 await 之前發出——呼叫端在這之前不能 await 任何東西）
-async function readPastedKey(isMaps, btn, saveLabel, copy = null) {
-  const looks = isMaps ? looksLikeGoogleKey : looksLikeAnthropicKey;
-  let clip = null;
-  // readText 必須在第一個 await 之前發出，才算在使用者按的這一下裡
-  try { if (navigator.clipboard && navigator.clipboard.readText) clip = navigator.clipboard.readText().catch(() => null); } catch { /* 沒有剪貼簿 API */ }
-  let why = 'none';
-  if (clip) {
-    const label = btn ? btn.textContent : '';
-    if (btn) { btn.disabled = true; btn.textContent = '點系統跳出來的「貼上」…'; }
-    // 瀏覽器沒給權限時 readText() 可能一直不回（桌機 Chrome 等權限框、headless 永遠不回）：等 PASTE_WAIT_MS 就改開對話框
-    const raw = await Promise.race([clip, new Promise((r) => setTimeout(() => r(undefined), PASTE_WAIT_MS))]);
-    if (btn) { btn.disabled = false; btn.textContent = label; }
-    const got = raw === undefined ? '' : String(raw || '').trim();
-    if (got && looks(got)) return got;
-    why = raw === undefined ? 'wait' : (got ? 'notkey' : 'denied');
-  }
-  const field = h('input', {
-    class: 'field mono', type: 'password', autocomplete: 'off', spellcheck: false,
-    placeholder: isMaps ? 'AIza...' : 'sk-ant-...', value: '',
-  });
-  const status = h('p', { class: 'form-hint key-paste-status' }, {
-    wait: '還沒讀到剪貼簿。請長按上面的輸入框，選「貼上」。',
-    notkey: '剪貼簿裡的不像金鑰。請長按上面的輸入框，選「貼上」。',
-    denied: '讀不到剪貼簿（瀏覽器沒給權限）。請長按上面的輸入框，選「貼上」。',
-    none: '請長按上面的輸入框，選「貼上」。',
-  }[why]);
-  // 等太久才點系統「貼上」的：對話框開了之後剪貼簿才回來，還沒手動貼的話就幫他填上
-  if (clip && why === 'wait') clip.then((raw) => {
-    const got = String(raw || '').trim();
-    if (got && looks(got) && !field.value.trim()) { field.value = got; status.textContent = '已從剪貼簿貼上（為了安全只顯示成點點）。'; }
-  });
-
+// 開視窗讓人貼一把金鑰；取消、沒貼東西、長得不像金鑰回 null
+async function readPastedKey(isMaps, okLabel, copy = null) {
   // 這裡不再重複「只存這支手機」—— 設定頁底下已經講過一次了
-  const res = await modal({
+  const val = await pasteDialog({
     title: copy ? copy.title : (isMaps ? '貼上 Google 金鑰' : '貼上 Claude 金鑰'),
-    body: h('div', {},
-      field,
-      status,
-      h('p', { class: 'form-hint' }, copy ? copy.hint : isMaps
-        // 2026-12-09 地圖代理（規格 §6）：經同步伺服器代查的請求不是瀏覽器發的，鎖了 HTTP 參照網址會被 Google 拒絕。
-        ? 'Google Cloud 要先啟用 Routes API 與 Places API (New)。金鑰的「API 限制」只勾這兩支，並把每支 API 的每日配額調低（不要低於 App 裡設的每天上限）。'
-          + '「應用程式限制」：要開「全行程共用」就選「無」（鎖 HTTP 參照網址會被拒）；只在這支手機用的話可以鎖參照網址。'
-          + 'Google 的預算警示只會通知、不會停止計費。'
-        : 'sk-ant- 開頭那一長串。'),
-    ),
-    actions: [{ label: '取消', value: null }, { label: await saveLabel(), value: 'save', primary: true }],
+    secret: true, placeholder: isMaps ? 'AIza...' : 'sk-ant-...', okLabel,
+    hint: copy ? copy.hint : isMaps
+      // 2026-12-09 地圖代理（規格 §6）：經同步伺服器代查的請求不是瀏覽器發的，鎖了 HTTP 參照網址會被 Google 拒絕。
+      ? 'Google Cloud 要先啟用 Routes API 與 Places API (New)。金鑰的「API 限制」只勾這兩支，並把每支 API 的每日配額調低（不要低於 App 裡設的每天上限）。'
+        + '「應用程式限制」：要開「全行程共用」就選「無」（鎖 HTTP 參照網址會被拒）；只在這支手機用的話可以鎖參照網址。'
+        + 'Google 的預算警示只會通知、不會停止計費。'
+      : 'sk-ant- 開頭那一長串。',
   });
-  if (res !== 'save') return null;
-  const val = field.value.trim();
+  if (val === null) return null;
   if (!val) { toast('沒有貼上東西'); return null; }
   if (isMaps && !looksLikeGoogleKey(val)) { toast('看起來不像 Google 金鑰（AIza 開頭）'); return null; }
   if (!isMaps && !looksLikeAnthropicKey(val)) { toast('看起來不像 Claude 金鑰（sk-ant- 開頭）'); return null; }
@@ -539,6 +477,17 @@ async function setCap(tripId, refresh) {
   refresh();
 }
 
+// 「全行程共用」今天用了多少（v1.135.0；Yolin 2026-12-17 第 1、3 點：以前這裡只有上限，看不出用了多少、什麼時候歸零）。
+// 先寫手機記得的上限，再問伺服器補上今天的數字；問不到就維持只有上限
+function sharedUsageLine(tripId, mp, capDay) {
+  const el = h('p', { class: 'sm muted mp-cap' }, `全行程共用：每天最多 ${capDay || MAPS_SHARED_CAP_DEFAULT} 次（全部人合計）`);
+  mp.serverStatus(tripId).then((s) => {
+    if (!s.ok || !s.on || s.usedToday == null || !s.capDay) return;
+    el.textContent = `全行程共用：今天用了 ${Math.min(s.usedToday, s.capDay)} / ${s.capDay} 次（全部人合計，台灣早上 8 點歸零）`;
+  }).catch(() => {});
+  return el;
+}
+
 async function setMapsCap(tripId, refresh, sharedOn = false) {
   const { promptDialog } = await import('../ui.js');
   const u = await usageOf(tripId);
@@ -553,11 +502,11 @@ async function setMapsCap(tripId, refresh, sharedOn = false) {
     if (which === 'day') {
       const sec = await getTripKey(tripId);
       const v = await promptDialog('全行程共用：每天最多查幾次？', {
-        value: String((sec && sec.mapsCapDay) || 100),
+        value: String((sec && sec.mapsCapDay) || MAPS_SHARED_CAP_DEFAULT),
         hint: '全部人合計，10～1000。Google 這幾種查詢每月免費約 1,000 次，超過會計費。這是防止程式跑迴圈的保險絲；真正的花費上限要到 Google Cloud 把每支 API 的每日配額調低。',
       });
       if (v === null) return;
-      const n = Math.max(10, Math.min(1000, parseInt(v, 10) || 100));
+      const n = Math.max(10, Math.min(1000, parseInt(v, 10) || MAPS_SHARED_CAP_DEFAULT));
       const r = await (await mapsClient()).setCap(tripId, n);
       if (r.ok) {
         await (await import('../aikeys.js')).setTripSecretFields(tripId, { mapsCapDay: r.capDay });

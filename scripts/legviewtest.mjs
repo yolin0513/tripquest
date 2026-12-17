@@ -183,6 +183,9 @@ const pickLeg = async (spotId, label) => {
   await page.evaluate((y) => window.scrollTo({ top: y, behavior: 'instant' }), y0);
   let c2;
   try { c2 = await tapCentered(opt.asElement()); } catch (e) { return { ok: false, cover: `${coverTxt('按鈕', c1)}、點不到「${label}」那一格（${e && e.message}）` }; }
+  // v1.135.0：選完要按「儲存」才寫進去
+  const sv = await page.$(`${DC} .tl-leg[data-spot="${spotId}"] .tl-leg-save`);
+  try { await tapCentered(sv); } catch (e) { return { ok: false, cover: `點不到「儲存」（${e && e.message}）` }; }
   return { ok: true, cover: `${coverTxt('按鈕', c1)}、${coverTxt(`「${label}」那一格在點按鈕之前的捲動位置（＝舊點法會點的地方）`, c2)}` };
 };
 try {
@@ -295,16 +298,43 @@ try {
     return page.waitForFunction((r) => document.querySelector(`${r} .tl-leg-pick`)?.hidden === false, { timeout: 3000 }, row).then(() => true, () => false);
   };
   const modeIs = (id, mode) => page.waitForFunction((dc, id, mode) => document.querySelector(`${dc} .tl-leg[data-spot="${id}"]`)?.dataset.mode === mode, { timeout: 8000 }, DC, id, mode).catch(() => {});
+  // v1.135.0：選方式只改面板，按「儲存」才寫進去（先捲到中間，不被底部分頁蓋住）
+  const optOf = async (id, mode) => { const b = await page.$(`${DC} .tl-leg[data-spot="${id}"] .tl-leg-opt[data-mode="${mode}"]`); if (b) await tapCentered(b); return !!b; };
+  const saveLeg = async (id) => { const b = await page.$(`${DC} .tl-leg[data-spot="${id}"] .tl-leg-save`); if (b) await tapCentered(b); return !!b; };
+  const recOf = (id) => page.evaluate(async (i) => { const x = (await import('./js/store.js')).get(i); return { mode: x.legMode || '', min: x.legMin ?? null, of: x.legMinOf || '' }; }, id);
+  const paneOf = (id) => page.evaluate((r) => { const li = document.querySelector(r), p = li.querySelector('.tl-leg-pick');
+    return { open: !p.hidden, on: [...p.querySelectorAll('.tl-leg-opt.is-on')].map((b) => b.dataset.mode).join(), edit: !p.querySelector('.tl-leg-edit').hidden,
+      min: p.querySelector('.tl-leg-mininp').value, note: p.querySelector('.tl-leg-note').textContent, btn: li.querySelector('.tl-leg-btn').textContent }; }, `${DC} .tl-leg[data-spot="${id}"]`);
   const opened = await pickVia(B);
   yes(opened, '點那一列 → 七個選項打開');
   const optTexts = await page.evaluate((dc, id) => [...document.querySelectorAll(`${dc} .tl-leg[data-spot="${id}"] .tl-leg-opt`)].map((b) => b.textContent.trim()), DC, B);
   yes(optTexts.length === 7 && !optTexts.some((t) => t.includes('清除')), `沒設定時有 7 個選項、沒有「清除」（${optTexts.join('／')}）`);
-  await page.click(`${DC} .tl-leg[data-spot="${B}"] .tl-leg-opt[data-mode="train"]`);
+  const p0 = await paneOf(B);
+  await optOf(B, 'train');
+  await sleep(400);
+  const p1 = await paneOf(B), r1 = await recOf(B);
+  yes(opened && !p0.edit && p1.open && p1.on === 'train' && p1.edit && r1.mode === '',
+    `LS1 點「鐵路」：面板還開著、那一格亮起來、出現填時間與「儲存」，還沒寫進行程（${J({ before: p0.edit, p1, r1 })}）`);
+  await saveLeg(B);
   await modeIs(B, 'train');
   await stable(`${DC} .timeline`);
+  // 六（Yolin 2026-12-17：「每調整一次移動方式畫面都會跳掉，請調整成會停在原位」）：存之前那顆按鈕在螢幕上的高度，存完要一樣。
+  // 前提：頁面真的捲下去了（scrollY > 100），不然停在最上面也會成立
   await pickVia(E);
-  await page.click(`${DC} .tl-leg[data-spot="${E}"] .tl-leg-opt[data-mode="bus"]`);
+  await optOf(E, 'bus');
+  const posOf = () => page.evaluate((r) => { const b = document.querySelector(`${r} .tl-leg-btn`); return { y: Math.round(window.scrollY), top: Math.round(b.getBoundingClientRect().top), view: window.innerHeight }; }, `${DC} .tl-leg[data-spot="${E}"]`);
+  const eSave = await page.$(`${DC} .tl-leg[data-spot="${E}"] .tl-leg-save`);
+  await page.evaluate((r) => document.querySelector(`${r} .tl-leg-btn`).scrollIntoView({ block: 'center', behavior: 'instant' }), `${DC} .tl-leg[data-spot="${E}"]`);
+  await sleep(200);
+  const q0 = await posOf();
+  await page.evaluate((dc) => { window.__tlPos = document.querySelector(`${dc} .timeline`); }, DC);
+  await eSave.evaluate((b) => b.click());              // 不用座標點：點之前 puppeteer 會自己捲，就量不到「存之前」的位置
   await modeIs(E, 'bus');
+  await sleep(900);
+  const q1 = await posOf();
+  const redrawnPos = await page.evaluate((dc) => window.__tlPos !== document.querySelector(`${dc} .timeline`), DC);
+  yes(q0.y > 100 && redrawnPos && Math.abs(q1.top - q0.top) <= 3 && q1.top > 0 && q1.top < q1.view,
+    `LP1 按「儲存」整頁重畫之後停在原位：那顆按鈕在螢幕上的高度沒變（${J({ before: q0, after: q1, redrawnPos })}）`);
   await stable(`${DC} .timeline`);
   L = await legs();
   const byS = Object.fromEntries(L.map((x) => [x.spot, x]));
@@ -349,46 +379,63 @@ try {
   }, DC, B);
   yes(tiles.length === LEG_MODES.length && tiles.every((t) => t.src === LEG_ART[t.mode] && t.w > 0) && new Set(tiles.map((t) => t.src)).size === LEG_MODES.length,
     `LA2 選項格七種各有自己的吉祥物圖示、都載得到（${tiles.map((t) => `${t.mode}:${t.w}`).join('、')}）`, J(tiles));
-  // 底下那一排（Yolin 2026-12-16：「底下輸入框、存、清除樣式調整並統一」）：約 [  ] 分鐘＋清除，同一排；沒有「存」；清除是一般的按鈕樣式
+  // 底下兩排（Yolin 2026-12-17：「輸入時間後還是需要一個儲存按鈕」）：「約 [  ] 分鐘」、「清除｜儲存」同一排，都是一般按鈕
   const rowB = `${DC} .tl-leg[data-spot="${B}"]`;
   const me = await page.evaluate((r) => {
-    const row = document.querySelector(`${r} .tl-leg-minedit`);
+    const row = document.querySelector(`${r} .tl-leg-edit`);
     if (!row) return null;
-    const inp = row.querySelector('input.tl-leg-mininp'), clr = row.querySelector('button.tl-leg-clear');
-    const ri = inp && inp.getBoundingClientRect(), rc = clr && clr.getBoundingClientRect();
-    return { text: row.textContent, btns: [...row.querySelectorAll('button')].map((b) => b.textContent), save: document.querySelectorAll(`${r} .tl-leg-minsave`).length,
-      clrCls: clr ? clr.className : '', sameRow: !!ri && !!rc && Math.abs((ri.top + ri.bottom) / 2 - (rc.top + rc.bottom) / 2) <= 2 && rc.left >= ri.right,
-      clrH: rc ? Math.round(rc.height) : 0, inpH: ri ? Math.round(ri.height) : 0, clrStyle: clr ? getComputedStyle(clr).borderTopStyle : '' };
+    const bx = (q) => { const x = row.querySelector(q); if (!x) return null; const b = x.getBoundingClientRect(); return { t: x.textContent, cls: x.className, l: b.left, r: b.right, mid: (b.top + b.bottom) / 2, h: Math.round(b.height) }; };
+    const i = bx('.tl-leg-mininp'), c = bx('.tl-leg-clear'), s = bx('.tl-leg-save'), p = document.querySelector(`${r} .tl-leg-pick`).getBoundingClientRect();
+    return { text: row.querySelector('.tl-leg-minedit').textContent, i, c, s, inside: !!s && s.r <= p.right && !!c && c.l >= p.left };
   }, rowB);
-  yes(!!me && me.save === 0 && me.btns.join() === '清除' && me.text.includes('約') && me.text.includes('分鐘') && me.clrCls.split(' ').includes('btn') && me.sameRow
-    && me.clrH >= 44 && me.inpH >= 44 && me.clrStyle !== 'dashed',
-    `LM1 底下一排「約 [ ] 分鐘　清除」：沒有「存」、清除跟輸入框同一排、是一般按鈕（不是虛線格）、兩個都 ≥ 44px（${J(me)}）`);
-  // 分鐘打完就存（change）：選單不關、按鈕上的時間就地換、資料存進去
-  const tl0 = await page.evaluateHandle((dc) => document.querySelector(`${dc} .timeline`), DC);
+  yes(!!me && me.text === '約分鐘' && !!me.i && !!me.c && !!me.s && me.c.t === '清除' && me.s.t === '儲存' && Math.abs(me.c.mid - me.s.mid) <= 2 && me.s.l >= me.c.r && me.i.mid < me.s.mid
+    && me.inside && [me.c, me.s].every((x) => x.cls.split(' ').includes('btn')) && me.i.h >= 44 && me.c.h >= 44 && me.s.h >= 44,
+    `LM1 「約 [ ] 分鐘」下面一排「清除」「儲存」：同一排、都是一般按鈕、都 ≥ 44px、沒超出面板（${J(me)}）`);
+  // 打了分鐘、離開輸入框：還沒存；按「儲存」才存，按鈕上寫出時間
   await page.click(`${rowB} .tl-leg-mininp`);
   await page.keyboard.type('25');
-  await page.keyboard.press('Tab');                     // 離開輸入框 → change
+  await page.keyboard.press('Tab');
+  await sleep(500);
+  const a0 = await recOf(B), a0p = await paneOf(B);
+  await saveLeg(B);
   await page.waitForFunction(async (id) => (await import('./js/store.js')).get(id).legMin === 25, { timeout: 5000 }, B).catch(() => {});
-  const am = await page.evaluate(async (dc, id, tl) => {
-    const li = document.querySelector(`${dc} .tl-leg[data-spot="${id}"]`), x = (await import('./js/store.js')).get(id);
-    return { legMin: x.legMin, legMinOf: x.legMinOf, open: li.querySelector('.tl-leg-pick').hidden === false, btn: li.querySelector('.tl-leg-btn').textContent,
-      sameTl: document.querySelector(`${dc} .timeline`) === tl };
-  }, DC, B, tl0);
-  yes(am.legMin === 25 && am.legMinOf === `${A}>train` && am.open && am.sameTl && am.btn.includes('鐵路') && am.btn.includes('約 25 分'),
-    `LM2 分鐘打 25、離開輸入框就存：存進去 25、選單還開著（沒整頁重畫）、按鈕寫「鐵路…約 25 分」（${J(am)}）`);
-  // 接著直接點「清除」（選單還開著才點得到）：方式與時間都清掉
-  // 用真的點擊（page.click 要按鈕看得到、點得到）：選單要是被重畫關掉了，這一下點不到、方式就還在 → 下一條紅
-  const clicked = await page.click(`${rowB} .tl-leg-clear`).then(() => true, () => false);
-  if (clicked) await modeIs(B, '');
+  await sleep(700);
+  const am = await recOf(B), amp = await paneOf(B);
+  yes(a0.min === null && a0p.open && am.min === 25 && am.of === `${A}>train` && !amp.open && amp.btn.includes('鐵路') && amp.btn.includes('約 25 分'),
+    `LM2 分鐘打 25：離開輸入框還沒存，按「儲存」才存、面板收起來、按鈕寫「鐵路…約 25 分」（${J({ a0, a0p, am, amp })}）`);
+  // 換方式，原本的時間不消失（Yolin 2026-12-17）；沒按儲存就收起來＝維持原本的
+  await pickVia(B);
+  await optOf(B, 'bus');
+  await sleep(300);
+  const k1 = await paneOf(B);
+  await page.evaluate((r) => document.querySelector(r).scrollIntoView({ block: 'center' }), `${rowB} .tl-leg-btn`);
+  await page.click(`${rowB} .tl-leg-btn`);               // 沒儲存就收起來
+  await sleep(500);
+  const k2 = await recOf(B), k2p = await paneOf(B);
+  yes(am.min === 25 && k1.open && k1.on === 'bus' && k1.min === '25' && k1.note.includes('確認') && !k2p.open && k2.mode === 'train' && k2.min === 25 && k2p.on === 'train' && k2p.btn.includes('約 25 分'),
+    `LK1 換成公車：分鐘欄照樣是 25、寫明要確認；沒按儲存就收起來 → 維持鐵路 25 分（${J({ k1, k2, k2p })}）`);
+  await pickVia(B);
+  await optOf(B, 'bus');
+  await saveLeg(B);
+  await modeIs(B, 'bus');
+  await sleep(700);
+  const k3 = await recOf(B), k3p = await paneOf(B);
+  yes(k2.mode === 'train' && k3.mode === 'bus' && k3.min === 25 && k3.of === `${A}>bus` && k3p.btn.includes('公車') && k3p.btn.includes('約 25 分'),
+    `LK2 換成公車按儲存：原本填的 25 分跟著過去、按鈕上還在（${J({ k3, btn: k3p.btn })}）`);
+  // 清除：方式與時間都清掉
+  await pickVia(B);
+  const clr = await page.$(`${rowB} .tl-leg-clear`);
+  if (clr) { await tapCentered(clr); await modeIs(B, ''); }
   await stable(`${DC} .timeline`);
   const ac = await page.evaluate(async (dc, id) => {
     const li = document.querySelector(`${dc} .tl-leg[data-spot="${id}"]`), x = (await import('./js/store.js')).get(id);
     return { legMode: x.legMode, legMin: x.legMin, unset: li.querySelector('.tl-leg-btn').classList.contains('is-unset'), art: li.querySelectorAll('.tl-leg-btn img').length };
   }, DC, B);
-  yes(am.legMin === 25 && ac.legMode == null && ac.legMin == null && ac.unset && ac.art === 0, `LM3 打完分鐘直接點「清除」：方式與時間都清掉、按鈕回到「還沒設定」（${J(ac)}）`);
+  yes(k3.min === 25 && ac.legMode == null && ac.legMin == null && ac.unset && ac.art === 0, `LM3 點「清除」：方式與時間都清掉、按鈕回到「還沒設定」（${J(ac)}）`);
   // 後面的小節要甲→乙是鐵路：設回去
   await pickVia(B);
-  await page.click(`${DC} .tl-leg[data-spot="${B}"] .tl-leg-opt[data-mode="train"]`);
+  await optOf(B, 'train');
+  await saveLeg(B);
   await modeIs(B, 'train');
   await stable(`${DC} .timeline`);
   const rec = await page.evaluate(async (id) => { const s = await import('./js/store.js'); const x = s.get(id); return { legFrom: x.legFrom, legMode: x.legMode, f: !!(x._f && x._f.leg) }; }, B);
@@ -547,7 +594,7 @@ try {
   for (const t of await page.$$(`${DC} .tl-leg[data-spot="${C}"] .tl-leg-opt`)) {
     if ((await t.$eval('.tl-leg-name', (e) => e.textContent.trim()).catch(() => '')) === '搭車') carTile = t;
   }
-  if (carTile) await carTile.click();
+  if (carTile) { await carTile.click(); await saveLeg(C); }
   await modeIs(C, 'car');
   const rec6 = await page.evaluate(async (id) => { const s = await import('./js/store.js'); const x = s.get(id); return { legFrom: x.legFrom, legMode: x.legMode }; }, C);
   const btn6 = await page.$eval(`${DC} .tl-leg[data-spot="${C}"] .tl-leg-btn`, (e) => e.textContent.trim()).catch(() => '');

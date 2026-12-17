@@ -10,7 +10,7 @@
 // 隱私：照片在送出前會重新繪製成 JPEG，EXIF 與 GPS 不會跟著走；原始檔只活在
 // 這個函式的區域變數裡，流程結束就沒了，不進 IndexedDB、不進快取、不上傳到同步後端。
 
-import { h, modal, toast } from '../ui.js';
+import { h, modal, toast, pasteDialog } from '../ui.js';
 import { uiIcon } from '../uiicons.js';
 import { parseItinerary, fromRows, annotate, fmtTime } from '../itinerary.js';
 import { stayOptions } from '../spottime.js';
@@ -216,19 +216,12 @@ async function noKeyHelp() {
   });
   if (which !== 'key') return false;
 
-  const keyField = h('input', { class: 'field', type: 'password', placeholder: 'sk-ant-…', autocomplete: 'off', spellcheck: 'false' });
-  const status = h('p', { class: 'sm muted', style: 'margin:8px 0 0' }, '');
-  const ok = await modal({
-    title: '貼上 Claude API 金鑰',
-    body: h('div', {},
-      h('p', { class: 'sm muted', style: 'margin:0 0 10px' },
-        '到 console.anthropic.com 申請，貼在這裡。金鑰只存在這支手機，不會同步、不會出現在分享連結或備份裡。'),
-      keyField, status),
-    actions: [{ label: '取消', value: false }, { label: '存起來', value: true, primary: true }],
+  const key = await pasteDialog({
+    title: '貼上 Claude 金鑰', secret: true, placeholder: 'sk-ant-…', okLabel: '存起來',
+    hint: '到 console.anthropic.com 申請。金鑰只存在這支手機，不會同步、不會出現在分享連結或備份裡。',
   });
-  if (!ok) return false;
+  if (key === null) return false;
 
-  const key = keyField.value.trim();
   const { looksLikeAnthropicKey, setDeviceKey } = await import('../aikeys.js');
   if (!looksLikeAnthropicKey(key)) { toast('這看起來不像 Claude 的金鑰'); return false; }
   const busy = busyBox('檢查金鑰…', '');

@@ -53,6 +53,33 @@ function currentSpot(tripId) {
   return nextIncompleteSpot(tripId);
 }
 
+// 「帶我去」要帶去哪（v1.135.0；Yolin 2026-12-17：「請自動加入當天的飯店」）：回 { spot } 或 { stay } 或 null。
+//   1. 在「換一站」挑了今晚住的飯店 → 飯店（只記在這支手機、只管今天；不寫進會同步的 here 記錄——那一筆存的是景點編號）
+//   2. 手動指定了現在這一站 → 那一站
+//   3. 今天的站都拍完了（或今天沒有要拍的站）、今晚有住宿 → 飯店，不跳去別天
+//   4. 其餘照舊：照順序第一個還沒完成的站
+// 整趟全部拍完時回 null（主頁換成「任務全部完成了」那張，飯店照舊在下面「今晚住」那一列）。
+const hereStayKey = (tripId) => 'tripquest.hereStay.' + tripId;
+function pickedStay(tripId) {
+  try {
+    const v = JSON.parse(localStorage.getItem(hereStayKey(tripId)) || 'null');
+    return v && v.day === todayIso() ? tonightStays(tripId).find((s) => s.id === v.id) || null : null;
+  } catch { return null; }
+}
+function nextStop(tripId, t) {
+  const spots = store.spotsOf(tripId);
+  const undone = spots.filter((s) => { const p = store.spotProgress(s.id); return p.total > 0 && p.done < p.total; });
+  const picked = tripEnded(t) ? null : pickedStay(tripId);
+  if (picked) return { stay: picked };
+  const spot = currentSpot(tripId);
+  if (store.getHereSpot(tripId)) return spot ? { spot } : null;
+  const today = dayForToday(t);
+  const tonight = today > 0 ? tonightStays(tripId)[0] : null;
+  const allDone = !undone.length && spots.some((s) => store.spotProgress(s.id).total > 0);
+  if (tonight && !allDone && !undone.some((s) => (s.day || 1) === today)) return { stay: tonight };
+  return spot ? { spot } : null;
+}
+
 // 畫面要展開哪一個景點。跟 currentSpot 的差別：**以「今天」為錨**。
 // 「帶我去下一站」指向下一個未完成的（不管哪一天）是對的；但展開不一樣 ——
 // 人在第 2 天，卻因為第 1 天有一張沒補拍就把畫面拉回第 1 天，那是幫倒忙。
@@ -286,7 +313,7 @@ export default async function trip(tripId, { fresh = false, drawPage, setTop } =
       // warmTripContent 要等 AI 回應、幾秒鐘才回來，這期間使用者早就換頁了 ——
       // 回來就把人家的畫面畫掉。改用同一個白名單判斷：網址正好是行程頁本身才重畫。
       // 2026-11-11：選項開著時一樣先不重畫，記下來等收起來再補（見 watchHere 上面）
-      if (changed && onTripPage(tripId)) { if (legPickOpen()) hereDirty = true; else refreshPage(); }
+      if (changed && onTripPage(tripId)) { if (legPickOpen()) hereDirty = true; else refreshInPlace(); }
     }).catch(() => {});
   }
 }
@@ -359,16 +386,15 @@ function scrollToToday(container, todayDay, hereId) {
 
 
 // 「用地圖帶我去下一站」＋「換一站」
-function nextStationButton(tripId, t, allDone) {
+function nextStationButton(tripId, stop) {
   // 不看「旅程結束了沒」——回程日過了但照片還沒補完是很常見的，人也可能還在路上。
-  // 只要還有下一站（自動推導或使用者指定）就給按鈕；全部拍完了 currentSpot 自然回 null。
-  const next = currentSpot(tripId);
-  if (!next) return null;
-  void allDone;
-  const manual = !!store.getHereSpot(tripId);
-  const url = mapsDirUrl(next);
+  // 只要還有下一站（自動推導或使用者指定，見 nextStop）就給按鈕。
+  if (!stop) return null;
+  const next = stop.spot;
+  const manual = !!next && !!store.getHereSpot(tripId);
+  const url = next ? mapsDirUrl(next) : stayMapUrl(stop.stay, 'dir');
   // 站名前面的符號／圖示從景點庫重算（v1.94.0；tripHome 先載好景點庫）
-  const nameEl = h('span', { class: 'nextstn-name' }, spotMark(next, placeLookupSync()), ' ', next.name);
+  const nameEl = h('span', { class: 'nextstn-name' }, next ? spotMark(next, placeLookupSync()) : '🛏️', ' ', next ? next.name : stop.stay.name);
 
   const nav = url ? h('a', {
     class: 'btn btn-primary btn-block btn-big nextstn-btn',
@@ -392,11 +418,12 @@ function nextStationButton(tripId, t, allDone) {
 // 帶路那顆與「換一站」照舊是 nextStationButton（文字與行為都沒變）；這張卡把它們包起來、加上時間。
 // v1.84.0 從任務頁搬到主頁，「📷 拍照解任務・還有 N 個」拿掉（Yolin：主頁不放任務的跳轉，任務維持在自己的頁籤）。
 function todayCard(tripId, t) {
-  const nav = nextStationButton(tripId, t, false);
+  const stop = nextStop(tripId, t);
+  const nav = nextStationButton(tripId, stop);
   if (!nav) return null;
-  const next = currentSpot(tripId);
-  const label = store.getHereSpot(tripId) ? '現在這一站' : '下一站';
-  const time = spotTimes(next).startTime || '';
+  const next = stop.spot || null;           // null＝下一站是今晚住的飯店（沒有時間欄位，也沒有「接下來」）
+  const label = next && store.getHereSpot(tripId) ? '現在這一站' : '下一站';
+  const time = next ? spotTimes(next).startTime || '' : '';
   const later = upNextToday(tripId, t, next);
   return h('section', { class: 'today-card', 'aria-label': label },
     h('div', { class: 'today-head' },
@@ -431,9 +458,9 @@ function upNextToday(tripId, t, next) {
 
 // 今晚住（規劃 5.1）：今天落在 [入住, 退房) 的住宿；只填了入住日的，只有入住那天算。點了用地圖帶過去（有地址用地址、沒有用名稱）。
 // 住宿沒有「入住時間」這個欄位，所以不寫時間（規劃寫的「・入住時間」做不到，照實不寫）。日期是使用者填的，不從站名推。
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 function tonightStays(tripId) {
-  const d = new Date();
-  const today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const today = todayIso();
   return staysOf(tripId).filter((s) => s.checkIn && (s.checkOut ? s.checkIn <= today && today < s.checkOut : s.checkIn === today));
 }
 
@@ -593,7 +620,7 @@ export async function tripHome(tripId, { fresh = false, drawPage, setTop } = {})
   const note = joinBanner(tripId, members) || claimNudge(tripId, t, members);
 
   const goMem = () => navigate(`/trip/${tripId}/memories`);
-  let main = null;
+  let main = null, cardStayId = null;       // cardStayId：下一站卡帶去的是哪一間飯店（是景點就 null）
   if (!spots.length) {
     main = h('div', { class: 'empty th-empty' }, h('p', {}, '這個旅程還沒有景點'),
       h('button', { class: 'btn btn-primary', onclick: () => navigate(`/trip/${tripId}/plan`) }, '＋ 去安排景點'));
@@ -608,7 +635,9 @@ export async function tripHome(tripId, { fresh = false, drawPage, setTop } = {})
       h('button', { class: 'btn btn-primary btn-block btn-big th-end-go', onclick: goMem }, '去看回顧與回憶影片'));
   } else {
     // 下一站卡；全部拍完了（又沒指定現在這一站）就沒有下一站——換成「全部完成」那一張，回顧影片這時已經開放
-    main = todayCard(tripId, t) || (allDone ? h('section', { class: 'th-end' },
+    main = todayCard(tripId, t);
+    if (main) cardStayId = (nextStop(tripId, t)?.stay || {}).id || null;
+    main = main || (allDone ? h('section', { class: 'th-end' },
       h('div', { class: 'th-end-t' }, '🎉 任務全部完成了'),
       h('button', { class: 'btn btn-primary btn-block btn-big th-end-go', onclick: goMem }, '去看回顧與回憶影片')) : null);
   }
@@ -686,8 +715,8 @@ export async function tripHome(tripId, { fresh = false, drawPage, setTop } = {})
     ended && spots.length ? endNums(tripId, t, spots) : null,
     todayDay === 0 && spots.length ? planPreview(tripId, t, spots) : null,
     todayDay === 0 ? flightRow(tripId) : null,
-    // 今晚住（旅程沒結束才有；今天落在某一間住宿的日期裡才有）
-    ...(ended ? [] : tonightStays(tripId).map((s) => h('a', {
+    // 今晚住（旅程沒結束才有；今天落在某一間住宿的日期裡才有）。上面那張卡已經是它的話就不再放一列
+    ...(ended ? [] : tonightStays(tripId).filter((s) => s.id !== cardStayId).map((s) => h('a', {
       class: 'th-stay', href: stayMapUrl(s, 'dir'),
       target: '_blank', rel: 'noopener',
     },
@@ -728,7 +757,8 @@ export async function tripHome(tripId, { fresh = false, drawPage, setTop } = {})
 // 選「現在在哪一站」。也提供「自動」把手動狀態關掉，不會被困住。
 async function pickHereSpot(tripId) {
   const spots = store.spotsOf(tripId);
-  if (!spots.length) return;
+  const stays = tonightStays(tripId);
+  if (!spots.length && !stays.length) return;
   // 每一站前面的符號／圖示從景點庫重算（v1.94.0）：先載好；主頁與任務頁已經載過，這裡通常是立刻好
   await loadThemes().catch(() => {});
   await loadPlaceLookup().catch(() => {});
@@ -749,6 +779,15 @@ async function pickHereSpot(tripId) {
     const body = h('div', {},
       h('p', { class: 'sm muted', style: 'margin:0 0 12px' },
         '到了景點還沒拍照也沒關係，直接告訴 App 你現在在哪裡就好。'));
+    // v1.135.0 今晚住的飯店也能挑（照片沒拍完就要回飯店）：排最上面
+    if (stays.length) body.append(h('div', { class: 'section-label', style: 'margin:14px 2px 8px' }, '回飯店'));
+    const stayOn = pickedStay(tripId);
+    for (const s of stays) {
+      const on = !!stayOn && stayOn.id === s.id;
+      body.append(h('button', { class: 'here-pick here-stay' + (on ? ' on' : ''), onclick: () => close({ stay: s }) },
+        h('span', { class: 'here-pick-emoji' }, '🛏️'), h('span', { class: 'here-pick-name' }, s.name),
+        on ? h('span', { class: 'here-pick-tick' }, '✓') : null));
+    }
     for (const [day, list] of [...byDay.entries()].sort((a, b) => a[0] - b[0])) {
       body.append(h('div', { class: 'section-label', style: 'margin:14px 2px 8px' }, `第 ${day} 天`));
       for (const s of list) {
@@ -775,6 +814,13 @@ async function pickHereSpot(tripId) {
     document.addEventListener('keydown', onKey);
   });
   if (res === null) return;
+  if (res.stay) {
+    try { localStorage.setItem(hereStayKey(tripId), JSON.stringify({ id: res.stay.id, day: todayIso() })); } catch { /* 存不了就照自動的 */ }
+    toast(`下一站：${res.stay.name}`);
+    refreshPage();
+    return;
+  }
+  try { localStorage.removeItem(hereStayKey(tripId)); } catch { /* noop */ }
 
   // 換站時把折疊狀態清掉，新的預設（只展開這一站）才會生效 ——
   // 不然使用者會覺得「我明明選了，畫面卻沒反應」
@@ -892,8 +938,20 @@ function dayStrip(dayNums, byDay, t, { todayDay, sel, onPick, overview = false }
   }
   // 紙飛機（原創圖形，js/glyphs.js）：停在選中那一格正上方、機頭朝右（下一天）；換天時飛過去（減少動態時直接跳）
   const plane = h('span', { class: 'ds-plane', 'aria-hidden': 'true' }, paperPlane());
-  const el = h('nav', { class: 'daystrip', 'aria-label': `共 ${dayNums.length} 天，選一天看行程` },
-    h('div', { class: 'ds-track' }, plane, ...cells.values()));
+  // v1.135.0（Yolin 2026-12-17：「橫軸請加上一個滾輪進度條，讓使用者看得出來那邊可以滑動」）：自己畫一條——
+  // iPhone 的原生捲軸只在捲的時候閃一下、樣式也改不了。看得完整排（不能捲）就不出現。放在日期列原本的下邊距裡，高度不變。
+  const track = h('div', { class: 'ds-track' }, plane, ...cells.values());
+  const thumb = h('i'), bar = h('div', { class: 'ds-bar', 'aria-hidden': 'true', hidden: true }, thumb);
+  const el = h('nav', { class: 'daystrip', 'aria-label': `共 ${dayNums.length} 天，選一天看行程` }, track, bar);
+  const paintBar = () => {
+    const all = track.scrollWidth, see = track.clientWidth;
+    bar.hidden = !(see > 0 && all > see + 1);
+    if (bar.hidden) return;
+    thumb.style.width = (see / all) * 100 + '%';
+    thumb.style.left = Math.max(0, Math.min(1 - see / all, track.scrollLeft / all)) * 100 + '%';
+  };
+  track.addEventListener('scroll', paintBar, { passive: true });
+  if (typeof ResizeObserver === 'function') new ResizeObserver(paintBar).observe(track);
   const select = (d) => {
     for (const [n, c] of cells) {
       c.classList.toggle('on', n === d);
@@ -916,6 +974,7 @@ function dayStrip(dayNums, byDay, t, { todayDay, sel, onPick, overview = false }
     const tb = document.getElementById('topbar');
     if (tb) el.style.top = tb.offsetHeight + 'px';
     select(sel);
+    paintBar();
   });
   return { el, select };
 }
@@ -1073,6 +1132,47 @@ async function askLeg(prev, s) {
   } catch { return null; }
 }
 // 吉祥物交通圖示（js/legs.js LEG_ART）：裝飾用，字在旁邊，所以 alt 空、aria-hidden
+// v1.135.0（Yolin 2026-12-17：「每調整一次移動方式畫面都會跳掉，請調整成會停在原位」）
+// 為什麼會跳：整頁重畫是先掛空的頁、再一天一天放進去，中途量版面（日期列）的時候頁面還很短，瀏覽器就把捲動位置往上夾；
+// iPhone 又不會自己把內容對回來。做法：重畫期間先撐住原本的高度，畫完把「原本看著的那一列」放回螢幕上同一個高度，
+// 之後 0.6 秒內上面的東西又長高（推算的時間填進來）就再對一次；使用者自己一捲就不管了。
+const IN_PLACE_MS = 600;
+const inPlaceSel = (el) => `${el.matches('.tl-leg') ? '.tl-leg' : '.qcollapse'}[data-spot="${CSS.escape(el.dataset.spot)}"]`;
+async function refreshInPlace(row = null) {
+  const view = document.getElementById('view');
+  const hash = location.hash, y = window.scrollY;
+  const barH = document.getElementById('topbar')?.offsetHeight || 0;
+  const shown = (el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.bottom > barH && r.top < window.innerHeight; };
+  const el = row && row.isConnected ? row : [...view.querySelectorAll('.tl-leg[data-spot], .qcollapse[data-spot]')].find(shown);
+  const sel = el ? inPlaceSel(el) : '';
+  let top = el ? el.getBoundingClientRect().top : 0;
+  // 按「儲存」時那一列的上緣可能已經捲到日期列後面（面板很高）：收起來之後那一列要看得到，所以最高只放到日期列下面
+  if (el && el === row) top = Math.max(top, barH + ([...view.querySelectorAll('.daystrip')].find((x) => x.offsetHeight)?.offsetHeight || 0) + 8);
+  if (y <= 0) { await refreshPage(); return; }          // 本來就在最上面：沒有位置要留
+  view.style.minHeight = view.offsetHeight + 'px';
+  try { await refreshPage(); } finally {
+    if (location.hash === hash) window.scrollTo(0, y);
+    view.style.minHeight = '';
+  }
+  if (location.hash !== hash) return;
+  let last = window.scrollY;
+  const align = () => {
+    const now = sel ? view.querySelector(sel) : null;
+    if (!now || !now.getBoundingClientRect().height) return;
+    const off = now.getBoundingClientRect().top - top;
+    if (Math.abs(off) >= 1) window.scrollBy(0, off);
+    last = window.scrollY;
+  };
+  align();
+  const t0 = performance.now();
+  const tick = () => {
+    if (location.hash !== hash || Math.abs(window.scrollY - last) > 2 || performance.now() - t0 > IN_PLACE_MS) return;
+    align();
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
 const legArt = (k, px) => h('img', { class: 'tl-leg-art', src: LEG_ART[k], alt: '', width: px, height: px, 'aria-hidden': 'true', decoding: 'async', draggable: 'false' });
 
 function legRow(prev, s, i) {
@@ -1080,54 +1180,86 @@ function legRow(prev, s, i) {
   const name = (x) => x.name || '（沒有名字）';
   const pick = h('div', { class: 'tl-leg-pick', role: 'group', 'aria-label': `第 ${i} 站到第 ${i + 1} 站怎麼去` });
   pick.hidden = true;
-  // v1.113：改方式時，自動查過的那一段（模組層 altLegs）有那一種的時間就一起存約略值；沒有就清掉舊的分鐘數。
-  // 清除連分鐘數一起清；legAutoFrom 不動（查過就不再自動查，清掉也不會被填回來）。
-  const alt = altLegs.get(`${prev.id}>${s.id}`);
-  const save = async (k) => {
-    const m = k ? minutesFor(alt, k) : null;
-    await store.patch(s.id, k
-      ? { legFrom: prev.id, legMode: k, legMin: m != null ? round5(m) : null, legMinOf: m != null ? `${prev.id}>${k}` : null }
-      : { legFrom: null, legMode: null, legMin: null, legMinOf: null });
-    refreshPage();
-    // v1.134.0：這一段這次開 App 還沒查過（alt 沒有）、選的又是 Google 查得到的方式（飛機、其他沒有）→ 方式先存、畫面先動，
-    // 背景查一次（js/autolegs.js legOnDemand；沒開共用就零請求）。回來時那一段還是同一個「前一站>方式」、而且還沒有時間才補——
-    // 等的時候他改選別的、清除、自己填了分鐘，都不蓋。
-    if (!k || alt || !LEG_ASK.includes(k)) return;
-    const got = minutesFor(await askLeg(prev, s), k);
-    const now = store.get(s.id);
-    if (got == null || !now || now.legFrom !== prev.id || now.legMode !== k || now.legMinOf) return;
-    await store.patch(s.id, { legMin: round5(got), legMinOf: `${prev.id}>${k}` });
-    if (!legPickOpen()) refreshPage();               // 選單開著就不重畫（會把它關掉）；收起來時簽章變了會補畫（watchHere）
+  // v1.135.0（Yolin 2026-12-17：「調整移動方式後原本查到或自行輸入的時間會消失，且輸入時間後還是需要一個儲存按鈕」）：
+  // 點方式只改這個面板，不寫進行程、面板不關；按「儲存」才一起寫（方式＋分鐘）並收起來。沒儲存就收起來＝維持原本的。
+  // 分鐘欄填什麼（choose）：使用者這次自己打的 → 現在這一種存著的 → Google 查過的那一種 → 原本的數字（寫明要確認，不清空）。
+  // 這一段 Google 還沒查過、選的又是查得到的方式 → 背景查一次（js/autolegs.js legOnDemand；沒開共用就零請求），
+  // 回來時他已經自己打了、或換成別種，就不填；已經按了儲存，就只在他沒自己打過、而且記錄還是那一筆時補。
+  // legAutoFrom 不動（查過就不再自動查，清掉也不會被填回來）。
+  const stored = storedLegMin(prev, s);
+  const googleMin = (k) => { const m = minutesFor(altLegs.get(`${prev.id}>${s.id}`), k); return m != null ? round5(m) : null; };
+  let draft = cur, src = '', asking = null;              // src：'' 沒動過｜typed 自己打的｜stored｜google｜kept 換方式留下的原本數字
+  const opts = LEG_MODES.map((k) => h('button', {
+    class: 'tl-leg-opt', type: 'button', dataset: { mode: k },
+    onclick: () => choose(k),
+  }, h('span', { class: 'tl-leg-ic', 'aria-hidden': 'true' }, legArt(k, 48)), h('span', { class: 'tl-leg-name' }, LEG_LABEL[k]), h('span', { class: 'tl-leg-alt' })));
+  const inp = h('input', { class: 'field tl-leg-mininp', type: 'number', inputmode: 'numeric', min: '1', max: '1440', step: '1',
+    'aria-label': `${name(prev)} 到 ${name(s)} 大約幾分鐘`,
+    oninput: () => { src = 'typed'; note.textContent = ''; },
+    onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } } });
+  const note = h('p', { class: 'form-hint tl-leg-note', role: 'status' });
+  const edit = h('div', { class: 'tl-leg-edit' },
+    h('div', { class: 'tl-leg-minedit' }, h('span', { class: 'tl-leg-minlbl' }, '約'), inp, h('span', { class: 'tl-leg-minlbl' }, '分鐘')),
+    note,
+    h('div', { class: 'tl-leg-acts' },
+      cur ? h('button', { class: 'btn btn-soft tl-leg-clear', type: 'button', onclick: () => clear() }, '清除') : null,
+      h('button', { class: 'btn btn-primary tl-leg-save', type: 'button', onclick: () => save() }, '儲存')));
+  const paint = () => {
+    for (const b of opts) {
+      const k = b.dataset.mode, g = googleMin(k);
+      b.classList.toggle('is-on', k === draft);
+      b.setAttribute('aria-pressed', String(k === draft));
+      const a = b.querySelector('.tl-leg-alt');
+      a.textContent = g != null ? `約 ${fmtLegMin(g)}` : '';
+      a.hidden = g == null;
+    }
+    edit.hidden = !draft;                                // 還沒選方式：沒有時間可以填
   };
+  const reset = () => { draft = cur; src = ''; asking = null; inp.value = stored ?? ''; note.textContent = ''; paint(); };
+  const fillGoogle = (k) => { inp.value = googleMin(k); src = 'google'; note.textContent = 'Google 查到的約略時間，可以改。'; };
+  function choose(k) {
+    draft = k;
+    paint();
+    if (src === 'typed') return;                         // 自己打的數字：換方式照樣留著
+    note.textContent = '';
+    if (k === cur && stored != null) { inp.value = stored; src = 'stored'; return; }
+    if (googleMin(k) != null) { fillGoogle(k); return; }
+    src = inp.value !== '' ? 'kept' : '';
+    const keep = src ? '這是原本的時間，換了方式記得確認。' : '';
+    note.textContent = keep;
+    const t = store.get(s.tripId);
+    if (altLegs.has(`${prev.id}>${s.id}`) || !LEG_ASK.includes(k) || !t || t.mapsShared !== true) return;
+    note.textContent = `${keep}向 Google 查時間中…`;
+    asking = askLeg(prev, s).then(() => {
+      paint();
+      if (draft !== k || src === 'typed') return;
+      if (googleMin(k) != null) fillGoogle(k); else note.textContent = keep;
+    });
+  }
+  async function save() {
+    const k = draft, raw = inp.value.trim(), n = Math.round(Number(raw));
+    const okN = raw !== '' && Number.isFinite(n) && n >= 1 && n <= 1440;
+    if ((raw !== '' && !okN) || inp.validity.badInput) { note.textContent = '分鐘要填 1～1440，或留空。'; return; }
+    const min = okN ? n : null, how = src, wait = asking;
+    await store.patch(s.id, { legFrom: prev.id, legMode: k, legMin: min, legMinOf: okN ? `${prev.id}>${k}` : null });
+    await refreshInPlace(row);
+    if (!wait || how === 'typed' || how === 'google') return;
+    await wait;
+    const got = googleMin(k), now = store.get(s.id);
+    if (got == null || !now || now.legFrom !== prev.id || now.legMode !== k || (now.legMin ?? null) !== min) return;
+    await store.patch(s.id, { legMin: got, legMinOf: `${prev.id}>${k}` });
+    if (!legPickOpen()) refreshInPlace();                // 選單開著就不重畫（會把它關掉）；收起來時簽章變了會補畫（watchHere）
+  }
+  async function clear() {                               // 方式與時間一起清；只有設過才有這顆
+    await store.patch(s.id, { legFrom: null, legMode: null, legMin: null, legMinOf: null });
+    refreshInPlace(row);
+  }
   // 2026-11-11 Yolin 選 A：點開後是兩欄格子，最上面一行寫「甲 → 乙 怎麼去？」；每格圖示在上、名字在下（名字一律一行，見 css）。
-  // 顯示的名字（LEG_LABEL）與存進去的代號（dataset.mode／save(k)）是兩件事：改名只動 LEG_LABEL，代號一律用 k。
-  // 「其他」沒有圖示，也放一個空的圖示位，名字才跟別格對齊。
-  pick.append(h('div', { class: 'tl-leg-ttl' }, `${name(prev)} → ${name(s)} 怎麼去？`));
-  pick.append(...LEG_MODES.map((k) => h('button', {
-    class: 'tl-leg-opt' + (k === cur ? ' is-on' : ''), type: 'button', dataset: { mode: k }, 'aria-pressed': String(k === cur),
-    onclick: () => save(k),
-  }, h('span', { class: 'tl-leg-ic', 'aria-hidden': 'true' }, legArt(k, 48)), h('span', { class: 'tl-leg-name' }, LEG_LABEL[k]),
-    minutesFor(alt, k) != null ? h('span', { class: 'tl-leg-alt' }, `約 ${fmtLegMin(round5(minutesFor(alt, k)))}`) : null)));
+  // 顯示的名字（LEG_LABEL）與存進去的代號（dataset.mode）是兩件事：改名只動 LEG_LABEL，代號一律用 k。
+  pick.append(h('div', { class: 'tl-leg-ttl' }, `${name(prev)} → ${name(s)} 怎麼去？`), ...opts, edit);
+  reset();
   // v1.134.0（Yolin 2026-12-16：「上方走路圖示及約一小時這兩個資訊整合在一起」）：時間寫進按鈕裡（fillLegMinutes 填），不另起一行。
   const minEl = cur ? h('span', { class: 'tl-leg-min', dataset: { from: prev.id, to: s.id, mode: cur } }) : null;
-  // v1.113 C5「可以手改」：選了方式才有；存的是使用者打的分鐘數（不再取整），綁現在的「前一站>方式」
-  if (cur) {
-    const inp = h('input', { class: 'field tl-leg-mininp', type: 'number', inputmode: 'numeric', min: '1', max: '1440', step: '1',
-      value: storedLegMin(prev, s) ?? '', 'aria-label': `${name(prev)} 到 ${name(s)} 大約幾分鐘` });
-    // v1.134.0（Yolin 2026-12-16 實機：「底下輸入框、存、清除樣式調整並統一」）：一排「約 [60] 分鐘　清除」。
-    // 分鐘打完就存（change：離開輸入框或按鍵盤的完成），不另外放「存」；「清除」（清掉這一段的方式與時間）放同一排右邊、跟一般按鈕同一個樣式。
-    // 「清除」只在選過的時候才有（沒選過就沒東西可清）——整排都在 if (cur) 裡。
-    inp.addEventListener('change', async () => {
-      const n = Math.round(Number(inp.value));
-      const okN = inp.value !== '' && Number.isFinite(n) && n >= 1 && n <= 1440;
-      // 不整頁重畫：離開輸入框常常就是去點「清除」或另一種方式，這時候重畫會把選單關掉、那一下點空。
-      // 按鈕上的時間就地改；選單收起來時簽章變了（legMin 在 itinSignature 裡）會整頁補畫。
-      if (minEl) { minEl.textContent = okN ? `約 ${fmtLegMin(n)}` : ''; minEl.dataset.src = 'saved'; }
-      await store.patch(s.id, okN ? { legMin: n, legMinOf: `${prev.id}>${cur}` } : { legMin: null, legMinOf: null });
-    });
-    pick.append(h('div', { class: 'tl-leg-minedit' }, h('span', { class: 'tl-leg-minlbl' }, '約'), inp, h('span', { class: 'tl-leg-minlbl' }, '分鐘'),
-      h('button', { class: 'btn btn-soft tl-leg-clear', type: 'button', onclick: () => save(null) }, '清除')));
-  }
   const label = cur
     ? [legArt(cur, 36), h('span', { class: 'tl-leg-lbl' }, LEG_LABEL[cur]), minEl]
     : ['怎麼去：還沒設定'];
@@ -1137,13 +1269,15 @@ function legRow(prev, s, i) {
     'aria-label': `從「${name(prev)}」到「${name(s)}」怎麼去：${cur ? LEG_LABEL[cur] : '還沒設定'}，點一下設定`,
     onclick: () => {
       pick.hidden = !pick.hidden; btn.setAttribute('aria-expanded', String(!pick.hidden));
+      if (pick.hidden && (draft !== cur || src === 'typed')) { reset(); toast('沒有儲存，維持原本的設定'); }
       if (pick.hidden && flushHere) flushHere();     // 收起來：選項開著時擋下的背景重畫補上（見 watchHere 上面）
     },
   }, ...label, h('span', { class: 'tl-leg-chev', 'aria-hidden': 'true' }, ' ▸'));
   // 分鐘數（按鈕裡的 .tl-leg-min）：存著的約略時間優先；沒有存的只在走路／開車、而且路線服務真的算出來（src 'osrm'）時才補上（fillLegMinutes）；
   // 電車、公車、船、飛機沒有班次資料——不拿開車時間冒充，就不寫分鐘。
   // v1.133.0（Yolin 2026-12-16）：站與站中間不寫「甲 → 乙」——上下兩張卡就是甲和乙。v1.134.0 起連那一行也沒有了，時間在按鈕裡。
-  return h('li', { class: 'tl-leg', dataset: { spot: s.id, mode: cur || '' } }, btn, pick);
+  const row = h('li', { class: 'tl-leg', dataset: { spot: s.id, mode: cur || '' } }, btn, pick);
+  return row;
 }
 
 // v1.113「約 N 分」「約 1 小時 5 分」
@@ -1168,7 +1302,7 @@ async function autoLegsFor(tripId) {
   const n = await runAutoLegs(tripId, { spots: store.spotsOf(tripId), pidOf: googlePlaceIdOf,
     legs: (id, from, to, dep) => mp.legs(id, from, to, dep), patch: (id, ch) => store.patch(id, ch), departOf: (a) => departOf(t, a) });
   // 使用者正開著「怎麼去」選單：不重畫（會把選單關掉），資料已經存了，下一次重畫就看得到
-  if (n && !document.querySelector('.tl-leg-pick:not([hidden])')) refreshPage();
+  if (n && !document.querySelector('.tl-leg-pick:not([hidden])')) refreshInPlace();
 }
 
 function legTimeline(daySpots, item) {
@@ -1469,7 +1603,7 @@ function watchHere(tripId, sig = tripSignature) {
     if (legPickOpen()) { hereDirty = true; return; }  // 先不重畫、last 不動；收起來時 flushHere 再看一次
     last = now;
     hereDirty = false;
-    refreshPage();
+    refreshInPlace();
   };
   hereWatch = store.subscribe(check);
   flushHere = check;

@@ -7,15 +7,9 @@ import { isStandalone, shouldOfferInstall } from '../install.js';
 import { countdownText } from '../tripday.js';
 import { mascot, MASCOT_SPOT, moveMascot } from '../glyphs.js';
 
-// 從邀請連結加入，剪貼簿優先
+// 用邀請連結加入：直接開貼上視窗（v1.135.0；以前先讀剪貼簿，iPhone 會在按鈕旁跳出系統「貼上」，看起來像按鈕變了）
 async function joinFromLink() {
-  const { inviteFromClipboard } = await import('./join.js');
-  const { joinByCode, joinByText } = await import('./settings.js');
-  const fromClip = await inviteFromClipboard().catch(() => null);
-  if (fromClip) {
-    if (await joinByText(fromClip)) return;
-    toast('這個連結加入失敗，再貼一次看看');
-  }
+  const { joinByCode } = await import('./settings.js');
   await joinByCode();
 }
 

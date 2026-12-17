@@ -317,6 +317,32 @@ const mate = device('M', { trips: new Map([[TRIP, tripRec(TRIP, { mapsShared: tr
   yes(e.reason === 'error', 'C09 error：上游壞掉 → error（不是 quota／closed／expired／offline）', J(e));
   const e2 = await m4.client.nearby(TRIP, 'pharmacy', 25, 121.5);
   yes(e2.ok === true, 'C09 error：暫時性錯誤不記成「這次不能用」，下一次照送');
+  // v1.135.0（Yolin 2026-12-17：「已經9點了，但用量沒有更新」）：昨天額度用完的那支手機（m3）沒有重開 App，隔天照樣能查
+  const nx = await m3.client.nearby(TRIP, 'fuel', 25, 121.5);
+  yes(again.reason === 'quota' && nx.ok === true && m3.reqs.length === nq + 1, 'C09b 額度用完的那支手機沒重開 App：過了 UTC 日（台灣早上 8 點）自己恢復、照送', J({ nx: nx.ok, reason: nx.reason, sent: m3.reqs.length - nq }));
+  // 等一下就好的、只有座標滿的：不把整趟標成不能用；Google 那把金鑰的額度：停 10 分鐘；調高上限：當場恢復
+  {
+    let answer = null; const sent = [];
+    const cl = createMapsClient({
+      fetch: async (u, i) => { sent.push(i.method); return new Response(JSON.stringify(answer[1]), { status: answer[0], headers: { 'content-type': 'application/json' } }); },
+      config: () => ({ mode: 'cloud', url: 'https://synthetic.test' }), trip: () => ({ id: TRIP, groupId: 'g', mapsShared: true }), groupSecret: () => 's',
+      secrets: { get: async () => ({ mapsOwner: 'o' }), set: async () => {} }, patchTrip: async () => {}, deviceId: () => 'devSynthQ', online: () => true,
+    });
+    const ask = async (status, reason) => { answer = [status, { reason }]; const a1 = await cl.nearby(TRIP, 'fuel', 25, 121.5); const s = cl.shared(TRIP); return { r: a1.reason, s }; };
+    const mi = await ask(429, 'minute'), jk = await ask(429, 'jskey'), co = await ask(429, 'coords');
+    yes(mi.r === 'minute' && mi.s && jk.r === 'minute' && jk.s && co.r === 'coords' && co.s && sent.length === 3, 'C09c 每分鐘太頻繁、座標那一格滿了：各回自己的原因、這趟沒被標成不能用', J({ mi, jk, co, n: sent.length }));
+    const gq = await ask(429, 'google-quota');
+    now += 9 * 60000; const s9 = cl.shared(TRIP);
+    now += 2 * 60000; const s11 = cl.shared(TRIP);
+    now -= 11 * 60000;
+    yes(gq.r === 'google-quota' && !gq.s && !s9 && s11, 'C09d Google 說金鑰額度到了：停 10 分鐘（9 分鐘時還停、11 分鐘時恢復）', J({ gq, s9, s11 }));
+    cl._off.delete(TRIP);
+    const q1 = await ask(429, 'day');
+    answer = [200, { capDay: 300 }]; const sc = await cl.setCap(TRIP, 300);
+    yes(q1.r === 'quota' && !q1.s && sc.ok && cl.shared(TRIP), 'C09e 額度用完後調高上限：當場恢復、不用等到明天', J({ q1, sc, shared: cl.shared(TRIP) }));
+    const cx = await ask(410, 'expired'); now += 3 * DAY; const s3 = cl.shared(TRIP); now -= 3 * DAY;
+    yes(cx.r === 'expired' && !cx.s && !s3, 'C09f 到期、關掉的不會過幾天自己恢復', J({ cx, s3 }));
+  }
 
   // offline
   m4.offlineFetch = true; m4.online = false;
@@ -332,7 +358,7 @@ const mate = device('M', { trips: new Map([[TRIP, tripRec(TRIP, { mapsShared: tr
   now = saved;
   yes(x.reason === 'expired', 'C09 expired：410 expired → expired', J(x));
 
-  const kinds = ['closed', 'quota', 'expired', 'offline', 'error', 'mate', 'search-share', 'owner-only'];
+  const kinds = ['closed', 'quota', 'expired', 'offline', 'error', 'mate', 'search-share', 'owner-only', 'minute', 'coords', 'google-quota'];
   const texts = kinds.map(fallbackNotice);
   yes(texts.every((t) => typeof t === 'string' && t.length > 8) && new Set(texts).size === kinds.length && Object.keys(FALLBACK_TEXT).length === kinds.length,
     'C09 文字：每種原因各有自己的一句、互不相同（v1.104 加旅伴上限、八成、伺服器還沒更新）', J(texts));
@@ -343,6 +369,8 @@ const mate = device('M', { trips: new Map([[TRIP, tripRec(TRIP, { mapsShared: tr
   upstream = () => gErr(400, 'API_KEY_INVALID', 'INVALID_ARGUMENT');
   owner.patches.length = 0;
   const r = await owner.client.nearby(TRIP, 'parking', 25, 121.5);
+  const nbOwner = JSON.parse(owner.reqs[owner.reqs.length - 1].body);
+  yes(nbOwner.op === 'nearby' && !!nbOwner.owner && nbOwner.owner === owner.secretsStore.get(TRIP).mapsOwner, 'C05b 開行程者那台的 nearby 帶管理碼（Worker 才知道不算每支手機每天那一層）', J({ op: nbOwner.op, has: !!nbOwner.owner }));
   upstream = null;
   yes(r.reason === 'closed' && !keyRow(TRIP), 'C10 金鑰失效：410 invalid → closed、Worker 列已刪', J(r));
   yes(owner.patches.some((p) => p.mapsShared === false) && owner.trips.get(TRIP).mapsShared === false, 'C10 開行程者那台把 mapsShared 清掉', J(owner.patches));

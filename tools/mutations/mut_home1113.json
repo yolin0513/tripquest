@@ -94,12 +94,14 @@
       "C6 出發前",
       "C8 不放待買",
       "C12 旅程還沒結束",
-      "N8 出發前"
+      "N8 出發前",
+      "C13 今天的站都拍完",
+      "C14 「換一站」"
     ],
-    "note": "預期複審（事前補 2026-11-14 05:2x，跑之前）：v1.86.0 的 N8 要「每天的行程」預覽排在下一站卡後面（planAfterCard），卡不在就紅 → 補「N8 出發前」。N10 只看航班在預覽後面、不看卡，不紅；探頭圖 H9、H10 讀的是結束卡與全部完成卡，照舊在、不紅。",
+    "note": "預期複審（事前補 2026-11-14 05:2x，跑之前）：v1.86.0 的 N8 要「每天的行程」預覽排在下一站卡後面（planAfterCard），卡不在就紅 → 補「N8 出發前」。N10 只看航班在預覽後面、不看卡，不紅；探頭圖 H9、H10 讀的是結束卡與全部完成卡，照舊在、不紅。（2026-12-17 v1.135.0 事前補：C13、C14 都要下一站卡在，卡不在就紅。）",
     "file": "js/views/trip.js",
-    "find": "    main = todayCard(tripId, t) || (allDone ? h('section', { class: 'th-end' },",
-    "replace": "    main = null || (allDone ? h('section', { class: 'th-end' },",
+    "find": "    main = todayCard(tripId, t);\n",
+    "replace": "    main = null;\n",
     "cmd": "node scripts/hometest.mjs"
   },
   {
@@ -297,8 +299,8 @@
       "C9 結束後帳還沒清"
     ],
     "file": "js/views/trip.js",
-    "find": "    ...(ended ? [] : tonightStays(tripId).map(",
-    "replace": "    ...(false ? [] : tonightStays(tripId).map(",
+    "find": "    ...(ended ? [] : tonightStays(tripId).filter(",
+    "replace": "    ...(false ? [] : tonightStays(tripId).filter(",
     "cmd": "node scripts/hometest.mjs"
   },
   {

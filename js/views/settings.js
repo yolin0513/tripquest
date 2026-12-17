@@ -1,6 +1,6 @@
 import { originalUsage, dropOriginals } from '../photoexport.js';
 import * as store from '../store.js';
-import { h, toast, confirmDialog, promptDialog, modal, fmtBytes, mountPose } from '../ui.js';
+import { h, toast, confirmDialog, promptDialog, pasteDialog, modal, fmtBytes, mountPose } from '../ui.js';
 import { iconText } from '../uiicons.js';
 import { navigate, refreshPage } from '../router.js';
 import { estimate, isPersisted, requestPersist, wipeAll } from '../db.js';
@@ -432,7 +432,8 @@ export async function joinByText(raw) {
 }
 
 export async function joinByCode() {
-  const raw = await promptDialog('貼上邀請連結', { multiline: true, okLabel: '加入' });
+  const raw = await pasteDialog({ title: '貼上邀請連結', multiline: true, okLabel: '加入' });
+  if (raw === '') toast('還沒貼上連結');
   if (!raw) return false;
   return joinByText(raw);
 }

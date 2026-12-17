@@ -112,8 +112,8 @@
     "why": "（事前寫 2026-11-17 15:4x，跑之前；開瀏覽器）下一站卡改回 v1.94.0 以前的「存著的符號 名字」。預期只紅 H5-2（沒有圖示、露出 🌊）。",
     "expect": ["H5-2 主頁下一站卡"],
     "file": "js/views/trip.js",
-    "find": "  const nameEl = h('span', { class: 'nextstn-name' }, spotMark(next, placeLookupSync()), ' ', next.name);",
-    "replace": "  const nameEl = h('span', { class: 'nextstn-name' }, `${next.emoji || '📍'} ${next.name}`);",
+    "find": "  const nameEl = h('span', { class: 'nextstn-name' }, next ? spotMark(next, placeLookupSync()) : '🛏️',",
+    "replace": "  const nameEl = h('span', { class: 'nextstn-name' }, next ? (next.emoji || '📍') : '🛏️',",
     "cmd": "node scripts/guesstruthtest.mjs"
   },
   {

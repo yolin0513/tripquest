@@ -1,7 +1,7 @@
-import { h, toast, spinnerBox, modal, confirmDialog, mountPose } from '../ui.js';
+import { h, toast, spinnerBox, confirmDialog, mountPose } from '../ui.js';
 import { iconText } from '../uiicons.js';
 import { navigate } from '../router.js';
-import { importShareCode, peekShareCode, peekInvite, joinInvite, parseShortInvite, parseInviteText, fetchInviteSummary } from '../share.js';
+import { importShareCode, peekShareCode, peekInvite, joinInvite, parseShortInvite, fetchInviteSummary } from '../share.js';
 import { ensureMember } from '../claim.js';
 import { isStandalone, platform, shouldOfferInstall } from '../install.js';
 import { openInstallGuide } from './installguide.js';
@@ -137,7 +137,7 @@ export default async function join(query, { drawPage, setTop }) {
         await openInstallGuide({
           why: okCopy ? '邀請連結已經複製起來了，裝好之後用得到。' : '',
           after: okCopy
-            ? '裝好之後，打開主畫面的 TripQuest，按「貼上邀請連結」就完成了。'
+            ? '裝好之後，打開主畫面的 TripQuest，按「貼上邀請連結」→「📋 貼上」→「加入」就完成了。'
             : '裝好之後，打開主畫面的 TripQuest，按「貼上邀請連結」，把旅伴給你的連結貼進去。',
         });
       },
@@ -218,26 +218,8 @@ export default async function join(query, { drawPage, setTop }) {
         why: !p.canInstall
           ? `你是用 ${p.label} 開這個連結的，這個畫面沒辦法把 App 加到主畫面。`
           : 'iPhone 的主畫面 App 跟 Safari 資料是分開的，先裝好再加入才不會弄丟。',
-        after: okCopy ? '邀請連結已經幫你複製起來了。裝好之後打開 TripQuest，按「貼上邀請連結」就完成。' : '',
+        after: okCopy ? '邀請連結已經幫你複製起來了。裝好之後打開 TripQuest，按「貼上邀請連結」→「📋 貼上」→「加入」就完成。' : '',
       });
     }, 700);
   }
-}
-
-// 首頁的「貼上邀請連結」用：先試剪貼簿，看起來像邀請就問一句要不要用。
-// iPhone 的 readText() 會跳一顆系統的「貼上」確認鈕，那一下是 Apple 規定的，跳不掉。
-export async function inviteFromClipboard() {
-  let text = '';
-  try { text = await navigator.clipboard.readText(); } catch { text = ''; }
-  const t = String(text || '').trim();
-  if (!/[?&][jd]=/.test(t) && !parseInviteText(t) && !/^[A-Za-z0-9_\-=]{24,}$/.test(t)) return null;
-  const ok = await modal({
-    title: '找到一個邀請連結',
-    body: h('div', {},
-      h('p', { style: 'margin:0 0 8px' }, '要用剪貼簿裡的這個連結加入嗎？'),
-      h('p', { class: 'sm muted', style: 'word-break:break-all;margin:0' },
-        t.slice(0, 90) + (t.length > 90 ? '…' : ''))),
-    actions: [{ label: '不是這個', value: false }, { label: '就是它', value: true, primary: true }],
-  });
-  return ok ? t : null;
 }
