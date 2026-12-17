@@ -218,12 +218,12 @@ export async function promptDialog(message, { value = '', placeholder = '', okLa
 }
 
 // 貼上（v1.135.0；Yolin 2026-12-17：「請回復成按下按鈕後跑出貼上的視窗以及貼上按鈕，現在這個按鈕模式會造成誤會」）。
-// 金鑰、邀請連結共用：按鈕 → 馬上開視窗（「📋 貼上」鈕＋輸入框）→ 按「📋 貼上」把剪貼簿填進輸入框 → 按確定。
-// iPhone 在「📋 貼上」那一下還會跳出系統自己的「貼上」小框（網頁讀剪貼簿一定要再點一次，關不掉），所以視窗裡先講明；
+// 金鑰、邀請連結共用：按鈕 → 馬上開視窗（輸入框，右邊一顆小的「貼上」；v1.136.0 Yolin 2026-12-17）→ 按「貼上」把剪貼簿填進輸入框 → 按確定。
+// iPhone 在「貼上」那一下還會跳出系統自己的「貼上」小框（網頁讀剪貼簿一定要再點一次，關不掉），所以視窗裡先講明；
 // 視窗已經開著，系統小框不會再被後來才開的視窗蓋掉（v1.103 當時的問題）。
 // readText() 必須在按下去那一刻、第一個 await 之前發出，才算使用者按的。
 export function pasteButton(field, status) {
-  return h('button', { class: 'btn btn-soft btn-block paste-btn', type: 'button', onclick: () => {
+  return h('button', { class: 'btn btn-soft paste-btn', type: 'button', onclick: () => {
     let clip = null;
     try { if (navigator.clipboard && navigator.clipboard.readText) clip = navigator.clipboard.readText(); } catch { /* 沒有剪貼簿 API */ }
     if (!clip) { status.textContent = '這個瀏覽器不能幫你貼。請長按輸入框，選「貼上」。'; return; }
@@ -235,17 +235,17 @@ export function pasteButton(field, status) {
       field.dispatchEvent(new Event('input', { bubbles: true }));
       status.textContent = field.type === 'password' ? '已貼上（為了安全只顯示成點點）。' : '已貼上。';
     }, () => { status.textContent = '沒有讀到剪貼簿。再按一次，或長按輸入框選「貼上」。'; });
-  } }, '📋 貼上');
+  } }, '貼上');
 }
 // 回貼上的字；取消回 null；沒貼東西就按確定回空字串
 export async function pasteDialog({ title, hint = '', okLabel = '確定', placeholder = '', multiline = false, secret = false }) {
   const field = multiline
     ? h('textarea', { class: 'field', rows: 4, placeholder })
     : h('input', { class: 'field' + (secret ? ' mono' : ''), type: secret ? 'password' : 'text', autocomplete: 'off', spellcheck: false, placeholder });
-  const status = h('p', { class: 'form-hint paste-status', role: 'status' }, '先複製好，再按「📋 貼上」。');
+  const status = h('p', { class: 'form-hint paste-status', role: 'status' }, '先複製好，再按「貼上」。');
   const res = await modal({
     title,
-    body: h('div', {}, pasteButton(field, status), status, field, hint ? h('p', { class: 'form-hint' }, hint) : null),
+    body: h('div', {}, h('div', { class: 'paste-row' }, field, pasteButton(field, status)), status, hint ? h('p', { class: 'form-hint' }, hint) : null),
     actions: [{ label: '取消', value: false }, { label: okLabel, value: true, primary: true }],
   });
   return res ? field.value.trim() : null;

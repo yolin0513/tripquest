@@ -30,6 +30,17 @@ Apple 在 WWDC23〈What's new in web apps〉明講：
 連結複製到剪貼簿當「橋」；首頁在 standalone 且零旅程時直接給「貼上邀請連結」。
 見 `js/install.js`、`js/views/join.js`、`js/views/home.js`。
 
+### iOS 17.2 起：加到主畫面那一刻會複製 cookie（v1.136.0 用上）
+
+**狀態：文件確認、實機未驗** · 2026-12-17
+
+WebKit 的 Safari 17.2 說明寫：把網站加到主畫面時，會把該站的 cookie 複製給
+主畫面 App（只複製那一次，之後仍各自分開；IndexedDB、localStorage 不複製）。
+所以 `js/invitebridge.js` 在 iPhone 打開邀請頁時把短邀請放進 cookie，主畫面 App
+零旅程時讀出來帶到加入頁。**用 JavaScript 設的 cookie 包不包含在內，文件沒寫明，
+要實機確認**；沒帶到就照舊按「貼上邀請連結」。JavaScript 設的 cookie 在 Safari
+最多留 7 天。代價：cookie 會跟著請求送到 GitHub Pages，所以只在需要時放、用完刪。
+
 ### 走不通的路：每張邀請一份動態 manifest
 
 用 CDP `Page.getAppManifest` 實測過：

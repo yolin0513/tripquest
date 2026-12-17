@@ -432,7 +432,7 @@ export async function joinByText(raw) {
 }
 
 export async function joinByCode() {
-  const raw = await pasteDialog({ title: '貼上邀請連結', multiline: true, okLabel: '加入' });
+  const raw = await pasteDialog({ title: '貼上邀請連結', multiline: true, okLabel: '確定' });
   if (raw === '') toast('還沒貼上連結');
   if (!raw) return false;
   return joinByText(raw);

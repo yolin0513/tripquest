@@ -648,6 +648,24 @@ try {
   yes(!!s0 && /龍山寺/.test(s0.nextName) && !!s1 && s1.nextName === '🛏️ C旅店甲' && s1.stays.length === 0 && here1 === '' && !!s2 && /龍山寺/.test(s2.nextName) && s2.stays.length === 1,
     `C14 「換一站」挑今晚住的飯店：下一站變成它（${s1 ? s1.nextName : '沒點到'}）、沒有寫進會同步的「現在這一站」；按「自動」回到 ${s2 ? s2.nextName : '沒點到'}`);
 
+  // C16（v1.136.0，Yolin 2026-12-17：「換一站選項還是沒有當天飯店」）：還沒出發時，每一天的站後面列那一天晚上住的；挑得到
+  hk = await openTrip(page, 'H還沒出發');
+  const preId = await page.evaluate(async (a, b) => {
+    const s = await import('./js/store.js'), id = location.hash.split('/')[2];
+    await s.put({ id: 'stayC16', type: 'stay', tripId: id, name: 'C連住旅館', checkIn: a, checkOut: b, address: '', note: '' });
+    return id;
+  }, D.p3, D.p5);
+  const b16 = await homeLayout(page);
+  await tap(page, '.nextstn-switch', '換一站'); await sleep(500);
+  const l16 = await page.evaluate(() => [...document.querySelectorAll('.modal-body .section-label, .modal-body .here-pick')].map((e) => (e.matches('.section-label') ? e.textContent : (e.matches('.here-stay') ? '住:' : '站:') + e.querySelector('.here-pick-name').textContent)));
+  const i1 = l16.indexOf('第 1 天'), i2 = l16.indexOf('第 2 天');
+  await page.evaluate(() => { const b = [...document.querySelectorAll('.here-stay')].pop(); if (b) b.click(); }); await sleep(900);
+  const a16 = await homeLayout(page);
+  yes(!!hk && !!b16 && !/C連住旅館/.test(b16.nextName || '') && i1 >= 0 && i2 > i1 + 3 && l16[i2 - 1] === '住:C連住旅館' && l16[i2 + 1] === '住:C連住旅館' && l16.filter((x) => x.startsWith('住:')).length === 2 && !l16.includes('回飯店') && !l16.includes('第 3 天'),
+    `C16 還沒出發：「換一站」每一天的最後列那一天晚上住的飯店（退房那天不列）：${JSON.stringify(l16)}`);
+  yes(!!a16 && a16.nextName === '🛏️ C連住旅館', `C17 挑了出發後才住的飯店：下一站變成它（${a16 ? a16.nextName : '沒讀到'}）`);
+  await page.evaluate(async (id) => { localStorage.removeItem('tripquest.hereStay.' + id); await (await import('./js/store.js')).remove('stayC16'); }, preId);
+
   // 待買（出發前）
   hk = await openTrip(page, 'H還沒出發');
   const cB = hk ? await homeLayout(page) : null;

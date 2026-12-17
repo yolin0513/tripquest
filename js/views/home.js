@@ -4,6 +4,7 @@ import { iconText } from '../uiicons.js';
 import { navigate, refreshPage } from '../router.js';
 import { hashHue } from '../ids.js';
 import { isStandalone, shouldOfferInstall } from '../install.js';
+import { takeInvite } from '../invitebridge.js';
 import { countdownText } from '../tripday.js';
 import { mascot, MASCOT_SPOT, moveMascot } from '../glyphs.js';
 
@@ -22,6 +23,11 @@ export default async function home({ fresh = false, drawPage, setTop }) {
   // 旅伴的連結、裝了 App，結果打開是空的」那個情境（iPhone 的儲存空間是分開的）。
   // 這時候最該給的不是「建立新旅程」，是「把剛剛那個邀請貼進來」。
   const justInstalledEmpty = std && trips.length === 0;
+  // v1.136.0：iOS 17.2 起，加到主畫面時 Safari 的 cookie 會一起帶過來——有帶到邀請就直接進加入頁，不用再貼一次
+  if (justInstalledEmpty) {
+    const inv = takeInvite();
+    if (inv) { navigate('/join?' + inv, { replace: true }); return; }
+  }
   // 新姿勢（Yolin 2026-11-18 晚上）：還沒有旅程時，棉棉不再站在「還沒有旅程」上面，改從這一頁的主要按鈕上緣探頭揮手
   // （平常是「＋ 建立新旅程」；剛裝好那種情境是「貼上邀請連結」）。圖載不到：照舊站在字上面。
   // v1.100.0 第 9 格（Yolin 2026-11-19 13:3x「全照建議」）：已經有旅程時，鬍鬍從行李箱探頭、立在「＋ 建立新旅程」上緣（置中），

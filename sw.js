@@ -4,7 +4,7 @@
  * - 維基百科等跨網域請求：不快取、直接 network（失敗就失敗，非關鍵路徑）
  * - 例外：OpenStreetMap 地圖圖磚進獨立的 TILE_CACHE（只存看過的，見 tile()）
  */
-const VERSION = 'tripquest-v1.135.0';
+const VERSION = 'tripquest-v1.136.0';
 const SHELL = `${VERSION}-shell`;
 // 內建配樂：獨立快取、跨版本保留（檔名即版本，內容不會變）—— 15MB 不進 SHELL，
 // 不預快取、點了才下載；升版不重抓。
@@ -36,6 +36,8 @@ const SHELL_ASSETS = [
   './js/tripday.js',
   './js/daymap.js',
   './js/legs.js',
+  './js/busycover.js',
+  './js/invitebridge.js',
   './js/tilemap.js',
   './js/realmap.js',
   './js/overmap.js',
@@ -173,6 +175,10 @@ const SHELL_ASSETS = [
   './media/legs/boat.png',
   './media/legs/plane.png',
   './media/legs/other.png',
+  './media/busy/map.png',
+  './media/busy/rolls.png',
+  './media/busy/lens.png',
+  './media/busy/scope.png',
   // v1.93.0 行程海報「全部一張」的頁首插圖（組 D；1240×620 JPEG 約 68 KB；同樣由 placeicontest 驗）
   './media/art/d/poster-header.jpg',
 ];

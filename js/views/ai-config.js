@@ -405,7 +405,7 @@ async function checkStatus(tripId, mp) {
 }
 
 // ---------- 貼上金鑰 ----------
-// v1.135.0（Yolin 2026-12-17）：按鈕 → 開視窗 → 按視窗裡的「📋 貼上」→ 按儲存（js/ui.js 的 pasteDialog，跟貼邀請連結同一個視窗）。
+// v1.135.0（Yolin 2026-12-17）：按鈕 → 開視窗 → 按輸入框右邊的「貼上」→ 按「測試並儲存」（js/ui.js 的 pasteDialog，跟貼邀請連結同一個視窗）。
 // 之前兩版：v1.103 按下去同時讀剪貼簿又開視窗，iPhone 的系統「貼上」小框被視窗蓋掉；v1.103.4 改成按了就讀、讀到直接存，
 // 按鈕旁跳出的系統小框看起來像按鈕變了樣——Yolin 說會造成誤會，改回視窗。
 async function pasteKey(tripId, provider, refresh) {

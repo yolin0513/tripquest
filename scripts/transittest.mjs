@@ -367,7 +367,7 @@ try {
     }
     if (opened < 0) {
       // 對話框沒開：底下五項照樣記成紅（不丟例外，項數才對得上、突變判得出紅在哪）
-      for (const m of ['視窗裡有一顆夠高的「📋 貼上」', '金鑰輸入框在對話框裡、夠高好按', '對話框的動作按鈕文字也不折行', '對話框沒有橫向溢出']) yes(false, `${w}px／${fs}：${m}（對話框沒開出來）`);
+      for (const m of ['「貼上」在輸入框右邊同一列、比輸入框窄、夠高、不折行', '金鑰輸入框在對話框裡、夠高好按', '對話框的動作按鈕文字也不折行', '對話框沒有橫向溢出']) yes(false, `${w}px／${fs}：${m}（對話框沒開出來）`);
       continue;
     }
     await sleep(300);
@@ -386,13 +386,13 @@ try {
       const acts = [...document.querySelectorAll('.modal-actions .btn')].map((x) =>
         ({ t: x.textContent.trim(), lines: lines(x) }));
       return {
-        clipBtn: (() => { const b = [...card.querySelectorAll('button')].filter((x) => x.textContent.includes('📋 貼上')); return b.length === 1 && b[0].getBoundingClientRect().height >= 44 && lines(b[0]) === 1; })(),
+        clipBtn: (() => { const b = [...card.querySelectorAll('button')].filter((x) => x.textContent.trim() === '貼上'); if (b.length !== 1) return false; const r = b[0].getBoundingClientRect(); return r.height >= 44 && lines(b[0]) === 1 && r.left >= fr.right && r.top < fr.bottom && r.bottom > fr.top && r.right <= cr.right + 1 && fr.width > r.width * 2; })(),
         inside: fr.left >= cr.left - 1 && fr.right <= cr.right + 1 && fr.height >= 40,
         acts,
         overflow: document.querySelector('.modal-card').scrollWidth - document.querySelector('.modal-card').clientWidth,
       };
     });
-    yes(row.clipBtn, `${w}px／${fs}：視窗裡有一顆夠高的「📋 貼上」`);
+    yes(row.clipBtn, `${w}px／${fs}：「貼上」在輸入框右邊同一列、比輸入框窄、夠高、不折行`);
     yes(row.inside, `${w}px／${fs}：金鑰輸入框在對話框裡、夠高好按`);
     yes(row.acts.every((a) => a.lines === 1),
       `${w}px／${fs}：對話框的動作按鈕文字也不折行（${row.acts.map((a) => a.t + ' ' + a.lines + ' 行').join('、')}）`);

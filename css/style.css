@@ -3076,9 +3076,32 @@ details[open] > .fold-arrow::after { transform: rotate(45deg); }
 .tl-leg-minlbl { color: var(--text); white-space: nowrap; font-weight: 700; }
 .tl-leg-mininp { width: 5em; min-height: 44px; text-align: center; }
 .tl-leg-ic .tl-leg-art { margin: 0 auto; }
-/* v1.135.0 貼上視窗（js/ui.js pasteDialog）：貼上鈕在最上面、夠大 */
-.paste-btn { min-height: 52px; font-size: 1.05rem; }
+/* v1.136.0 貼上視窗（js/ui.js pasteDialog）：輸入框右邊一顆小的「貼上」 */
+.paste-row { display: flex; align-items: center; gap: 8px; }
+.paste-row .field { flex: 1; min-width: 0; margin: 0; }
+.paste-btn { flex: none; min-height: 48px; padding: 6px 14px; white-space: nowrap; }
 .paste-status { margin: 6px 0 10px; }
+
+/* v1.136.0「資料載入中」遮罩（js/busycover.js）：四隻忙碌的吉祥物輪流出現。
+   預設只看得到第一隻，減少動態效果時（動畫壓到 0.01ms）就停在牠 */
+.busy-cover { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px; background: var(--bg); color: var(--text); animation: fade 0.15s ease; }
+.busy-art { position: relative; width: 150px; height: 150px; }
+.busy-art img { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; animation: busy-turn 4.8s infinite; }
+.busy-art img:nth-child(1) { opacity: 1; }
+.busy-art img:nth-child(2) { animation-delay: -3.6s; }
+.busy-art img:nth-child(3) { animation-delay: -2.4s; }
+.busy-art img:nth-child(4) { animation-delay: -1.2s; }
+@keyframes busy-turn {
+  0%, 100% { opacity: 1; transform: translateY(0); }
+  6% { transform: translateY(-8px); }
+  12% { transform: translateY(0); }
+  18% { transform: translateY(-5px); }
+  24.9% { opacity: 1; transform: translateY(0); }
+  25%, 99.9% { opacity: 0; transform: translateY(0); }
+}
+.busy-text { margin: 4px 0 0; font-weight: 800; font-size: 1.15rem; }
+.busy-sub { margin: 0; color: var(--muted); min-height: 1.5em; text-align: center; }
+.busy-skip { margin-top: 10px; }
 
 /* v1.115.0 批四介面小圖示（js/uiicons.js）：按鈕、列表裡跟字並排，取代原本「表情符號＋空格」。
    圖的墨線、填色、奶油白外圈都寫在 SVG 裡（兩個主題都看得到輪廓），所以不跟字的顏色走。 */

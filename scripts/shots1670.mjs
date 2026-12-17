@@ -253,7 +253,7 @@ try {
   await page.waitForSelector('.numpad-row', { timeout: 15000 });
   await sleep(500);
   await shot(page, 'v1710-貼上金鑰-360px特大字級不跑版',
-    '「📋 貼上」不再直排、與輸入框等高；「測試並儲存」也不再折行');
+    '「貼上」在輸入框右邊、不直排；「測試並儲存」也不折行');
   await page.evaluate(() => [...document.querySelectorAll('.modal-actions .btn')].find((b) => b.textContent.includes('取消'))?.click());
   await sleep(300);
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 });

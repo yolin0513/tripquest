@@ -119,7 +119,7 @@ try {
     await mustClickText(pg,'.modal-card .paste-btn', '貼上');
     await shot(pg, 'standalone-clipboard');
 
-    await mustClickText(pg,'.modal-actions .btn', '加入');
+    await mustClickText(pg,'.modal-actions .btn', '確定');
     await pg.waitForFunction(() => location.hash.startsWith('#/trip/'), { timeout: 30000 });
     await sleep(1200);
     await shot(pg, 'standalone-joined');

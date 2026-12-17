@@ -39,8 +39,8 @@
       "U13 按「更換」開貼上視窗"
     ],
     "file": "js/ui.js",
-    "find": "  const res = await modal({\n    title,\n    body: h('div', {}, pasteButton(",
-    "replace": "  navigator.clipboard.readText().then((x) => { field.value = x; }).catch(() => {});\n  const res = await modal({\n    title,\n    body: h('div', {}, pasteButton(",
+    "find": "  const res = await modal({\n    title,\n    body: h('div', {}, h('div', { class: 'paste-row' }, field, pasteButton(",
+    "replace": "  navigator.clipboard.readText().then((x) => { field.value = x; }).catch(() => {});\n  const res = await modal({\n    title,\n    body: h('div', {}, h('div', { class: 'paste-row' }, field, pasteButton(",
     "cmd": "node scripts/mapsuitest.mjs"
   }
 ]

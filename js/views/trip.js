@@ -20,7 +20,7 @@ import { placeIconForSpot, placeIconImg, placeEmojiForSpot, spotMark } from '../
 import { loadEmergency } from '../emergency.js';
 import { aiConfigCard, mapsConfigCard, keyNotice, AI_WHY } from './ai-config.js';
 import { mapsDirUrl, mapsSearchUrl, googlePlaceIdOf } from '../maps.js';
-import { runAutoLegs, legOnDemand, altLegs, minutesFor, round5, storedLegMin } from '../autolegs.js';
+import { runAutoLegs, pairsToQuery, legOnDemand, altLegs, minutesFor, round5, storedLegMin } from '../autolegs.js';
 import { spotTimes, stayText, etaChain, fmtHHMM, dayStartOf } from '../spottime.js';
 import { tripPhase, countdownText, defaultDay, weekdayLabel, dayRoute, timelineStates, takeDayJump } from '../tripday.js';
 import { paperPlane, mascotBadge, reducedMotion } from '../glyphs.js';
@@ -54,7 +54,7 @@ function currentSpot(tripId) {
 }
 
 // 「帶我去」要帶去哪（v1.135.0；Yolin 2026-12-17：「請自動加入當天的飯店」）：回 { spot } 或 { stay } 或 null。
-//   1. 在「換一站」挑了今晚住的飯店 → 飯店（只記在這支手機、只管今天；不寫進會同步的 here 記錄——那一筆存的是景點編號）
+//   1. 在「換一站」挑了飯店（v1.136.0 起每一天住的都能挑）→ 飯店（只記在這支手機、只管今天；不寫進會同步的 here 記錄——那一筆存的是景點編號）
 //   2. 手動指定了現在這一站 → 那一站
 //   3. 今天的站都拍完了（或今天沒有要拍的站）、今晚有住宿 → 飯店，不跳去別天
 //   4. 其餘照舊：照順序第一個還沒完成的站
@@ -63,7 +63,7 @@ const hereStayKey = (tripId) => 'tripquest.hereStay.' + tripId;
 function pickedStay(tripId) {
   try {
     const v = JSON.parse(localStorage.getItem(hereStayKey(tripId)) || 'null');
-    return v && v.day === todayIso() ? tonightStays(tripId).find((s) => s.id === v.id) || null : null;
+    return v && v.day === todayIso() ? staysOf(tripId).find((s) => s.id === v.id) || null : null;
   } catch { return null; }
 }
 function nextStop(tripId, t) {
@@ -459,9 +459,9 @@ function upNextToday(tripId, t, next) {
 // 今晚住（規劃 5.1）：今天落在 [入住, 退房) 的住宿；只填了入住日的，只有入住那天算。點了用地圖帶過去（有地址用地址、沒有用名稱）。
 // 住宿沒有「入住時間」這個欄位，所以不寫時間（規劃寫的「・入住時間」做不到，照實不寫）。日期是使用者填的，不從站名推。
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-function tonightStays(tripId) {
-  const today = todayIso();
-  return staysOf(tripId).filter((s) => s.checkIn && (s.checkOut ? s.checkIn <= today && today < s.checkOut : s.checkIn === today));
+const tonightStays = (tripId) => staysOn(tripId, todayIso());
+function staysOn(tripId, today) {
+  return !today ? [] : staysOf(tripId).filter((s) => s.checkIn && (s.checkOut ? s.checkIn <= today && today < s.checkOut : s.checkIn === today));
 }
 
 // 旅程結束後「💰 還有 N 筆帳沒結清」（規劃 5.1）：跟分帳頁同一套算法（settleTrip 的結清方案筆數）；
@@ -757,8 +757,16 @@ export async function tripHome(tripId, { fresh = false, drawPage, setTop } = {})
 // 選「現在在哪一站」。也提供「自動」把手動狀態關掉，不會被困住。
 async function pickHereSpot(tripId) {
   const spots = store.spotsOf(tripId);
-  const stays = tonightStays(tripId);
-  if (!spots.length && !stays.length) return;
+  // v1.136.0（Yolin 2026-12-17：「換一站選項還是沒有當天飯店」）：每一天的站後面列那一天晚上住的。以前只列「真正的今晚」，出發前打開就一間都沒有
+  const t = store.get(tripId);
+  const nights = new Map();
+  for (let d = 1; d <= Math.max(tripSpanDays(t), ...spots.map((s) => s.day || 1)); d++) {
+    const list = staysOn(tripId, dayIso(t, d));
+    if (list.length) nights.set(d, list);
+  }
+  const listed = new Set([...nights.values()].flat().map((s) => s.id));
+  const stays = tonightStays(tripId).filter((s) => !listed.has(s.id));      // 今晚住的落在行程日期外（或行程沒填日期）：照舊放最上面
+  if (!spots.length && !stays.length && !nights.size) return;
   // 每一站前面的符號／圖示從景點庫重算（v1.94.0）：先載好；主頁與任務頁已經載過，這裡通常是立刻好
   await loadThemes().catch(() => {});
   await loadPlaceLookup().catch(() => {});
@@ -770,6 +778,7 @@ async function pickHereSpot(tripId) {
     if (!byDay.has(d)) byDay.set(d, []);
     byDay.get(d).push(s);
   }
+  for (const d of nights.keys()) if (!byDay.has(d)) byDay.set(d, []);
 
   const res = await new Promise((resolve) => {
     const ov = h('div', { class: 'modal-overlay', onclick: (e) => { if (e.target === ov) close(null); } });
@@ -782,12 +791,15 @@ async function pickHereSpot(tripId) {
     // v1.135.0 今晚住的飯店也能挑（照片沒拍完就要回飯店）：排最上面
     if (stays.length) body.append(h('div', { class: 'section-label', style: 'margin:14px 2px 8px' }, '回飯店'));
     const stayOn = pickedStay(tripId);
-    for (const s of stays) {
-      const on = !!stayOn && stayOn.id === s.id;
-      body.append(h('button', { class: 'here-pick here-stay' + (on ? ' on' : ''), onclick: () => close({ stay: s }) },
+    let ticked = false;                            // 同一間連住好幾天會列好幾次：勾只打在第一個
+    const stayRow = (s) => {
+      const on = !ticked && !!stayOn && stayOn.id === s.id;
+      if (on) ticked = true;
+      return h('button', { class: 'here-pick here-stay' + (on ? ' on' : ''), onclick: () => close({ stay: s }) },
         h('span', { class: 'here-pick-emoji' }, '🛏️'), h('span', { class: 'here-pick-name' }, s.name),
-        on ? h('span', { class: 'here-pick-tick' }, '✓') : null));
-    }
+        on ? h('span', { class: 'here-pick-tick' }, '✓') : null);
+    };
+    body.append(...stays.map(stayRow));
     for (const [day, list] of [...byDay.entries()].sort((a, b) => a[0] - b[0])) {
       body.append(h('div', { class: 'section-label', style: 'margin:14px 2px 8px' }, `第 ${day} 天`));
       for (const s of list) {
@@ -800,6 +812,7 @@ async function pickHereSpot(tripId) {
           manual === s.id ? h('span', { class: 'here-pick-tick' }, '✓') : null,
         ));
       }
+      body.append(...(nights.get(day) || []).map(stayRow));
     }
 
     ov.append(h('div', { class: 'modal-card', role: 'dialog', 'aria-modal': 'true' },
@@ -1290,15 +1303,51 @@ function departOf(t, a) {
   const d = new Date(`${iso}T${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}:00`);
   return Number.isNaN(d.getTime()) ? '' : d.toISOString();
 }
+// v1.136.0（Yolin 2026-12-17：「剛開啟APP只要地圖資訊有新的查找，畫面會一直跳」）：
+// 以前每查到一段就寫一次、watchHere 就整頁重畫一次（一批 8 段），畫完又接著查下一批。現在整趟查完才重畫一次：
+//   · 查的期間自己寫進去的不觸發重畫（legWriting，見 watchHere）；使用者自己的動作照樣馬上重畫。
+//   · 停的條件是「這一批一段都沒寫進去」（查完了、沒網路、額度到了、每分鐘太頻繁），不看還剩幾段——那幾種情況不記查過，看剩幾段會一直轉。
+//   · 最後那一次重畫會再叫一次 autoLegsFor：legSkip 擋掉，不然沒網路時遮罩會再閃一次。
+//   · 離開行程分頁就停（剩下的下次進來再查）。
+let legBusy = false, legWriting = false, legSkip = false;
 async function autoLegsFor(tripId) {
+  if (legSkip) { legSkip = false; return; }
   const t = store.get(tripId);
   // 這一道與 mapsproxy.query 的 shared() 互為備援（都讀 mapsShared），單獨移除不會讓任何測試紅，移除前要確認另一道仍在
-  if (!t || t.mapsShared !== true) return;
-  const mp = await (await import('../mapsproxy.js')).live();
-  const n = await runAutoLegs(tripId, { spots: store.spotsOf(tripId), pidOf: googlePlaceIdOf,
-    legs: (id, from, to, dep) => mp.legs(id, from, to, dep), patch: (id, ch) => store.patch(id, ch), departOf: (a) => departOf(t, a) });
-  // 使用者正開著「怎麼去」選單：不重畫（會把選單關掉），資料已經存了，下一次重畫就看得到
-  if (n && !document.querySelector('.tl-leg-pick:not([hidden])')) refreshInPlace();
+  if (!t || t.mapsShared !== true || legBusy) return;
+  const todo = pairsToQuery(store.spotsOf(tripId), googlePlaceIdOf).length;
+  if (!todo) return;
+  const here = () => location.hash.split('?')[0] === `#/trip/${tripId}/itinerary`;
+  legBusy = true;
+  let cover = null, done = 0;
+  const leave = () => { if (!here() && cover) cover.close(); };
+  window.addEventListener('hashchange', leave);
+  try {
+    const mp = await (await import('../mapsproxy.js')).live();
+    if (todo > 1) cover = (await import('../busycover.js')).busyCover('資料載入中');
+    for (let before = -1; before !== done && here();) {
+      before = done;
+      await runAutoLegs(tripId, { spots: store.spotsOf(tripId), pidOf: googlePlaceIdOf,
+        legs: (id, from, to, dep) => (here() ? mp.legs(id, from, to, dep) : { ok: false, reason: 'offline' }),
+        patch: async (id, ch) => {
+          legWriting = true;
+          try { await store.patch(id, ch); } finally { legWriting = false; }
+          done++;
+          if (cover) cover.progress(`正在查交通時間（${Math.min(done, todo)}／${todo} 段）`);
+        },
+        departOf: (a) => departOf(t, a) });
+    }
+  } finally {
+    legBusy = false;
+    window.removeEventListener('hashchange', leave);
+    if (cover) cover.close();
+  }
+  if (!done || !here()) return;
+  // 使用者正開著「怎麼去」選單：先不重畫（會把選單關掉），收起來時 flushHere 補
+  if (legPickOpen()) { hereDirty = true; return; }
+  legSkip = true;
+  await refreshInPlace();
+  setTimeout(() => { legSkip = false; }, 50);      // 重畫沒走到行程分頁的話別留著，下次進來才會查
 }
 
 function legTimeline(daySpots, item) {
@@ -1594,6 +1643,7 @@ function watchHere(tripId, sig = tripSignature) {
     if (!onTripPage(tripId)) return;
     const now = sig(tripId);
     const photos = photoSigs(tripId);
+    if (legWriting) { last = now; return; }          // 自動查交通時間寫進去的：查完會一次重畫（autoLegsFor）
     if (now === last && !hereDirty) { repaintChangedPhotos(lastPhotos, photos); lastPhotos = photos; return; }
     lastPhotos = photos;
     if (legPickOpen()) { hereDirty = true; return; }  // 先不重畫、last 不動；收起來時 flushHere 再看一次

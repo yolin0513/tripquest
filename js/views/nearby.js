@@ -18,16 +18,21 @@ import { nearbyLife, LIFE } from '../nearby.js';
 import { nearbyParkingGoogle, placesErr } from '../places.js';
 import { getMapsKey, mapsBudget, addMapsCalls } from '../aikeys.js';
 import { haversine } from '../geo.js';
+import { googlePlaceIdOf } from '../maps.js';
 
 // 找附近裡走代理的類別（廁所 Google 沒有對應類型，照舊只用 OSM）
 const PROXY_LIFE = ['parking', 'convenience', 'fuel'];
 
 export default async function nearbyView(tripId, { drawPage, setTop }) {
   setTop({ title: '找附近' });
-  const spots = tripId ? store.spotsOf(tripId).filter((s) => s.lat != null && s.lng != null) : [];
+  // v1.136.0（Yolin 2026-12-17）：用 Google 加入的站也列。那種站只存 place ID、記錄裡沒有座標（條款），以前整站被濾掉；
+  // 選到時才取座標（js/gcoords.js，只放這支手機、最多 30 天）。
+  const own = (s) => s.lat != null && s.lng != null;
+  const spots = tripId ? store.spotsOf(tripId).filter((s) => own(s) || googlePlaceIdOf(s)) : [];
   const page = h('div', { class: 'page nl' });
 
-  let center = null;                                   // { lat, lng, label }
+  let center = null;                                   // { lat, lng, label, google }；google＝座標是 Google 的，只拿去問 Google，不送 OSM
+  let pickGen = 0;                                      // 取座標要等：等的時候又換了中心，舊的作廢
   let kind = 'parking';
   let gen = 0;                                          // 換分類/換中心時作廢舊查詢
   // Google 的結果只活在這一次的畫面上 —— Places 的內容不准長期儲存（除了 place_id），
@@ -67,10 +72,20 @@ export default async function nearbyView(tripId, { drawPage, setTop }) {
   page.append(centerSel, centerLine, catBar, note, pnote, listBox);
   drawPage(page);
 
+  async function googlePos(s) {
+    if (!mp || !mp.shared(tripId)) return null;
+    const pid = googlePlaceIdOf(s);
+    try {
+      const { coords } = await (await import('../gcoords.js')).live().ensure([pid], (ids) => mp.coords(tripId, ids));
+      return coords.get(pid) || null;
+    } catch { return null; }
+  }
   async function pickCenter(v) {
+    const mine = ++pickGen;
     if (v === 'gps') {
       centerLine.textContent = '正在定位…（最多約 10 秒）';
       const pos = await currentPosition({ maxAgeMs: 120000 });
+      if (mine !== pickGen) return;
       if (pos) {
         center = { lat: pos.lat, lng: pos.lng, label: '目前位置' };
         gResults = null;
@@ -78,7 +93,7 @@ export default async function nearbyView(tripId, { drawPage, setTop }) {
       } else if (spots.length) {
         // 沒開定位：退回「現在這一站」（沒有就第一個有座標的景點），並把選單同步過去
         const here = store.getHereSpot(tripId);
-        const fb = spots.find((s) => s.id === here) || spots[0];
+        const fb = spots.find((s) => s.id === here) || spots.find(own) || spots[0];
         centerSel.value = fb.id;
         return pickCenter(fb.id);
       } else {
@@ -90,7 +105,21 @@ export default async function nearbyView(tripId, { drawPage, setTop }) {
     } else {
       const s = spots.find((x) => x.id === v);
       if (!s) return;
-      center = { lat: s.lat, lng: s.lng, label: s.name };
+      if (own(s)) center = { lat: s.lat, lng: s.lng, label: s.name };
+      else {
+        centerLine.textContent = `正在取得「${s.name}」的位置…`;
+        const pos = await googlePos(s);
+        if (mine !== pickGen) return;
+        if (!pos) {
+          center = null; gen++;
+          centerLine.textContent = mp && mp.shared(tripId)
+            ? `這次拿不到「${s.name}」的位置。等一下再選一次，或改選別站。`
+            : `「${s.name}」是用 Google 加入的，要開著 Google 地圖全行程共用才拿得到位置。`;
+          mount(listBox);
+          return;
+        }
+        center = { ...pos, label: s.name, google: true };
+      }
       centerLine.textContent = `以「${s.name}」為中心`;
       gResults = null;
     }
@@ -109,9 +138,11 @@ export default async function nearbyView(tripId, { drawPage, setTop }) {
     pnote.hidden = true;
     mount(listBox, h('div', { class: 'nl-loading' }, h('div', { class: 'spinner' }), `正在找附近的${meta.label}…`));
     // OSM 一定要跑（離線退路；它的快取只有這裡會更新），跟 Google 並行
-    const osmP = nearbyLife(center.lat, center.lng, kind, { fresh });
+    // 中心是 Google 的座標：不送去 OSM（條款），只問 Google
+    const onlyG = !!center.google;
+    const osmP = onlyG ? Promise.resolve({ results: [], stale: false, failed: true, at: 0 }) : nearbyLife(center.lat, center.lng, kind, { fresh });
     let proxyNote = null;
-    if (proxyOn(kind) && !useOsm) {
+    if (proxyOn(kind) && (!useOsm || onlyG)) {
       const c0 = center;
       const g = await mp.nearby(tripId, kind, c0.lat, c0.lng, { radius: meta.radius, timeoutMs: 8000 });
       if (my !== gen) return;
@@ -128,7 +159,7 @@ export default async function nearbyView(tripId, { drawPage, setTop }) {
     const { results, stale, failed, at } = await osmP;
     if (my !== gen) return;                             // 使用者已經切到別的分類/中心
     // v1.116.1：廁所查不到（地圖資料沒有、或服務忙）而這趟有開 Google 共用：改列 Google 的便利商店當備援，標明是「通常可以借廁所」
-    if (kind === 'toilets' && !results.length && proxyOn('convenience') && !useOsm) {
+    if (kind === 'toilets' && !results.length && proxyOn('convenience') && (!useOsm || onlyG)) {
       const c0 = center;
       const g = await mp.nearby(tripId, 'convenience', c0.lat, c0.lng, { radius: LIFE.convenience.radius, timeoutMs: 8000 });
       if (my !== gen) return;
@@ -138,9 +169,18 @@ export default async function nearbyView(tripId, { drawPage, setTop }) {
           .sort((a, b) => a.dist - b.dist);
         drawProxy(rows, LIFE.convenience);
         listBox.prepend(h('p', { class: 'form-hint nl-toilet-alt' },
-          `${failed ? '廁所的地圖資料這次查不到（服務可能正忙）' : '這附近的地圖資料沒有登記廁所'}。下面是附近的便利商店——通常可以借廁所，進去先問店員。`));
+          `${onlyG ? '這一站是用 Google 加入的，查不了廁所的地圖資料' : failed ? '廁所的地圖資料這次查不到（服務可能正忙）' : '這附近的地圖資料沒有登記廁所'}。下面是附近的便利商店——通常可以借廁所，進去先問店員。`));
         return;
       }
+    }
+    if (onlyG) {
+      mount(listBox, h('div', { class: 'empty' },
+        h('p', {}, kind === 'toilets' ? '這一站是用 Google 加入的，查不了廁所的地圖資料。'
+          // 退回的說明都接一句「先用免費的地圖資料」——這裡沒有地圖資料可以退，那半句拿掉
+          : proxyNote && !/下面是/.test(proxyNote) ? proxyNote.replace(/[，；]先用[^（。]*地圖資料/, '') : `Google 這附近沒有找到${meta.label}。`),
+        h('p', { class: 'form-hint' }, '想看地圖資料，上面改選「我的目前位置」。'),
+        h('button', { class: 'btn btn-soft', onclick: () => refresh({ fresh: true }) }, '再試一次')));
+      return;
     }
     if (proxyNote) { pnote.hidden = false; pnote.textContent = proxyNote; }
     if (failed && !results.length) {
@@ -230,7 +270,7 @@ export default async function nearbyView(tripId, { drawPage, setTop }) {
       ...rows.map((it) => card(it, meta)),
       h('p', { class: 'sm muted nl-gnote' },
         '這份是 Google 的資料，依規定不會存在手機裡 —— 離線時看不到，會回到地圖資料那一份。'),
-      h('button', { class: 'btn btn-ghost btn-block nl-proxy-osm', style: 'margin-top:6px',
+      center.google ? null : h('button', { class: 'btn btn-ghost btn-block nl-proxy-osm', style: 'margin-top:6px',
         onclick: () => { useOsm = true; refresh(); } }, '↩︎ 回到地圖資料（可離線）'),
       h('button', { class: 'btn btn-ghost btn-block', style: 'margin-top:6px', onclick: () => refresh({ fresh: true }) }, '🔄 重新整理'),
     );

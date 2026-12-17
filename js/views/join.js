@@ -5,6 +5,7 @@ import { importShareCode, peekShareCode, peekInvite, joinInvite, parseShortInvit
 import { ensureMember } from '../claim.js';
 import { isStandalone, platform, shouldOfferInstall } from '../install.js';
 import { openInstallGuide } from './installguide.js';
+import { putInvite, dropInvite } from '../invitebridge.js';
 
 // 由分享連結進入：
 //   #/join?g=..&k=..&t=..&n=..[&u=..]  短邀請（v1.58；摘要跟伺服器拿，見 share.js）
@@ -15,7 +16,8 @@ import { openInstallGuide } from './installguide.js';
 // 的儲存空間是分開的。在 Safari 加入之後把網頁加到主畫面，從主畫面打開就是一個
 // 全新的空 App —— 旅程「不見了」。而且主畫面圖示打開的是 manifest 的 start_url，
 // 不是這個帶邀請碼的網址，所以連自動重加的機會都沒有。
-// 所以 iPhone 上把順序倒過來：**先裝、再加入**，並且把邀請連結複製到剪貼簿當橋。
+// 所以 iPhone 上把順序倒過來：**先裝、再加入**。邀請用兩座橋帶過去：cookie（iOS 17.2 起，js/invitebridge.js，主畫面 App 一打開就到這一頁）、
+// 剪貼簿（舊版 iOS，或 cookie 沒帶到）。
 export default async function join(query, { drawPage, setTop }) {
   setTop({ title: '加入旅程', back: false });
   const syncCode = query.j;
@@ -64,6 +66,8 @@ export default async function join(query, { drawPage, setTop }) {
   // 只有 iPhone 會「加入之後從主畫面看不到」。Android 的 WebAPK 跟瀏覽器共用
   // 儲存空間，先加入再安裝完全沒問題，不要拿同一套嚇他。
   const iosRisk = !std && p.os === 'ios';
+  // 要在「加到主畫面」之前就放好：複製 cookie 發生在那一刻
+  if (short && iosRisk) putInvite(query);
 
   // 加入：按鈕原地變成進度卡（連線 → 接收 N 筆 → 整理），成功就進行程頁；
   // 失敗不只 toast，卡片留在原地講清楚原因並給「再試一次」
@@ -86,6 +90,7 @@ export default async function join(query, { drawPage, setTop }) {
           })
         : await importShareCode(copyCode);
       line.textContent = '好了，帶你進行程…';
+      if (std) dropInvite();                        // Safari 那一份留著：他可能加入之後才加到主畫面
       if ((syncCode || short) && tripId) await ensureMember(tripId, { force: true });   // 「這是誰的手機？」
       navigate(`/trip/${tripId}`, { replace: true });
     } catch (err) {
@@ -120,7 +125,7 @@ export default async function join(query, { drawPage, setTop }) {
     else if (short) pvWrap.append(h('div', { class: 'join-preview' }, '⏳ 正在讀行程內容…'));
   }
 
-  // 兩邊儲存空間不通，剪貼簿是唯一過得去的橋 —— 裝好 App 之後靠它把邀請帶過去
+  // 剪貼簿是第二座橋：cookie 沒帶過去時，裝好 App 之後靠它把邀請貼進去
   const copyInvite = async () => {
     try { await navigator.clipboard.writeText(location.href); return true; } catch { return false; }
   };
@@ -135,10 +140,10 @@ export default async function join(query, { drawPage, setTop }) {
       onclick: async () => {
         const okCopy = await copyInvite();
         await openInstallGuide({
-          why: okCopy ? '邀請連結已經複製起來了，裝好之後用得到。' : '',
+          why: okCopy ? '邀請連結已經複製起來了，裝好之後可能用得到。' : '',
           after: okCopy
-            ? '裝好之後，打開主畫面的 TripQuest，按「貼上邀請連結」→「📋 貼上」→「加入」就完成了。'
-            : '裝好之後，打開主畫面的 TripQuest，按「貼上邀請連結」，把旅伴給你的連結貼進去。',
+            ? '裝好之後，打開主畫面的 TripQuest，會直接到加入畫面。沒有的話，按「貼上邀請連結」→「貼上」→「確定」。'
+            : '裝好之後，打開主畫面的 TripQuest，會直接到加入畫面。沒有的話，按「貼上邀請連結」，把旅伴給你的連結貼進去。',
         });
       },
     }, '① 教我加到主畫面'),
@@ -170,7 +175,7 @@ export default async function join(query, { drawPage, setTop }) {
         }, ...iconText('phoneAdd', '順便把 App 放到主畫面'))
       : null,
 
-    h('button', { class: 'btn btn-ghost btn-block', onclick: () => navigate('/') }, '先不要'),
+    h('button', { class: 'btn btn-ghost btn-block', onclick: () => { dropInvite(); navigate('/'); } }, '先不要'),
     h('p', { class: 'form-hint center' }, info.sync
       ? '你的照片會存在自己手機，也會同步一份到旅伴共用的伺服器。'
       : '加入後會在你的裝置建立一份任務清單，照片只留在自己手機。'),
@@ -218,7 +223,7 @@ export default async function join(query, { drawPage, setTop }) {
         why: !p.canInstall
           ? `你是用 ${p.label} 開這個連結的，這個畫面沒辦法把 App 加到主畫面。`
           : 'iPhone 的主畫面 App 跟 Safari 資料是分開的，先裝好再加入才不會弄丟。',
-        after: okCopy ? '邀請連結已經幫你複製起來了。裝好之後打開 TripQuest，按「貼上邀請連結」→「📋 貼上」→「加入」就完成。' : '',
+        after: okCopy ? '裝好之後打開 TripQuest，會直接到加入畫面。沒有的話，按「貼上邀請連結」→「貼上」→「確定」（連結已經幫你複製好了）。' : '',
       });
     }, 700);
   }

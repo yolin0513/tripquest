@@ -108,6 +108,7 @@ globalThis.fetch = async (url, init = {}) => {
     return gOk({ places: [{ id: 'ChIJuiNear' + rand(6), displayName: { text: name }, shortFormattedAddress: '合成路 1 號',
       location: { latitude: C.lat + 0.001, longitude: C.lng + 0.001 }, currentOpeningHours: { openNow: true } }] });
   }
+  if (u.includes('/places/ChIJuiNbSpot001')) return gOk({ id: 'ChIJuiNbSpot001', location: { latitude: C.lat + 0.02, longitude: C.lng + 0.02 } });   // U05c
   return new Response('no', { status: 404 });
 };
 const nearbyTypes = () => upCalls.filter((c) => c.url.endsWith('/places:searchNearby')).map((c) => (c.body.includedTypes || []).join(','));
@@ -131,6 +132,7 @@ function overpassFor(q) {
 // ---------- 攔截 ----------
 const blocked = [];          // 擋下的對外請求（不含本機與合成的端點）
 const geoHits = [];          // 免費地圖（合成的 geo.test＝Nominatim）收到的查詢 {who, q}
+let overHits = 0;            // 合成 OSM 被問了幾次（U05c）
 let syncLive = false;
 let push429 = false;         // U27：新群組的 POST /push 回 429（跟 Worker 的 LIMITS.newgroup 一樣），不靠分鐘邊界
 let fail404Once = false;     // U26：下一個 PUT /maps/key 先回 404（伺服器還不認得這個群組），驗自動重推重開
@@ -168,6 +170,7 @@ async function wire(page, who) {
         return req.respond({ status: res.status, headers: { ...cors, ...hdr }, body: txt });
       }
       if (/overpass/.test(u)) {
+        overHits++;
         return req.respond({ status: 200, headers: { ...cors, 'content-type': 'application/json' },
           body: JSON.stringify(overpassFor(decodeURIComponent(req.postData() || ''))) });
       }
@@ -356,6 +359,29 @@ try {
   const tyT = nearbyTypes().slice(ty0);
   yes(tB.alt.includes('便利商店') && tB.alt.includes('借廁所') && tB.count.includes('便利商店') && tB.names.length >= 1 && J(tyT) === J(['convenience_store']),
     'U05b 廁所查不到：改列 Google 的便利商店、標明通常可以借廁所（上游只查了便利商店一次）', J({ tB, tyT }));
+  // U05c（v1.136.0，Yolin 2026-12-17：「目前位子中沒有從GOOGLE加入的景點」）：只有 place ID、沒有座標的站也列；
+  // 選它就向 Google 取座標、只問 Google，一次都不送 OSM；廁所照樣講明為什麼改列便利商店
+  await go(B, 'home');
+  await B.evaluate(async (t) => { await (await import('./js/store.js')).put({ id: 'spotU05c', type: 'spot', tripId: t, name: '合成谷歌站', day: 1, order: 9, googlePlaceId: 'ChIJuiNbSpot001' }); }, TRIP);
+  await go(B, 'nearby');
+  await B.waitForSelector('.nl-proxy', { timeout: 15000 }).catch(() => {});
+  const opt = await B.evaluate(() => [...document.querySelectorAll('.nl-center option')].map((o) => o.textContent));
+  const ov0 = overHits, co0 = mapsReqs.filter((r) => r.who === 'B' && r.op === 'coords').length;
+  await B.select('.nl-center', 'spotU05c');
+  await B.waitForFunction(() => document.querySelector('.nl-centerline')?.textContent.includes('以「合成谷歌站」') && document.querySelector('.nl-proxy'), { timeout: 15000 }).catch(() => {});
+  const nG = await B.evaluate(() => ({ line: document.querySelector('.nl-centerline')?.textContent || '', names: [...document.querySelectorAll('.nl-name')].map((x) => x.textContent), osmBtn: !!document.querySelector('.nl-proxy-osm') }));
+  await B.evaluate(() => [...document.querySelectorAll('.nl-cat')].find((x) => x.textContent.includes('廁所'))?.click());
+  await B.waitForSelector('.nl-toilet-alt', { timeout: 15000 }).catch(() => {});
+  const altG = await B.evaluate(() => document.querySelector('.nl-toilet-alt')?.textContent || '');
+  const coN = mapsReqs.filter((r) => r.who === 'B' && r.op === 'coords').length - co0;
+  yes(opt.some((x) => x.includes('合成谷歌站')) && nG.line === '以「合成谷歌站」為中心' && nG.names.some((x) => x.includes('合成停車場G')) && coN === 1,
+    'U05c 找附近的選單有用 Google 加入的站；選它就取座標、找到附近的停車場', J({ opt, nG, coN }));
+  yes(nG.names.length >= 1 && ov0 >= 1 && overHits === ov0 && !nG.osmBtn && altG.includes('用 Google 加入的'),
+    'U05d 中心是 Google 的座標：一次都不送 OSM（前面目前位置送過）、沒有「回到地圖資料」；廁所講明原因', J({ ov0, overHits, osmBtn: nG.osmBtn, altG }));
+  await go(B, 'home');
+  await B.evaluate(async () => { await (await import('./js/store.js')).remove('spotU05c'); });
+  await go(B, 'nearby');
+  await B.waitForSelector('.nl-proxy', { timeout: 15000 }).catch(() => {});
   // U05b 多用了一次這趟的每分鐘額度（20 次），不清掉的話後面 U18 那一分鐘會撞到 429 minute（實測）——跟 U18 前清 mapsput 同一種做法
   await env.DB.prepare("DELETE FROM rl WHERE k LIKE 'mapsmin:%'").run();
 
@@ -742,7 +768,7 @@ try {
   await clickPaste();
   const o2 = await inModal(), keyM = await tripKey();
   yes(o1.modal && o1.btns === 1 && o1.val === '' && o2.val === KEY2 && o2.status.includes('已貼上') && keyB !== KEY2 && keyM !== KEY2,
-    'U13 按「更換」開貼上視窗（空的、有「📋 貼上」）；按「📋 貼上」把剪貼簿填進去；還沒按儲存就不存', J({ o1, o2: { same: o2.val === KEY2, status: o2.status } }));
+    'U13 按「更換」開貼上視窗（空的、有「貼上」）；按「貼上」把剪貼簿填進去；還沒按儲存就不存', J({ o1, o2: { same: o2.val === KEY2, status: o2.status } }));
   await A.evaluate(() => document.querySelector('.modal-card .btn-primary')?.click());
   let saved1 = null;
   for (const t0 = Date.now(); Date.now() - t0 < 8000;) {

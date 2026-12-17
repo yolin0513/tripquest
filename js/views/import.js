@@ -217,7 +217,7 @@ async function noKeyHelp() {
   if (which !== 'key') return false;
 
   const key = await pasteDialog({
-    title: '貼上 Claude 金鑰', secret: true, placeholder: 'sk-ant-…', okLabel: '存起來',
+    title: '貼上 Claude 金鑰', secret: true, placeholder: 'sk-ant-…', okLabel: '測試並儲存',
     hint: '到 console.anthropic.com 申請。金鑰只存在這支手機，不會同步、不會出現在分享連結或備份裡。',
   });
   if (key === null) return false;

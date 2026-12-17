@@ -218,7 +218,7 @@ try {
     yes(create && !create.c.includes('btn-primary'), '空的主畫面 App：「建立新旅程」退成次要');
     yes(!(await has(pg, '把 TripQuest 放到主畫面')), '空的主畫面 App：不會再叫他安裝一次');
 
-    // v1.135.0（Yolin 2026-12-17）：按了馬上開貼上視窗 → 按「📋 貼上」→ 按「加入」
+    // v1.135.0（Yolin 2026-12-17）：按了馬上開貼上視窗 → 按「貼上」→ 按「確定」（v1.136.0）
     await mustClickText(pg,'button', '貼上邀請連結');
     await pg.waitForSelector('.modal-card .paste-btn', { timeout: 8000 });
     const before = await pg.$eval('.modal-card textarea', (x) => x.value);
@@ -226,9 +226,9 @@ try {
     await pg.waitForFunction(() => document.querySelector('.modal-card textarea').value !== '', { timeout: 5000 }).catch(() => {});
     const after = await pg.$eval('.modal-card textarea', (x) => x.value);
     yes(before === '' && after === invite, '貼上視窗：一開始是空的，按「📋 貼上」把剪貼簿的連結填進去');
-    await mustClickText(pg,'.modal-actions .btn', '加入');
+    await mustClickText(pg,'.modal-actions .btn', '確定');
     await pg.waitForFunction(() => location.hash.startsWith('#/trip/'), { timeout: 30000 });
-    ok('按「📋 貼上」再按「加入」就加入成功（不用自己長按貼）');
+    ok('按「貼上」再按「確定」就加入成功（不用自己長按貼）');
     const got = await pg.evaluate(async () => {
       const s = await import('./js/store.js');
       const t = s.trips();
@@ -243,6 +243,50 @@ try {
     await sleep(600);
     eq(await pg.$('.join-hint'), null, '已經有旅程之後提示就收起來');
     await pg.close();
+  }
+
+  // ---------- 7b. 邀請跟著 cookie 帶到主畫面 App（v1.136.0，js/invitebridge.js）----------
+  // Yolin 2026-12-17：旅伴在 Safari 打開連結，加到主畫面後開啟行程就不見了，只能再輸入邀請碼。
+  // iOS 17.2 起加到主畫面時會複製 cookie——無頭 Chrome 沒有這件事，這裡照著做：把 Safari 那一頁的 cookie 抄到全新的主畫面 App。
+  console.log('\n— 邀請自動帶到主畫面 App —');
+  {
+    const saf = await dev(UA.iosSafari);
+    const c0 = await saf.evaluate(() => document.cookie);
+    await saf.goto(`http://localhost:${WEB}/${inviteHash}`, { waitUntil: 'networkidle0' });
+    await saf.waitForSelector('.join-install', { timeout: 15000 });
+    const ck = await saf.evaluate(() => document.cookie);
+    await saf.close();
+    yes(c0 === '' && /^tq_invite=[^;]+$/.test(ck), 'IB01 iPhone Safari 打開邀請頁：邀請放進 cookie（原本沒有）', JSON.stringify({ c0, n: ck.length }));
+    const and = await dev(UA.androidChrome);
+    await and.goto(`http://localhost:${WEB}/${inviteHash}`, { waitUntil: 'networkidle0' });
+    await and.waitForSelector('.hero', { timeout: 15000 });
+    await sleep(500);
+    yes(ck !== '' && await has(and, '加入這個旅程') && await and.evaluate(() => document.cookie) === '', 'IB02 Android 打開邀請頁：不放 cookie（儲存空間本來就共用，祕鑰不用離開手機）');
+    await and.close();
+
+    const open = async () => {
+      const app = await dev(UA.iosSafari, { standalone: true });
+      await app.evaluate((v) => { if (v) document.cookie = v; }, ck);
+      await app.goto('about:blank');
+      await app.goto(`http://localhost:${WEB}/`, { waitUntil: 'networkidle0' });
+      await app.waitForFunction(() => location.hash.startsWith('#/join') || document.querySelector('.join-hint'), { timeout: 10000 }).catch(() => {});
+      return app;
+    };
+    const a1 = await open();
+    const st = await a1.evaluate(async () => ({ hash: location.hash.slice(0, 7), n: (await import('./js/store.js')).trips().length }));
+    yes(st.hash === '#/join?' && st.n === 0 && await has(a1, '宜蘭遊') && await has(a1, '加入這個旅程'), 'IB03 主畫面 App 第一次打開：直接到加入頁、看得到是哪個行程；沒有自己加入', JSON.stringify(st));
+    await clickText(a1, 'button', '加入這個旅程');
+    await a1.waitForFunction(() => location.hash.startsWith('#/trip/'), { timeout: 30000 }).catch(() => {});
+    const en = await a1.evaluate(async () => ({ hash: location.hash.slice(0, 7), n: (await import('./js/store.js')).trips().length, ck: document.cookie }));
+    yes(en.hash === '#/trip/' && en.n === 1 && en.ck === '', 'IB04 按「加入」就有行程；cookie 用完刪掉', JSON.stringify(en));
+    await a1.close();
+    const a2 = await open();
+    const at = await a2.evaluate(() => location.hash.slice(0, 7));
+    await clickText(a2, 'button', '先不要');
+    await a2.waitForSelector('.join-hint', { timeout: 10000 }).catch(() => {});
+    const no = await a2.evaluate(() => ({ hash: location.hash, hint: !!document.querySelector('.join-hint'), ck: document.cookie }));
+    yes(at === '#/join?' && no.hint && no.ck === '' && !no.hash.startsWith('#/join'), 'IB05 按「先不要」：回首頁、不會又被帶回加入頁，貼上的入口還在', JSON.stringify({ at, no }));
+    await a2.close();
   }
 
   // ---------- 8. 剪貼簿是空的 → 退回讓他自己貼 ----------

@@ -117,6 +117,7 @@ const jsRow = () => db.prepare('SELECT mask FROM maps_jskeys WHERE group_id = ? 
 
 // ---------- 攔截 ----------
 const blocked = [];
+let legDelay = 0;            // GL16：每個交通時間請求多等幾毫秒，才看得到「資料載入中」
 const mapsReqs = [];
 async function wire(page, who) {
   await page.setRequestInterception(true);
@@ -132,6 +133,7 @@ async function wire(page, who) {
         const body = req.postData() || undefined;
         let op = ''; try { op = body ? (JSON.parse(body).op || '') : ''; } catch { /* noop */ }
         mapsReqs.push({ who, method: req.method(), path: p, op, t: new URL(u).searchParams.get('t'), body: body || '' });
+        if (op === 'legs' && legDelay) await sleep(legDelay);
         const res = await worker.fetch(new Request(u, { method: req.method(), headers: req.headers(), body }), env, {});
         const hdr = {}; res.headers.forEach((v, k) => { hdr[k] = v; });
         return req.respond({ status: res.status, headers: { ...cors, ...hdr }, body: await res.text() });
@@ -581,6 +583,47 @@ try {
     await B.waitForSelector('.plan-src-note', { timeout: 10000 }).catch(() => {});
     const pNote = await B.evaluate(() => [...document.querySelectorAll('.plan-src-note')].map((x) => x.textContent).join('｜'));
     yes(!pG.some((x) => x.includes('自動找出景點位置')) && !pNote.includes('自動找出'), 'GL09 有開 Google 的行程：規劃頁沒有「📍 自動找出景點位置」、也沒有叫人去按它的字（這趟有站沒座標）', J({ pNote, nNote: pNote ? pNote.split('｜').length : 0 }));
+    // GL16～GL18（v1.136.0，Yolin 2026-12-17：「剛開啟APP只要地圖資訊有新的查找，畫面會一直跳」）：第 2 天加五站（四段要查）。
+    // 以前每查到一段整頁就重畫一次；現在查的期間蓋上吉祥物、寫「資料載入中」，整趟查完只重畫一次
+    await env.DB.prepare("DELETE FROM rl WHERE k LIKE 'mapsmin:%'").run();
+    await B.evaluate((h) => { location.hash = h; }, `#/trip/${TRIP_LEG}/home`);
+    await sleep(500);
+    await B.evaluate(async (t) => {
+      const s = await import('./js/store.js');
+      for (let i = 1; i <= 5; i++) await s.put({ id: `${t}-M${i}`, type: 'spot', tripId: t, name: '合成忙' + i, day: 2, order: 20 + i, googlePlaceId: 'ChIJgmLegM000' + i });
+      window.__draws = 0;
+      window.__obs = new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1 && n.classList.contains('page')) window.__draws++; });
+      window.__obs.observe(document.getElementById('view'), { childList: true });
+    }, TRIP_LEG);
+    legDelay = 500;
+    const lg0 = legReq(TRIP_LEG);
+    await B.evaluate((h) => { location.hash = h; }, `#/trip/${TRIP_LEG}/itinerary`);
+    await B.waitForSelector('.busy-cover', { timeout: 8000 }).catch(() => {});
+    await B.waitForFunction(() => /[1-4]／4 段/.test(document.querySelector('.busy-sub')?.textContent || ''), { timeout: 8000 }).catch(() => {});
+    const bc = await B.evaluate(() => {
+      const c = document.querySelector('.busy-cover'); if (!c) return null;
+      const r = c.getBoundingClientRect();
+      return { text: c.querySelector('.busy-text').textContent, sub: c.querySelector('.busy-sub').textContent, full: r.width >= innerWidth && r.height >= innerHeight,
+        imgs: [...c.querySelectorAll('img')].filter((i) => i.naturalWidth > 0).length, skip: !!c.querySelector('.busy-skip'), draws: window.__draws };
+    });
+    await B.waitForFunction(() => !document.querySelector('.busy-cover'), { timeout: 15000 }).catch(() => {});
+    await sleep(1500);
+    const dn = await B.evaluate(async (t) => ({ draws: window.__draws, cover: !!document.querySelector('.busy-cover'), seen: (await import('./js/store.js')).spotsOf(t).filter((s) => s.day === 2 && s.legAutoFrom).length }), TRIP_LEG);
+    yes(bc && bc.text === '資料載入中' && bc.full && bc.imgs === 4 && bc.skip && /段/.test(bc.sub) && !dn.cover, 'GL16 查交通時間的期間蓋上忙碌的吉祥物、寫「資料載入中」與第幾段、有「先看行程」；查完自己收掉', J({ bc, cover: dn.cover }));
+    yes(bc && bc.draws === 1 && legReq(TRIP_LEG) - lg0 === 4 && dn.seen === 4 && dn.draws === 2, 'GL17 四段全部查完才重畫一次（進來畫一次、查完一次）', J({ first: bc && bc.draws, ...dn, legs: legReq(TRIP_LEG) - lg0 }));
+    // 按「先看行程」：馬上收掉，背景照樣查完、最後還是只重畫一次
+    await B.evaluate(async (t) => { const s = await import('./js/store.js'); location.hash = `#/trip/${t}/home`; for (let i = 2; i <= 5; i++) await s.patch(`${t}-M${i}`, { legAutoFrom: null }); }, TRIP_LEG);
+    await sleep(800);
+    await B.evaluate((h) => { window.__draws = 0; location.hash = h; }, `#/trip/${TRIP_LEG}/itinerary`);
+    const up = await B.waitForSelector('.busy-skip', { timeout: 8000 }).then(() => true, () => false);
+    const sk = await B.evaluate(() => { document.querySelector('.busy-skip')?.click(); return !document.querySelector('.busy-cover'); });
+    await B.waitForFunction(async (t) => (await import('./js/store.js')).spotsOf(t).filter((s) => s.day === 2 && s.legAutoFrom).length === 4, { timeout: 15000 }, TRIP_LEG).catch(() => {});
+    await sleep(1500);
+    const sk2 = await B.evaluate(() => ({ draws: window.__draws, cover: !!document.querySelector('.busy-cover') }));
+    yes(up && sk && !sk2.cover && sk2.draws === 2, 'GL18 按「先看行程」馬上收掉、不再蓋回來；背景查完只重畫一次', J({ up, sk, sk2 }));
+    legDelay = 0;
+    await B.evaluate(() => window.__obs.disconnect());
+    await env.DB.prepare("DELETE FROM rl WHERE k LIKE 'mapsmin:%'").run();
   }
 
   // ---------- v1.116.0 排順序（GS） ----------

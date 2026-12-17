@@ -76,8 +76,8 @@
       "按「更換」馬上開貼上視窗"
     ],
     "file": "js/ui.js",
-    "find": "  const res = await modal({\n    title,\n    body: h('div', {}, pasteButton(",
-    "replace": "  await navigator.clipboard.readText().catch(() => {});\n  const res = await modal({\n    title,\n    body: h('div', {}, pasteButton(",
+    "find": "  const res = await modal({\n    title,\n    body: h('div', {}, h('div', { class: 'paste-row' }, field, pasteButton(",
+    "replace": "  await navigator.clipboard.readText().catch(() => {});\n  const res = await modal({\n    title,\n    body: h('div', {}, h('div', { class: 'paste-row' }, field, pasteButton(",
     "cmd": "node scripts/transittest.mjs"
   },
   {

@@ -1,0 +1,132 @@
+[
+  {
+    "name": "fix136 查到一段就重畫一次",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）watchHere 不擋自動查寫進去的。預期紅 GL17、GL18（重畫不只兩次）。",
+    "expect": [
+      "GL17 ",
+      "GL18 "
+    ],
+    "file": "js/views/trip.js",
+    "find": "    if (legWriting) { last = now; return; }",
+    "replace": "    if (false) { last = now; return; }",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "fix136 不蓋忙碌畫面",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）遮罩不開。預期紅 GL16、GL18；GL17 也紅（它的第一次重畫次數是在遮罩開著時量的）。",
+    "expect": [
+      "GL16 ",
+      "GL17 ",
+      "GL18 "
+    ],
+    "file": "js/views/trip.js",
+    "find": "    if (todo > 1) cover = ",
+    "replace": "    if (todo > 999) cover = ",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "fix136 換一站只列真正的今晚",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）每天的飯店不列。預期紅 C16、C17。",
+    "expect": [
+      "C16 ",
+      "C17 "
+    ],
+    "file": "js/views/trip.js",
+    "find": "    const list = staysOn(tripId, dayIso(t, d));",
+    "replace": "    const list = [];",
+    "cmd": "node scripts/hometest.mjs"
+  },
+  {
+    "name": "fix136 挑的飯店只認今晚",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）出發前挑了不算數。預期只紅 C17。",
+    "expect": [
+      "C17 "
+    ],
+    "file": "js/views/trip.js",
+    "find": "v.day === todayIso() ? staysOf(tripId).find(",
+    "replace": "v.day === todayIso() ? tonightStays(tripId).find(",
+    "cmd": "node scripts/hometest.mjs"
+  },
+  {
+    "name": "fix136 找附近濾掉 Google 的站",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）選單只留有座標的。預期紅 U05c、U05d（沒得選，廁所那句也不會是 Google 加入的）。",
+    "expect": [
+      "U05c ",
+      "U05d "
+    ],
+    "file": "js/views/nearby.js",
+    "find": "filter((s) => own(s) || googlePlaceIdOf(s))",
+    "replace": "filter((s) => own(s))",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "fix136 Google 座標照樣送 OSM",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）預期只紅 U05d。",
+    "expect": [
+      "U05d "
+    ],
+    "file": "js/views/nearby.js",
+    "find": "    const osmP = onlyG ? ",
+    "replace": "    const osmP = onlyG && nearbyLife(center.lat, center.lng, kind, { fresh }) ? ",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "fix136 邀請不放 cookie",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）預期紅 IB01、IB02（對照的前提沒了）、IB03、IB04、IB05。",
+    "expect": [
+      "IB01 ",
+      "IB02 ",
+      "IB03 ",
+      "IB04 ",
+      "IB05 "
+    ],
+    "file": "js/views/join.js",
+    "find": "  if (short && iosRisk) putInvite(query);",
+    "replace": "  if (false) putInvite(query);",
+    "cmd": "node scripts/installtest.mjs"
+  },
+  {
+    "name": "fix136 Android 也放 cookie",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）預期只紅 IB02。",
+    "expect": [
+      "IB02 "
+    ],
+    "file": "js/views/join.js",
+    "find": "  if (short && iosRisk) putInvite(query);",
+    "replace": "  if (short) putInvite(query);",
+    "cmd": "node scripts/installtest.mjs"
+  },
+  {
+    "name": "fix136 加入後不刪 cookie",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）預期只紅 IB04。",
+    "expect": [
+      "IB04 "
+    ],
+    "file": "js/views/join.js",
+    "find": "      if (std) dropInvite();",
+    "replace": "      if (false) dropInvite();",
+    "cmd": "node scripts/installtest.mjs"
+  },
+  {
+    "name": "fix136 先不要不刪 cookie",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）首頁會一直被帶回加入頁。預期只紅 IB05。",
+    "expect": [
+      "IB05 "
+    ],
+    "file": "js/views/join.js",
+    "find": "onclick: () => { dropInvite(); navigate(",
+    "replace": "onclick: () => { navigate(",
+    "cmd": "node scripts/installtest.mjs"
+  },
+  {
+    "name": "fix136 貼上鈕排到輸入框左邊",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）預期紅 transittest「「貼上」在輸入框右邊同一列」。",
+    "expect": [
+      "「貼上」在輸入框右邊同一列"
+    ],
+    "file": "js/ui.js",
+    "find": "{ class: 'paste-row' }, field, pasteButton(field, status))",
+    "replace": "{ class: 'paste-row' }, pasteButton(field, status), field)",
+    "cmd": "node scripts/transittest.mjs"
+  }
+]
