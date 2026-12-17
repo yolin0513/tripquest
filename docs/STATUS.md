@@ -614,7 +614,8 @@
   - **測試**：新 `scripts/perchtest.mjs`（`peektest` 只數 svg，看不到這幾張）；突變 `tools/mutations/perch137.json` 8 條、預期事前寫。**開瀏覽器，還沒跑，等 Yolin「准跑」**；動了 `sw.js` 離線清單 → 受影響放大成全套 117 支。看過的截圖：淺色 390、深色 390、320 寬＋大字、精靈版。
   - **Yolin 12-17 14:49**：「天氣提醒的那張應該是重試按鈕太小 吉祥物有點跑出來了，請修正後直接上線，不要每次上線都做全套測試，那個是睡眠模式時會指派的任務」。按鈕加寬到 168px（`.empty .btn:has(> .perch)`，找附近兩處一起），`perchtest` 加 PC14、突變加 1 條。
   - **🔴 從這版起的上線規則（Yolin 同一則）：上線前只跑跟改動直接有關的那幾支；挑選器放大成全套時不跑全套、也不拿它擋上線——全套留到守夜模式指派時再跑。** 回報照實寫跑了哪幾支。
-  - **v1.137.0 沒跑全套**（117 支），留給守夜。`perchtest` 45 項過。
+  - **v1.137.0 沒跑全套**（117 支），留給守夜。跑了 11 支、都綠：perchtest（45 項）、affectedtest、zhtest、shelltest、guesscensustest、mutexpecttest、jointest、nearbytest、recordstest、peektest、updatetest；突變 `perch137` 9 條都紅（1 條多紅 2 行 PC14，事後補進預期）。
+  - **v1.137.0 已上線**（12-17；Yolin 說「直接上線」，這次由開發串自己用 `safe-push.sh` 推，`origin/main` ＝ `3ad9f75`；線上 VERSION、8 張圖、加寬的那條 CSS 都用 curl 確認）。這一筆 STATUS 在推完之後寫，下次一起推。
   - v1.136.0 已上線（`origin/main` ＝ `eaf6fa8`、線上 VERSION 實測）；第 4 題（分享邀請用 cookie）等於選 A。
   - 違規紀錄：去背腳本（不進 repo）有一處、以及改「完整的鏈 117 支」那一行的補丁腳本，是用 heredoc 寫的，該用 Write／Edit。
 - **v1.136.0（12-17 11:46 Yolin 第二批回饋：「貼上按鈕縮小並放在輸入框的右側…」「換一站選項還是沒有當天飯店」「找附近…目前位子中沒有從GOOGLE加入的景點」「他點我的連結後用safari開啟…加到主畫面後開啟就沒有了」「剛開啟APP只要地圖資訊有新的查找，畫面會一直跳…吉祥物的動畫圖覆蓋住」；分支 `zoomarea-1215`，本機 commit、沒 push）**：
