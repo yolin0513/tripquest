@@ -536,6 +536,8 @@ button.card { appearance: none; font: inherit; }
 .hero h2 { font-size: 1.5rem; }
 .hero p { margin: 0; }
 .empty { text-align: center; padding: 44px 20px; color: var(--muted); }
+/* 窄螢幕折行時兩行差不多長，不要最後一行只剩一個字（2026-12-18 Codex 第二輪檢測） */
+.empty p, .btn, .info-fold-sum { text-wrap: balance; }
 .empty-emoji { font-size: 3rem; margin-bottom: 10px; }
 .empty p { margin: 6px 0; font-size: 1.05rem; }
 /* v1.95.0 照片頁空白（規劃 P1）：鬍鬍拿相機從「回任務清單」按鈕上緣探頭（js/views/people.js；靜止、不動）。

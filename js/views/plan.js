@@ -164,7 +164,7 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
       // 同一個動作不要在同一頁出現兩次：加景點／搜尋的入口就在下面第 1 天那一組，
       // 空狀態只說明、不再放重複按鈕（實機回報上下兩組一模一樣）
       list.append(h('div', { class: 'empty' },
-        h('p', {}, '這趟還沒有景點 —— 按下面的「🔍 搜尋景點加入」開始（查不到的店，搜尋頁裡可以手動輸入）')));
+        h('p', {}, '這趟還沒有景點，按下面的「搜尋景點加入」開始。')));
     }
 
     for (let d = 1; d <= days; d++) {

@@ -3,7 +3,7 @@
 //   js/memory.js js/trailer.js css/style.css
 // FX1 急救查詢逾時不說「沒有」；FX2 重新產生文案：失敗時舊的留著；FX3 照片字幕只問新的；FX4 匯入太長被截斷要講、要入帳；
 // FX5 圖沒下載成不清記錄（404 才清）；FX6 徽章日期照手機當地；FX7 預報範圍外不標第幾天、不提醒；FX8 錄影可以取消；
-// FX9 還沒做好就連按播放只會有一個播放器；FX10 320 寬：「任務」鈕不被切、徽章統計不折行、提示字看得到；FX11 加一站只問新的那站；FX12 讀不了的照片講原因。
+// FX9 還沒做好就連按播放只會有一個播放器；FX10 320 寬：「任務」鈕不被切、徽章統計不折行、提示字看得到；FX11 加一站只問新的那站；FX12 讀不了的照片講原因；FX13 320 寬折行時最後一行不會只剩一個字。
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -231,6 +231,22 @@ try {
     await go(`#/trip/${now.T.t}/buy`, '.page input');
     const ph = await page.evaluate(() => { const i = document.querySelector('.page input'); const t = document.createElement('i'); t.style.color = 'var(--muted)'; i.parentElement.append(t); const r = [getComputedStyle(i, '::placeholder').color, getComputedStyle(t).color]; t.remove(); return r; });
     yes(ph[0] === ph[1], 'FX10d 輸入框提示字跟著主題的次要文字色（不是瀏覽器固定的灰）', ph);
+    // FX13：量每一行的寬度；要真的折成兩行以上才算數
+    const lines = (sel, has) => page.evaluate((sel, has) => {
+      const e = [...document.querySelectorAll(sel)].find((x) => x.textContent.includes(has)); if (!e) return null;
+      const t = [...e.childNodes].find((n) => n.nodeType === 3); const rows = new Map();
+      for (let i = 0; i < t.length; i++) { const r = document.createRange(); r.setStart(t, i); r.setEnd(t, i + 1); const b = r.getBoundingClientRect(); const k = Math.round(b.top); rows.set(k, (rows.get(k) || 0) + b.width); }
+      return [...rows.values()].map(Math.round);
+    }, sel, has);
+    await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
+    await go(`#/trip/${now.T.t}/expenses`, '.empty p.muted');
+    const l1 = await lines('.empty p', '自動算誰還誰');
+    await go('#/', '.btn');
+    await page.evaluate(() => { const b = document.createElement('button'); b.className = 'btn btn-block'; b.id = 'fx13'; b.style.width = '170px'; b.textContent = '用邀請連結加入旅伴的旅程'; document.querySelector('.page').append(b); });
+    const l2 = await lines('#fx13', '邀請連結');
+    const even = (l) => !!l && l.length >= 2 && l[l.length - 1] >= l[0] * 0.5;
+    yes(even(l1), 'FX13 320 寬，空狀態的說明折行後最後一行不會只剩一個字', l1);
+    yes(even(l2), 'FX13b 按鈕上的字折行也一樣', l2);
     await ctx.close();
   }
 
