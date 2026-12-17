@@ -213,7 +213,7 @@
       "GL05 "
     ],
     "file": "js/views/trip.js",
-    "find": "    await store.patch(s.id, { legFrom: null, legMode: null, legMin: null, legMinOf: null });",
+    "find": "    await store.patch(s.id, { legFrom: null, legMode: null, legMin: null, legMinOf: null, legAutoFrom: prev.id });",
     "replace": "    await store.patch(s.id, { legFrom: null, legMode: null, legMin: null, legMinOf: null, legAutoFrom: null });",
     "cmd": "node scripts/gmaptest.mjs"
   },

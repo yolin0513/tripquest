@@ -94,11 +94,13 @@ export default async function staysView(tripId, { drawPage, setTop, query = {} }
       } catch { /* 沒有地圖代理就只能手動打 */ }
     })();
     addBtn.hidden = true;
+    let saving = false;
     mount(formBox, h('form', { class: 'stay-form', onsubmit: async (e) => {
       e.preventDefault();
       const msg = checkStay(v);
       err.textContent = msg;
-      if (msg) return;
+      if (msg || saving) return;
+      saving = true;                                   // 連點兩下不要存成兩筆
       await saveStay(tripId, v, existing);
       // 2026-12-11 (A) 完成時刻：存好一間住宿 → 鬍鬍從行李箱探頭（扣在提示上緣，js/ui.js 的 toastDone）
       toastDone(existing ? '已更新' : '已加上去', 'stay');

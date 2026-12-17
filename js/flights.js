@@ -11,6 +11,7 @@
 //   · 分享代碼不帶（Yolin 同意）；完整備份照 tripId 自動帶、保留 id。
 
 import * as store from './store.js';
+import { onlyChanged } from './stays.js';
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const HM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -59,7 +60,7 @@ export async function saveFlight(tripId, v, existing = null) {
     arrDate: normDate(v.arrDate), arrTime: normTime(v.arrTime), arrPlace: String(v.arrPlace || '').trim(),
     note: String(v.note || '').trim(),
   };
-  if (existing) return store.patch(existing.id, rec);
+  if (existing) return store.patch(existing.id, onlyChanged(existing, rec, [['flightNo'], ['depDate', 'depTime', 'depPlace'], ['arrDate', 'arrTime', 'arrPlace'], ['note']]));
   return store.put({ type: 'flight', tripId, ...rec });
 }
 

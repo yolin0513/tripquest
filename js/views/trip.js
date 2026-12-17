@@ -1,5 +1,5 @@
 import * as store from '../store.js';
-import { h, toast, mount, confirmDialog, promptDialog, modal, fmtDate, avatar, smoothScrollTo, KIND_META, qty, mountPeek, mountPose, unmountPeek, hintMore } from '../ui.js';
+import { h, toast, mount, confirmDialog, promptDialog, formDialog, modal, fmtDate, avatar, smoothScrollTo, KIND_META, qty, mountPeek, mountPose, unmountPeek, hintMore } from '../ui.js';
 import { uiIcon, iconText } from '../uiicons.js';
 import { navigate, back, navRestoredScroll, refreshPage, refreshPageHeld } from '../router.js';
 import { getPrefs } from '../prefs.js';
@@ -1266,7 +1266,7 @@ function legRow(prev, s, i) {
     // 不自己重畫：這一筆寫進去，watchHere 就會畫（選單開著時等收起來）；兩邊都畫會閃兩次
   }
   async function clear() {                               // 方式與時間一起清；只有設過才有這顆
-    await store.patch(s.id, { legFrom: null, legMode: null, legMin: null, legMinOf: null });
+    await store.patch(s.id, { legFrom: null, legMode: null, legMin: null, legMinOf: null, legAutoFrom: prev.id });   // legAutoFrom：自己清掉的，不要又自動填回來
     refreshInPlace(row);
   }
   // 2026-11-11 Yolin 選 A：點開後是兩欄格子，最上面一行寫「甲 → 乙 怎麼去？」；每格圖示在上、名字在下（名字一律一行，見 css）。
@@ -1342,7 +1342,7 @@ async function autoLegsFor(tripId) {
           done++;
           if (cover) cover.progress(`正在查交通時間（${Math.min(done, todo)}／${todo} 段）`);
         },
-        departOf: (a) => departOf(t, a) });
+        departOf: (a) => departOf(t, a), now: (id) => store.get(id) });
     }
   } finally {
     legBusy = false;
@@ -1657,7 +1657,8 @@ function onTripPage(tripId) {
 // 只擋「選項開著」這一種：其他會被重畫打斷的操作（例：展開的任務卡）沒有實際回報，這次不擴大。
 // v1.87.0 起「怎麼去」只在行程分頁；行程分頁的簽章（itinSignature）本來就不含補圖那幾個欄位，
 // 所以現在會撞到這裡的是旅伴同步進來改了行程（名字、順序、時間、怎麼去）——legviewtest 第七段照這一種造情境。
-function legPickOpen() { return !!document.querySelector('.tl-leg-pick:not([hidden])'); }
+// 只認看得到的：沒收起來就換到別天，藏著的那一個不算（以前會讓旅伴的更新一直出不來）
+function legPickOpen() { return [...document.querySelectorAll('.tl-leg-pick:not([hidden])')].some((e) => e.getClientRects().length); }
 let hereDirty = false;     // 選項開著時，有東西想重畫（簽章以外的來源，例：AI 文案回來）
 let flushHere = null;      // 選項收起來時叫它：剛才擋下的重畫補上
 
@@ -2516,7 +2517,7 @@ function itinSignature(tripId) {
   const t = store.get(tripId);
   if (!t) return '';
   const { total, left } = buyCounts(tripId);
-  const fl = flightsOf(tripId).map((f) => [f.id, f.flightNo, f.depDate, f.depTime].join(',')).join(';');
+  const fl = flightsOf(tripId).map((f) => [f.id, f.flightNo, f.depDate, f.depTime, f.depPlace, f.arrDate, f.arrTime, f.arrPlace].join(',')).join(';');
   const sp = store.spotsOf(tripId).map((s) => [s.id, s.name, s.emoji, s.day, s.order, s.startMin, s.startTime, s.stayMin, s.endTime,
     s.legFrom, s.legMode, s.legMin, s.legMinOf, s.lat, s.lng].join(',')).join(';');
   // v1.130.0：住宿看內容、不只看幾間——路線圖從前一晚的住宿出發（v1.129.0），旅伴同步進來換了一間、改了日期、
@@ -2637,6 +2638,11 @@ function settingRow(label, control) {
 //   最上面一排頭像＋「N/M 位已加入 ›」（點了開加入紀錄：幾點加入、幾台裝置、拍了幾張、最後活動）；
 //   每一位前面放頭像（還沒加入是虛線圈）、名字下面一行寫「已加入」或「還沒加入」——規則同 crewInfo，不猜。
 // 名字照舊是 .member-row-main 的第一個 div（membergonetest 照這個找人），頭像放在它前面、不放進去。
+const memberForm = (title, m, okLabel) => formDialog({ title, okLabel, fields: [
+  { key: 'name', label: '名字', value: m.displayName, required: true },
+  { key: 'phone', label: '電話（可留空，緊急求助時用）', value: m.phone, type: 'tel', placeholder: '09xx-xxx-xxx' },
+] });
+
 function memberEditor(tripId, groupId) {
   const wrap = h('div', { class: 'member-list' });
   const draw = () => {
@@ -2654,10 +2660,9 @@ function memberEditor(tripId, groupId) {
           h('div', { class: 'muted sm' }, m.phone ? '📞 ' + m.phone : '未填電話'),
         ),
         h('button', { class: 'btn btn-soft sm-btn', onclick: async () => {
-          const name = await promptDialog('名字', { value: m.displayName });
-          if (name === null) return;
-          const phone = await promptDialog('電話（可留空，用於緊急求助）', { value: m.phone || '', placeholder: '09xx-xxx-xxx' });
-          await store.patch(m.id, { displayName: name || m.displayName, phone: (phone || '').trim() });
+          const got = await memberForm('修改旅伴', m, '儲存');
+          if (!got) return;
+          await store.patch(m.id, { displayName: got.name, phone: got.phone });
           draw();
         } }, '✎'),
         h('button', { class: 'btn btn-danger sm-btn', onclick: async () => {
@@ -2682,10 +2687,9 @@ function memberEditor(tripId, groupId) {
         } }, '🗑️'),
       )),
       h('button', { class: 'btn btn-soft btn-block', style: 'margin-top:10px', onclick: async () => {
-        const name = await promptDialog('旅伴名字', { okLabel: '下一步' });
-        if (!name) return;
-        const phone = await promptDialog('電話（可留空）', { placeholder: '09xx-xxx-xxx', okLabel: '加入' });
-        await store.put({ id: uuid(), type: 'member', groupId, displayName: name, phone: (phone || '').trim() });
+        const got = await memberForm('加旅伴', {}, '加入');
+        if (!got) return;
+        await store.put({ id: uuid(), type: 'member', groupId, displayName: got.name, phone: got.phone });
         draw();
       } }, '＋ 加旅伴'),
     );

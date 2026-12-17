@@ -67,6 +67,7 @@ const isStopped = () => { if (stopped && stoppedDay !== utcDay()) stopped = ''; 
 const passing = (r) => !!r && (r.reason === 'offline' || r.reason === 'minute');
 const stopFor = (r) => { stopped = (r && r.reason) || 'error'; stoppedDay = utcDay(); };
 
+// deps.now(id)：寫回前重讀那一站（沒給就照開始時的快照）。
 // deps：{ trip, spots, pidOf, legs(tripId, from, to, depart) → Promise<{ok, leg, reason}>, patch(id, ch), departOf(a) → ISO 或 '' , max }
 // 回這次帶入了幾段方式（只記「查過」的不算：畫面不用重畫）。一次最多 max 段（預設 8），其餘下次畫面再查。
 export async function runAutoLegs(tripId, deps) {
@@ -87,7 +88,9 @@ export async function runAutoLegs(tripId, deps) {
         break;                                       // 每分鐘太頻繁：這一輪先停，下次畫面再試
       }
       altLegs.set(k, r.leg);
-      const pick = pickLeg(r.leg);
+      // 查的這段時間使用者可能已經自己選了方式：不蓋掉，只記「查過」
+      const cur = deps.now ? deps.now(p.b.id) : null;
+      const pick = cur && legModeOf(p.a, cur) ? null : pickLeg(r.leg);
       const ch = pick
         ? { legFrom: p.a.id, legMode: pick.mode, legMin: round5(pick.min), legMinOf: `${p.a.id}>${pick.mode}`, legAutoFrom: p.a.id }
         : { legAutoFrom: p.a.id };

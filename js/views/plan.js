@@ -10,7 +10,7 @@ import { travelMatrix, estimateSec, chainTimes, timeConflicts, suggestOrder, lon
 import { googlePlaceIdOf } from '../maps.js';
 import { loadThemes } from '../theme.js';
 import * as store from '../store.js';
-import { h, mount, toast, promptDialog, confirmDialog, modal, nth } from '../ui.js';
+import { h, mount, toast, promptDialog, formDialog, confirmDialog, modal, nth } from '../ui.js';
 import { iconText } from '../uiicons.js';
 import { navigate, refreshPage } from '../router.js';
 import { uuid } from '../ids.js';
@@ -27,13 +27,25 @@ import { isGoogleTrip } from '../gtrip.js';
 
 const dayMS = 86400000;
 
-// 「＋ 新增任務」的兩個對話框。行程頁也用同一份（v1.74：沒有任務的地點要能一步新增，
+// 改任務：行程頁與任務頁共用。回 { title, hint }，取消回 null
+export async function editQuestForm(q) {
+  const got = await formDialog({ title: '編輯任務', okLabel: '儲存', fields: [
+    { key: 'title', label: '要拍什麼', value: q.title, required: true },
+    { key: 'hint', label: '提示（可留空）', value: q.hint || '', multiline: true },
+  ] });
+  return got;
+}
+
+// 「＋ 新增任務」的視窗。行程頁也用同一份（v1.74：沒有任務的地點要能一步新增，
 // 不必先進「調整每天的行程」再展開景點 —— 那是五步）。
 // 回傳新增的那一筆，取消回 null。
 export async function addQuestDialog(tripId, spotId) {
-  const title = await promptDialog('要拍什麼？', { placeholder: '例：找到那隻招財貓', okLabel: '下一步' });
-  if (!title) return null;
-  const hint = await promptDialog('提示（可留空）', { placeholder: '拍成怎樣算完成？', multiline: true, okLabel: '新增' }) || '';
+  const got = await formDialog({ title: '新增任務', okLabel: '新增', fields: [
+    { key: 'title', label: '要拍什麼', placeholder: '例：找到那隻招財貓', required: true },
+    { key: 'hint', label: '提示（可留空）', placeholder: '拍成怎樣算完成？', multiline: true },
+  ] });
+  if (!got) return null;
+  const { title, hint } = got;
   const rec = {
     id: uuid(), type: 'quest', tripId, spotId, title, hint,
     kind: 'custom', source: 'custom', order: store.questsOf(spotId).length, refImage: null,
@@ -134,9 +146,12 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
 
   // ---------- 日期同步 ----------
   function pushDates() {
-    if (!t.startDate) return;
-    const end = toISO(new Date(parseISO(t.startDate).getTime() + (totalDays() - 1) * dayMS));
-    if (end !== t.endDate) store.patch(tripId, { endDate: end });
+    const now = store.get(tripId);                 // 不用進頁時那一份：patch 會換成新物件，加一天再減一天會以為沒變
+    if (!now || !now.startDate) return;
+    const d = parseISO(now.startDate);
+    d.setDate(d.getDate() + totalDays() - 1);      // 不用毫秒加：換夏令時間那週會少一天
+    const end = toISO(d);
+    if (end !== now.endDate) store.patch(tripId, { endDate: end });
   }
 
   // ---------- 重繪 ----------
@@ -273,10 +288,9 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
           ),
           h('div', { class: 'pq-btns' },
             h('button', { class: 'tag-btn', onclick: async () => {
-              const title = await promptDialog('任務名稱', { value: q.title });
-              if (title === null) return;
-              const hint = await promptDialog('提示（可留空）', { value: q.hint || '', multiline: true });
-              await store.patch(q.id, { title: title || q.title, hint: hint ?? q.hint });
+              const got = await editQuestForm(q);
+              if (!got) return;
+              await store.patch(q.id, got);
               toast('已更新'); redraw();
             } }, '編輯'),
             h('button', { class: 'tag-btn danger', onclick: async () => {
@@ -1025,10 +1039,22 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
   const off = store.subscribe(() => {
     const sg = sigOf();
     if (sg === lastSig) return;
+    // 對話框開著、正在拖曳：不要抽掉腳下的畫面，等結束再補畫（以前不補，接著一拖就把旅伴的新順序蓋回去）
+    if (drag || document.querySelector('.modal-overlay')) { later(); return; }
     lastSig = sg;
-    if (document.querySelector('.modal-overlay')) return;   // 對話框開著時不要抽掉腳下的畫面
     draw();
   });
+  let laterT = 0;
+  function later() {
+    if (laterT) return;
+    laterT = setInterval(() => {
+      if (!list.isConnected) { clearInterval(laterT); laterT = 0; return; }
+      if (drag || document.querySelector('.modal-overlay')) return;
+      clearInterval(laterT); laterT = 0;
+      const sg = sigOf();
+      if (sg !== lastSig) { lastSig = sg; draw(); }
+    }, 300);
+  }
   window.addEventListener('hashchange', () => { try { off && off(); } catch { /* noop */ } }, { once: true });
 
   draw();

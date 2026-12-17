@@ -3,6 +3,7 @@
 import * as store from '../store.js';
 import { h, toast, modal, confirmDialog, mountPose } from '../ui.js';
 import { navigate, refreshPage } from '../router.js';
+import { activeMemberId } from '../claim.js';
 import { hashHue } from '../ids.js';
 import { avatar } from '../ui.js';
 import { loadCurrencies, currencyInfo, currencyForCountry, getRates, fmtMoney } from '../fx.js';
@@ -212,7 +213,7 @@ async function openEdit(tripId, existing) {
 
   const st = existing ? { ...existing } : {
     tripId, groupId: trip.groupId, title: '', category: 'food',
-    amount: 0, currency: guess, payerId: members[0]?.id || '',
+    amount: 0, currency: guess, payerId: members.find((m) => m.id === activeMemberId(tripId))?.id || members[0]?.id || '',   // 多半是自己付的自己記
     participants: members.map((m) => m.id), shares: null,
   };
   let amountStr = existing ? String(existing.amount || '') : '';
@@ -303,13 +304,20 @@ async function openEdit(tripId, existing) {
     fieldGroup('分給誰', h('div', {}, partWrap, splitToggle)),
   );
 
+  // 漏填就留在原地講（以前是先關視窗才檢查，打好的品名和分攤全沒了）
+  const wrong = () => {
+    if (!(parseFloat(amountStr) > 0)) return '金額要大於 0';
+    if (!st.participants.length) return '至少選一個人分';
+    if (st.shares && st.participants.reduce((s, m) => s + Math.max(0, Number(st.shares[m]) || 0), 0) <= 0) return '份數至少要有一個人大於 0';
+    return '';
+  };
   const res = await modal({
     title: existing ? '編輯這筆' : '記一筆花費',
-    body,
+    body, sticky: true,
     actions: [
       ...(existing ? [{ label: '刪除', value: 'del', danger: true }] : []),
       { label: '取消', value: null },
-      { label: '儲存', value: 'save', primary: true },
+      { label: '儲存', value: 'save', primary: true, check: () => { const why = wrong(); if (why) toast(why); return !why; } },
     ],
   });
 
@@ -319,11 +327,6 @@ async function openEdit(tripId, existing) {
   }
   if (res !== 'save') return;
   const amt = parseFloat(amountStr) || 0;
-  if (amt <= 0) { toast('金額要大於 0'); return; }
-  if (!st.participants.length) { toast('至少選一個人分'); return; }
-  if (st.shares && st.participants.reduce((s, m) => s + Math.max(0, Number(st.shares[m]) || 0), 0) <= 0) {
-    toast('份數至少要有一個人大於 0'); return;
-  }
   await saveExpense({ ...st, id: existing?.id, amount: amt, title: titleEl.value.trim() });
   toast('已記錄');
   redraw('saved');   // openEdit 只在這一頁叫（沒有匯出），原因一定由這一頁的下一次畫讀掉

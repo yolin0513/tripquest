@@ -18,11 +18,9 @@ export default async function sos(tripId, { drawPage, setTop }) {
   await loadEmergency().catch(() => {});
 
   const trip = tripId ? store.get(tripId) : null;
-  // 國家：行程 → 上一個行程 → 反向地理編碼
-  let country = countryOfTrip(trip);
-  if (!country) {
-    for (const t of store.trips()) { country = countryOfTrip(t); if (country) break; }
-  }
+  // 國家：先用這趟的；定位查到人在哪一國就以那裡為準、重畫電話（2026-12-18）。
+  // 不拿別趟的國家來猜：人在日本卻顯示韓國的 112，比「先給通用號碼」還糟。
+  const country = countryOfTrip(trip);
 
   const page = h('div', { class: 'page sos' });
   drawPage(page);
@@ -53,9 +51,10 @@ export default async function sos(tripId, { drawPage, setTop }) {
   page.append(helpCard);
 
   // ---- 2. 當地緊急電話 ----
-  const em = emergencyFor(country);
-  page.append(h('div', { class: 'sos-section' },
-    h('h3', {}, `${em.name}的緊急電話`),
+  const telBox = h('div', { class: 'sos-section sos-tel' });
+  page.append(telBox);
+  const drawTel = (code, here = false) => { const em = emergencyFor(code); telBox.dataset.country = em.code; mount(telBox,
+    h('h3', {}, `${em.name}的緊急電話${here ? '（照你現在的位置）' : ''}`),
     h('div', { class: 'sos-tel-grid' },
       telBtn('🚓 報警', em.police || em.all),
       telBtn('🚑 救護 / 火警', em.fire || em.ambulance || em.all),
@@ -66,7 +65,8 @@ export default async function sos(tripId, { drawPage, setTop }) {
       ? h('p', { class: 'form-hint' }, `找不到這個國家的確切號碼，先給你通用的 ${em.all}。${em.note || ''}`)
       : (em.note ? h('p', { class: 'form-hint' }, em.note) : null),
     em.touristNote ? h('p', { class: 'form-hint' }, `旅客專線：${em.touristNote}`) : null,
-  ));
+  ); };
+  drawTel(country);
 
   // ---- 3. 旅伴在哪（v1.60）----
   // 放在附近設施之前：走失的時候「家人在哪」比「警局在哪」更早需要。
@@ -92,7 +92,7 @@ export default async function sos(tripId, { drawPage, setTop }) {
     drawLocLine(locLine, pos);
     reverseGeocode(pos.lat, pos.lng).then((g) => {
       if (g) {
-        if (!country && g.country) { country = g.country; /* 已畫過的電話區塊不重繪，下次進來會對 */ }
+        if (g.country && g.country !== country && !emergencyFor(g.country).isGeneric) drawTel(g.country, true);
         drawLocLine(locLine, pos, g);
       }
     }).catch(() => {});

@@ -297,6 +297,7 @@ export async function joinInvite(code, { onProgress = null, confirmHost = null }
     }
     if (!all.length) throw new Error('伺服器上還沒有這趟旅程的資料，可能是行程比較大、推送還沒完成。請等旅伴那邊網路穩定一點後再分享一次連結，或請他到「設定 → 多人同步」按「立即同步」後再分享。');
     prog(`整理 ${all.length} 筆資料…`);
+    store.unforget(p.groupId);                     // 這次開 App 剛移除過這趟：現在是自己要加回來
     await store.importRecords(all, { merge: true });
     await setCursor(p.groupId, since);
   }
@@ -437,6 +438,7 @@ export async function importBundle(file) {
       await db.putBlob({ hash: hHash, blob, bytes: blob.size, kind: b.kind || 'photo' });
     }
   }
+  for (const r of bundle.records || []) if (r.type === 'group') store.unforget(r.id);
   await store.importRecords(bundle.records || [], { merge: true });
   const trip = (bundle.records || []).find((r) => r.type === 'trip');
   return trip?.id || null;
@@ -476,7 +478,7 @@ export async function nativeShare({ title, text, url, files }) {
       await navigator.share(data);
       return true;
     } catch (e) {
-      if (e.name === 'AbortError') return false;
+      if (e.name === 'AbortError') return 'cancel';      // 自己按掉的：算處理完了，不要接著又下載一份
     }
   }
   return false;

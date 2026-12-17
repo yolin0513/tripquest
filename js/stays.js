@@ -87,8 +87,19 @@ export async function saveStay(tripId, v, existing = null) {
   if (Number.isFinite(v.lat) && Number.isFinite(v.lng)) { rec.lat = v.lat; rec.lng = v.lng; }
   // 改過名稱（表單把 placeId 清空了）：之前 Google 給的 placeId 與座標不再是這一間，一起清掉
   if (existing && existing.placeId && !v.placeId) { rec.placeId = ''; rec.lat = null; rec.lng = null; }
-  if (existing) return store.patch(existing.id, rec);
+  if (existing) return store.patch(existing.id, onlyChanged(existing, rec, [['name', 'placeId', 'lat', 'lng'], ['checkIn', 'checkOut'], ['address'], ['note']]));
   return store.put({ type: 'stay', tripId, ...rec });
+}
+
+// 只送跟打開表單時不一樣的那幾組（2026-12-18；航班也用）。整份送出的話，我只改備註，
+// 旅伴在這段時間改好的日期會被我手上的舊日期蓋回去。同一組的一起送：不合出沒人填過的組合。
+export function onlyChanged(old, rec, groups) {
+  const out = {};
+  for (const g of groups) {
+    const ks = g.filter((k) => k in rec);
+    if (ks.some((k) => (rec[k] ?? '') !== (old[k] ?? ''))) for (const k of ks) out[k] = rec[k];
+  }
+  return out;
 }
 
 export async function removeStay(id) { return store.remove(id); }

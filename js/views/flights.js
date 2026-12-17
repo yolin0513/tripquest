@@ -70,6 +70,7 @@ export default async function flightsView(tripId, { drawPage, setTop, query = {}
       h('input', { class: 'field', value: v[k] || '', oninput: (e) => { v[k] = e.target.value; }, 'data-k': k, ...props }));
     const err = h('p', { class: 'fl-err', role: 'alert' });
     addBtn.hidden = true;
+    let saving = false;
     mount(formBox, h('form', { class: 'fl-form', onsubmit: async (e) => {
       e.preventDefault();
       // 起飛日是幫他預填的（行程第一天）：除了它什麼都沒填就按儲存＝還是空的，照樣擋下（不存一筆只有日期的空航班）
@@ -77,7 +78,8 @@ export default async function flightsView(tripId, { drawPage, setTop, query = {}
         && !v.depTime && !v.depPlace && !v.arrTime && !v.arrPlace && !v.note && (!v.arrDate || v.arrDate === defDep);
       const msg = untouched ? '至少填班號或起飛日期' : checkFlight(v);
       err.textContent = msg;
-      if (msg) return;
+      if (msg || saving) return;
+      saving = true;                                   // 連點兩下不要存成兩筆
       await saveFlight(tripId, v, existing);
       toast(existing ? '已更新' : '已加上去');
       close();

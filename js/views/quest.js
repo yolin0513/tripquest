@@ -1,5 +1,6 @@
 import * as store from '../store.js';
-import { h, toast, promptDialog, KIND_META } from '../ui.js';
+import { h, toast, KIND_META } from '../ui.js';
+import { editQuestForm } from './plan.js';
 import { navigate, refreshPage } from '../router.js';
 import { subPhoto } from '../photoimg.js';
 import { openTagger } from '../phototag.js';
@@ -46,7 +47,7 @@ export default async function quest(questId, { drawPage, setTop }) {
     // 這裡本來還有一組「拍照 / 從相簿選」，拿掉了 —— v1.41 之後上一層的任務列
     // 收合狀態就有那兩顆，同一個動作在兩層各放一次只是讓畫面更長。
     // 要補拍或換照片，回上一層那一列按就好。
-    h('p', { class: 'form-hint center' }, '照片只存這支手機，不上傳。'),
+    h('p', { class: 'form-hint center' }, store.get((store.get(q.tripId) || {}).groupId)?.syncSecret ? '照片會同步給這趟的旅伴。' : '照片只存這支手機，不上傳。'),
   ));
 
   await paintGrid(grid, questId, q.tripId);
@@ -84,10 +85,9 @@ async function paintGrid(grid, questId, tripId) {
 
 async function editQuest(questId) {
   const q = store.getRaw(questId);
-  const title = await promptDialog('任務名稱', { value: q.title });
-  if (title === null) return;
-  const hint = await promptDialog('提示', { value: q.hint || '', multiline: true });
-  await store.patch(questId, { title: title || q.title, hint: hint ?? q.hint });
+  const got = await editQuestForm(q);
+  if (!got) return;
+  await store.patch(questId, got);
   toast('已更新');
   refreshPage();
 }

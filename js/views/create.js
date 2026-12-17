@@ -47,7 +47,7 @@ export default async function create({ drawPage, setTop }) {
     h('span', { class: 'chip' }, name,
       h('button', { class: 'chip-x', type: 'button', 'aria-label': '移除 ' + name, onclick: () => removeMember(name) }, '×'))));
   memberField.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') { e.preventDefault(); addMember(memberField.value); memberField.value = ''; }
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addMember(memberField.value); memberField.value = ''; }
   });
   const addMember = (v) => { v = v.trim(); if (v && !state.members.includes(v)) { state.members.push(v); drawMembers(); } };
   drawMembers();

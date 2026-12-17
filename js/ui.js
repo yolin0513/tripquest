@@ -95,7 +95,8 @@ function donePoseOff(el) {
 }
 
 // 通用互動對話框。回傳 Promise，resolve 值由呼叫端的按鈕決定。
-export function modal({ title, body, actions, closeX = false, expose = null }) {
+// action.check：回 false 就不關（例：金額沒填）；sticky：點視窗外面不關（填到一半的表單，誤觸就全沒了）
+export function modal({ title, body, actions, closeX = false, expose = null, sticky = false }) {
   const root = document.getElementById('modalRoot');
   return new Promise((resolve) => {
     const close = (val) => { overlay.remove(); document.removeEventListener('keydown', onKey); resolve(val); };
@@ -109,12 +110,12 @@ export function modal({ title, body, actions, closeX = false, expose = null }) {
         ...(actions || [{ label: '好', value: true, primary: true }]).map((a) =>
           h('button', {
             class: 'btn' + (a.primary ? ' btn-primary' : '') + (a.danger ? ' btn-danger' : ''),
-            onclick: () => close(a.value),
+            onclick: () => { if (!a.check || a.check() !== false) close(a.value); },
           }, a.label)
         )
       )
     );
-    const overlay = h('div', { class: 'modal-overlay', onclick: (e) => { if (e.target === overlay) close(null); } }, card);
+    const overlay = h('div', { class: 'modal-overlay', onclick: (e) => { if (!sticky && e.target === overlay) close(null); } }, card);
     root.append(overlay);
     document.addEventListener('keydown', onKey);
     const focusable = card.querySelector('input, textarea, button.btn-primary, button');
@@ -215,6 +216,28 @@ export async function promptDialog(message, { value = '', placeholder = '', okLa
     ],
   });
   return res ? input.value.trim() : null;
+}
+
+// 一個視窗填好幾格（2026-12-18）。以前是連開兩個視窗，第二個按「取消」照樣存，改名時還會把電話清掉。
+// fields：[{ key, label, value, placeholder, type, multiline, required }]；回 { key: 字 }，取消回 null
+export async function formDialog({ title, fields, okLabel = '確定' }) {
+  const ins = fields.map((f) => {
+    const el = f.multiline ? h('textarea', { class: 'field', rows: 3, placeholder: f.placeholder || '' })
+      : h('input', { class: 'field', type: f.type || 'text', placeholder: f.placeholder || '' });
+    el.value = f.value || '';
+    return el;
+  });
+  const res = await modal({
+    title, sticky: true,
+    body: h('div', { class: 'form-dialog' }, ...fields.map((f, i) => h('label', { class: 'form-field' }, h('span', { class: 'form-label' }, f.label), ins[i]))),
+    actions: [{ label: '取消', value: false }, { label: okLabel, value: true, primary: true, check: () => {
+      const i = fields.findIndex((f, k) => f.required && !ins[k].value.trim());
+      if (i < 0) return true;
+      toast(`${fields[i].label}要填`); ins[i].focus();
+      return false;
+    } }],
+  });
+  return res ? Object.fromEntries(fields.map((f, i) => [f.key, ins[i].value.trim()])) : null;
 }
 
 // 貼上（v1.135.0；Yolin 2026-12-17：「請回復成按下按鈕後跑出貼上的視窗以及貼上按鈕，現在這個按鈕模式會造成誤會」）。

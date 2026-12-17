@@ -49,7 +49,7 @@
     "name": "T5：拿掉表單的「份數全 0」檢查",
     "why": "（事前寫：2026-11-06 08 點讀 settletest 推的，帳本沒紀錄）表單讓份數全 0 的一筆存進去、不提醒。預期紅 settletest 以「T5」開頭的那幾條（擋下、提醒字）。",
     "file": "js/views/expenses.js",
-    "find": "  if (st.shares && st.participants.reduce((s, m) => s + Math.max(0, Number(st.shares[m]) || 0), 0) <= 0) {\n    toast('份數至少要有一個人大於 0'); return;\n  }",
+    "find": "    if (st.shares && st.participants.reduce((s, m) => s + Math.max(0, Number(st.shares[m]) || 0), 0) <= 0) return '份數至少要有一個人大於 0';\n",
     "replace": "",
     "cmd": "node scripts/settletest.mjs"
   },

@@ -556,7 +556,9 @@ export default async function album(tripId, { drawPage, setTop }) {
       if (!r.files.length) { toast('沒有可以匯出的照片'); return; }
       for (const f of r.files) {
         const file = new File([f.blob], f.name, { type: 'application/zip' });
-        if (!(await nativeShare({ title: f.name, files: [file] }))) downloadBlob(f.blob, f.name);
+        const got = await nativeShare({ title: f.name, files: [file] });
+        if (got === 'cancel') { toast('已取消，沒有匯出完'); return; }
+        if (!got) downloadBlob(f.blob, f.name);
         await new Promise((res) => setTimeout(res, 700));   // 連續下載中間留一點時間，手機才接得住
       }
       toast(r.missing

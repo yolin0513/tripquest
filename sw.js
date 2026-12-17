@@ -4,7 +4,7 @@
  * - 維基百科等跨網域請求：不快取、直接 network（失敗就失敗，非關鍵路徑）
  * - 例外：OpenStreetMap 地圖圖磚進獨立的 TILE_CACHE（只存看過的，見 tile()）
  */
-const VERSION = 'tripquest-v1.138.0';
+const VERSION = 'tripquest-v1.139.0';
 const SHELL = `${VERSION}-shell`;
 // 內建配樂：獨立快取、跨版本保留（檔名即版本，內容不會變）—— 15MB 不進 SHELL，
 // 不預快取、點了才下載；升版不重抓。
@@ -233,9 +233,14 @@ self.addEventListener('fetch', (e) => {
 
   // 導覽：network-first → 回退快取的 index.html
   if (request.mode === 'navigate') {
-    e.respondWith(
-      fetch(request).catch(() => caches.match('./index.html'))
-    );
+    // 有訊號但不通（地下街、山區）時 fetch 會卡很久：3 秒沒回就先用存著的那一份（2026-12-18）
+    e.respondWith((async () => {
+      const net = fetch(request);
+      net.catch(() => {});
+      const slow = new Promise((r) => setTimeout(r, 3000)).then(() => caches.match('./index.html'));
+      try { return (await Promise.race([net, slow])) || await net; }
+      catch { return caches.match('./index.html'); }
+    })());
     return;
   }
 

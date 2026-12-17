@@ -38,6 +38,8 @@ function emit() { for (const fn of listeners) { try { fn(); } catch (e) { consol
 //     免得中間插進新記錄導致位移、跳過某幾筆。
 const CHUNK = 80;                 // D1 一次約 100 筆寫入，留餘裕
 const CHUNK_TIMEOUT = 12000;
+const REWIND = 300;
+const rewound = new Set();        // 這次開 App 已經往回拉過的群組
 
 function chunkSig(recs) {
   return recs.length + ':' + (recs[0]?.id || '') + ':' + (recs[recs.length - 1]?.id || '');
@@ -51,7 +53,8 @@ async function pushChunks(adapter, store, groupId, entry, p) {
   const e0 = await db.outboxGet('push:' + groupId);
   if (e0 && e0.dirty) await db.outboxPut({ ...e0, dirty: false });
   const sig = chunkSig(recs);
-  let start = (entry && entry.pushSig === sig && entry.pushed > 0) ? entry.pushed : 0;
+  // dirty＝上次斷線之後又改過東西：改的可能是已經送過的那一段，簽章（筆數＋頭尾）看不出來 → 從頭送
+  let start = (entry && !(e0 && e0.dirty) && entry.pushSig === sig && entry.pushed > 0) ? entry.pushed : 0;
   if (start >= recs.length) start = 0;
   const merged = [];
   for (let i = start; i < recs.length; i += CHUNK) {
@@ -247,6 +250,9 @@ async function drainOnce({ onProgress, force = false } = {}) {
       p('接收更新…');
       try {
         let since = await sync.getCursor(group.id);
+        // 伺服器先配號才寫入，別人剛好在空檔拉，那幾筆會被游標跳過、之後永遠收不到：每次開 App 第一輪往回多拉一小段
+        const back = !rewound.has(group.id);
+        if (back) since = Math.max(0, since - REWIND);
         for (let guard = 0; guard < 20; guard++) {
           const res = await adapter.pull(since);
           if (res.records && res.records.length) {
@@ -257,6 +263,7 @@ async function drainOnce({ onProgress, force = false } = {}) {
           if (typeof res.seq === 'number') { since = res.seq; await sync.setCursor(group.id, res.seq); }
           if (!res.more) break;
         }
+        if (back) rewound.add(group.id);
       } catch (e) { console.warn('pull', group.id, e); }
 
       // 2. 推中繼資料（只送這個群組的記錄）——分批送，見 pushChunks 的說明

@@ -23,13 +23,18 @@ const CN_NUM = { 一: 1, 二: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8,
 // 起點與終點的「家」不是要去拍照的地方
 const HOME = /^(?:家|我家|住家|回家|自宅|出發地|自家)$/;
 const NON_SPOT = /^(?:check\s*-?\s*in|check\s*-?\s*out|入住|退房|集合|解散|出發|返程|回程|自由活動|休息|睡覺|洗澡|待補|待訂|機場接送|搭機|起飛|降落|回飯店)/i;
+const RIDE = '(?:JR|地鐵|新幹線|電車|公車|巴士|計程車|捷運|渡輪)';
 // 從行尾／行首剝掉的雜訊
 const NOISE = [
   // 順序有意義：交通時間要先剝，不然下面那條通用時長會先吃掉「10分鐘」，
   // 留下一個孤零零的「步行」黏在景點名字後面。
   /（?\s*(?:步行|走路|車程|路程|搭車|開車)\s*(?:約)?\s*\d+(?:\.\d+)?\s*(?:小時|分鐘|分)?\s*）?/g,
+  // 交通字樣只在三種情況剝掉（2026-12-18）：括號裡、前面有「搭／坐／轉」、後面接著時長。
+  // 以前一看到就吃到標點為止：「台北捷運象山站」剩「台北」、「JR塔展望台」「地鐵博物館」整個不見。
   // 停在「到」：不然「搭地鐵到清水寺」會被整句吃掉，變成一行看不懂的東西
-  /（?\s*(?:搭|坐|轉)?\s*(?:JR|地鐵|新幹線|電車|公車|巴士|計程車|捷運|渡輪)[^，。、）)到]*）?/gi,
+  new RegExp(`[（(]\\s*(?:搭乘?|坐|轉乘?)?\\s*${RIDE}[^）)]*[）)]`, 'gi'),
+  new RegExp(`(?:搭乘?|坐|轉乘?)\\s*${RIDE}[^，。、）)到]*`, 'gi'),
+  new RegExp(`${RIDE}\\s*(?:約|大約)?\\s*\\d+(?:\\.\\d+)?\\s*(?:小時|分鐘|分)`, 'gi'),
   /（?\s*(?:約|大約)?\s*\d+(?:\.\d+)?\s*(?:小時|hr?s?|h|分鐘|分|min)\s*）?/gi,   // 時長
   /(?:NT\$|USD|¥|＄|\$)\s?[\d,]+(?:\s*元)?/gi,
   /[\d,]+\s*(?:元|日圓|日幣)/g,
@@ -92,13 +97,17 @@ function toMin(h, m) { return Math.max(0, Math.min(24 * 60, h * 60 + (m || 0)));
 function leadingTime(line) {
   let s = line;
   let period = null;
+  const midnight = /^凌晨/.test(line);
   for (const [re, hour] of PERIODS) {
     const m = s.match(re);
     if (m) { period = hour; s = s.slice(m[0].length).trim(); break; }
   }
   const one = (str) => {
-    let m = str.match(/^(\d{1,2})\s*[:：]\s*(\d{2})/);
-    if (m) return { min: toMin(+m[1], +m[2]), len: m[0].length };
+    let m = str.match(/^(\d{1,2})\s*[:：]\s*(\d{2})(?:\s*([ap])\.?m\b\.?)?/i);
+    if (m) {
+      const hr = +m[1], ap = (m[3] || '').toLowerCase();      // 「2:00 pm」「12:30 am」
+      return { min: toMin(ap === 'p' && hr < 12 ? hr + 12 : ap === 'a' && hr === 12 ? 0 : hr, +m[2]), len: m[0].length };
+    }
     m = str.match(/^(\d{1,2})\s*點\s*(半|\d{1,2}\s*分)?/);
     if (m) {
       const mm = m[2] ? (m[2].includes('半') ? 30 : parseInt(m[2], 10)) : 0;
@@ -113,6 +122,7 @@ function leadingTime(line) {
   }
   let rest = s.slice(a.len).trim();
   let start = a.min;
+  if (midnight && start >= 12 * 60 && start < 13 * 60) start -= 12 * 60;   // 凌晨 12:30 → 00:30
   // 下午 2:00 → 14:00（12 點維持 12:00）
   if (period != null && period >= 12 && start < 12 * 60) start += 12 * 60;
   let end = null;
@@ -344,6 +354,7 @@ export function parseItinerary(text) {
   const warnings = [];
   let day = 1;
   let sawDayMark = false;
+  let mark = '';                 // 上一個換天的標記是哪一種；後面出現景點就清掉
   let wasResplit = false;
 
   const lines = [];
@@ -371,12 +382,17 @@ export function parseItinerary(text) {
     if (!line) continue;
     if (titleHit && li === titleHit.at) continue;      // 這行是旅程名稱，不是景點
 
-    if (dateOnlyLine(line)) { if (items.length) day += 1; sawDayMark = true; continue; }
+    // 「第 2 天」下一行又寫日期：同一天，不要多加一天；日期接著日期：中間那天是空的，照樣算一天
+    if (dateOnlyLine(line)) {
+      if (mark !== 'day' && (items.length || mark)) day += 1;
+      sawDayMark = true; mark = 'date'; continue;
+    }
 
     const dm = dayMark(line);
     if (dm) {
       sawDayMark = true;
       day = dm.next ? day + 1 : dm.day;
+      mark = 'day';
       line = line.slice(dm.len).trim();
       if (!line) continue;
       if (anyTimed && !leadingTime(line)) continue;    // 這是當天的標題，不是景點
@@ -394,8 +410,9 @@ export function parseItinerary(text) {
       let name = cleanName(piece);
       if (!name) {
         // 清理把名字清光了 → 退回原文。真的一個字都沒有（只有時間的行）才算看不懂。
-        const back = piece.replace(/^[s-|·：:]+/, '').replace(/[s-|·：:，,。]+$/, '').trim();
-        if (!/[p{L}p{N}]/u.test(back)) { unparsed.push(raw); continue; }
+        const back = piece.replace(/^[\s\-|·：:]+/, '').replace(/[\s\-|·：:，,。]+$/, '').trim();
+        // 整行只在寫怎麼走（「步行10分鐘」）：不是景點，照舊列在看不懂的那一區
+        if (!/[\p{L}\p{N}]/u.test(back) || TRANSIT.test(back)) { unparsed.push(raw); continue; }
         name = back;
       }
       // **一個都不排除。** 早期版本會把備案、起點終點的「家」、Check in 這類
@@ -422,6 +439,7 @@ export function parseItinerary(text) {
       if (name.length > 18) w.push('名字有點長，可能夾到別的字');
       if (name.length < 2 && !home) w.push('名字太短');
 
+      mark = '';
       items.push({
         id: 'imp' + items.length,
         day, name,
@@ -440,10 +458,7 @@ export function parseItinerary(text) {
   if (!sawDayMark && items.length) warnings.push('沒看到「第幾天」的字樣，我先全部放在第 1 天');
   if (unparsed.length) warnings.push(`有 ${unparsed.length} 行看不懂，沒有放進來`);
 
-  // 天號重新排成 1..N（有人從 Day 0 或 Day 2 開始）
-  const seen = [...new Set(items.map((x) => x.day))].sort((a, b) => a - b);
-  const remap = new Map(seen.map((d, i) => [d, i + 1]));
-  for (const it of items) it.day = remap.get(it.day);
+  shiftDays(items, warnings);
 
   // 同名的地方出現不只一次（住兩晚的飯店最常見）—— 不擅自刪，但要講出來
   const times = new Map();
@@ -500,10 +515,23 @@ export function fromRows(rows, title = '') {
   }
   if (bad) warnings.push(`有 ${bad} 筆沒有名字，我跳過了`);
   if (title) warnings.push(`旅程名稱讀到「${title}」，會幫你填進去`);
-  const seen = [...new Set(items.map((x) => x.day))].sort((a, b) => a - b);
-  const remap = new Map(seen.map((d, i) => [d, i + 1]));
-  for (const it of items) it.day = remap.get(it.day);
+  shiftDays(items, warnings);
   return { items, warnings, unparsed: [], title };
+}
+
+// 天號從 1 開始（有人從 Day 0 或 Day 3 寫起）：整串平移，**中間空白的那天留著**。
+// 2026-12-18 以前是把出現過的天號擠成 1..N：第 2 天寫「自由活動」，第 3 天的景點就跑到第 2 天，日期全錯。
+// 空超過一個星期的多半是讀錯（「85 度 C」之類），照以前擠在一起。
+function shiftDays(items, warnings) {
+  const seen = [...new Set(items.map((x) => x.day))].sort((a, b) => a - b);
+  if (!seen.length) return;
+  const wild = seen.some((d, i) => i > 0 && d - seen[i - 1] > 7);
+  const to = new Map(seen.map((d, i) => [d, wild ? i + 1 : d - seen[0] + 1]));
+  for (const it of items) it.day = to.get(it.day);
+  if (wild) return;
+  const have = new Set(to.values()), blank = [];
+  for (let d = 1; d < Math.max(...have); d++) if (!have.has(d)) blank.push(d);
+  if (blank.length) warnings.push(`第 ${blank.join('、')} 天沒有讀到景點，先留空`);
 }
 
 export function fmtTime(min) {

@@ -140,7 +140,9 @@ try {
 
   // ---------- T5a 一步新增任務 ----------
   yes(await clickIn('白雲山鹿', '＋ 新增任務'), '按下白雲山鹿卡片上的「＋ 新增任務」');
-  await modalType('找到招牌的那隻鹿', '下一步');
+  // v1.139.0 起兩格在同一個視窗
+  await page.waitForSelector('#modalRoot input', { timeout: 4000 });
+  await page.evaluate(() => { document.querySelector('#modalRoot input').value = '找到招牌的那隻鹿'; });
   await modalType('拍到鹿就算完成', '新增');
   const added = await page.evaluate(async (sid) => {
     const s = await import('./js/store.js');

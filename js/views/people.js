@@ -348,7 +348,7 @@ function commentAdder(sub, tripId, redraw) {
     field.value = '';
     redraw();
   };
-  field.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
+  field.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); send(); } });
   return h('div', { class: 'fi-comment-add' }, field,
     h('button', { class: 'btn btn-soft', onclick: send }, '送出'));
 }
