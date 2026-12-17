@@ -264,7 +264,10 @@ async function drainOnce({ onProgress, force = false } = {}) {
           if (!res.more) break;
         }
         if (back) rewound.add(group.id);
-      } catch (e) { console.warn('pull', group.id, e); totals.failed++; }
+      } catch (e) {
+        console.warn('pull', group.id, e);
+        if (!/^pull 404$/.test(String(e && e.message))) totals.failed++;   // 404＝第一次同步、伺服器還沒有這個群組（下面一推就有），不算失敗
+      }
 
       // 2. 推中繼資料（只送這個群組的記錄）——分批送，見 pushChunks 的說明
       const pushEntry = outbox.find((x) => x.id === 'push:' + group.id && (x.nextAt || 0) <= now);

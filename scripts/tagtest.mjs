@@ -428,9 +428,7 @@ try {
   await A.page.waitForSelector('.modal-card input.field');
   await A.page.evaluate(() => { const i = document.querySelector('.modal-card input.field'); i.value = ''; });
   await A.page.type('.modal-card input.field', '改過的任務名');
-  await A.page.evaluate(() => [...document.querySelectorAll('.modal-actions .btn')].find((b) => b.textContent === '確定')?.click());
-  await A.page.waitForSelector('.modal-card textarea.field');
-  await A.page.evaluate(() => [...document.querySelectorAll('.modal-actions .btn')].find((b) => b.textContent === '確定')?.click());
+  await A.page.evaluate(() => [...document.querySelectorAll('.modal-actions .btn-primary')].pop()?.click());   // v1.139.0 起名稱與提示在同一個視窗，按一次就存
   await sleep(500);
   const after = await A.page.evaluate(async (sid) => (await import('./js/store.js')).questsOf(sid)[0].title, setup.spotId);
   if (after === '改過的任務名' && after !== before) ok(`在「調整每天的行程」改任務名成功（${before} → ${after}）`);
