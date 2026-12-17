@@ -171,6 +171,13 @@ function prefixFits(pre, p) {
   return r.length >= 2 && own.some((x) => x.includes(r) || (x.replace(/[市縣區鄉鎮町村]$/, '').length >= 2 && r.includes(x.replace(/[市縣區鄉鎮町村]$/, ''))));
 }
 
+// Google 地址跟景點庫那一筆是不是同一個地方：地址裡有它的城市或行政區（小樽運河歸在「札幌」，地址寫的是小樽市）
+function addrFits(addr, p) {
+  const a = norm(addr).replace(/臺/g, '台');
+  return [p.cityName, ...String(p.district || '').split(/[（()）]/)].map((x) => norm(x).replace(/臺/g, '台').replace(/[市縣]$/, ''))
+    .some((x) => x.length >= 2 && a.includes(x));
+}
+
 function matchLoaded(name, cityHint = '') {
   const n = norm(name);
   if (n.length < 2) return null;
@@ -264,7 +271,7 @@ export async function generateForTrip({ tripId, items, itineraryText, region = '
     if (!place && it.name) place = await matchPlace(it.name, it.region || region);
     // 使用者挑的那一筆有位置、或有地址：跟景點庫那一筆對不上（離 5 公里以上／不在同一個城市）就是同名的別處，不套景點庫
     if (place && !viaPick && it.at && place.lat != null && haversine(it.at, place) > 5000) place = null;
-    if (place && !viaPick && typeof it.addr === 'string' && !norm(it.addr).replace(/臺/g, '台').includes(norm(place.cityName).replace(/臺/g, '台').replace(/[市縣]$/, ''))) place = null;
+    if (place && !viaPick && it.addr && !addrFits(it.addr, place)) place = null;
 
     let spot;
     if (place) {

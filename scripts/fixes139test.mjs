@@ -502,11 +502,11 @@ try {
       const one = async (it) => { const r = await g.generateForTrip({ tripId: t, items: [{ day: 1, ...it }] }); return r.spots[0].source === 'curated' ? r.quests.length > 0 : r.quests.length; };
       return { other: [await n('鹿港龍山寺'), await n('鳳山龍山寺')], own: [await n('京都清水寺'), await n('台北龍山寺')],
         base: await one({ name: '清水寺' }), far: await one({ name: '清水寺', at: { lat: 24.2, lng: 120.6 } }), near: await one({ name: '清水寺', at: { lat: 34.9949, lng: 135.785 } }),
-        addrFar: await one({ name: '清水寺', addr: '台中市某區某路 1 號' }), addrOk: await one({ name: '清水寺', addr: '日本京都市東山區' }) };
+        addrFar: await one({ name: '清水寺', addr: '台中市某區某路 1 號' }), addrOk: await one({ name: '清水寺', addr: '日本京都市東山區' }), addrDist: await one({ name: '小樽運河', addr: '日本北海道小樽市港町' }) };
     }, T.t);
     yes(J(g12.other) === J([null, null]) && g12.own.every(Boolean), 'HX12 名字結尾相同的別處景點不套景點庫；前面是自己的地區才算', g12);
     yes(g12.base === true && g12.near === true && g12.far === 0, 'HX12b 同名、但挑的那一筆在別的城市：不套、不出題', g12);
-    yes(g12.addrOk === true && g12.addrFar === 0, 'HX12c Google 那一筆的地址在別的城市：不套、不出題', g12);
+    yes(g12.addrOk === true && g12.addrDist === true && g12.addrFar === 0, 'HX12c Google 那一筆的地址在別的城市：不套、不出題', g12);
 
     // HX13
     const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
