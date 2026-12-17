@@ -168,6 +168,14 @@ try {
       'FX3 多拍一張：只問新的那張，已經看過的字幕不變、不重付', { n1, n2, p1, p2 });
     yes(n2 === 2 && net.aiReq.length === 2, 'FX3b 照片沒變：不再問', net.aiReq.length);
 
+    // FX3c：重新產生時 AI 漏了一張
+    const keepAi = net.ai;
+    await page.evaluate(async (t) => { const s = await import('./js/store.js'); const r = s.exportRecords().find((x) => x.type === 'aiText' && x.tripId === t && x.key === 'photoCaptions'); await s.patch(r.id, { sig: 'redo' }); }, T.t);
+    net.ai = () => aiReply(J(['重寫過的字幕甲', '重寫過的字幕乙', '']));
+    const p3 = await caps(); net.ai = keepAi;
+    const kept = Object.keys(p2).filter((k) => p3[k] === p2[k]).length;
+    yes(Object.keys(p3).length === 3 && kept === 1, 'FX3c 重新產生時沒寫到的那張：舊字幕留著', { p2, p3 });
+
     // FX11：景點介紹，加一站只問那一站
     const blurb = () => page.evaluate(async (t) => { const c = await import('./js/aicontent.js'); await c.ensureSpotBlurbs(t); return (await import('./js/store.js')).spotsOf(t).map((s) => [s.name, s.blurb]); }, T.t);
     net.ai = (b) => { const u = J(b.messages); const k = (u.match(/\\n\d+\. /g) || []).length; n++; return aiReply(J(Array.from({ length: Math.max(k, 1) }, (_, i) => `第${n}輪寫的景點介紹第${i}句`))); };

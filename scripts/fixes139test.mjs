@@ -30,6 +30,8 @@ const yes = (c, m, x) => { if (c) { pass++; console.log('✓ ' + m); } else { fa
   yes(J(got) === J(['台北捷運象山站', 'JR塔展望台', '地鐵博物館']), 'GX3 地名裡有捷運、JR、地鐵：整個名字留著', got);
   const strip = ['09:00 淺草寺（搭地鐵銀座線 約20分鐘）', '10:00 搭地鐵到清水寺', '11:00 金閣寺 公車約30分鐘'].map(name1);
   yes(J(strip) === J(['淺草寺', '清水寺', '金閣寺']), 'GX3b 真的在寫交通的：照樣剝掉（對照）', strip);
+  const ride = ['11:00 巴士到金閣寺', '10:00 新幹線前往京都', '淺草寺→地鐵→晴空塔', '公車 100號', '10:00 電車'].map(name1);
+  yes(J(ride) === J(['金閣寺', '京都', '淺草寺/晴空塔', '', '']), 'GX3i 行首寫怎麼去的剝掉；整段只有交通工具的不算景點', ride);
   const days = (t) => { const r = parseItinerary(t); return [r.items.map((i) => i.name + i.day), r.warnings.some((w) => /沒有讀到景點/.test(w))]; };
   const gap = days('第1天\n09:00 甲地\n第2天\n第3天\n09:00 丙地');
   yes(J(gap) === J([['甲地1', '丙地3'], true]), 'GX3c 中間一天沒有景點：那天留空並講出來，後面的不往前擠', gap);
@@ -493,6 +495,30 @@ try {
   }
   {
     const { ctx, page } = await open();
+    const T = await mk(page, {});
+    srv.pull = null; srv.blob = null;
+    await page.evaluate(async (T) => { const { uuid } = await import('./js/ids.js'); await (await import('./js/store.js')).put({ id: uuid(), type: 'submission', tripId: T.t, questId: T.q, memberId: T.m2, photoHash: 'ee', thumbHash: 'ee', createdAt: 1 }); localStorage.setItem('tripquest.wall.' + T.t, JSON.stringify({ mode: 'feed' })); }, T);
+    await go(page, `#/trip/${T.t}/people`, '.fi-comment-add input');
+    const draft = await page.evaluate(async (T) => {
+      const { uuid } = await import('./js/ids.js'), S = await import('./js/store.js');
+      const i = document.querySelector('.fi-comment-add input'); if (!i) return 'no input';
+      i.value = '打到一半'; i.blur();
+      const id = uuid(); await S.importRecords([{ id, type: 'submission', tripId: T.t, questId: T.q, memberId: T.m2, photoHash: 'dd', thumbHash: 'dd', createdAt: Date.now() + 1 }], { merge: true });
+      await new Promise((r) => setTimeout(r, 900));
+      return document.querySelector('.fi-comment-add input')?.value;
+    }, T);
+    yes(draft === '打到一半', 'HX8b 留言打到一半時旅伴的新照片進來：字還在', draft);
+    const b3 = await page.evaluate(async (T) => {   // 五張大圖都抓不到：試三張就停
+      const S = await import('./js/store.js'), { uuid } = await import('./js/ids.js'), ids = [];
+      for (let i = 0; i < 5; i++) { const id = uuid(); ids.push(id); await S.put({ id, type: 'submission', tripId: T.t, questId: T.q, memberId: T.m2, photoHash: 'zz' + i, thumbHash: 'zz' + i, createdAt: 5 + i }); }
+      let rep = null, tries = 0; await (await import('./js/share.js')).exportBundle(T.t, { onReport: (r) => { rep = r; }, onProgress: () => { tries++; } });
+      return { tries, missing: rep.missing };
+    }, T);
+    yes(b3.tries === 3 && b3.missing >= 5, 'HX9c 備份時連三張抓不到：不再一張一張等，其餘算進缺的', b3);
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await open();
     const T = await mk(page, { start: '2024-03-01', end: '2024-03-05' });
 
     // HX12
@@ -500,13 +526,15 @@ try {
       const g = await import('./js/quests/generate.js');
       const n = async (x) => (await g.matchPlace(x))?.name || null;
       const one = async (it) => { const r = await g.generateForTrip({ tripId: t, items: [{ day: 1, ...it }] }); return r.spots[0].source === 'curated' ? r.quests.length > 0 : r.quests.length; };
-      return { other: [await n('鹿港龍山寺'), await n('鳳山龍山寺')], own: [await n('京都清水寺'), await n('台北龍山寺')],
+      return { other: [await n('鹿港龍山寺'), await n('鳳山龍山寺')], own: [await n('京都清水寺'), await n('台北龍山寺')], local: [await n('艋舺龍山寺'), await n('台北九份老街'), await n('埔里日月潭')],
         base: await one({ name: '清水寺' }), far: await one({ name: '清水寺', at: { lat: 24.2, lng: 120.6 } }), near: await one({ name: '清水寺', at: { lat: 34.9949, lng: 135.785 } }),
-        addrFar: await one({ name: '清水寺', addr: '台中市某區某路 1 號' }), addrOk: await one({ name: '清水寺', addr: '日本京都市東山區' }), addrDist: await one({ name: '小樽運河', addr: '日本北海道小樽市港町' }) };
+        addrFar: await one({ name: '清水寺', addr: '台中市某區某路 1 號' }), addrOk: await one({ name: '清水寺', addr: '日本京都市東山區' }), addrDist: await one({ name: '小樽運河', addr: '日本北海道小樽市港町' }), addrIsle: await one({ name: '沖繩美麗海水族館', addr: '日本沖繩縣國頭郡本部町石川' }) };
     }, T.t);
     yes(J(g12.other) === J([null, null]) && g12.own.every(Boolean), 'HX12 名字結尾相同的別處景點不套景點庫；前面是自己的地區才算', g12);
     yes(g12.base === true && g12.near === true && g12.far === 0, 'HX12b 同名、但挑的那一筆在別的城市：不套、不出題', g12);
-    yes(g12.addrOk === true && g12.addrDist === true && g12.addrFar === 0, 'HX12c Google 那一筆的地址在別的城市：不套、不出題', g12);
+    yes(g12.addrOk === true && g12.addrDist === true && g12.addrIsle === true && g12.addrFar === 0, 'HX12c Google 那一筆的地址在別的城市：不套、不出題', g12);
+
+    yes(g12.local.every(Boolean), 'HX12d 前面是當地的叫法（艋舺、埔里、台北的九份）：還是同一個地方', g12.local);
 
     // HX13
     const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
@@ -552,20 +580,22 @@ try {
         if (/w\/api\.php/.test(u) && /titles=/.test(u)) return js({ query: { pages: [{ title: '範例寺', thumbnail: { source: 'https://img.example/a.jpg' }, extract: '範例介紹。', coordinates: [far ? { lat: 35, lon: 135 } : { lat: 25.06, lon: 121.52 }] }] } });
         return js({ query: { pages: [], search: [] } });
       };
-      const add = async (name) => { const id = uuid(); await S.put({ id, type: 'spot', tripId: T.t, name, day: 1, order: 9 }); return id; };
+      const add = async (name, at = {}) => { const id = uuid(); await S.put({ id, type: 'spot', tripId: T.t, name, day: 1, order: 9, ...at }); return id; };
       const a = await add('範例寺一');
       await E.enrichSpot(S.getRaw(a)); const down = { no: !!S.getRaw(a)._noHero, v: S.getRaw(a)._enrichV || 0 };
       img = 200; await E.enrichSpot(S.getRaw(a)); const up = !!S.getRaw(a).heroHash, src = S.getRaw(a).geoSrc;
-      far = true; const b = await add('範例寺二'); await E.enrichSpot(S.getRaw(b)); const fb = S.getRaw(b);
+      far = true; const b = await add('範例寺二', { lat: 25.06, lng: 121.52 }); await E.enrichSpot(S.getRaw(b)); const fb = S.getRaw(b);
+      const c = await add('範例寺三'); await E.enrichSpot(S.getRaw(c)); const fc = S.getRaw(c);
       const g1 = await G.geocodeSearch('範例新千', {}); wiki = 'ok'; const g2 = await G.geocodeSearch('範例新千', {});
       const n = calls; const g3 = await G.geocodeSearch('範例新千', {});
-      for (const id of [a, b]) await S.remove(id);
+      for (const id of [a, b, c]) await S.remove(id);
       window.fetch = real;
-      return { down, up, src, far: { lat: fb.lat ?? null, blurb: fb.blurb || '', hero: !!fb.heroHash }, geo: [g1.length, g2.length, g3.length, calls - n],
+      return { down, up, src, far: { lat: fb.lat ?? null, blurb: fb.blurb || '', hero: !!fb.heroHash }, city: { lat: fc.lat ?? null, blurb: fc.blurb || '', hero: !!fc.heroHash }, geo: [g1.length, g2.length, g3.length, calls - n],
         paste: ['121.767, 24.677', '24.677, 121.767', '25.0330 121.5654', '-33.8568, 151.2153'].map((x) => { const p = G.parseCoordInput(x); return p && [p.lat, p.lng]; }) };
     }, T);
     yes(!r14.down.no && !r14.down.v && r14.up, 'HX14 示意圖下載失敗：不記成沒有圖，下次補得到', r14);
-    yes(r14.src === 'wiki' && r14.far.lat === null && !r14.far.blurb && !r14.far.hero, 'HX14b 查到的是別的城市同名的地方：位置、介紹、圖都不採用', r14.far);
+    yes(r14.src === 'wiki' && r14.far.lat === 25.06 && !r14.far.blurb && !r14.far.hero, 'HX14b 查到的是別的城市同名的地方：介紹、圖都不採用', r14.far);
+    yes(r14.city.lat === 35 && !!r14.city.blurb && r14.city.hero, 'HX14c 行程的下一個城市（這一站還沒有位置、離其他站很遠）：位置、介紹、圖照樣補', r14.city);
     yes(J(r14.geo) === J([0, 1, 1, 0]), 'HX15 查地名時維基沒回：不記住，下次查得到；查到的照樣記住', r14.geo);
     yes(J(r14.paste) === J([[24.677, 121.767], [24.677, 121.767], [25.033, 121.5654], [-33.8568, 151.2153]]), 'HX16 貼座標：經度在前也讀得對', r14.paste);
 

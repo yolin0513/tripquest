@@ -492,12 +492,13 @@ export async function ensurePhotoCaptions(tripId) {
   const rec = aiTextRec(tripId, 'photoCaptions');
   let have = rec && capReusable(rec.sig) ? { ...rec.payload } : {};
   if (rec && rec.sig === capSig(all)) return rec.payload;      // 問過了（AI 沒給的那幾張不再反覆問）
+  const old = (rec && rec.payload) || {};                     // 重寫時還沒輪到的先留舊的，不要寫回一半就不見
   const todo = targets.filter((t) => !have[t.hash]);
   if (!todo.length) return have;
   for (let i = 0; i < todo.length; i += CAP_BATCH) {
     const last = i + CAP_BATCH >= todo.length;
     const batch = todo.slice(i, i + CAP_BATCH);
-    const got = await captionBatch(tripId, batch, have, last ? capSig(all) : capSig(Object.keys(have).concat(batch.map((t) => t.hash))));
+    const got = await captionBatch(tripId, batch, have, last ? capSig(all) : capSig(Object.keys(have).concat(batch.map((t) => t.hash))), old);
     if (!got) break;                                            // 這一批沒成：前面寫好的留著，後面的不再花錢
     have = got;
   }
@@ -505,7 +506,7 @@ export async function ensurePhotoCaptions(tripId) {
 }
 
 // 一批：跟已經有的合在一起寫進去。沒產成回 null
-async function captionBatch(tripId, targets, have, sig) {
+async function captionBatch(tripId, targets, have, sig, old = {}) {
   const r = await ensure(tripId, 'photoCaptions', sig, async (onFail) => {
     const list = targets.map((t, i) => `${i + 1}. 第${t.day}天 ${t.spot}｜任務：${t.quest}${t.who ? '｜拍攝：' + t.who : ''}`).join('\n');
     const arr = await aiJSON(tripId, {
@@ -516,7 +517,7 @@ async function captionBatch(tripId, targets, have, sig) {
       prompt: `照片清單：\n${list}\n\n只回 JSON 陣列`,
     });
     if (!Array.isArray(arr)) return null;
-    const out = { ...have };
+    const out = { ...old, ...have };
     let added = 0;
     targets.forEach((t, i) => {
       const c = String(arr[i] || '').trim().replace(/^\d+[.、]\s*/, '').replace(/^["「]|["」]$/g, '');

@@ -415,7 +415,7 @@ export async function importShareCode(code) {
 
 // ---------- 完整備份（含照片）----------
 // onReport({ missing, originals })：幾張照片還沒傳到這台、有幾張原始檔沒放進去——呼叫端要講給使用者聽
-export async function exportBundle(tripId, { onReport = null } = {}) {
+export async function exportBundle(tripId, { onReport = null, onProgress = null } = {}) {
   const trip = store.get(tripId);
   const ids = new Set([tripId, trip.groupId]);
   for (const r of store.exportRecords()) {
@@ -424,17 +424,23 @@ export async function exportBundle(tripId, { onReport = null } = {}) {
   const records = store.exportRecords().filter((r) => ids.has(r.id));
   const hashes = new Set(), gone = store.retractedIds();
   const local = new Set(await db.allBlobKeys());
-  let originals = 0, missing = 0;
+  let originals = 0, missing = 0, misses = 0, nth = 0;
   for (const r of records) {
     if (r.type === 'submission' && r.originalHash && local.has(r.originalHash) && !gone.has(r.id)) originals++;
     if (r.type === 'submission' && !gone.has(r.id)) { hashes.add(r.photoHash); hashes.add(r.thumbHash); }
   }
   const blobs = {};
   for (const hHash of hashes) {
+    nth++;
     if (!hHash) continue;
     let entry = await db.getBlob(hHash);
     // 大圖平常點開才下載：備份要完整，這裡先去抓回來
-    if (!entry) { try { if (await photoBlob(hHash)) entry = await db.getBlob(hHash); } catch { /* 下面算進缺的 */ } }
+    // 連三張抓不到就別再試（每張最多等 30 秒），其餘算進缺的
+    if (!entry && misses < 3) {
+      if (onProgress) onProgress(nth, hashes.size);
+      try { if (await photoBlob(hHash)) entry = await db.getBlob(hHash); } catch { /* 下面算進缺的 */ }
+      misses = entry ? 0 : misses + 1;
+    }
     if (!entry) missing++;
     if (entry) blobs[hHash] = { b64: await blobToB64(entry.blob), kind: entry.kind, type: entry.blob.type };
   }

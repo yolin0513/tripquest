@@ -227,6 +227,9 @@ try {
     const after = await pg.$eval('.modal-card textarea', (x) => x.value);
     yes(before === '' && after === invite, '貼上視窗：一開始是空的，按「📋 貼上」把剪貼簿的連結填進去');
     await mustClickText(pg,'.modal-actions .btn', '確定');
+    // v1.141.0 起貼連結加入也會問「這是誰的手機？」（跟點連結加入的一樣），挑一個人才會繼續
+    await pg.waitForSelector('.member-pick', { timeout: 40000 });
+    await pg.evaluate(() => document.querySelector('.member-pick .btn').click());
     await pg.waitForFunction(() => location.hash.startsWith('#/trip/'), { timeout: 30000 });
     ok('按「貼上」再按「確定」就加入成功（不用自己長按貼）');
     const got = await pg.evaluate(async () => {

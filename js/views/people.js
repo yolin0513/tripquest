@@ -194,7 +194,8 @@ export default async function people(tripId, { drawPage, setTop }) {
     if (!page.isConnected) { off(); return; }
     if (sig() === was) return;
     if (document.getElementById('modalRoot').childElementCount || document.querySelector('.pv')
-      || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) { timer = setTimeout(check, 2000); return; }
+      || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')
+      || [...page.querySelectorAll('.fi-comment-add input')].some((i) => i.value.trim())) { timer = setTimeout(check, 2000); return; }   // 最後一條：留言打到一半
     const y = window.scrollY;
     selfRedraw = true;
     refreshPageHeld(() => window.scrollTo(0, y));

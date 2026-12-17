@@ -2621,7 +2621,7 @@ export async function settings(tripId, { drawPage, setTop }) {
         toast('打包中…', 8000);
         try {
           let rep = {};
-          const blob = await exportBundle(tripId, { onReport: (r) => { rep = r; } });
+          const blob = await exportBundle(tripId, { onReport: (r) => { rep = r; }, onProgress: (i, n) => toast(`打包中…正在抓回大圖（${i}／${n}）`, 35000) });
           downloadBlob(blob, `${t.title || 'trip'}.tripquest.json`);
           const notes = [rep.missing ? `有 ${rep.missing} 個照片檔還沒傳到這支手機，沒放進去` : '', rep.originals ? `原始檔（${rep.originals} 張）不在備份裡，要另外用「匯出照片」` : ''].filter(Boolean);
           toast(notes.length ? '備份好了，但' + notes.join('；') : '備份好了', notes.length ? 7000 : undefined);

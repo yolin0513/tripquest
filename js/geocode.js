@@ -302,8 +302,7 @@ export function stripBranch(name) {
   return s.length >= 2 && s !== name ? s : null;
 }
 
-// others：同行程其他有位置的站。離最近的一站都超過 120 公里＝同名的別處（跨國行程不能只看中心點）
-export async function locateSpot(spot, { region = '', centroid = null, others = [] } = {}) {
+export async function locateSpot(spot, { region = '', centroid = null } = {}) {
   const pg = photoCoordsForSpot(spot.id);
   if (pg) return { lat: pg.lat, lng: pg.lng, src: 'photo' };
   const name = cleanName(spot.name);
@@ -319,7 +318,6 @@ export async function locateSpot(spot, { region = '', centroid = null, others = 
     const r = await geocodeQuery(q);
     if (!r) continue;
     if (centroid && haversine(centroid, r) > MAX_DIST_M) continue;   // 離整趟太遠 → 查到同名的別家，丟掉
-    if (others.length && Math.min(...others.map((s) => haversine(s, r))) > MAX_DIST_M) continue;
     // 2026-12-11（北海道神宮被標到旭川美術館）：用 Google 加的景點，找到的那一筆名字要跟景點名字對得上（一個含另一個）——
     // 免費地圖對中文名字會拆成單字去比，「北海道神宮」第一筆是 140 公里外的美術館；120 公里的距離防呆擋不住。對不上就不補（照樣沒有位置）
     if (spot.googlePlaceId && !placeMatches({ name: String(r.label || '').split(',')[0].trim() }, name, '')) continue;

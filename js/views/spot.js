@@ -14,6 +14,7 @@ import { enrichSpot } from '../enrich.js';
 import { spotTimes, stayOptions } from '../spottime.js';
 import { markDayJump } from '../tripday.js';
 import { isGoogleTrip } from '../gtrip.js';
+import { haversine } from '../geo.js';
 
 export default async function spot(tripId, spotId, { drawPage, setTop }) {
   const s = store.get(spotId);
@@ -52,8 +53,12 @@ export default async function spot(tripId, spotId, { drawPage, setTop }) {
       try {
         const { locateSpot } = await import('../geocode.js');
         const cur = store.getRaw(spotId);
-        const r = await locateSpot(cur, { others: store.spotsOf(tripId).filter((x) => x.id !== spotId && x.lat != null && x.lng != null) });   // 不帶城市字尾（2026-12-10 Yolin：行程會跨縣市甚至跨國，搜尋不再加行程的城市字尾）
+        const r = await locateSpot(cur);   // 不帶城市字尾（2026-12-10 Yolin：行程會跨縣市甚至跨國，搜尋不再加行程的城市字尾）
         if (!r) { toast('查不到這個名字的位置，可以改用「貼座標」'); return; }
+        // 離其他站很遠：可能是同名的別處，也可能就是下一個城市——只有使用者知道，問一下
+        const others = store.spotsOf(tripId).filter((x) => x.id !== spotId && x.lat != null && x.lng != null);
+        const km = others.length ? Math.round(Math.min(...others.map((x) => haversine(x, r))) / 1000) : 0;
+        if (km > 120 && !(await confirmDialog(`找到的位置離最近的一站 ${km} 公里，要用嗎？`, { okLabel: '用這個位置' }))) return;
         await store.patch(spotId, { lat: r.lat, lng: r.lng, geoSrc: r.src });
         drawPos(); toast('找到了，已存位置');
       } catch (e) { toast('查詢失敗：' + e.message); }

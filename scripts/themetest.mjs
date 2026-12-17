@@ -228,7 +228,8 @@ try {
     await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === '儲存').click());
     await sleep(700);
     const got = await page.evaluate(async (sid) => (await import('./js/store.js')).getRaw(sid).startMin, sid);
-    yes(got === expect, `${label}（實際 ${got}）`);
+    // v1.141.0 起只送改過的欄位：本來就沒有時間的那一筆不會多寫一個 null
+    yes((got ?? null) === expect, `${label}（實際 ${got}）`);
   }
 
   console.log('\n主題與任務測試結束');

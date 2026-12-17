@@ -149,7 +149,7 @@ async function tripWeather(coord, start, end) {
   else {
     u.searchParams.set('forecast_days', '16');
     // 預報只從今天起：旅程中要把出發到昨天那幾天也要回來，不然拿一天冒充「這幾天」
-    const gone = Math.floor((Date.now() - new Date(start)) / 86400000);
+    const gone = Math.floor((Date.now() - new Date(start + 'T00:00:00')) / 86400000);
     if (gone > 0) u.searchParams.set('past_days', String(Math.min(92, gone + 1)));
   }
   const ctrl = new AbortController();

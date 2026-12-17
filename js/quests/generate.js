@@ -163,10 +163,12 @@ export function placeLookupSync() {
 // 前面多出來的字要是「那一筆自己的地區」或泛稱才算同一個地方：「宜蘭幾米公園」算；
 // 「鹿港龍山寺」「鳳山龍山寺」是別的廟，以前會被換成台北龍山寺（名字、介紹、座標、任務全錯；2026-12-18 查到）
 const GENERIC_PRE = /^(?:國立|市立|縣立|私立|日本|台灣|臺灣|韓國)+/;
+// 當地人加在前面的叫法，地區欄裡沒有的
+const LOCAL_PRE = { 'taipei-longshan': ['艋舺'], 'nt-sunmoonlake': ['埔里'], 'kyoto-kiyomizu': ['音羽山'], 'kyoto-arashiyama': ['嵯峨野'], 'oki-churaumi': ['本部町'] };
 function prefixFits(pre, p) {
   const rest = pre.replace(GENERIC_PRE, '');
   if (!rest) return true;
-  const own = [p.cityName, p.region, p.district].map((x) => norm(x).replace(/臺/g, '台')).filter(Boolean);
+  const own = [p.cityName, p.region, p.district, p.cityName === '新北' ? '台北' : ''].concat(LOCAL_PRE[p.id] || []).map((x) => norm(x).replace(/臺/g, '台')).filter(Boolean);
   const r = rest.replace(/臺/g, '台').replace(/[市縣區鄉鎮町村]$/, '');
   return r.length >= 2 && own.some((x) => x.includes(r) || (x.replace(/[市縣區鄉鎮町村]$/, '').length >= 2 && r.includes(x.replace(/[市縣區鄉鎮町村]$/, ''))));
 }
@@ -174,7 +176,7 @@ function prefixFits(pre, p) {
 // Google 地址跟景點庫那一筆是不是同一個地方：地址裡有它的城市或行政區（小樽運河歸在「札幌」，地址寫的是小樽市）
 function addrFits(addr, p) {
   const a = norm(addr).replace(/臺/g, '台');
-  return [p.cityName, ...String(p.district || '').split(/[（()）]/)].map((x) => norm(x).replace(/臺/g, '台').replace(/[市縣]$/, ''))
+  return [p.cityName, ...String(p.district || '').split(/[（()）]/)].map((x) => norm(x).replace(/臺/g, '台').replace(/(?:本島|[市縣])$/, ''))
     .some((x) => x.length >= 2 && a.includes(x));
 }
 

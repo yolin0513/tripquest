@@ -367,12 +367,11 @@ export async function enrichSpot(spot) {
   return p;
 }
 
-// 查到的那一頁是不是別的地方（同名）：跟這一站自己的位置、沒有就跟同行程最近的一站比，120 公里以上就不要——
-// 介紹、座標、圖都會是別人的。景點庫指定條目的照信。都沒有位置可比就照舊。
+// 查到的那一頁是不是別的地方（同名）：離這一站自己的位置 120 公里以上就不要，介紹、圖都會是別人的。景點庫指定條目的照信。
+// 這一站自己沒有位置就不擋：跟「同行程的其他站」比會把下一個城市整區擋掉（東京→金澤；v1.141.0 犯過）
 function elsewhere(spot, page) {
-  if (!page || page.lat == null || spot.wikiRef) return false;
-  const ref = spot.lat != null ? [spot] : store.spotsOf(spot.tripId).filter((s) => s.id !== spot.id && s.lat != null && s.lng != null);
-  return ref.length > 0 && Math.min(...ref.map((s) => haversine(s, page))) > 120000;
+  if (!page || page.lat == null || spot.lat == null || spot.wikiRef) return false;
+  return haversine(spot, page) > 120000;
 }
 
 async function _enrich(spot) {
