@@ -470,7 +470,7 @@ export const REGISTRY = [
   { file: 'js/views/trip.js', needle: 'const spotIconSrc = (s) => placeIconForSpot(s, placeLookupSync());', kind: 'trip-spot', why: '任務頁與行程分頁共用的取圖：經 placeIconForSpot（對得回景點庫才有）' },
   { file: 'js/views/trip.js', needle: 'return src ? placeIconImg(src, spotEmoji(s)) : spotEmoji(s);', kind: 'task', why: '任務頁每一站標題列最前面那一格（v1.94.0 退回的符號是重算的）' },
   { file: 'js/views/trip.js', needle: "return src ? [placeIconImg(src, spotEmoji(s)), ' ', name] : [", kind: 'itin', why: '行程分頁站卡第一行（v1.94.0 退回的符號是重算的）' },
-  { file: 'js/views/trip.js', needle: "const nameEl = h('span', { class: 'nextstn-name' }, spotMark(next, placeLookupSync()), ' ', next.name);", kind: 'home', why: '主頁下一站卡（v1.94.0；tripHome 先載好景點庫）' },
+  { file: 'js/views/trip.js', needle: "const nameEl = h('span', { class: 'nextstn-name' }, next ? spotMark(next, placeLookupSync()) : '🛏️',", kind: 'home', why: '主頁下一站卡（v1.94.0；tripHome 先載好景點庫）' },
   { file: 'js/views/trip.js', needle: "h('span', { class: 'tn-name' }, spotMark(s, placeLookupSync()), ' ', s.name));", kind: 'home', why: '主頁「今天接下來」（v1.94.0）' },
   { file: 'js/views/trip.js', needle: "h('span', { class: 'here-pick-emoji' }, spotMark(s, lookup)),", kind: 'here', why: '「換一站」選現在在哪一站（v1.94.0；pickHereSpot 先載好景點庫）' },
   { file: 'js/views/plan.js', needle: "h('div', { class: 'plan-name' }, spotMark(s, placeLookupSync()), ' ', s.name),", kind: 'plan', why: '調整行程每一列（v1.94.0；plan() 先載好景點庫）' },
