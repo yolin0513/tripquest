@@ -654,7 +654,7 @@ try {
     const s = await import('./js/store.js'), id = location.hash.split('/')[2];
     await s.put({ id: 'stayC16', type: 'stay', tripId: id, name: 'C連住旅館', checkIn: a, checkOut: b, address: '', note: '' });
     return id;
-  }, D.p3, D.p5);
+  }, plus(3), plus(5));
   const b16 = await homeLayout(page);
   await tap(page, '.nextstn-switch', '換一站'); await sleep(500);
   const l16 = await page.evaluate(() => [...document.querySelectorAll('.modal-body .section-label, .modal-body .here-pick')].map((e) => (e.matches('.section-label') ? e.textContent : (e.matches('.here-stay') ? '住:' : '站:') + e.querySelector('.here-pick-name').textContent)));
