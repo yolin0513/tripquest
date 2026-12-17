@@ -362,7 +362,7 @@ try {
     const opened = await page.waitForSelector('.modal-card .paste-btn', { timeout: 20000 }).then(() => Date.now() - t0).catch(() => -1);
     if (w === 390) {
       const pending = opened >= 0 ? await page.evaluate(() => { document.querySelector('.modal-card .paste-btn').click(); const f = document.querySelector('.modal-card input.field'); return { st: document.querySelector('.modal-card .paste-status').textContent, dis: f.disabled, open: f.isConnected }; }) : null;
-      yes(opened >= 0 && opened < 1500 && !!pending && pending.open && !pending.dis && pending.st.includes('貼上'),
+      yes(opened >= 0 && opened < 1500 && !!pending && pending.open && !pending.dis && pending.st.includes('如果跳出'),
         '按「更換」馬上開貼上視窗；剪貼簿權限沒給（readText 不回）時按「📋 貼上」不會卡住', JSON.stringify({ opened, pending }));
     }
     if (opened < 0) {

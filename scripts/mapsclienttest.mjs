@@ -331,6 +331,7 @@ const mate = device('M', { trips: new Map([[TRIP, tripRec(TRIP, { mapsShared: tr
     const ask = async (status, reason) => { answer = [status, { reason }]; const a1 = await cl.nearby(TRIP, 'fuel', 25, 121.5); const s = cl.shared(TRIP); return { r: a1.reason, s }; };
     const mi = await ask(429, 'minute'), jk = await ask(429, 'jskey'), co = await ask(429, 'coords');
     yes(mi.r === 'minute' && mi.s && jk.r === 'minute' && jk.s && co.r === 'coords' && co.s && sent.length === 3, 'C09c 每分鐘太頻繁、座標那一格滿了：各回自己的原因、這趟沒被標成不能用', J({ mi, jk, co, n: sent.length }));
+    cl._off.delete(TRIP);                              // 每一小節從「沒被標」開始，上一節壞了不會連累這一節
     const gq = await ask(429, 'google-quota');
     now += 9 * 60000; const s9 = cl.shared(TRIP);
     now += 2 * 60000; const s11 = cl.shared(TRIP);
@@ -340,6 +341,7 @@ const mate = device('M', { trips: new Map([[TRIP, tripRec(TRIP, { mapsShared: tr
     const q1 = await ask(429, 'day');
     answer = [200, { capDay: 300 }]; const sc = await cl.setCap(TRIP, 300);
     yes(q1.r === 'quota' && !q1.s && sc.ok && cl.shared(TRIP), 'C09e 額度用完後調高上限：當場恢復、不用等到明天', J({ q1, sc, shared: cl.shared(TRIP) }));
+    cl._off.delete(TRIP);
     const cx = await ask(410, 'expired'); now += 3 * DAY; const s3 = cl.shared(TRIP); now -= 3 * DAY;
     yes(cx.r === 'expired' && !cx.s && !s3, 'C09f 到期、關掉的不會過幾天自己恢復', J({ cx, s3 }));
   }
