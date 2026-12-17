@@ -212,11 +212,8 @@ try {
     const f = document.querySelector('.modal-card input, .modal-card textarea');
     f.value = '測試新增的任務';
     f.dispatchEvent(new Event('input', { bubbles: true }));
-    [...document.querySelectorAll('.modal-actions .btn')].find((b) => /下一步|確定|新增/.test(b.textContent)).click();
-  });
-  await page.waitForSelector('.modal-card input, .modal-card textarea', { timeout: 6000 });
-  await page.evaluate(() => {
-    [...document.querySelectorAll('.modal-actions .btn')].find((b) => /新增|確定/.test(b.textContent)).click();
+    // v1.139.0 起名稱與提示在同一個視窗，按一次就存
+    [...document.querySelectorAll('.modal-actions .btn')].find((b) => /新增/.test(b.textContent)).click();
   });
   await sleep(900);
   const after = await page.evaluate(async () => {
