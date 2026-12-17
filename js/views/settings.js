@@ -4,7 +4,7 @@ import { h, toast, confirmDialog, promptDialog, pasteDialog, modal, fmtBytes, mo
 import { iconText } from '../uiicons.js';
 import { navigate, refreshPage } from '../router.js';
 import { estimate, isPersisted, requestPersist, wipeAll } from '../db.js';
-import { importBundle, importShareCode, joinInvite, parseInviteText } from '../share.js';
+import { importBundle, importShareCode, joinInvite, parseInviteText, inviteErrorText } from '../share.js';
 import { getPrefs, setPref, FS_LABELS, THEME_LABELS, systemReducesMotion } from '../prefs.js';
 import { getConfig, setConfig, modeLabel, syncEnabled, testConnection, syncNow } from '../sync.js';
 import { myName, setMyName, exportCard, encodeCard, decodeCard, importCard } from '../identity.js';
@@ -426,7 +426,7 @@ export async function joinByText(raw) {
     }
     return true;
   } catch (e) {
-    toast(/伺服器上還沒有/.test(e.message) ? e.message : '連結無法解析：' + e.message, 4000);
+    toast(/伺服器上還沒有/.test(e.message) ? e.message : '連結無法解析：' + inviteErrorText(e), 4000);
     return false;
   }
 }

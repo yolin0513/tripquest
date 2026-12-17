@@ -8,6 +8,7 @@ import { uiIcon } from '../uiicons.js';
 import { staysOf, nightsOf, tripNights, checkStay, saveStay, removeStay, normDate } from '../stays.js';
 import { datePickField, nw } from '../daterange.js';
 import { wizardBar, wizardNav } from '../wizard.js';
+import { mountPerch } from '../perch.js';
 
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
 const md = (iso) => { const d = new Date(iso + 'T00:00:00'); return `${d.getMonth() + 1}/${d.getDate()}（${WEEK[d.getDay()]}）`; };
@@ -20,6 +21,7 @@ export default async function staysView(tripId, { drawPage, setTop, query = {} }
   const listBox = h('div', { class: 'stay-list' });
   const formBox = h('div', { class: 'stay-formbox' });
   const addBtn = h('button', { class: 'btn btn-primary btn-block stay-addbtn', type: 'button', onclick: () => openForm(null) }, '＋ 加一間住宿');
+  mountPerch(addBtn, 'key');   // 同航班頁：只掛一次、掛在按鈕上
   page.append(listBox, addBtn, formBox, h('p', { class: 'sm muted stay-foot' }, '住宿跟旅伴同步。'));
   if (query && query.setup) { page.prepend(wizardBar(2)); page.append(wizardNav(tripId, 2)); }
   drawPage(page);

@@ -8,6 +8,7 @@ import { uiIcon } from '../uiicons.js';
 import { flightsOf, flightCountdown, checkFlight, saveFlight, removeFlight } from '../flights.js';
 import { datePickField } from '../daterange.js';
 import { wizardBar, wizardNav } from '../wizard.js';
+import { mountPerch } from '../perch.js';
 
 const WEEK = ['日', '一', '二', '三', '四', '五', '六'];
 const md = (iso) => { const d = new Date(iso + 'T00:00:00'); return `${d.getMonth() + 1}/${d.getDate()}（${WEEK[d.getDay()]}）`; };
@@ -26,6 +27,7 @@ export default async function flightsView(tripId, { drawPage, setTop, query = {}
   const listBox = h('div', { class: 'fl-list' });
   const formBox = h('div', { class: 'fl-formbox' });
   const addBtn = h('button', { class: 'btn btn-primary btn-block fl-addbtn', type: 'button', onclick: () => openForm(null) }, '＋ 加一段航班');
+  mountPerch(addBtn, 'ticket');   // 只掛一次、掛在按鈕上：draw() 每次同步都重畫清單，不會動到牠；打開表單時按鈕藏起來，牠跟著藏
   page.append(listBox, addBtn, formBox,
     hintMore('時間填機票上的當地時間。', '', { cls: 'sm muted fl-foot' }));
   // 建好行程的設定精靈（js/wizard.js）：① 航班 → ② 住宿 → ③ 景點，頁首進度條、底下「下一步」與「略過，之後再設定」

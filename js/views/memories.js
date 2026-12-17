@@ -9,6 +9,7 @@ import { earnedBadges, BADGES, creditOf, shooterOf, subjectsOf, helpedOthers } f
 import { avatar } from '../ui.js';
 import { hashHue } from '../ids.js';
 import { activeMemberId } from '../claim.js';
+import { mountPerch } from '../perch.js';
 
 function tripEnded(t) {
   if (!t.endDate) return false;
@@ -35,6 +36,12 @@ export default async function memories(tripId, { drawPage, setTop }) {
   const me = activeMemberId(tripId) || (store.membersOf(t.groupId)[0] || {}).id;
   const myBadges = me ? earnedBadges(tripId, me).length : 0;
 
+  const album = bigCard('🎬', '回憶影片與相簿',
+    ready ? '做成短片，或產生一個給家人看的相簿網址' : `還差 ${prog.total - prog.done} 個任務就能做`,
+    ready ? () => navigate(`/trip/${tripId}/album`) : () => toast(`還有 ${prog.total - prog.done} 個任務`),
+    ready);
+  if (ready) mountPerch(album, 'clapper');   // 還不能做的時候整張卡是淡的，不放
+
   drawPage(h('div', { class: 'page' },
     // v1.57.3 排版（使用者回饋）：
     //   · 一進來第一畫面就要看到「可以按的成果入口」——長輩不捲動就看不到下面。
@@ -50,10 +57,7 @@ export default async function memories(tripId, { drawPage, setTop }) {
     ),
 
     h('div', { class: 'section-label' }, '🎁 留念與分享'),
-    bigCard('🎬', '回憶影片與相簿',
-      ready ? '做成短片，或產生一個給家人看的相簿網址' : `還差 ${prog.total - prog.done} 個任務就能做`,
-      ready ? () => navigate(`/trip/${tripId}/album`) : () => toast(`還有 ${prog.total - prog.done} 個任務`),
-      ready),
+    album,
     bigCard('🎨', '行程海報', '把行程排成一張手繪水彩風的長圖，傳 LINE 或列印',
       () => navigate(`/trip/${tripId}/poster`), true),
     bigCard('🎁', '最終回顧',

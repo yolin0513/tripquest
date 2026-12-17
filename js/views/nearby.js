@@ -19,6 +19,7 @@ import { nearbyParkingGoogle, placesErr } from '../places.js';
 import { getMapsKey, mapsBudget, addMapsCalls } from '../aikeys.js';
 import { haversine } from '../geo.js';
 import { googlePlaceIdOf } from '../maps.js';
+import { mountPerch } from '../perch.js';
 
 // 找附近裡走代理的類別（廁所 Google 沒有對應類型，照舊只用 OSM）
 const PROXY_LIFE = ['parking', 'convenience', 'fuel'];
@@ -179,14 +180,14 @@ export default async function nearbyView(tripId, { drawPage, setTop }) {
           // 退回的說明都接一句「先用免費的地圖資料」——這裡沒有地圖資料可以退，那半句拿掉
           : proxyNote && !/下面是/.test(proxyNote) ? proxyNote.replace(/[，；]先用[^（。]*地圖資料/, '') : `Google 這附近沒有找到${meta.label}。`),
         h('p', { class: 'form-hint' }, '想看地圖資料，上面改選「我的目前位置」。'),
-        h('button', { class: 'btn btn-soft', onclick: () => refresh({ fresh: true }) }, '再試一次')));
+        mountPerch(h('button', { class: 'btn btn-soft', onclick: () => refresh({ fresh: true }) }, '再試一次'), 'lens', 'c')));
       return;
     }
     if (proxyNote) { pnote.hidden = false; pnote.textContent = proxyNote; }
     if (failed && !results.length) {
       mount(listBox, h('div', { class: 'empty' },
         h('p', {}, navigator.onLine === false ? '現在沒有網路，查不了附近設施。' : '查不到附近設施（服務可能正忙）。'),
-        h('button', { class: 'btn btn-soft', onclick: () => refresh({ fresh: true }) }, '再試一次')));
+        mountPerch(h('button', { class: 'btn btn-soft', onclick: () => refresh({ fresh: true }) }, '再試一次'), 'lens', 'c')));
       return;
     }
     // Google 的結果（按了「再查一次」才會有）取代清單，但 OSM 那份還在，可以切回去

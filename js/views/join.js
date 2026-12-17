@@ -1,7 +1,7 @@
 import { h, toast, spinnerBox, confirmDialog, mountPose } from '../ui.js';
 import { iconText } from '../uiicons.js';
 import { navigate } from '../router.js';
-import { importShareCode, peekShareCode, peekInvite, joinInvite, parseShortInvite, fetchInviteSummary } from '../share.js';
+import { importShareCode, peekShareCode, peekInvite, joinInvite, parseShortInvite, fetchInviteSummary, inviteErrorText } from '../share.js';
 import { ensureMember } from '../claim.js';
 import { isStandalone, platform, shouldOfferInstall } from '../install.js';
 import { openInstallGuide } from './installguide.js';
@@ -43,7 +43,7 @@ export default async function join(query, { drawPage, setTop }) {
       if (pk) mountPose(home, pk.pose('puzzle', 'c'));   // 「回首頁」很窄、空白區塊置中排：圖也置中
       drawPage(h('div', { class: 'page' }, h('div', { class: 'empty' },
         h('p', {}, '這個邀請連結無法解析'),
-        h('p', { class: 'form-hint' }, e.message),
+        h('p', { class: 'form-hint' }, inviteErrorText(e)),
         home)));
       return;
     }

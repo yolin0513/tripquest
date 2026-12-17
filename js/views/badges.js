@@ -7,6 +7,7 @@ import { hashHue, uuid } from '../ids.js';
 import { avatar } from '../ui.js';
 import { BADGES, earnedBadges, statsFor } from '../badges.js';
 import { activeMemberId } from '../claim.js';
+import { mountPerch } from '../perch.js';
 
 export default async function badges(tripId, { drawPage, setTop }) {
   const trip = store.get(tripId);
@@ -42,12 +43,12 @@ export default async function badges(tripId, { drawPage, setTop }) {
       h('div', { class: 'badge-count' }, `${member?.displayName || ''}　已解鎖 ${earned.length} / ${BADGES.length}`),
 
       // 這趟小統計
-      h('div', { class: 'badge-stats' },
+      mountPerch(h('div', { class: 'badge-stats' },
         stat('完成任務', s.doneCount),
         stat('幫別人拍', s.forOthersCount),
         stat('入鏡照片', s.inPhotosCount),
         stat('按讚留言', s.socialCount),
-      ),
+      ), 'medal'),
 
       h('div', { class: 'badge-grid' }, ...BADGES.map((b) => {
         const got = earnedIds.has(b.id);

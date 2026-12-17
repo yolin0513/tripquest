@@ -1,0 +1,91 @@
+[
+  {
+    "name": "perch137 離線清單少一張",
+    "why": "（事前寫：2026-12-17 v1.137.0，跑之前）預期只紅 PC0 那一條（對照組是合成樣本，不受影響）。",
+    "expect": [
+      "PC0 表 "
+    ],
+    "file": "sw.js",
+    "find": "  './media/perch/lens.png',\n",
+    "replace": "",
+    "cmd": "node scripts/perchtest.mjs"
+  },
+  {
+    "name": "perch137 航班頁不掛",
+    "why": "（事前寫：2026-12-17 v1.137.0，跑之前）預期紅 PC1、PC9、PC10；PC9、PC10 沒有東西可量，測試可能在 PC9 丟例外中止。",
+    "expect": [
+      "PC1 "
+    ],
+    "file": "js/views/flights.js",
+    "find": "  mountPerch(addBtn, 'ticket');",
+    "replace": "  if (false) mountPerch(addBtn, 'ticket');",
+    "cmd": "node scripts/perchtest.mjs"
+  },
+  {
+    "name": "perch137 待買只掛在按鈕上",
+    "why": "（事前寫：2026-12-17 v1.137.0，跑之前）留高只推按鈕。輸入框會被拉高（align-items: stretch），牠仍在自己宿主的上緣，左邊那一塊沒有字 → 量位置那條抓不到；要靠 PC3b「輸入框跟按鈕上緣齊」。預期只紅 PC3b。",
+    "expect": [
+      "PC3b "
+    ],
+    "file": "js/views/buy.js",
+    "find": "    mountPerch(h('div', { class: 'buy-addrow' }, input, addBtn), 'basket'),",
+    "replace": "    h('div', { class: 'buy-addrow' }, input, mountPerch(addBtn, 'basket')),",
+    "cmd": "node scripts/perchtest.mjs"
+  },
+  {
+    "name": "perch137 任務詳情掛在會裁切的大圖裡",
+    "why": "（事前寫：2026-12-17 v1.137.0，跑之前）大圖 overflow: hidden，牠整隻被裁掉，但 getBoundingClientRect 照樣有值 → 要靠 PC4b「牠的中心點真的看得到」。預期只紅 PC4b。",
+    "expect": [
+      "PC4b "
+    ],
+    "file": "js/views/quest.js",
+    "find": "      mountPerch(h('div', { class: 'quest-hero' }, heroPhoto), 'camera'),",
+    "replace": "      mountPerch(heroPhoto, 'camera'),",
+    "cmd": "node scripts/perchtest.mjs"
+  },
+  {
+    "name": "perch137 載不到照樣留空",
+    "why": "（事前寫：2026-12-17 v1.137.0，跑之前）預期只紅 PC11。",
+    "expect": [
+      "PC11 "
+    ],
+    "file": "js/perch.js",
+    "find": "  el.addEventListener('error', () => unmountPeek(el), { once: true });\n",
+    "replace": "",
+    "cmd": "node scripts/perchtest.mjs"
+  },
+  {
+    "name": "perch137 航班每次重畫都重掛",
+    "why": "（事前寫：2026-12-17 v1.137.0，跑之前）在 draw() 裡掛：一開頁就有兩隻。預期紅 PC1（整頁一隻）、PC9。",
+    "expect": [
+      "PC1 ",
+      "PC9 "
+    ],
+    "file": "js/views/flights.js",
+    "find": "    const items = flightsOf(tripId);\n",
+    "replace": "    const items = flightsOf(tripId); mountPerch(addBtn, 'ticket');\n",
+    "cmd": "node scripts/perchtest.mjs"
+  },
+  {
+    "name": "perch137 邀請壞掉照印瀏覽器的錯誤",
+    "why": "（事前寫：2026-12-17 v1.137.0，跑之前）預期只紅 PC12 第一條。",
+    "expect": [
+      "PC12 壞掉的邀請連結"
+    ],
+    "file": "js/share.js",
+    "find": "  return /[\\u4e00-\\u9fff]/.test(m) ? m : ",
+    "replace": "  return m ? m : ",
+    "cmd": "node scripts/perchtest.mjs"
+  },
+  {
+    "name": "perch137 分隔線又彎起來",
+    "why": "（事前寫：2026-12-17 v1.137.0，跑之前）預期只紅 PC13。",
+    "expect": [
+      "PC13 "
+    ],
+    "file": "css/style.css",
+    "find": "border: 0; border-radius: 0; padding: 8px 0;",
+    "replace": "border: 0; padding: 8px 0;",
+    "cmd": "node scripts/perchtest.mjs"
+  }
+]

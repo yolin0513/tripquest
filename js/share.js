@@ -67,6 +67,13 @@ export async function ensureGroupSync(groupId) {
 }
 
 // ---------- 壓縮工具 ----------
+// 讀不了邀請／任務連結時給人看的那一句（v1.137.0）。App 自己丟的錯誤本來就是中文、講得出原因，照原樣；
+// 瀏覽器丟的（atob、gzip、JSON 解析）是英文的程式錯誤，畫面上不准出現——換成固定一句、講得出下一步。
+export function inviteErrorText(e) {
+  const m = String((e && e.message) || '');
+  return /[\u4e00-\u9fff]/.test(m) ? m : '連結的內容讀不出來，請旅伴重新分享一次。';
+}
+
 async function gzip(str) {
   if (typeof CompressionStream === 'undefined') return btoa(unescape(encodeURIComponent(str)));
   const cs = new CompressionStream('gzip');

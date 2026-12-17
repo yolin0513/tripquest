@@ -6,6 +6,7 @@
 import * as store from '../store.js';
 import { h, mount, toast, confirmDialog, promptDialog, modal } from '../ui.js';
 import { activeMemberId } from '../claim.js';
+import { mountPerch } from '../perch.js';
 import { buysOf, addBuy, setBuyDone, setBuyText, removeBuy } from '../buylist.js';
 
 export default async function buyView(tripId, { drawPage, setTop }) {
@@ -21,7 +22,7 @@ export default async function buyView(tripId, { drawPage, setTop }) {
   const summary = h('p', { class: 'buy-sum', role: 'status' });
   const listBox = h('ul', { class: 'buy-list' });
   page.append(
-    h('div', { class: 'buy-addrow' }, input, addBtn),
+    mountPerch(h('div', { class: 'buy-addrow' }, input, addBtn), 'basket'),   // 掛整列（只掛按鈕的話，留高會把按鈕推得跟輸入框不齊）
     summary, listBox,
     h('p', { class: 'sm muted buy-foot' }, '清單跟旅伴同步。'),
   );

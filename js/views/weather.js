@@ -5,6 +5,7 @@ import { h, toast, spinnerBox, mountPeek } from '../ui.js';
 import { navigate, refreshPage } from '../router.js';
 import { forecast, buildAdvice, wxIcon, wxText, hereTempNow, getHome } from '../weather.js';
 import { currentPosition } from '../geo.js';
+import { mountPerch } from '../perch.js';
 
 // 目的地代表座標：有座標的景點取平均
 export function destCoords(tripId) {
@@ -52,7 +53,7 @@ export default async function weather(tripId, { drawPage, setTop }) {
   const f = await forecast(dc.lat, dc.lng);
   if (!f) {
     page.replaceChildren(h('div', { class: 'empty' }, h('p', {}, '查不到天氣（可能離線）。'),
-      h('button', { class: 'btn btn-soft', onclick: () => refreshPage() }, '重試')));
+      mountPerch(h('button', { class: 'btn btn-soft', onclick: () => refreshPage() }, '重試'), 'umbrella', 'c')));
     return;
   }
 

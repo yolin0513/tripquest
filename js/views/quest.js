@@ -7,6 +7,7 @@ import { refImageFor } from '../enrich.js';
 import { themeForSpot, loadThemes } from '../theme.js';
 import { paintRef } from './trip.js';
 import { activeMemberId } from '../claim.js';
+import { mountPerch } from '../perch.js';
 
 export default async function quest(questId, { drawPage, setTop }) {
   const q = store.get(questId);
@@ -33,7 +34,7 @@ export default async function quest(questId, { drawPage, setTop }) {
 
   drawPage(h('div', { class: 'page' },
     h('div', { class: 'quest-focus' },
-      heroPhoto,
+      mountPerch(h('div', { class: 'quest-hero' }, heroPhoto), 'camera'),   // 大圖自己會裁掉超出的部分（overflow: hidden），所以外面多包一層來掛
       h('span', { class: 'tag quest-focus-kind' }, `${km.icon} ${km.label}`),
       h('h2', {}, q.title),
       q.hint ? h('p', { class: 'qf-hint' }, q.hint) : null,
