@@ -48,16 +48,20 @@ export function addPhotoButtons(tripId, questId, { compact = false, icons = fals
     const prog = h('div', { class: 'upload-prog' }, `處理中 0/${files.length}…`);
     document.querySelector('.page')?.append(prog);
 
-    let ok = 0; let lastSub = null;
+    let ok = 0; let lastSub = null; let why = '';
     for (const f of files) {
       try {
         lastSub = await importPhoto(f, { tripId, questId, memberId, allowGeo: !!trip.allowGeo });
         ok++;
         prog.textContent = `處理中 ${ok}/${files.length}…`;
-      } catch (e) { console.error(e); toast('一張照片處理失敗'); }
+      } catch (e) { console.error(e); why = (e && e.message) || ''; }
     }
     prog.remove();
-    if (!ok) { toast('沒有成功加入照片'); return; }
+    // 失敗的最後一次講完：幾張沒加進來、為什麼（以前一張一則，會被下一則蓋掉）
+    const lost = files.length - ok;
+    const lostText = lost ? `${lost} 張沒加進來${why ? '：' + why : ''}` : '';
+    if (!ok) { toast(lostText, 5000); return; }
+    if (lost) toast(lostText, 5000);
 
     const prog1 = store.tripProgress(tripId);
     if (!wasDone) {
@@ -92,7 +96,7 @@ export function addPhotoButtons(tripId, questId, { compact = false, icons = fals
       if (res === 'album') return navigate(`/trip/${tripId}/album`);
       if (res === 'people') return navigate(`/trip/${tripId}/people`);
     } else {
-      toast(`已加入 ${ok} 張`);
+      toast(lost ? `已加入 ${ok} 張，${lostText}` : `已加入 ${ok} 張`, lost ? 5000 : undefined);
       await showNewBadges(tripId, memberId);
     }
 

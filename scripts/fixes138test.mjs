@@ -3,7 +3,7 @@
 //   js/memory.js js/trailer.js css/style.css
 // FX1 急救查詢逾時不說「沒有」；FX2 重新產生文案：失敗時舊的留著；FX3 照片字幕只問新的；FX4 匯入太長被截斷要講、要入帳；
 // FX5 圖沒下載成不清記錄（404 才清）；FX6 徽章日期照手機當地；FX7 預報範圍外不標第幾天、不提醒；FX8 錄影可以取消；
-// FX9 還沒做好就連按播放只會有一個播放器；FX10 320 寬：「任務」鈕不被切、徽章統計不折行、提示字看得到；FX11 加一站只問新的那站；FX12 讀不了的照片講原因；FX13 320 寬折行時最後一行不會只剩一個字。
+// FX9 還沒做好就連按播放只會有一個播放器；FX10 320 寬：「任務」鈕不被切、徽章統計不折行、提示字看得到；FX11 加一站只問新的那站；FX12 讀不了的照片講原因；FX13 320 寬折行時最後一行不會只剩一個字；FX14 一次選多張，幾張沒加進來、為什麼講一次講清楚。
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -182,6 +182,24 @@ try {
     // FX12：讀不了的照片
     const bad = await page.evaluate(async (T) => { try { await (await import('./js/photos.js')).importPhoto(new File([new Uint8Array(300)], 'a.heic', { type: 'image/heic' }), { tripId: T.t, questId: T.qs[0] }); return 'OK'; } catch (e) { return String(e && e.message); } }, T);
     yes(/讀不了這張照片/.test(bad), 'FX12 壞掉或不支援的照片：講得出原因，不是 undefined', bad);
+
+    // FX14：任務 0 已經有照片，選一張好的＋兩張壞的
+    const many = await page.evaluate(async (T) => {
+      const S = await import('./js/store.js'); S.setActiveMember(T.t, T.m);
+      const box = (await import('./js/addphoto.js')).addPhotoButtons(T.t, T.qs[0], {});
+      document.querySelector('.page').append(box);
+      const c = document.createElement('canvas'); c.width = c.height = 40; c.getContext('2d').fillRect(0, 0, 20, 20);
+      const good = await new Promise((r) => c.toBlob(r, 'image/png'));
+      const bad = () => new File([new Uint8Array(300)], 'b.heic', { type: 'image/heic' });
+      const n0 = S.submissionsOf ? S.submissionsOf(T.qs[0]).length : -1;
+      const dt = new DataTransfer(); dt.items.add(new File([good], 'a.png', { type: 'image/png' })); dt.items.add(bad()); dt.items.add(bad());
+      const inp = box.querySelectorAll('input[type=file]')[1] || document.querySelectorAll('.page input[type=file]')[1];
+      inp.files = dt.files; inp.dispatchEvent(new Event('change'));
+      const el = document.getElementById('toast');
+      for (let i = 0; i < 80 && !/沒加進來/.test(el.textContent); i++) await new Promise((r) => setTimeout(r, 100));
+      return { t: el.textContent, n0 };
+    }, T);
+    yes(/已加入 1 張/.test(many.t) && /2 張沒加進來：這支手機讀不了/.test(many.t), 'FX14 選三張壞兩張：一則講完加了幾張、幾張沒加進來、為什麼', many);
 
     // FX2：有舊文案，按「重新產生」時供應商掛掉
     await page.evaluate(async (T) => { const s = await import('./js/store.js'), { uuid } = await import('./js/ids.js');
