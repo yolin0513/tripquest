@@ -611,7 +611,9 @@ button.card { appearance: none; font: inherit; }
 .ds-plane { position: absolute; top: 1px; left: 0; transform: translateX(-50%); line-height: 0; pointer-events: none; transition: left 0.45s ease-out; }
 .ds-track::-webkit-scrollbar { display: none; }
 /* v1.135.0 日期列下面的橫向進度條：疊在日期列原本的下邊距裡，不佔高度 */
-.ds-bar { position: absolute; left: 18px; right: 18px; bottom: 2px; height: 5px; border-radius: 3px; background: var(--line); pointer-events: none; }
+.ds-bar { position: absolute; left: 18px; right: 18px; bottom: 2px; height: 5px; border-radius: 3px; pointer-events: none; }
+/* 底是淡的、看得到的那一段是深的（和紙主題的 --line 幾乎是黑的，直接拿來當底會分不出哪一段是滑塊） */
+.ds-bar::before { content: ''; position: absolute; inset: 0; border-radius: 3px; background: var(--muted); opacity: 0.22; }
 .ds-bar[hidden] { display: none; }
 .ds-bar > i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--muted); }
 .ds-day {

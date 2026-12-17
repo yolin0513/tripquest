@@ -330,14 +330,28 @@ try {
   await sleep(200);
   const q0 = await posOf();
   await page.evaluate((dc) => { window.__tlPos = document.querySelector(`${dc} .timeline`); }, DC);
+  // headless Chrome 不會重現 iPhone 的跳（突變「不留位置」照樣綠，2026-12-17 實測）。這裡照讀程式推論的原因模擬：
+  // 重畫到一半、頁面還很短的時候量版面（日期列讀 offsetLeft），捲動位置當場被夾到頁尾。只在存的這一下裝上，量完拿掉
+  await page.evaluate(() => {
+    const d = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetLeft');
+    window.__olReads = 0;
+    Object.defineProperty(HTMLElement.prototype, 'offsetLeft', { configurable: true, get() {
+      window.__olReads++;
+      const max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+      if (window.scrollY > max) window.scrollTo({ top: max, behavior: 'instant' });
+      return d.get.call(this);
+    } });
+    window.__olBack = () => Object.defineProperty(HTMLElement.prototype, 'offsetLeft', d);
+  });
   await eSave.evaluate((b) => b.click());              // 不用座標點：點之前 puppeteer 會自己捲，就量不到「存之前」的位置
   await modeIs(E, 'bus');
   await sleep(900);
   const q1 = await posOf();
+  const reads = await page.evaluate(() => { window.__olBack(); return window.__olReads; });
   const room = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight - window.scrollY);
   const redrawnPos = await page.evaluate((dc) => window.__tlPos !== document.querySelector(`${dc} .timeline`), DC);
-  yes(q0.y > 100 && room > 10 && redrawnPos && Math.abs(q1.top - q0.top) <= 3 && q1.top > 0 && q1.top < q1.view,
-    `LP1 按「儲存」整頁重畫之後停在原位：那顆按鈕在螢幕上的高度沒變（${J({ before: q0, after: q1, room, redrawnPos })}）`);
+  yes(q0.y > 100 && room > 10 && reads > 0 && redrawnPos && Math.abs(q1.top - q0.top) <= 3 && q1.top > 0 && q1.top < q1.view,
+    `LP1 按「儲存」整頁重畫之後停在原位：那顆按鈕在螢幕上的高度沒變（${J({ before: q0, after: q1, room, reads, redrawnPos })}）`);
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
   await stable(`${DC} .timeline`);
   await stable(`${DC} .timeline`);
