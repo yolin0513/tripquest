@@ -58,7 +58,7 @@
     "why": "（事前寫：2026-12-11，跑之前）拿掉 toastDone 裡「#app 已經有新姿勢就不掛」。找景點搜不到、手動輸入鈕上有湯圓時，提示又掛地圖。預期紅 DM09。DM08 另有 findspot 的那一道擋（沒有景點不給 wizard），預期照過。",
     "expect": ["DM09 "],
     "file": "js/ui.js",
-    "find": "    if (document.querySelector('#app .pose-host > .gl-peek')) return;",
+    "find": "    if (document.querySelector('#app .pose-host > .gl-peek:not(.perch)')) return;",
     "replace": "    if (false) return;",
     "cmd": "node scripts/donemomenttest.mjs"
   },
