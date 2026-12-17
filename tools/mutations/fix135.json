@@ -8,7 +8,8 @@
     "file": "js/views/trip.js",
     "find": "  const view = document.getElementById('view');\n  const hash = location.hash, y = window.scrollY;",
     "replace": "  return refreshPage();\n  const view = document.getElementById('view');\n  const hash = location.hash, y = window.scrollY;",
-    "cmd": "node scripts/legviewtest.mjs"
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
   },
   {
     "name": "fix135 換方式就把分鐘清空",
@@ -21,7 +22,8 @@
     "file": "js/views/trip.js",
     "find": "    src = inp.value !== '' ? 'kept' : '';",
     "replace": "    inp.value = '';\n    src = inp.value !== '' ? 'kept' : '';",
-    "cmd": "node scripts/legviewtest.mjs"
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
   },
   {
     "name": "fix135 沒儲存就收起來不還原",
@@ -32,7 +34,8 @@
     "file": "js/views/trip.js",
     "find": "{ reset(); toast('沒有儲存，維持原本的設定'); }",
     "replace": "{ toast('沒有儲存，維持原本的設定'); }",
-    "cmd": "node scripts/legviewtest.mjs"
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
   },
   {
     "name": "fix135 今天拍完不接飯店",
