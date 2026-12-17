@@ -26,6 +26,7 @@ export const OWNER_OPS = new Set(['resolve', 'status']);                 // 對 
 export const FALLBACK_TEXT = {
   closed: '這趟的 Google 地圖共用已經關掉了，先用免費的地圖資料。',
   quota: '今天的 Google 查詢次數用完了，先用免費的地圖資料（台灣時間早上 8 點恢復）。',
+  device: '這支手機今天的 Google 查詢次數用完了（每支手機每天 100 次，台灣時間早上 8 點恢復），先用免費的地圖資料。',
   // v1.135.0：這三種跟「今天用完」不同——等一下就好、或只有座標那一格滿了，所以分開講、也不把整趟標成今天不能用
   minute: 'Google 查詢太頻繁了，等一分鐘再試；先用免費的地圖資料。',
   coords: '這趟今天取 Google 座標的次數到了（台灣時間早上 8 點恢復）。',
@@ -61,7 +62,7 @@ const GOOGLE_QUOTA_MS = 10 * 60000;
 const GONE_MS = 10 * 60000;
 function offMap() {
   const m = new Map();                                                    // tripId → { reason, until }（until null＝不過期）
-  const until = (reason) => (reason === 'quota' ? (Math.floor(Date.now() / DAY_MS) + 1) * DAY_MS
+  const until = (reason) => (reason === 'quota' || reason === 'device' ? (Math.floor(Date.now() / DAY_MS) + 1) * DAY_MS
     : Date.now() + (reason === 'google-quota' ? GOOGLE_QUOTA_MS : GONE_MS));
   const get = (id) => {
     const v = m.get(id);
@@ -328,6 +329,8 @@ export function createMapsClient(deps) {
     // 每分鐘那兩層：等一下就好，不記
     if (r.status === 429 && (r.reason === 'minute' || r.reason === 'jskey')) return 'minute';
     if (r.status === 429 && r.reason === 'google-quota') { off.set(tripId, 'google-quota'); return 'google-quota'; }
+    // 只有這支手機用完：講清楚，別讓人以為整趟（旅伴也）不能用了
+    if (r.status === 429 && r.reason === 'device') { off.set(tripId, 'device'); return 'device'; }
     if (r.status === 429) { off.set(tripId, 'quota'); return 'quota'; }
     if (r.status === 403 && r.reason === 'owner-only') return 'owner-only';
     return 'error';                                                       // 502／503／504／其他：第五種，不冒充上面四種

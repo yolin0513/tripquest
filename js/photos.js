@@ -108,7 +108,9 @@ export async function importPhoto(file, opts) {
   try {
     comp = await compressInWorker(file, fmt);
   } catch {
-    comp = await compressOnMain(file, fmt);
+    // 讀不了的檔（壞掉、或這支手機不認得的格式）丟出來的不是 Error，畫面會變成「undefined」
+    try { comp = await compressOnMain(file, fmt); }
+    catch { throw new Error('這支手機讀不了這張照片（檔案壞了，或格式不支援）'); }
   }
 
   // 有內容時才要求持久化許可（此時系統較願意給、使用者也有情境）

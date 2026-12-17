@@ -108,8 +108,10 @@ function pickFiles(kind) {
     let done = false;
     const finish = (v) => { if (done) return; done = true; inp.remove(); resolve(v); };
     inp.addEventListener('change', () => finish([...(inp.files || [])].slice(0, 5)));
-    // 使用者按了取消時，change 不會觸發。等視窗回到前景再收尾，不然這個 Promise 永遠不結束。
-    window.addEventListener('focus', () => setTimeout(() => finish(inp.files && inp.files.length ? [...inp.files] : null), 600), { once: true });
+    // 使用者按了取消時 change 不會觸發：新的瀏覽器有 cancel 事件就用它。沒有的才等視窗回到前景再收尾——
+    // 給 8 秒：從 iCloud 下載或轉檔要好幾秒，以前只等 0.6 秒，選好的照片會被當成取消（2026-12-18）
+    if ('oncancel' in inp) inp.addEventListener('cancel', () => finish(null));
+    else window.addEventListener('focus', () => setTimeout(() => finish(inp.files && inp.files.length ? [...inp.files] : null), 8000), { once: true });
     document.body.append(inp);
     inp.click();
   });

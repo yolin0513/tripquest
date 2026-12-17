@@ -261,8 +261,18 @@ async function drawNearbyOsm(box, pos, spot, osmP, notice, tripId) {
   const { results, stale, failed } = await osmP;
   const groups = ['police', 'hospital', 'pharmacy'];
   const wrap = h('div', {});
+  const again = () => h('button', {
+    class: 'btn btn-ghost btn-block sos-again',
+    onclick: () => {
+      const busy = h('div', { class: 'center-fill', style: 'min-height:60px' }, h('div', { class: 'spinner' }));
+      wrap.replaceWith(box._nb = busy);
+      drawNearbyOsm(box, pos, busy, nearbyFacilities(pos.lat, pos.lng, { fresh: true }), null, tripId);
+    },
+  }, '🔄 重新查詢');
   if (failed && !results.length) {
-    spot.replaceWith(h('p', { class: 'muted' }, (notice ? notice + ' ' : '') + '查不到附近設施（可能離線）。可先打上面的緊急電話。'));
+    wrap.append(h('p', { class: 'muted' }, (notice ? notice + ' ' : '') + '查不到附近設施（可能離線）。可先打上面的緊急電話。'), again());
+    spot.replaceWith(wrap);
+    box._nb = wrap;
     return;
   }
   if (notice) wrap.append(h('p', { class: 'form-hint sos-pnote' }, notice));
@@ -278,16 +288,7 @@ async function drawNearbyOsm(box, pos, spot, osmP, notice, tripId) {
   }
   wrap.append(h('p', { class: 'form-hint' },
     `資料來源 OpenStreetMap，可能不完整或有誤，請以現場為準。${stale ? '（目前顯示的是先前快取）' : ''}`));
-  wrap.append(h('button', {
-    class: 'btn btn-ghost btn-block',
-    onclick: async () => {
-      const busy = h('div', { class: 'center-fill', style: 'min-height:60px' }, h('div', { class: 'spinner' }));
-      wrap.replaceWith(box._nb = busy);
-      await nearbyFacilities(pos.lat, pos.lng, { fresh: true });
-      busy.replaceWith(box._nb = h('div', {}));
-      drawNearby2(box._nb, pos);
-    },
-  }, '🔄 重新查詢'));
+  wrap.append(again());
   // 全行程共用開著、但現在看的是地圖資料（自己切回來的，或 Google 這次沒拿到）：給一顆再用 Google 查的鈕
   try {
     const mp = await (await import('../mapsproxy.js')).live();
@@ -302,21 +303,6 @@ async function drawNearbyOsm(box, pos, spot, osmP, notice, tripId) {
   box._nb = wrap;
 }
 
-// 重新查詢後只重畫清單容器
-async function drawNearby2(container, pos) {
-  const { results, stale } = await nearbyFacilities(pos.lat, pos.lng);
-  const frag = h('div', {});
-  for (const g of ['police', 'hospital', 'pharmacy']) {
-    const items = results.filter((r) => r.kind === g).slice(0, 4);
-    const meta = KIND[g];
-    frag.append(h('div', { class: 'sos-near-group' },
-      h('div', { class: 'sos-near-head' }, `${meta.emoji} ${meta.label}`),
-      items.length ? h('div', { class: 'stack' }, ...items.map((it) => nearItem(it)))
-        : h('p', { class: 'muted sm', style: 'padding:4px 2px' }, '附近沒有資料')));
-  }
-  frag.append(h('p', { class: 'form-hint' }, `資料來源 OpenStreetMap。${stale ? '（快取）' : '已更新'}`));
-  container.replaceWith(frag);
-}
 
 function nearItem(it) {
   const tel = (it.phone || '').replace(/[\s-]/g, '');

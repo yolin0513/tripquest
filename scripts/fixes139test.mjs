@@ -4,7 +4,7 @@
 // GX1 改旅伴名字不清電話；GX2 自動查交通不蓋掉剛選的；GX3 行程文字匯入；GX4 加減天數的日期；GX5 視窗開著時旅伴改了行程；
 // GX6 住宿航班只送改過的欄位、連點只存一筆；GX7 藏著的「怎麼去」不擋更新；GX8 航班抵達改了要重畫；GX9 求助頁的國家；
 // GX10 斷線後改過的要從頭送；GX11 開 App 往回多拉一段；GX12 移除後再匯入；GX13 訊號不通時開得起來；
-// GX14 記帳漏填不關視窗；GX15 任務頁照片會不會同步照實寫；GX16 取消分享不再下載。
+// GX14 記帳漏填不關視窗；GX15 任務頁照片會不會同步照實寫；GX16 取消分享不再下載；GX17 求助頁可以一直重新查詢；GX18 選照片慢慢回來不當成取消。
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -79,7 +79,7 @@ const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers
 const json = (o, status = 200) => ({ status, contentType: 'application/json', headers: cors, body: J(o) });
 // 假的同步伺服器：push 收到什麼、第幾次要失敗；pull 的 since
 const srv = { push: [], failAt: -1, since: [], seq: 1000 };
-let geoCountry = '';
+let geoCountry = '', overpass = null;
 async function open() {
   const ctx = await browser.createBrowserContext();
   await ctx.overridePermissions(BASE, ['geolocation']);
@@ -99,6 +99,7 @@ async function open() {
       const recs = JSON.parse(r.postData() || '{}').records || [];
       if (srv.push.length === srv.failAt) { srv.failAt = -1; a = { status: 500, headers: cors, body: '' }; } else { srv.push.push(recs); a = json({ ok: true, merged: [] }); }
     } else if (u.includes('sync.example/pull')) { srv.since.push(Number(new URL(u).searchParams.get('since'))); a = json({ records: [], seq: srv.seq, more: false }); }
+    else if (/interpreter/.test(u)) a = overpass;
     else if (u.includes('nominatim') && geoCountry) a = json({ display_name: '範例地址', address: { country_code: geoCountry, country: 'x' } });
     return r.respond(a || { status: 503, headers: cors, body: '' }).catch(() => {});
   });
@@ -265,6 +266,33 @@ try {
     await page.reload({ waitUntil: 'networkidle0' }); await page.waitForSelector('.sos-tel h3'); await sleep(1500);
     const b = await tel();
     yes(b[0] === 'JP' && /日本/.test(b[1]) && /110/.test(b[2]) && /119/.test(b[2]), 'GX9b 定位查到人在日本：電話馬上換成日本的', b);
+    // GX17
+    const near = () => page.evaluate(() => ({ t: document.querySelector('.page.sos').textContent, b: document.querySelectorAll('.sos-again').length }));
+    await page.waitForSelector('.sos-again', { timeout: 9000 }).catch(() => {});
+    const n1 = await near();
+    overpass = json({ elements: [{ type: 'node', id: 1, lat: 34.701, lon: 135.501, tags: { amenity: 'police', name: '範例派出所' } }] });
+    await btn(page, '.sos-again', '重新查詢'); await sleep(1200);
+    const n2 = await near();
+    await btn(page, '.sos-again', '重新查詢'); await sleep(1200);
+    const n3 = await near();
+    yes(/查不到附近設施/.test(n1.t) && n1.b === 1, 'GX17 附近查不到：也有「重新查詢」可以按', { b: n1.b });
+    yes(/範例派出所/.test(n2.t) && n2.b === 1 && /範例派出所/.test(n3.t) && n3.b === 1, 'GX17b 按了就更新，按鈕還在、可以再按', { b2: n2.b, b3: n3.b });
+
+    // GX18
+    const pick18 = async () => {
+      await page.evaluate(() => { document.getElementById('modalRoot').replaceChildren(); window.__r = 'WAIT'; import('./js/views/import.js').then((m) => m.default({})).then((v) => { window.__r = v; }); });
+      await page.waitForSelector('.imp-src');
+      const [ch] = await Promise.all([page.waitForFileChooser(), btn(page, '.imp-src', '拍照片')]);
+      await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await sleep(1300);
+      return ch;
+    };
+    const ch = await pick18();
+    const wait = await page.evaluate(() => window.__r);
+    await ch.accept([ROOT + 'icons/icon-192.png']); await sleep(600);
+    const t18 = await page.evaluate(() => document.getElementById('modalRoot').textContent);
+    yes(wait === 'WAIT' && /照片需要文字辨識/.test(t18), 'GX18 回到 App 後過一陣子照片才到：照樣接著辨識，不當成取消', { wait, t18: t18.slice(0, 40) });
+    const c2 = await pick18(); await c2.cancel(); await sleep(500);
+    yes(await page.evaluate(() => window.__r) === null, 'GX18b 真的按取消：馬上收掉（對照）');
     await ctx.close();
   }
 

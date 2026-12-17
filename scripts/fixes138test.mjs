@@ -3,7 +3,7 @@
 //   js/memory.js js/trailer.js css/style.css
 // FX1 急救查詢逾時不說「沒有」；FX2 重新產生文案：失敗時舊的留著；FX3 照片字幕只問新的；FX4 匯入太長被截斷要講、要入帳；
 // FX5 圖沒下載成不清記錄（404 才清）；FX6 徽章日期照手機當地；FX7 預報範圍外不標第幾天、不提醒；FX8 錄影可以取消；
-// FX9 還沒做好就連按播放只會有一個播放器；FX10 320 寬：「任務」鈕不被切、徽章統計不折行、提示字看得到。
+// FX9 還沒做好就連按播放只會有一個播放器；FX10 320 寬：「任務」鈕不被切、徽章統計不折行、提示字看得到；FX11 加一站只問新的那站；FX12 讀不了的照片講原因。
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -167,6 +167,21 @@ try {
     yes(n1 === 1 && Object.keys(p1 || {}).length === 2 && n2 === 2 && Object.keys(p2 || {}).length === 3 && p2.ph0 === p1.ph0 && p2.ph1 === p1.ph1 && !ask2.includes('拍下站牌 0') && ask2.includes('拍下站牌 2'),
       'FX3 多拍一張：只問新的那張，已經看過的字幕不變、不重付', { n1, n2, p1, p2 });
     yes(n2 === 2 && net.aiReq.length === 2, 'FX3b 照片沒變：不再問', net.aiReq.length);
+
+    // FX11：景點介紹，加一站只問那一站
+    const blurb = () => page.evaluate(async (t) => { const c = await import('./js/aicontent.js'); await c.ensureSpotBlurbs(t); return (await import('./js/store.js')).spotsOf(t).map((s) => [s.name, s.blurb]); }, T.t);
+    net.ai = (b) => { const u = J(b.messages); const k = (u.match(/\\n\d+\. /g) || []).length; n++; return aiReply(J(Array.from({ length: Math.max(k, 1) }, (_, i) => `第${n}輪寫的景點介紹第${i}句`))); };
+    const k0 = net.aiReq.length; const b1 = await blurb(); const k1 = net.aiReq.length;
+    await page.evaluate(async (T) => { const s = await import('./js/store.js'), { uuid } = await import('./js/ids.js'); await s.put({ id: uuid(), type: 'spot', tripId: T.t, name: '丁・新加的', day: 1, order: 5 }); }, T);
+    const b2 = await blurb(); const k2 = net.aiReq.length; const askB = J((net.aiReq[k1] || {}).messages || '').split('地點清單')[1] || '';
+    await page.evaluate(async (T) => { await (await import('./js/store.js')).patch(T.sp, { name: '甲・改名了' }); }, T);
+    const b3 = await blurb(); const askC = J((net.aiReq[k2] || {}).messages || '').split('地點清單')[1] || '';
+    yes(k1 - k0 === 1 && k2 - k1 === 1 && b2[0][1] === b1[0][1] && b2.length === 2 && /寫的景點介紹/.test(b2[1][1]) && askB.includes('丁・新加的') && !askB.includes('甲・'), 'FX11 加一站：只問新的那一站，其他站不重問、不重付', { b1, b2, askB });
+    yes(askC.includes('甲・改名了') && !askC.includes('丁・') && b3[0][1] !== b2[0][1] && b3[1][1] === b2[1][1], 'FX11b 改了名字的那一站：重新問', { b3, askC });
+
+    // FX12：讀不了的照片
+    const bad = await page.evaluate(async (T) => { try { await (await import('./js/photos.js')).importPhoto(new File([new Uint8Array(300)], 'a.heic', { type: 'image/heic' }), { tripId: T.t, questId: T.qs[0] }); return 'OK'; } catch (e) { return String(e && e.message); } }, T);
+    yes(/讀不了這張照片/.test(bad), 'FX12 壞掉或不支援的照片：講得出原因，不是 undefined', bad);
 
     // FX2：有舊文案，按「重新產生」時供應商掛掉
     await page.evaluate(async (T) => { const s = await import('./js/store.js'), { uuid } = await import('./js/ids.js');

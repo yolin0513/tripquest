@@ -342,6 +342,9 @@ const mate = device('M', { trips: new Map([[TRIP, tripRec(TRIP, { mapsShared: tr
     answer = [200, { capDay: 300 }]; const sc = await cl.setCap(TRIP, 300);
     yes(q1.r === 'quota' && !q1.s && sc.ok && cl.shared(TRIP), 'C09e 額度用完後調高上限：當場恢復、不用等到明天', J({ q1, sc, shared: cl.shared(TRIP) }));
     cl._off.delete(TRIP);
+    const dv = await ask(429, 'device'); const n9 = sent.length; const dv2 = await ask(429, 'device');
+    yes(dv.r === 'device' && !dv.s && dv2.r === 'device' && sent.length === n9, 'C09g 只有這支手機用完：講的是這支手機（不說整趟用完），今天不再送', J({ dv, dv2 }));
+    cl._off.delete(TRIP);
     // 2026-12-18 改：以前永遠不再試，開行程者重新開了，旅伴要整個關掉 App 重開才會恢復。改成 10 分鐘試一次；還是到期就再停 10 分鐘
     const cx = await ask(410, 'expired'); now += 9 * 60000; const s3 = cl.shared(TRIP); now += 2 * 60000; const s4 = cl.shared(TRIP);
     const cy = await ask(410, 'expired'); now -= 11 * 60000;
@@ -362,7 +365,7 @@ const mate = device('M', { trips: new Map([[TRIP, tripRec(TRIP, { mapsShared: tr
   now = saved;
   yes(x.reason === 'expired', 'C09 expired：410 expired → expired', J(x));
 
-  const kinds = ['closed', 'quota', 'expired', 'offline', 'error', 'mate', 'search-share', 'owner-only', 'minute', 'coords', 'google-quota'];
+  const kinds = ['closed', 'quota', 'device', 'expired', 'offline', 'error', 'mate', 'search-share', 'owner-only', 'minute', 'coords', 'google-quota'];
   const texts = kinds.map(fallbackNotice);
   yes(texts.every((t) => typeof t === 'string' && t.length > 8) && new Set(texts).size === kinds.length && Object.keys(FALLBACK_TEXT).length === kinds.length,
     'C09 文字：每種原因各有自己的一句、互不相同（v1.104 加旅伴上限、八成、伺服器還沒更新）', J(texts));

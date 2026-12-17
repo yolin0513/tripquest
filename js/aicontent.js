@@ -245,11 +245,21 @@ export async function ensureSpotBlurbs(tripId) {
   if (!targets.length) return null;
   const sig = sigOf([PROMPT_V, targets.map((s) => [s.id, s.name, s.region])]);
 
+  // 只問新加的、改過名字的站（2026-12-18）：以前加一站，整趟每一站都重問、重付一次。
+  // _n 記每一站當時問的是哪個名字；按「重新產生」（STALE_SIG）或提示詞換版照樣整份重寫
+  const nameSig = (s) => sigOf([PROMPT_V, s.name, s.region]);
+  const rec = aiTextRec(tripId, 'spotBlurbs');
+  const old = (rec && rec.sig !== STALE_SIG && rec.payload && rec.payload._n) ? rec.payload : null;
+  const todo = old ? targets.filter((s) => !(old[s.id] && old._n[s.id] === nameSig(s))) : targets;
+  const keep = { _n: {} };
+  if (old) for (const s of targets) if (!todo.includes(s)) { keep[s.id] = old[s.id]; keep._n[s.id] = old._n[s.id]; }
+
   const payload = await ensure(tripId, 'spotBlurbs', sig, async (onFail) => {
+    if (!todo.length) return keep;
     const d = tripDigest(tripId);
-    const list = targets.map((s, i) => `${i + 1}. ${s.name}${s.region ? '（' + s.region + '）' : ''}`).join('\n');
+    const list = todo.map((s, i) => `${i + 1}. ${s.name}${s.region ? '（' + s.region + '）' : ''}`).join('\n');
     const arr = await aiJSON(tripId, {
-      feature: 'recommend', maxTokens: 400 + targets.length * 150, onFail,
+      feature: 'recommend', maxTokens: 400 + todo.length * 150, onFail,
       system: '你是台灣在地旅遊小幫手，正在幫一份行程表寫每個地點的一句介紹。'
         + '每句約 25～40 字，講最有代表性的東西或必拍必吃。同一趟裡句型不要重複。\n'
         + ZH_STYLE
@@ -257,12 +267,13 @@ export async function ensureSpotBlurbs(tripId) {
       prompt: `旅程：${d.title}\n地點清單：\n${list}\n\n只回 JSON 陣列，例如 ["…","…"]`,
     });
     if (!Array.isArray(arr)) return null;
-    const out = {};
-    targets.forEach((s, i) => {
+    const out = { ...keep, _n: { ...keep._n } };
+    let added = 0;
+    todo.forEach((s, i) => {
       const line = String(arr[i] || '').trim().replace(/^\d+[.、]\s*/, '').replace(/^["「]|["」]$/g, '');
-      if (line.length >= 8) out[s.id] = line.slice(0, 60);
+      if (line.length >= 8) { out[s.id] = line.slice(0, 60); out._n[s.id] = nameSig(s); added++; }
     });
-    return Object.keys(out).length ? out : null;
+    return added ? out : null;
   });
 
   // 寫回 spot.blurb（保留內建版當退路；使用者手改過的不動）

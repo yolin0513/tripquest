@@ -13,6 +13,7 @@ import { getContacts, setContacts } from '../emergency.js';
 import { getHome, setHome } from '../weather.js';
 import { wipeAllTripKeys, usageOf } from '../aikeys.js';
 import { mascot, MASCOT_SPOT } from '../glyphs.js';
+import { ensureMember } from '../claim.js';
 
 // 這台開過「Google 地圖全行程共用」的每一趟：先關掉伺服器那一份（規格 §5 清除順序；本機的管理碼一刪就沒人關得掉）。
 // 回 true＝可以繼續清；連不上時列出哪幾趟沒關到，使用者自己選要不要照清。
@@ -411,12 +412,14 @@ export async function joinByText(raw) {
       toast('加入中…（最多約 1 分鐘）', 4000);
       const tripId = await joinInvite(s.split('j=')[1].trim().split(/[&\s]/)[0]);
       toast('已加入');
+      await ensureMember(tripId, { force: true });       // 「這是誰的手機？」跟點連結加入的一樣問
       navigate(`/trip/${tripId}`, { replace: true });
     } else if (short) {
       // v1.58 短連結——貼進來的可能是整段訊息文字，parseInviteText 會自己撈參數
       toast('加入中…（最多約 1 分鐘）', 4000);
       const tripId = await joinInvite(short);
       toast('已加入');
+      await ensureMember(tripId, { force: true });
       navigate(`/trip/${tripId}`, { replace: true });
     } else {
       const code = s.includes('d=') ? s.split('d=')[1].trim().split(/[&\s]/)[0] : s;
