@@ -2,7 +2,7 @@
 // 涵蓋的程式：js/perch.js js/views/flights.js js/views/stays.js js/views/buy.js js/views/quest.js js/views/weather.js js/views/memories.js
 //   js/views/badges.js js/views/nearby.js js/views/join.js js/share.js sw.js css/style.css
 // PC0 表、檔案、離線清單三邊一致（合成樣本當對照）；PC1～PC8 每一頁真的走到、牠在宿主上緣、圖載得到、不壓字不出界；
-// PC9 同步重畫清單時牠不會被重掛；PC10 打開表單時跟著按鈕藏起來；PC11 圖載不到就整個拿掉；PC12 壞掉的邀請不露英文；PC13 回顧頁的分隔線是直的。
+// PC9 同步重畫清單時牠不會被重掛；PC10 打開表單時跟著按鈕藏起來；PC11 圖載不到就整個拿掉；PC12 壞掉的邀請不露英文；PC13 回顧頁的分隔線是直的；PC14 牠整隻都在宿主的左右邊界裡（不懸空）。
 // peektest 只數 svg.gl-peek，看不到這幾張（img）——所以另外寫這一支。
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -119,7 +119,7 @@ try {
         if (b.left < r.right - 2 && b.right > r.left + 2 && b.top < r.bottom - 2 && b.bottom > r.top + 2) hit.push(n.textContent.trim().slice(0, 12));
       }
     }
-    return { natural: el.naturalWidth, shown: r.width > 0, gap: +(r.bottom - hr.top - sink).toFixed(1), left: r.left, right: innerWidth - r.right, seen, hit,
+    return { natural: el.naturalWidth, shown: r.width > 0, gap: +(r.bottom - hr.top - sink).toFixed(1), left: r.left, right: innerWidth - r.right, inL: +(r.left - hr.left).toFixed(1), inR: +(hr.right - r.right).toFixed(1), seen, hit,
       count: document.querySelectorAll('.page .gl-peek').length, alt: el.alt, aria: el.getAttribute('aria-hidden'),
       over: document.documentElement.scrollWidth - innerWidth };
   }, name);
@@ -155,6 +155,7 @@ try {
         const rad = await page.$$eval('.info-block .people-row', (l) => l.map((e) => getComputedStyle(e).borderTopLeftRadius));
         yes(rad.length === 2 && rad.every((x) => x === '0px'), `PC13 回顧頁「大家的表現」（${width} 寬）：兩列、分隔線是直的`, rad.join('、'));
       }
+      yes(!!r && r.inL >= 4 && r.inR >= 4, `PC14 ${name}（${width} 寬）：牠左右都在按鈕／卡片裡、沒有懸空`, r ? `左 ${r.inL}、右 ${r.inR}` : '沒出現');
       yes(good(r), `${id} ${name}（${width} 寬）：牠扣在上緣、圖載得到、不壓字、不出界、整頁一隻`, JSON.stringify(r));
     }
     if (width === 390) {

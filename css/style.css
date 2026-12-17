@@ -229,6 +229,8 @@ html[data-theme="washi"] .gl-peek .mc-fig { filter: none; }
 .pose-host > .gl-peek { bottom: calc(100% - var(--pk-sink) + 2px); }   /* 跟按鈕、卡片的邊框對齊（邊框 1.5～2px） */
 /* 點陣圖版的探頭（js/perch.js，v1.137.0）。深色主題補一圈白邊，跟向量那幾張一樣從深底上分得出來 */
 .perch { max-width: none; }
+/* 空白區塊的窄按鈕（「重試」兩個字）比圖還窄，牠會兩邊懸空（Yolin 2026-12-17）→ 加寬到坐得下 */
+.empty .btn:has(> .perch) { min-width: 168px; }
 html:not([data-theme="washi"]) .perch { filter: drop-shadow(1.5px 0 0 #fff) drop-shadow(-1.5px 0 0 #fff) drop-shadow(0 -1.5px 0 #fff); }
 .theme-seg-wrap { position: relative; }
 /* 吉祥物的動畫：v1.83.0 只有完成任務那一刻（小鳳從照片後面跳上來、揮翅膀）；Yolin 看了實機：「效果不錯，推廣到其他時刻」，

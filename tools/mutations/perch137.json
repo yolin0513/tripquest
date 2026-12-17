@@ -1,5 +1,16 @@
 [
   {
+    "name": "perch137 重試按鈕不加寬",
+    "why": "（事前寫：2026-12-17，跑之前）Yolin 看到的那個樣子：按鈕比湯圓窄。預期只紅 PC14 天氣查不到（兩種寬度）。",
+    "expect": [
+      "PC14 天氣查不到"
+    ],
+    "file": "css/style.css",
+    "find": ".empty .btn:has(> .perch) { min-width: 168px; }",
+    "replace": "",
+    "cmd": "node scripts/perchtest.mjs"
+  },
+  {
     "name": "perch137 離線清單少一張",
     "why": "（事前寫：2026-12-17 v1.137.0，跑之前）預期只紅 PC0 那一條（對照組是合成樣本，不受影響）。",
     "expect": [
