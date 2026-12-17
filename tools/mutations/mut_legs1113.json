@@ -219,15 +219,15 @@
   },
   {
     "name": "legs1113 存著的時間不顯示",
-    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）fillLegMinutes 不讀存著的約略時間。預期紅 GL01 開行程分頁那條、GL03、GL04（顯示那一半）。",
+    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）fillLegMinutes 不讀存著的約略時間。（2026-12-18 改打 storedLegMin 本身：v1.134.0 起按鈕當場就寫，只改 fillLegMinutes 那一道不會紅。）預期紅 GL01 開行程分頁那條、GL03、GL04（顯示那一半）。",
     "expect": [
       "GL01 開行程分頁",
       "GL03 改成走路",
       "GL04 "
     ],
-    "file": "js/views/trip.js",
-    "find": "    const v = a && b ? storedLegMin(a, b) : null;",
-    "replace": "    const v = null;",
+    "file": "js/autolegs.js",
+    "find": "  return Number.isFinite(spot.legMin) && spot.legMin > 0 && spot.legMin <= 24 * 60 ? spot.legMin : null;",
+    "replace": "  return null;",
     "cmd": "node scripts/gmaptest.mjs"
   },
   {

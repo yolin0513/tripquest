@@ -485,7 +485,7 @@ try {
   await A.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('加一間住宿'))?.click());
   await A.waitForSelector('.stay-google', { timeout: 8000 }).catch(() => {});
   const sq22c = countMaps('A', (r) => r.op === 'search');
-  await A.evaluate(() => { const i = document.querySelector('.stay-form input[data-k="name"]'); i.value = '合成星野'; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.stay-google')?.click(); });
+  await A.evaluate(() => { const i = document.querySelector('.stay-form input[data-k="name"]'); if (!i) return; i.value = '合成星野'; i.dispatchEvent(new Event('input', { bubbles: true })); document.querySelector('.stay-google')?.click(); });
   await A.waitForSelector('.stay-gwhy', { timeout: 8000 }).catch(() => {});
   const why22 = await A.evaluate(() => ({ btn: !!document.querySelector('.stay-google'), why: document.querySelector('.stay-gwhy')?.textContent || '' }));
   await A.evaluate(async (tid) => { (await (await import('./js/mapsproxy.js')).live())._off.delete(tid); }, TRIP);
@@ -977,8 +977,8 @@ try {
   const sd = await seed2('me');
   const d1 = await goFind2();
   const put1 = countMaps('D', (r) => r.method === 'PUT' && r.path === '/maps/key');
-  yes(d1.btn.includes('為這趟開啟') && put1 === 0 && !keyRow2() && !sd.tripKey,
-    'U15 這趟是這支手機開的、有裝置金鑰、還沒共用：有「用這支手機的 Google 金鑰為這趟開啟」；還沒按就沒有上傳、這趟也還沒存金鑰', J({ d1, put1, row: !!keyRow2(), tripKey: !!sd.tripKey }));
+  yes(d1.btn.includes('為這趟開啟') && d1.why.includes('用的是免費地圖') && put1 === 0 && !keyRow2() && !sd.tripKey,
+    'U15 這趟是這支手機開的、有裝置金鑰、還沒共用：講明現在用的是免費地圖、有「用這支手機的 Google 金鑰為這趟開啟」；還沒按就沒有上傳、這趟也還沒存金鑰', J({ d1, put1, row: !!keyRow2(), tripKey: !!sd.tripKey }));
   await tap(D, '.fs-genable');
   await D.waitForFunction(() => !document.querySelector('.fs-genable'), { timeout: 15000 }).catch(() => {});
   await sleep(500);

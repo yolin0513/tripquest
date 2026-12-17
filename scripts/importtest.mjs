@@ -47,7 +47,7 @@ try {
   yes(hasBtn, '建行程頁有「匯入現有行程表」小連結（不用展開什麼）');
 
   // ---------- 2. 來源選單三條路都在 ----------
-  yes(await clickText('button.cr-import', '匯入現有行程表'), '按下匯入');
+  yes(await clickText('button.cr-import', '匯入'), '按下匯入');   // 只認「匯入」：字改掉時只有上面那一項紅，後面照跑
   await page.waitForSelector('.imp-src', { timeout: 4000 });
   const srcs = await page.$$eval('.imp-src', (els) => els.map((e) => e.textContent));
   eq(srcs.length, 3, '來源選單有 3 個選項');
@@ -282,7 +282,7 @@ try {
 
     await page.goto(`http://localhost:${WEB}/#/new`, { waitUntil: 'networkidle0' });
     await page.waitForSelector('.page.form');
-    await mustClickText(page,'button.cr-import', '匯入現有行程表');
+    await mustClickText(page,'button.cr-import', '匯入');
     await page.waitForSelector('.imp-src', { timeout: 5000 });
     await mustClickText(page,'.imp-src', '直接打字');
     await page.waitForSelector('textarea.mono', { timeout: 5000 });
