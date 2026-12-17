@@ -54,7 +54,7 @@ const clickIn = async (spotName, label) => page.evaluate((n, l) => {
 const modalType = async (value, btn) => {
   await page.waitForSelector('#modalRoot input, #modalRoot textarea', { timeout: 4000 });
   await page.evaluate((v, b) => {
-    const el = document.querySelector('#modalRoot textarea, #modalRoot input');
+    const el = document.querySelector('#modalRoot textarea') || document.querySelector('#modalRoot input');   // 兩格的視窗：填第二格
     el.value = v; el.dispatchEvent(new Event('input', { bubbles: true }));
     [...document.querySelectorAll('#modalRoot button')].find((x) => x.textContent.trim() === b).click();
   }, value, btn);
