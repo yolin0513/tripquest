@@ -316,7 +316,8 @@ try {
     const hPre = await mk('H還沒出發', D.p3, D.p5, [{ name: '象山', day: 1 }, { name: '龍山寺', day: 1 }, { name: '台北101', day: 1 }], false);
     await buy(hPre.t, '轉接頭', false); await buy(hPre.t, '雨傘', false); await buy(hPre.t, '護照影本', true);
     await mk('H沒有景點', D.m1, D.p1, [], false);
-    const hCrew = await mk('H旅伴', D.m1, D.p1, [{ name: '象山', day: 1 }], false, g2);
+    // 第 2 天（今天）要有一站沒拍：v1.135.0 起今天沒有要拍的站，下一站卡就是飯店、「今晚住」那一列不重複出
+    const hCrew = await mk('H旅伴', D.m1, D.p1, [{ name: '象山', day: 1 }, { name: '台北101', day: 2 }], false, g2);
     await stay(hCrew.t, 'C民宿', D.m1, D.p1);                        // 今晚住、沒填地址 → 用名稱帶路
 
     // ---- C 主頁的新區塊（自己造的名字與地址，不是真的行程）----
