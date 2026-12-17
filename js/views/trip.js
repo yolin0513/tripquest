@@ -18,6 +18,7 @@ import { pickDateRange, rangeLabel } from '../daterange.js';
 import { loadThemes, themeForSpot, themeMeta, themePlaceholder, trustedTheme, stayForSpot } from '../theme.js';
 import { placeIconForSpot, placeIconImg, placeEmojiForSpot, spotMark } from '../placeicon.js';
 import { loadEmergency } from '../emergency.js';
+import { aiWriting, autoQuestNote, autoQuestTargets } from '../aicontent.js';
 import { aiConfigCard, mapsConfigCard, keyNotice, AI_WHY } from './ai-config.js';
 import { mapsDirUrl, mapsSearchUrl, googlePlaceIdOf } from '../maps.js';
 import { runAutoLegs, pairsToQuery, legOnDemand, altLegs, minutesFor, round5, storedLegMin } from '../autolegs.js';
@@ -284,6 +285,7 @@ export default async function trip(tripId, { fresh = false, drawPage, setTop } =
 
   // 每天的天氣摘要原本填在「天」的標題卡上；v1.86.0 標題卡拿掉了（天氣在主頁的天氣條與天氣頁），任務頁不再抓天氣。
   drawPage(container);
+  paintAutoNotes(tripId, container).catch(() => {});   // 這時還沒掛上畫面，所以從 container 找
 
   // 進來時把「今天」帶到眼前。原本要等天氣摘要填完（最多 700ms）再捲；任務頁不抓天氣之後，畫完就捲
   // （跟以前沒有座標的旅程同一個時機）。
@@ -309,6 +311,7 @@ export default async function trip(tripId, { fresh = false, drawPage, setTop } =
   if (t.aiEnabled && spots.length) {
     import('../aicontent.js').then(async ({ warmTripContent }) => {
       const changed = await warmTripContent(tripId);
+      if (!changed && onTripPage(tripId)) paintAutoNotes(tripId).catch(() => {});
       // v1.73.6：這裡跟 watchHere 是同一個病，而且黑名單更短（只有四個）。
       // warmTripContent 要等 AI 回應、幾秒鐘才回來，這期間使用者早就換頁了 ——
       // 回來就把人家的畫面畫掉。改用同一個白名單判斷：網址正好是行程頁本身才重畫。
@@ -1540,6 +1543,8 @@ function spotAddRow(s, tripId, questCount) {
     }, '＋ 新增任務'),
     // 「重要／訂好位」的切換鈕在景點設定頁（2026-11-09 Yolin 選 A）：放這裡卡片超過 densitytest 的 700px；
     // 標好的標籤照樣顯示在這張卡的站名下面。
+    // 為什麼還沒有題（v1.136.0）：paintAutoNotes 填，沒有話要說就不佔位置
+    questCount ? null : h('p', { class: 'form-hint autoq-note', hidden: true, dataset: { spot: s.id } }),
     // 照片仍然掛在任務底下：第一次選照片時才把中性的照片任務建起來（ensureQuest）
     questCount ? null : addPhotoButtons(tripId, photoQuestId(s.id), {
       compact: true,
@@ -1548,6 +1553,24 @@ function spotAddRow(s, tripId, questCount) {
     }),
   );
 }
+
+async function paintAutoNotes(tripId, root = document) {
+  const els = [...root.querySelectorAll('.autoq-note')];
+  if (!els.length) return;
+  const want = new Set(autoQuestTargets(tripId).map((s) => s.id));
+  const text = await autoQuestNote(tripId);
+  for (const el of els) {
+    el.textContent = want.has(el.dataset.spot) ? text : '';
+    el.hidden = !el.textContent;
+  }
+}
+window.addEventListener('tq-autoquest', (e) => {
+  const { tripId, wrote } = e.detail;
+  if (!onTripPage(tripId)) return;
+  if (!wrote) paintAutoNotes(tripId).catch(() => {});
+  else if (legPickOpen()) hereDirty = true;
+  else refreshInPlace();
+});
 
 // 同步進來的東西要自己出現在畫面上，不用使用者重開 App。
 // 原本只看「現在這一站」與 claim 數，所以旅伴新增的景點、改的名字、新照片
@@ -1644,6 +1667,7 @@ function watchHere(tripId, sig = tripSignature) {
     const now = sig(tripId);
     const photos = photoSigs(tripId);
     if (legWriting) { last = now; return; }          // 自動查交通時間寫進去的：查完會一次重畫（autoLegsFor）
+    if (aiWriting()) { last = now; return; }         // AI 在背景寫進去的：一批寫完會一次重畫（tq-autoquest、warmTripContent 之後）
     if (now === last && !hereDirty) { repaintChangedPhotos(lastPhotos, photos); lastPhotos = photos; return; }
     lastPhotos = photos;
     if (legPickOpen()) { hereDirty = true; return; }  // 先不重畫、last 不動；收起來時 flushHere 再看一次

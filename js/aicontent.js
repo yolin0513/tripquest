@@ -32,14 +32,19 @@ export function aiPayload(tripId, key) {
   const r = aiTextRec(tripId, key);
   return r ? (r.payload ?? (r.lines ? { lines: r.lines } : null)) : null;
 }
+// 背景寫進去的東西不讓行程頁每一筆都整頁重畫（v1.136.0）：一批寫完才由 trip.js 重畫一次
+let writing = 0;
+export const aiWriting = () => writing > 0;
+async function quiet(fn) { writing++; try { return await fn(); } finally { writing--; } }
+
 async function writePayload(tripId, key, payload, sig) {
   const trip = store.get(tripId);
   const cur = aiTextRec(tripId, key);
-  await store.put({
+  await quiet(() => store.put({
     id: cur ? cur.id : undefined,
     type: 'aiText', tripId, groupId: trip && trip.groupId, key,
     payload, sig, aiAt: Date.now(),
-  });
+  }));
 }
 
 // 提示詞版本。**改了提示詞就要 +1** —— 它會進 sig，所以已經產好、已經同步出去的
@@ -76,6 +81,22 @@ function sigOf(obj) {
 
 const inFlight = new Map();
 
+// 同一份內容花了錢（或多半花了）卻沒拿到能用的東西：6 小時內不再自動試，重開 App 也一樣。
+// v1.136.0 以前每進一次行程頁就再花一次。沒連上、被供應商擋下的沒花錢，不算。按「重新產生」會清掉。
+const WAIT_MS = 6 * 3600 * 1000, WAIT_KEY = 'tripquest.aiwait.';
+function waitRec(flightKey) {
+  try {
+    const w = JSON.parse(localStorage.getItem(WAIT_KEY + flightKey) || 'null');
+    return w && Date.now() - w.at < WAIT_MS ? w : null;
+  } catch { return null; }
+}
+function setWait(flightKey, w) {
+  try {
+    if (w) localStorage.setItem(WAIT_KEY + flightKey, JSON.stringify(w));
+    else localStorage.removeItem(WAIT_KEY + flightKey);
+  } catch { /* 存不進去就只是會再試一次 */ }
+}
+
 // 核心：回傳快取 payload，或（建立者且該產時）產一份、快取、回傳。永不 throw。
 //
 // 併發安全的關鍵：從「查快取」到「登記 inFlight」這段路上絕不能有 await —— 這裡的
@@ -100,15 +121,21 @@ function ensure(tripId, key, sig, generate) {
       // 等 aiOn 的這段時間，sig 有可能已經被別的呼叫寫好了（沒被 inFlight 擋到的舊快取）
       const cached2 = aiTextRec(tripId, key);
       if (cached2 && cached2.sig === sig && cached2.payload) return cached2.payload;
-      const payload = await generate();
+      const w = waitRec(flightKey);
+      if (w && w.sig === sig) return cached ? cached.payload : null;
+      let fail = { why: 'AI 沒有給出可用的內容', paid: true };
+      const payload = await generate((f) => { fail = f; });
       if (payload && (Array.isArray(payload) ? payload.length : Object.keys(payload).length)) {
         lastFail.delete(tripId + ':' + key);
+        setWait(flightKey, null);
         await writePayload(tripId, key, payload, sig);
         return payload;
       }
-      lastFail.set(tripId + ':' + key, 'AI 沒有回傳可用的內容');
+      lastFail.set(tripId + ':' + key, fail.why);
+      if (fail.paid) setWait(flightKey, { sig, at: Date.now(), why: fail.why });
     } catch (e) {
-      lastFail.set(tripId + ':' + key, String((e && e.message) || e).slice(0, 80));
+      lastFail.set(tripId + ':' + key, '處理回答時出錯');
+      console.warn('[ai]', key, e);
     }
     return cached ? cached.payload : null;
   })().finally(() => inFlight.delete(flightKey));
@@ -170,10 +197,10 @@ export async function ensureTripText(tripId) {
   const d = tripDigest(tripId);
   if (!d.days.length) return null;
   const sig = tripTextSig(d);
-  return ensure(tripId, 'tripText', sig, async () => {
+  return ensure(tripId, 'tripText', sig, async (onFail) => {
     const dayList = tripTextDayList(d);
     const obj = await aiJSON(tripId, {
-      feature: 'narrate', maxTokens: 700,
+      feature: 'narrate', maxTokens: 600 + d.days.length * 200, onFail,
       system: '你在幫一份家庭旅遊「行程表海報」與「回憶影片」寫文案。\n'
         + ZH_STYLE
         + '嚴格回一個 JSON 物件，不要多餘文字。',
@@ -218,11 +245,11 @@ export async function ensureSpotBlurbs(tripId) {
   if (!targets.length) return null;
   const sig = sigOf([PROMPT_V, targets.map((s) => [s.id, s.name, s.region])]);
 
-  const payload = await ensure(tripId, 'spotBlurbs', sig, async () => {
+  const payload = await ensure(tripId, 'spotBlurbs', sig, async (onFail) => {
     const d = tripDigest(tripId);
     const list = targets.map((s, i) => `${i + 1}. ${s.name}${s.region ? '（' + s.region + '）' : ''}`).join('\n');
     const arr = await aiJSON(tripId, {
-      feature: 'recommend', maxTokens: 900,
+      feature: 'recommend', maxTokens: 400 + targets.length * 150, onFail,
       system: '你是台灣在地旅遊小幫手，正在幫一份行程表寫每個地點的一句介紹。'
         + '每句約 25～40 字，講最有代表性的東西或必拍必吃。同一趟裡句型不要重複。\n'
         + ZH_STYLE
@@ -245,10 +272,10 @@ export async function ensureSpotBlurbs(tripId) {
       const fresh = store.getRaw(s.id);
       if (!line || !fresh || fresh.blurbManual) continue;
       if (fresh.blurb === line && fresh.aiBlurb) continue;
-      await store.patch(s.id, {
+      await quiet(() => store.patch(s.id, {
         blurbBuiltin: fresh.blurbBuiltin || (fresh.aiBlurb ? fresh.blurbBuiltin : fresh.blurb) || '',
         blurb: line, aiBlurb: true, aiAt: Date.now(),
-      });
+      }));
     }
   }
   return payload;
@@ -266,11 +293,11 @@ export async function ensureSpotQuests(tripId) {
   if (!editable.length) return null;
   const sig = sigOf([PROMPT_V, editable.map((e) => [e.spot.id, e.spot.name, e.quests.length])]);
 
-  const payload = await ensure(tripId, 'spotQuests', sig, async () => {
+  const payload = await ensure(tripId, 'spotQuests', sig, async (onFail) => {
     const blocks = editable.map((e, i) =>
       `${i + 1}. ${e.spot.name}：需要 ${e.quests.length} 個拍照任務`).join('\n');
     const obj = await aiJSON(tripId, {
-      feature: 'recommend', maxTokens: 1100,
+      feature: 'recommend', maxTokens: 400 + editable.reduce((n, e) => n + e.quests.length, 0) * 200, onFail,
       system: '你在幫一個家庭旅遊拍照 App 出「拍照任務」。每個任務有標題（約 6～12 字，像闖關）'
         + '與提示（一句完整的話，說要拍成怎樣算完成，一看就懂）。要具體。\n'
         + ZH_STYLE
@@ -312,24 +339,66 @@ export async function ensureSpotQuests(tripId) {
 //   · 只補「完全沒有任務記錄」的景點：連刪掉的（墓碑）、照片用的中性任務都算有——使用者刪過就不再冒出來
 //   · 出的題 source:'aiNew'、aiQuest:true，跟景點庫的題（curated／must／template）在資料上分得開；
 //     也不在 ensureSpotQuests 的改寫名單裡（不會被再改一次、多花一次錢）
-//   · 失敗一律安靜（沒題就維持留白）；景點早就加好了，這裡只在背景補題，不擋加景點
-// payload: { [spotId]: [{ title, hint }] }
-export async function ensureAutoSpotQuests(tripId) {
+//   · 失敗就維持留白、原因寫在那一站下面（autoQuestNote）；這裡只在背景補題，不擋加景點
+// v1.136.0（Yolin 2026-12-17：「有開啟AI加值，但很多有名的景點還是沒有任務」）：以前整趟一次問、回答上限只有 900，
+// 景點一多就寫到一半被截斷、整份默默丟掉。改成每批 AUTO_BATCH 站、一批寫進去再問下一批；
+// 多給同一天的前後站，不認識的地方讓它上網查（每批最多 AUTO_SEARCH 次）。
+const AUTO_BATCH = 6, AUTO_SEARCH = 3;
+const autoRun = new Map();                       // tripId → { done, total }
+function tellAuto(tripId, wrote = false) {
+  window.dispatchEvent(new CustomEvent('tq-autoquest', { detail: { tripId, wrote } }));
+}
+
+// 該由 AI 出題、還沒有題的站（刪過題的不算）
+export function autoQuestTargets(tripId) {
   const had = new Set(store.exportRecords().filter((r) => r.type === 'quest' && r.tripId === tripId).map((r) => r.spotId));
   const targets = store.spotsOf(tripId).filter((s) => s.source === 'auto' && !had.has(s.id));
-  if (!targets.length) return null;
+  return targets;
+}
+
+// 同一天的前後站：同名的店很多，前後站讓 AI 比較認得出是哪一間
+function dayMates(tripId, s) {
+  const day = store.spotsOf(tripId).filter((x) => (x.day || 1) === (s.day || 1));
+  const i = day.findIndex((x) => x.id === s.id);
+  return [day[i - 1], day[i + 1]].filter(Boolean).map((x) => x.name);
+}
+
+export async function ensureAutoSpotQuests(tripId) {
+  const all = autoQuestTargets(tripId);
+  // 旅伴那幾台不照快取自己寫：題目本身會同步過來，各寫一份就重複了
+  if (!all.length || !isCreator(store.get(tripId)) || !(await aiOn(tripId))) return null;
+  let last = null;
+  try {
+    for (let i = 0; i < all.length; i += AUTO_BATCH) {
+      autoRun.set(tripId, { done: i, total: all.length });
+      tellAuto(tripId, i > 0);                   // 上一批寫好了：先畫出來，不等全部做完
+      const r = await autoBatch(tripId, all.slice(i, i + AUTO_BATCH));
+      if (!r) break;                             // 這一批沒寫進去（沒網路、上限到了…）：後面的不再花錢
+      last = r;
+    }
+  } finally { autoRun.delete(tripId); tellAuto(tripId); }
+  return last;
+}
+
+// 一批：問、寫進去。真的有寫進題目才回 payload（{ [spotId]: [{ title, hint }] }），否則 null
+async function autoBatch(tripId, targets) {
   const sig = sigOf([PROMPT_V, targets.map((s) => [s.id, s.name])]);
 
-  const payload = await ensure(tripId, 'autoQuests', sig, async () => {
+  const payload = await ensure(tripId, 'autoQuests', sig, async (onFail) => {
     const trip = store.get(tripId);
-    const list = targets.map((s, i) => `${i + 1}. ${s.name}${s.region ? '（' + s.region + '）' : ''}`).join('\n');
+    const list = targets.map((s, i) => {
+      const near = dayMates(tripId, s);
+      return `${i + 1}. ${s.name}${s.region ? '（' + s.region + '）' : ''}${near.length ? '｜同一天前後站：' + near.join('、') : ''}`;
+    }).join('\n');
     const obj = await aiJSON(tripId, {
-      feature: 'recommend', maxTokens: 900,
+      feature: 'recommend', maxTokens: 4000, timeout: 120000, search: AUTO_SEARCH, onFail,
       system: '你在幫一個家庭旅遊拍照 App 替地點出「拍照任務」。每個地點出 2 個。每個任務有標題（約 6～12 字，像闖關）'
         + '與提示（一句完整的話，說要拍成怎樣算完成）。'
-        + '你不一定認識這些地點：不認識就出不靠地點特色也能做的題（合照、招牌、門口、當下吃的喝的），不要編造那裡有什麼。\n'
+        + '認識的地點直接出題，題目要用到那裡真正有名的東西；不認識的才上網查，查的時候帶上地區。'
+        + '「同一天前後站」只用來認出是哪裡，不要替它們出題。'
+        + '查了還是不確定，就出不靠地點特色也能做的題（合照、招牌、門口、當下吃的喝的），不要編造那裡有什麼。\n'
         + ZH_STYLE
-        + '嚴格回 JSON 物件：{"1":[{"title":"…","hint":"…"},{"title":"…","hint":"…"}],"2":[...]}，數字對應清單編號。',
+        + '最後只回 JSON 物件，前後都不要加說明：{"1":[{"title":"…","hint":"…"},{"title":"…","hint":"…"}],"2":[...]}，數字對應清單編號。',
       prompt: `旅程：${(trip && trip.title) || ''}\n地點：\n${list}`,
     });
     if (!obj || typeof obj !== 'object') return null;
@@ -346,6 +415,7 @@ export async function ensureAutoSpotQuests(tripId) {
     return Object.keys(out).length ? out : null;
   });
 
+  let wrote = 0;
   if (payload) {
     // 寫之前再看一次：等 AI 的這幾秒，使用者可能已經自己加了題、或把景點刪了
     const now = new Set(store.exportRecords().filter((r) => r.type === 'quest' && r.tripId === tripId).map((r) => r.spotId));
@@ -353,15 +423,35 @@ export async function ensureAutoSpotQuests(tripId) {
       const items = payload[s.id];
       if (!Array.isArray(items) || now.has(s.id) || !store.get(s.id)) continue;
       for (let i = 0; i < items.length; i++) {
-        await store.put({
+        await quiet(() => store.put({
           id: uuid(), type: 'quest', tripId, spotId: s.id,
           title: items[i].title, hint: items[i].hint, kind: 'thing',
           source: 'aiNew', aiQuest: true, order: i, refImage: null, when: null,
-        });
+        }));
+        wrote++;
       }
     }
   }
-  return payload;
+  return wrote ? payload : null;
+}
+
+// 沒任務的站下面那一行：為什麼還沒有題（v1.136.0）
+export async function autoQuestNote(tripId) {
+  const trip = store.get(tripId);
+  if (!trip) return '';
+  const mine = isCreator(trip);
+  if (!trip.aiEnabled) return mine ? '到「旅程設定」開啟 AI 加值，就會自動出題' : '建立行程的人開啟 AI 加值，就會自動出題';
+  if (!mine) return '建立行程的那支手機打開這趟，出好的題會同步過來';
+  const run = autoRun.get(tripId);
+  if (run) return `AI 正在出題（${run.done}／${run.total} 站）`;
+  const can = await canRegenerate(tripId);
+  if (can.why === 'noKey') return '這支手機沒有 AI 金鑰，到「旅程設定」貼上就會出題';
+  if (can.why === 'cap') return 'AI 額度用完了，到「旅程設定」調高上限就會出題';
+  const w = waitRec(tripId + ':autoQuests');
+  if (w) return `AI 這次沒出成（${w.why}），過幾小時打開會再試`;
+  if (warmingTrips.has(tripId)) return 'AI 等一下就會出題';
+  const f = lastFail.get(tripId + ':autoQuests');
+  return f ? `AI 這次沒出成（${f}），下次打開會再試` : '';
 }
 
 // ================= 4. 照片字幕（只補使用者沒寫 caption 的）=================
@@ -383,10 +473,10 @@ export async function ensurePhotoCaptions(tripId) {
   if (targets.length < 2) return null;
   const sig = sigOf([PROMPT_V, targets.map((t) => t.hash).sort()]);
 
-  return ensure(tripId, 'photoCaptions', sig, async () => {
+  return ensure(tripId, 'photoCaptions', sig, async (onFail) => {
     const list = targets.map((t, i) => `${i + 1}. 第${t.day}天 ${t.spot}｜任務：${t.quest}${t.who ? '｜拍攝：' + t.who : ''}`).join('\n');
     const arr = await aiJSON(tripId, {
-      feature: 'narrate', maxTokens: 900,
+      feature: 'narrate', maxTokens: 400 + targets.length * 80, onFail,
       system: '你在幫家庭旅遊相簿的每張照片寫一句短字幕，約 8～16 字，溫暖具體、像在說回憶。\n'
         + ZH_STYLE
         + '嚴格回 JSON 字串陣列，長度與清單相同、順序對應。',
@@ -412,9 +502,9 @@ export async function ensureRecapText(tripId, facts) {
     done: facts.doneCount, foods: (facts.foods || []).length, people: facts.people,
     hi: facts.weather?.hi, lo: facts.weather?.lo,
   });
-  return ensure(tripId, 'recapText', sig, async () => {
+  return ensure(tripId, 'recapText', sig, async (onFail) => {
     const obj = await aiJSON(tripId, {
-      feature: 'narrate', maxTokens: 500,
+      feature: 'narrate', maxTokens: 800, onFail,
       system: '你在幫一份家庭旅遊「成果回顧」寫文案。溫暖、具體帶到數字。\n'
         + ZH_STYLE
         + '嚴格回一個 JSON 物件，不要多餘文字。',
@@ -482,6 +572,7 @@ export async function canRegenerate(tripId) {
 export const AI_TEXT_KEYS = ['tripText', 'spotBlurbs', 'spotQuests', 'photoCaptions', 'recapText'];
 
 export async function clearTripText(tripId) {
+  for (const key of [...AI_TEXT_KEYS, 'autoQuests']) setWait(tripId + ':' + key, null);
   let n = 0;
   for (const key of AI_TEXT_KEYS) {
     const rec = aiTextRec(tripId, key);
@@ -509,9 +600,9 @@ export function warmTripContent(tripId) {
     if (!trip || !trip.aiEnabled) return false;
     const before = warmStamp(tripId);
     try {
+      await ensureAutoSpotQuests(tripId);
       await ensureTripText(tripId);
       await ensureSpotBlurbs(tripId);
-      await ensureAutoSpotQuests(tripId);
       await ensureSpotQuests(tripId);
     } catch { /* 靜默 */ }
     return warmStamp(tripId) !== before;

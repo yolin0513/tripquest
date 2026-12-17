@@ -16,6 +16,8 @@ const bad = (m) => { console.error('✗ ' + m); process.exitCode = 1; };
 
 let mode = 'good';                 // good | fail
 let calls = 0;
+let autoHook = null;               // v1.136.0 那一節自己決定出題請求怎麼回：(body) => { status?, body }
+let pingCut = false;               // 測金鑰那一次回「被截斷」
 // v1.91：App 實際送出去的每一個 AI 請求（system＋第一則訊息），最後一節驗「給長輩看」那種口吻沒有回來。
 // 在「失敗模式回 429」之前收，所以失敗那幾節送出的請求也算（成果回顧的文案只在失敗那一節送）。
 const sentPrompts = [];
@@ -40,6 +42,11 @@ async function newPage() {
         let bd = null;
         try { bd = JSON.parse(raw); } catch { sentPrompts.push({ system: '（請求內容解析失敗）' + raw.slice(0, 40), prompt: '' }); }
         if (bd && bd.system != null) sentPrompts.push({ system: String(bd.system), prompt: String(bd.messages?.[0]?.content ?? '') });
+      }
+      const raw0 = JSON.parse(req.postData() || '{}');
+      if (pingCut && raw0.messages?.[0]?.content === 'ping') return req.respond({ status: 200, headers: CORS, contentType: 'application/json', body: JSON.stringify({ content: [], stop_reason: 'max_tokens', usage: { input_tokens: 9, output_tokens: 8 } }) });
+      if (autoHook && /替地點出「拍照任務」/.test(raw0.system)) {
+        return Promise.resolve(autoHook(raw0)).then((r) => req.respond({ status: r.status || 200, headers: CORS, contentType: 'application/json', body: JSON.stringify(r.body) })).catch((e) => bad('合成回應：' + e.message));
       }
       if (mode === 'fail') return req.respond({ status: 429, headers: CORS, contentType: 'application/json', body: JSON.stringify({ error: { message: 'overloaded, key sk-ant-should-be-scrubbed' } }) });
       const body = JSON.parse(req.postData() || '{}');
@@ -329,6 +336,158 @@ try {
     const omsg = `AI出題：這趟沒開 AI 就不出題（呼叫 ${calls} 次、甲 ${o.a.length} 題）`;
     if (calls === 0 && o.a.length === 0) ok(omsg); else bad(omsg);
     await p2.close();
+    mode = 'fail';                       // 後面幾節照原本的狀態跑
+  }
+
+  // ---------- v1.136.0：有名的景點也沒有任務（整趟一次問、回答被截斷、默默丟掉） ----------
+  // 站名全是合成的。回應照官方文件的形狀造（stop_reason、server_tool_use、web_search_tool_result、usage.server_tool_use）；
+  // 沒有對真的服務打過，真的收不收這個格式要實機驗。
+  console.log('\n— 不在景點庫的景點：分批、上網查、寫明原因 —');
+  {
+    mode = 'good';
+    const say = (c, m) => (c ? ok(m) : bad(m));
+    const nOf = (bd) => (String(bd.messages[0].content).match(/^\d+\. /gm) || []).length;
+    const answer = (bd) => {
+      const o = {};
+      for (let i = 1; i <= nOf(bd); i++) o[i] = [{ title: '合成題' + i + '甲', hint: '合成提示' }, { title: '合成題' + i + '乙', hint: '合成提示' }];
+      return JSON.stringify(o);
+    };
+    const good = (bd, use = {}) => ({ body: { content: [{ type: 'text', text: answer(bd) }], stop_reason: 'end_turn', usage: { input_tokens: 400, output_tokens: 200, ...use } } });
+    const mkN = (p, n, aiEnabled = true, withKey = true) => p.evaluate(async (n, aiEnabled, withKey, key) => {
+      const s = await import('./js/store.js');
+      const { uuid } = await import('./js/ids.js');
+      const { myDeviceId } = await import('./js/identity.js');
+      const gid = uuid(), tid = uuid(), ids = [];
+      await s.put({ id: gid, type: 'group', name: 'g' });
+      await s.put({ id: tid, type: 'trip', groupId: gid, title: '合成長行程', region: '合成市', country: 'JP', allowWiki: false, aiEnabled, createdByDevice: myDeviceId(), startDate: '2026-04-01', endDate: '2026-04-01' });
+      for (let i = 0; i < n; i++) {
+        const id = uuid(); ids.push(id);
+        await s.put({ id, type: 'spot', tripId: tid, name: '合成站' + (i + 1) + '號', emoji: '📍', day: 1, order: i, source: 'auto' });
+      }
+      if (withKey) await (await import('./js/aikeys.js')).setTripKey(tid, { key });
+      return { tid, ids };
+    }, n, aiEnabled, withKey, KEY);
+    const warm = (p, tid) => p.evaluate(async (tid) => { await (await import('./js/aicontent.js')).warmTripContent(tid); }, tid);
+    const counts = (p, ids) => p.evaluate(async (ids) => { const s = await import('./js/store.js'); return ids.map((id) => s.questsOf(id).length); }, ids);
+    const note = (p, tid) => p.evaluate(async (tid) => (await import('./js/aicontent.js')).autoQuestNote(tid), tid);
+    const used = (p, tid) => p.evaluate(async (tid) => (await (await import('./js/aikeys.js')).usageOf(tid)).usedUsd, tid);
+
+    // AQ01 14 站：6＋6＋2 三批，每一站都有題；請求的形狀
+    {
+      const p = await newPage(), reqs = [];
+      autoHook = (bd) => { reqs.push(bd); return good(bd); };
+      const T = await mkN(p, 14);
+      await warm(p, T.tid);
+      const c = await counts(p, T.ids);
+      say(reqs.map(nOf).join() === '6,6,2' && c.length === 14 && c.every((x) => x === 2), `AQ01 14 站分三批、每站 2 題（每批 ${reqs.map(nOf).join('＋')} 站、各站題數 ${c.join('')}）`);
+      const shape = reqs.every((r) => r.thinking?.type === 'disabled' && r.max_tokens >= 4000 && r.tools?.length === 1 && r.tools[0].name === 'web_search' && r.tools[0].max_uses === 3);
+      say(reqs.length > 0 && shape, `AQ02 出題的請求：不先思考、回答長度夠、帶上網查且有次數上限（${JSON.stringify({ t: reqs[0]?.thinking, m: reqs[0]?.max_tokens, w: reqs[0]?.tools?.[0]?.max_uses })}）`);
+      const l7 = String(reqs[1]?.messages[0].content).split('\n').find((x) => x.startsWith('1. ')) || '';
+      say(/合成站7號.*合成站6號、合成站8號/.test(l7), `AQ03 附上同一天的前後站，跨批也算（${l7}）`);
+      await p.close();
+    }
+    // AQ04 搜尋到一半先停（pause_turn）：原樣接回去；只拿搜尋之後的字；搜尋次數要入帳
+    {
+      const p = await newPage(), reqs = [];
+      const half = [{ type: 'text', text: '我來查一下 {不是答案}' }, { type: 'server_tool_use', id: 'srv1', name: 'web_search', input: { query: '合成' } },
+        { type: 'web_search_tool_result', tool_use_id: 'srv1', content: [{ type: 'web_search_result', url: 'https://example.com', title: '合成', encrypted_content: 'ENC' }] }];
+      autoHook = (bd) => {
+        reqs.push(bd);
+        if (reqs.length === 1) return { body: { content: half, stop_reason: 'pause_turn', usage: { input_tokens: 400, output_tokens: 200, server_tool_use: { web_search_requests: 2 } } } };
+        return good(bd);
+      };
+      const T = await mkN(p, 2);
+      await p.evaluate(async (tid) => { await (await import('./js/aicontent.js')).ensureAutoSpotQuests(tid); }, T.tid);
+      const c = await counts(p, T.ids), u = await used(p, T.tid);
+      const back = JSON.stringify(reqs[1]?.messages?.[1]) === JSON.stringify({ role: 'assistant', content: half });
+      say(reqs.length === 2 && back && c.join() === '2,2', `AQ04 查到一半先停：原樣接回去、拿到題（請求 ${reqs.length} 次、原樣 ${back}、題數 ${c.join()}）`);
+      const want = (2 * (400 * 2 + 200 * 10) + 2 * 10000) / 1e6;
+      say(Math.abs(u - want) < 1e-9, `AQ05 上網查的次數算進花費（${u.toFixed(4)}，應為 ${want.toFixed(4)}）`);
+      await p.close();
+    }
+    // AQ06 被截斷：錢照記、寫明原因、不在同一天裡反覆花錢
+    {
+      const p = await newPage();
+      let n = 0;
+      autoHook = (bd) => { n++; return { body: { content: [{ type: 'text', text: answer(bd).slice(0, 40) }], stop_reason: 'max_tokens', usage: { input_tokens: 400, output_tokens: 200 } } }; };
+      const T = await mkN(p, 8);
+      const run = () => p.evaluate(async (tid) => { await (await import('./js/aicontent.js')).ensureAutoSpotQuests(tid); }, T.tid);
+      await run();
+      const n1 = n, u = await used(p, T.tid), why = await note(p, T.tid);
+      await run();
+      say(n1 === 1 && n === 1 && u > 0, `AQ06 被截斷：後面的批不再問、再打開也不重花錢、這次的錢有入帳（${n1}→${n} 次、${u.toFixed(4)}）`);
+      say(/截斷/.test(why), `AQ07 寫明沒出成的原因（${why}）`);
+      // 「重新產生」要能馬上再試
+      autoHook = (bd) => { n++; return good(bd); };
+      await p.evaluate(async (tid) => { const a = await import('./js/aicontent.js'); await a.clearTripText(tid); await a.ensureAutoSpotQuests(tid); }, T.tid);
+      say((await counts(p, T.ids)).every((x) => x === 2), 'AQ08 按「重新產生」之後馬上再試、出得了題');
+      await p.close();
+    }
+    // AQ09 供應商擋下（原文是英文）：畫面上只有固定的中文；沒花錢的下次會再試
+    {
+      const p = await newPage();
+      let n = 0;
+      autoHook = () => { n++; return { status: 429, body: { error: { message: 'overloaded_error upstream' } } }; };
+      const T = await mkN(p, 2);
+      const run = () => p.evaluate(async (tid) => { await (await import('./js/aicontent.js')).ensureAutoSpotQuests(tid); }, T.tid);
+      await run();
+      const why = await note(p, T.tid);
+      await run();
+      say(/AI 現在太忙/.test(why) && !/overloaded|error|HTTP/i.test(why) && n === 2, `AQ09 供應商擋下：寫中文原因、不露原文、下次再試（${why}、${n} 次）`);
+      await p.close();
+    }
+    // AQ10 這把金鑰的帳號關掉搜尋：改成不搜尋照樣出題，而且記得
+    {
+      const p = await newPage(), reqs = [];
+      autoHook = (bd) => { reqs.push(!!bd.tools); return bd.tools ? { status: 400, body: { error: { type: 'invalid_request_error', message: 'Web search is not enabled for this organization' } } } : good(bd); };
+      const T = await mkN(p, 8);
+      await p.evaluate(async (tid) => { await (await import('./js/aicontent.js')).ensureAutoSpotQuests(tid); }, T.tid);
+      const off = await p.evaluate(async () => (await import('./js/ai.js')).aiWebOff());
+      say(reqs.join() === 'true,false,false' && off && (await counts(p, T.ids)).every((x) => x === 2), `AQ10 搜尋沒開放：退回不搜尋、照樣出題、不再每批都撞一次（帶搜尋 ${reqs.join()}）`);
+      await p.close();
+    }
+    // AQ11 測金鑰只給很短的長度，被截斷是正常的：不能當成金鑰壞掉
+    {
+      const p = await newPage();
+      pingCut = true;
+      const r = await p.evaluate(async (k) => (await import('./js/ai.js')).aiTestKey(k), KEY);
+      pingCut = false;
+      say(r.ok === true, `AQ11 測試金鑰時回答被截斷，照樣算可用（${r.message}）`);
+      await p.close();
+    }
+    // 從真的行程頁進去看
+    const open = async (p, tid) => { await p.evaluate((h) => { location.hash = h; }, '#/trip/' + tid); await p.waitForSelector('.qcollapse[data-spot]'); };
+    const seeNote = (p, id) => p.evaluate((id) => { const e = document.querySelector('.qcollapse[data-spot="' + id + '"] .autoq-note'); return e && !e.hidden && e.getBoundingClientRect().height > 0 ? e.textContent : ''; }, id);
+    const until = async (f, ms = 6000) => { const t = Date.now(); let v; while (Date.now() - t < ms) { v = await f(); if (v) return v; await sleep(100); } return v; };
+    {
+      const p = await newPage();
+      autoHook = null;
+      const T = await mkN(p, 2, false, false);
+      await open(p, T.tid);
+      const a = await until(() => seeNote(p, T.ids[0]));
+      const T2 = await mkN(p, 2, true, false);
+      await open(p, T2.tid);
+      const b2 = await until(() => seeNote(p, T2.ids[0]));
+      say(/開啟 AI 加值/.test(a) && /沒有 AI 金鑰/.test(b2), `AQ12 行程頁：沒開 AI、沒有金鑰，各自寫明怎麼做（「${a}」「${b2}」）`);
+      await p.close();
+    }
+    {
+      const p = await newPage();
+      let release; const gate = new Promise((r) => { release = r; });
+      let k = 0;
+      autoHook = async (bd) => { if (++k === 2) await gate; return good(bd); };
+      const T = await mkN(p, 8);
+      await open(p, T.tid);
+      const lines = (id) => p.evaluate((id) => document.querySelectorAll('.qcollapse[data-spot="' + id + '"] .qline').length, id);
+      const first = await until(() => lines(T.ids[0]));
+      const wait = await until(() => seeNote(p, T.ids[7]));
+      say(k === 2 && first === 2 && /正在出題（6／8 站）/.test(wait), `AQ13 行程頁：第一批寫好就先出現，後面的寫著正在出題（第 1 站 ${first} 題、第 8 站「${wait}」）`);
+      release();
+      const last = await until(() => lines(T.ids[7]));
+      say(last === 2, `AQ14 行程頁：後面那批做完也自己出現（第 8 站 ${last} 題）`);
+      await p.close();
+    }
+    autoHook = null;
     mode = 'fail';                       // 後面幾節照原本的狀態跑
   }
 

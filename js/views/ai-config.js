@@ -14,7 +14,7 @@ import * as store from '../store.js';
 import { h, toast, modal, confirmDialog, pasteDialog, hintMore } from '../ui.js';
 import { myDeviceId } from '../identity.js';
 import { getTripKey, setTripKey, clearTripKey, usageOf, looksLikeAnthropicKey, looksLikeGoogleKey, maskKey, MAPS_CAP_DEFAULT } from '../aikeys.js';
-import { aiTestKey } from '../ai.js';
+import { aiTestKey, aiWebOff } from '../ai.js';
 import { navigate } from '../router.js';
 
 const MAPS_SHARED_CAP_DEFAULT = 300;   // 跟 workers/worker.mjs 的 capDefault 一致
@@ -147,6 +147,7 @@ export function aiConfigCard(tripId, refresh) {
           h('div', { class: 'storage-bar', style: 'margin-top:6px' }, h('i', { style: `width:${pct}%` })),
           h('p', { class: 'sm muted' }, `已用 $${(u ? u.usedUsd : 0).toFixed(3)} / 上限 $${(u ? u.capUsd : 2).toFixed(2)}`
             + (u && u.overCap ? '（已達上限，暫停）' : '')),
+          aiWebOff() ? h('p', { class: 'form-hint' }, '這把金鑰的帳號關掉了網路搜尋，AI 只能照自己知道的出題') : null,
           h('div', { class: 'key-acts' },
             h('button', { class: 'btn btn-ghost sm-btn', onclick: () => setCap(tripId, draw) }, '調整上限'),
             h('button', { class: 'btn btn-ghost sm-btn', onclick: async () => {

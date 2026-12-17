@@ -30,6 +30,23 @@ const RATES = {
 };
 const RATE = RATES[MODEL];
 
+// 上網搜尋（v1.136.0，Yolin 2026-12-17 選 B）：每次 $0.01，讀搜尋結果的 token 另計（2026-12 查官方文件）
+const SEARCH_MICRO_USD = 10000;
+// allowed_callers: direct＝直接搜，不先寫程式過濾結果：一批最多搜幾次，用不著
+const webTool = (n) => ({ type: 'web_search_20260318', name: 'web_search', max_uses: n, allowed_callers: ['direct'] });
+let webOff = false;                              // 這把金鑰的帳號關掉了搜尋：這次開 App 不再試，改成不搜尋
+export const aiWebOff = () => webOff;            // AI 加值那張卡會寫出來，不默默退回
+
+// 失敗的原因，給使用者看的固定幾句。供應商的原文（英文、技術字）不進畫面
+function failWhy({ status, error, aborted }) {
+  if (aborted) return '等太久沒有回應';
+  if (/credit balance|billing/i.test(error || '')) return 'Claude 帳戶的餘額不夠';
+  if (status === 401 || status === 403) return '金鑰不能用';
+  if (status === 429 || status >= 500) return 'AI 現在太忙';
+  if (status) return 'AI 服務出錯';
+  return '連不上 AI';
+}
+
 // 這個行程現在能不能用某個 AI 功能
 export async function aiOn(tripId, feature = 'recommend') {
   const trip = store.get(tripId);
@@ -41,10 +58,15 @@ export async function aiOn(tripId, feature = 'recommend') {
 }
 
 // ---------- Claude（文字） ----------
-async function callClaude(key, { system, prompt, content, maxTokens = 200, timeout = 25000, model = MODEL }) {
+async function callClaude(key, { system, prompt, content, maxTokens = 200, timeout = 25000, model = MODEL, think = true, search = 0 }) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeout);
+  const messages = [{ role: 'user', content: content || prompt }];
+  const blocks = [];
+  const t0 = Date.now();
+  let microUsd = 0;
   try {
+    for (let turn = 0; ; turn++) {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: {
@@ -53,20 +75,34 @@ async function callClaude(key, { system, prompt, content, maxTokens = 200, timeo
         'anthropic-dangerous-direct-browser-access': 'true',
         'content-type': 'application/json',
       },
-      body: JSON.stringify({ model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: content || prompt }] }),
+      body: JSON.stringify({
+        model, max_tokens: maxTokens, system, messages,
+        // 這個模型沒寫就會先思考，而思考也算在 max_tokens 裡：寫短文案時關掉，額度才都用在答案上
+        ...(think ? {} : { thinking: { type: 'disabled' } }),
+        ...(search ? { tools: [webTool(search)] } : {}),
+      }),
       signal: ctrl.signal,
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
-      return { error: scrubSecrets(data && data.error && data.error.message) || ('HTTP ' + r.status) };
+      return { error: scrubSecrets(data && data.error && data.error.message) || ('HTTP ' + r.status), status: r.status, microUsd };
     }
-    const text = (data.content || []).map((c) => c.text || '').join('').trim();
     const u = data.usage || {};
     const rate = RATES[model] || RATE;
-    const microUsd = (u.input_tokens || 0) * rate.in + (u.output_tokens || 0) * rate.out;
-    return { text, microUsd };
+    microUsd += (u.input_tokens || 0) * rate.in + (u.output_tokens || 0) * rate.out
+      + ((u.server_tool_use && u.server_tool_use.web_search_requests) || 0) * SEARCH_MICRO_USD;
+    blocks.push(...(data.content || []));
+    // 搜尋太久會先停一下（pause_turn）：把它那一段原樣送回去就會接著做
+    if (data.stop_reason === 'pause_turn' && turn < 3) { messages.push({ role: 'assistant', content: data.content }); continue; }
+    // 搜尋前的「我來查一下」不是答案：只拿最後一次搜尋結果之後的字
+    const from = blocks.map((c) => c.type).lastIndexOf('web_search_tool_result') + 1;
+    const text = blocks.slice(from).map((c) => c.text || '').join('').trim();
+    // cut＝寫到一半被截斷。只有要整份答案的（aiComplete）當失敗；測金鑰只給 8 個 token，被截斷是正常的
+    return { text, microUsd, cut: data.stop_reason === 'max_tokens' };
+    }
   } catch (e) {
-    return { error: scrubSecrets(e && e.message) || 'network' };
+    // 送出去超過 5 秒才斷：對方多半已經做完、算了錢（手機切到別的 App 就會這樣）
+    return { error: scrubSecrets(e && e.message) || 'network', microUsd, aborted: ctrl.signal.aborted, maybePaid: Date.now() - t0 > 5000 };
   } finally {
     clearTimeout(timer);
   }
@@ -80,12 +116,15 @@ function safeOut(text) {
 
 // ---------- 通用文字 / JSON（aicontent.js 用，批次產生海報、影片、回顧文案）----------
 // 一律：沒開 AI / 沒金鑰 / 超上限 / 失敗 → 回 null，呼叫端自動用內建做法。
-export async function aiComplete(tripId, { system, prompt, maxTokens = 500, feature = 'recommend', timeout = 30000 }) {
+export async function aiComplete(tripId, { system, prompt, maxTokens = 500, feature = 'recommend', timeout = 90000, search = 0, onFail = () => {} }) {
   if (!prompt || !(await aiOn(tripId, feature))) return null;
   const k = await getTripKey(tripId);
-  const res = await callClaude(k.key, { system, prompt, maxTokens, timeout });
-  if (res.error) return null;
-  await addUsage(tripId, res.microUsd);
+  const call = (n) => callClaude(k.key, { system, prompt, maxTokens, timeout, think: false, search: n });
+  let res = await call(webOff ? 0 : search);
+  if (search && !webOff && res.status === 400 && /web.?search/i.test(res.error)) { webOff = true; res = await call(0); }
+  if (res.microUsd) await addUsage(tripId, res.microUsd);        // 失敗了也要入帳：錢已經花了
+  if (res.error) { onFail({ why: failWhy(res), paid: !!(res.microUsd || res.maybePaid) }); return null; }
+  if (res.cut) { onFail({ why: '回答太長被截斷', paid: true }); return null; }
   return safeOut(res.text);
 }
 
@@ -94,11 +133,12 @@ export async function aiJSON(tripId, opts) {
   if (!raw) return null;
   const scrub = scrubSecrets(raw);
   const m = scrub.match(/[[{][\s\S]*[\]}]/);
-  if (!m) return null;
+  const bad = () => { if (opts.onFail) opts.onFail({ why: 'AI 的回答看不懂', paid: true }); return null; };
+  if (!m) return bad();
   try {
     const val = JSON.parse(m[0]);
     return containsSecret(JSON.stringify(val)) ? null : val;
-  } catch { return null; }
+  } catch { return bad(); }
 }
 
 // 連線測試（設定頁用）—— 最小一次呼叫確認金鑰可用

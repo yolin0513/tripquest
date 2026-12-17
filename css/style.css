@@ -2521,6 +2521,8 @@ textarea.field { resize: vertical; line-height: 1.6; }
   margin: 2px 0 8px;
 }
 .qline-add > .btn { min-height: 48px; }
+.autoq-note { margin: 0; }
+.autoq-note[hidden] { display: none; }
 /* 重要／訂好位：兩顆並排、擠不下就上下排（基準寬用 em，大字自己換行，不把字折斷） */
 .tag-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .tag-row .btn { min-height: 44px; flex: 1 1 8em; }

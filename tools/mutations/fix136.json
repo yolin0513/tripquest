@@ -128,5 +128,166 @@
     "find": "{ class: 'paste-row' }, field, pasteButton(field, status))",
     "replace": "{ class: 'paste-row' }, pasteButton(field, status), field)",
     "cmd": "node scripts/transittest.mjs"
+  },
+  {
+    "name": "fix136 出題不分批",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）整趟一次送。預期紅 AQ01、AQ03（沒有第二批）、AQ10（只撞一次就沒有第三個請求）、AQ13。",
+    "expect": [
+      "AQ01 ",
+      "AQ03 ",
+      "AQ10 ",
+      "AQ13 "
+    ],
+    "file": "js/aicontent.js",
+    "find": "const AUTO_BATCH = 6,",
+    "replace": "const AUTO_BATCH = 999,",
+    "cmd": "node scripts/aitest.mjs",
+    "done": "^AI 文案測試結束$"
+  },
+  {
+    "name": "fix136 出題先思考",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）不關思考。預期只紅 AQ02。",
+    "expect": [
+      "AQ02 "
+    ],
+    "file": "js/ai.js",
+    "find": "        ...(think ? {} : { thinking: { type: 'disabled' } }),\n",
+    "replace": "",
+    "cmd": "node scripts/aitest.mjs",
+    "done": "^AI 文案測試結束$"
+  },
+  {
+    "name": "fix136 停一下就當結束",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）pause_turn 不接著做。預期紅 AQ04、AQ05。",
+    "expect": [
+      "AQ04 ",
+      "AQ05 "
+    ],
+    "file": "js/ai.js",
+    "find": "data.stop_reason === 'pause_turn' && turn < 3",
+    "replace": "false",
+    "cmd": "node scripts/aitest.mjs",
+    "done": "^AI 文案測試結束$"
+  },
+  {
+    "name": "fix136 搜尋前的字也當答案",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）不從最後一次搜尋結果之後取。預期紅 AQ04（前面那個大括號讓整份解析不了）。",
+    "expect": [
+      "AQ04 "
+    ],
+    "file": "js/ai.js",
+    "find": ".lastIndexOf('web_search_tool_result') + 1",
+    "replace": ".lastIndexOf('沒有這種') + 1",
+    "cmd": "node scripts/aitest.mjs",
+    "done": "^AI 文案測試結束$"
+  },
+  {
+    "name": "fix136 搜尋費不入帳",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）預期只紅 AQ05。",
+    "expect": [
+      "AQ05 "
+    ],
+    "file": "js/ai.js",
+    "find": "const SEARCH_MICRO_USD = 10000;",
+    "replace": "const SEARCH_MICRO_USD = 0;",
+    "cmd": "node scripts/aitest.mjs",
+    "done": "^AI 文案測試結束$"
+  },
+  {
+    "name": "fix136 花了錢也不停一陣子",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）不記冷卻。預期紅 AQ06（又問一次）。",
+    "expect": [
+      "AQ06 "
+    ],
+    "file": "js/aicontent.js",
+    "find": "      if (fail.paid) setWait(flightKey,",
+    "replace": "      if (false) setWait(flightKey,",
+    "cmd": "node scripts/aitest.mjs",
+    "done": "^AI 文案測試結束$"
+  },
+  {
+    "name": "fix136 截斷不講",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）截斷當成一般的看不懂。預期只紅 AQ07。",
+    "expect": [
+      "AQ07 "
+    ],
+    "file": "js/ai.js",
+    "find": "  if (res.cut) {",
+    "replace": "  if (false) {",
+    "cmd": "node scripts/aitest.mjs",
+    "done": "^AI 文案測試結束$"
+  },
+  {
+    "name": "fix136 重新產生不清冷卻",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）預期只紅 AQ08。",
+    "expect": [
+      "AQ08 "
+    ],
+    "file": "js/aicontent.js",
+    "find": "  for (const key of [...AI_TEXT_KEYS, 'autoQuests']) setWait(tripId + ':' + key, null);\n",
+    "replace": "",
+    "cmd": "node scripts/aitest.mjs",
+    "done": "^AI 文案測試結束$"
+  },
+  {
+    "name": "fix136 原因露出供應商原文",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）預期只紅 AQ09。",
+    "expect": [
+      "AQ09 "
+    ],
+    "file": "js/ai.js",
+    "find": "why: failWhy(res),",
+    "replace": "why: res.error,",
+    "cmd": "node scripts/aitest.mjs",
+    "done": "^AI 文案測試結束$"
+  },
+  {
+    "name": "fix136 搜尋沒開放就放棄",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）預期只紅 AQ10。",
+    "expect": [
+      "AQ10 "
+    ],
+    "file": "js/ai.js",
+    "find": "  if (search && !webOff && res.status === 400 && ",
+    "replace": "  if (false && res.status === 400 && ",
+    "cmd": "node scripts/aitest.mjs",
+    "done": "^AI 文案測試結束$"
+  },
+  {
+    "name": "fix136 測金鑰被截斷當失敗",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）截斷在共用那一層就當錯誤。預期紅 AQ11、AQ07（原因不再是截斷那一句）。",
+    "expect": [
+      "AQ07 ",
+      "AQ11 "
+    ],
+    "file": "js/ai.js",
+    "find": "    return { text, microUsd, cut: data.stop_reason === 'max_tokens' };",
+    "replace": "    if (data.stop_reason === 'max_tokens') return { error: 'cut', microUsd };\n    return { text, microUsd };",
+    "cmd": "node scripts/aitest.mjs",
+    "done": "^AI 文案測試結束$"
+  },
+  {
+    "name": "fix136 原因只在掛上畫面之後找",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）進頁那一次從 document 找，那時頁面還沒掛上。預期只紅 AQ12。",
+    "expect": [
+      "AQ12 "
+    ],
+    "file": "js/views/trip.js",
+    "find": "  paintAutoNotes(tripId, container).catch",
+    "replace": "  paintAutoNotes(tripId).catch",
+    "cmd": "node scripts/aitest.mjs",
+    "done": "^AI 文案測試結束$"
+  },
+  {
+    "name": "fix136 全部做完才重畫",
+    "why": "（事前寫：2026-12-17 v1.136.0，跑之前）每批寫完不重畫。預期只紅 AQ13。",
+    "expect": [
+      "AQ13 "
+    ],
+    "file": "js/aicontent.js",
+    "find": "tellAuto(tripId, i > 0);",
+    "replace": "tellAuto(tripId, false);",
+    "cmd": "node scripts/aitest.mjs",
+    "done": "^AI 文案測試結束$"
   }
 ]
