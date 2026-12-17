@@ -17,8 +17,8 @@
       "U14 這一筆不是靠名字比對來的"
     ],
     "file": "js/views/findspot.js",
-    "find": "      items: [{ name: cand.name, day: d, startMin, stayMin, ...(cand.curated && cand.curated.id ? { placeId: cand.curated.id } : {}) }],",
-    "replace": "      items: [{ name: cand.name, day: d, startMin, stayMin }],",
+    "find": "stayMin, ...(cand.curated && cand.curated.id ? { placeId: cand.curated.id } : {}),",
+    "replace": "stayMin,",
     "cmd": "node scripts/mapsuitest.mjs"
   }
 ]

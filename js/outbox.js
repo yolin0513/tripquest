@@ -264,7 +264,7 @@ async function drainOnce({ onProgress, force = false } = {}) {
           if (!res.more) break;
         }
         if (back) rewound.add(group.id);
-      } catch (e) { console.warn('pull', group.id, e); }
+      } catch (e) { console.warn('pull', group.id, e); totals.failed++; }
 
       // 2. 推中繼資料（只送這個群組的記錄）——分批送，見 pushChunks 的說明
       const pushEntry = outbox.find((x) => x.id === 'push:' + group.id && (x.nextAt || 0) <= now);
@@ -320,8 +320,8 @@ async function drainOnce({ onProgress, force = false } = {}) {
       }
 
       // 4. 主動下載缺的「縮圖」（全圖延遲抓）
-      const wantThumbs = new Set();
-      for (const r of store.exportGroup(group.id)) if (r.type === 'submission' && r.thumbHash) wantThumbs.add(r.thumbHash);
+      const wantThumbs = new Set(), gone = store.retractedIds();      // 刪掉的照片不再抓回來
+      for (const r of store.exportGroup(group.id)) if (r.type === 'submission' && r.thumbHash && !gone.has(r.id)) wantThumbs.add(r.thumbHash);
       const have = new Set(await db.allBlobKeys());
       const missing = [...wantThumbs].filter((h) => !have.has(h));
       for (let i = 0; i < missing.length; i += CONCURRENCY) {

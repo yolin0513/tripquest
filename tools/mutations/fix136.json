@@ -114,8 +114,8 @@
       "IB05 "
     ],
     "file": "js/views/join.js",
-    "find": "onclick: () => { dropInvite(); navigate(",
-    "replace": "onclick: () => { navigate(",
+    "find": "onclick: () => { gaveUp = true; dropInvite(); navigate(",
+    "replace": "onclick: () => { gaveUp = true; navigate(",
     "cmd": "node scripts/installtest.mjs"
   },
   {

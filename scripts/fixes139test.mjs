@@ -5,6 +5,10 @@
 // GX6 住宿航班只送改過的欄位、連點只存一筆；GX7 藏著的「怎麼去」不擋更新；GX8 航班抵達改了要重畫；GX9 求助頁的國家；
 // GX10 斷線後改過的要從頭送；GX11 開 App 往回多拉一段；GX12 移除後再匯入；GX13 訊號不通時開得起來；
 // GX14 記帳漏填不關視窗；GX15 任務頁照片會不會同步照實寫；GX16 取消分享不再下載；GX17 求助頁可以一直重新查詢；GX18 選照片慢慢回來不當成取消。
+// HX1 停止分享位置後 GPS 才回來；HX2 緊急聯絡人按取消不動；HX3 標記連點兩個人；HX4 刪掉的照片檔案清掉、不上傳；HX5 立即同步講實話；
+// HX6 加入途中按「先不要」；HX7 沒網路、連結不完整馬上講；HX8 照片牆即時補上；HX9 備份補抓大圖、講缺幾張；HX10 原始檔只算這支手機有的；HX11 頁面壞掉講出來；
+// HX12 同名的別處景點不套景點庫；HX13 回顧的天數、公里、天氣；HX14 圖下載失敗下次再補、同名別處的頁不採用；HX15 查地名有一步沒問到不記 30 天；HX16 貼座標經度在前；
+// HX17 景點設定只送改過的、改名清掉舊圖；HX18 看照片按標記不留空的返回；HX19 刪景點後返回；HX20 加入、海報翻頁、留言連點。
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -78,7 +82,7 @@ const browser = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox']
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
 const json = (o, status = 200) => ({ status, contentType: 'application/json', headers: cors, body: J(o) });
 // 假的同步伺服器：push 收到什麼、第幾次要失敗；pull 的 since
-const srv = { push: [], failAt: -1, since: [], seq: 1000 };
+const srv = { push: [], failAt: -1, since: [], seq: 1000, pull: null, put: [], blob: null };
 let geoCountry = '', overpass = null;
 async function open() {
   const ctx = await browser.createBrowserContext();
@@ -98,7 +102,10 @@ async function open() {
     if (u.includes('sync.example/push')) {
       const recs = JSON.parse(r.postData() || '{}').records || [];
       if (srv.push.length === srv.failAt) { srv.failAt = -1; a = { status: 500, headers: cors, body: '' }; } else { srv.push.push(recs); a = json({ ok: true, merged: [] }); }
-    } else if (u.includes('sync.example/pull')) { srv.since.push(Number(new URL(u).searchParams.get('since'))); a = json({ records: [], seq: srv.seq, more: false }); }
+    } else if (u.includes('sync.example/pull')) { srv.since.push(Number(new URL(u).searchParams.get('since'))); a = srv.pull ? await srv.pull() : json({ records: [], seq: srv.seq, more: false }); }
+    else if (u.includes('sync.example/blob/')) {
+      if (r.method() === 'PUT') { srv.put.push(u.split('/blob/')[1].split('?')[0]); a = json({ ok: true }); } else a = r.method() === 'GET' && srv.blob ? srv.blob(u) : { status: 404, headers: cors, body: '' };
+    }
     else if (/interpreter/.test(u)) a = overpass;
     else if (u.includes('nominatim') && geoCountry) a = json({ display_name: '範例地址', address: { country_code: geoCountry, country: 'x' } });
     return r.respond(a || { status: 503, headers: cors, body: '' }).catch(() => {});
@@ -337,6 +344,290 @@ try {
       return { gone, id, back: !!s.get(T.t), spots: s.spotsOf(T.t).length };
     }, T);
     yes(r12.gone && r12.back && r12.spots === 2, 'GX12 剛從這支手機移除的旅程，馬上匯入備份：回得來', r12);
+    await ctx.close();
+  }
+
+  // ---------- HX：v1.141.0 ----------
+  {
+    const { ctx, page } = await open();
+    const day = (n) => new Date(Date.now() + n * 86400000).toLocaleDateString('en-CA', { timeZone: 'Asia/Taipei' });
+    const T = await mk(page, { start: day(-1), end: day(1), secret: true });
+    const tp = () => page.evaluate(() => document.getElementById('toast').textContent);
+
+    // HX1：GPS 1.2 秒才回來，中間按停止
+    const h1 = await page.evaluate(async (T) => {
+      const S = await import('./js/store.js'), P = await import('./js/pos.js');
+      S.setActiveMember(T.t, T.m);
+      navigator.geolocation.getCurrentPosition = (ok) => setTimeout(() => ok({ coords: { latitude: 25.1, longitude: 121.6, accuracy: 10 }, timestamp: Date.now() }), 1200);
+      navigator.geolocation.watchPosition = (ok) => { setTimeout(() => ok({ coords: { latitude: 25.1, longitude: 121.6, accuracy: 10 }, timestamp: Date.now() }), 1200); return 1; };
+      await P.setSharing(T.t, true);
+      const on = P.positionsOf(T.t).size;
+      const p = P.updateNow(T.t, { force: true, high: true });
+      await new Promise((r) => setTimeout(r, 300));
+      await P.setSharing(T.t, false);
+      const off = P.positionsOf(T.t).size;
+      await p; await new Promise((r) => setTimeout(r, 300));
+      return { on, off, after: P.positionsOf(T.t).size };
+    }, T);
+    yes(h1.on === 1 && h1.off === 0, 'HX1 前置：開了有位置、停了就沒有', h1);
+    yes(h1.after === 0, 'HX1b 停止分享之後 GPS 才回來：不再送出去', h1);
+
+    // HX2
+    await page.evaluate(async () => { await (await import('./js/emergency.js')).setContacts([{ name: '丙', phone: '0900-000-003', relation: '' }]); });
+    await go(page, '#/settings', '.contact-row');
+    const contacts = () => page.evaluate(async () => (await import('./js/emergency.js')).getContacts());
+    const edit = async (name, act) => {
+      await page.evaluate(() => document.querySelector('.contact-row .btn-soft').click());
+      await page.waitForSelector('.modal-overlay input');
+      const n = await page.evaluate((name) => { const i = document.querySelectorAll('.modal-overlay input'); i[0].value = name; return i.length; }, name);
+      await btn(page, '.modal-overlay button', act); await sleep(300);
+      return n;
+    };
+    const n2 = await edit('丙改', '取消'); const c1 = await contacts();
+    await edit('丙新', '儲存'); const c2 = await contacts();
+    yes(n2 === 3 && J(c1[0]) === J({ name: '丙', phone: '0900-000-003', relation: '' }), 'HX2 緊急聯絡人：一個視窗三格，按取消什麼都不動', { n2, c1 });
+    yes(c2[0].name === '丙新' && c2[0].phone === '0900-000-003', 'HX2b 只改名字：電話還在', c2);
+
+    // HX3、HX4、HX9、HX10：兩張照片
+    const P2 = await page.evaluate(async (T) => {
+      const S = await import('./js/store.js'), db = await import('./js/db.js');
+      const out = [];
+      for (const k of ['aa', 'bb']) {
+        for (const x of ['p', 't', 'o']) await db.putBlob({ hash: k + x, blob: new Blob([k + x], { type: 'image/jpeg' }), bytes: 3, kind: x === 'o' ? 'original' : 'photo' });
+        out.push((await S.addSubmission({ tripId: T.t, questId: T.q, memberId: T.m, photoHash: k + 'p', thumbHash: k + 't', originalHash: k + 'o', originalBytes: 3, takenAt: Date.now(), w: 1, h: 1, bytes: 3 })).id);
+      }
+      return out;
+    }, T);
+    await page.evaluate(async (T, id) => { (await import('./js/phototag.js')).openTagger(T.t, id); }, T, P2[0]);
+    await page.waitForSelector('.tagger-chips .tagger-chip');
+    await page.evaluate(() => { const c = document.querySelector('.tagger-chips').querySelectorAll('.tagger-chip'); c[0].click(); c[1].click(); });
+    await sleep(500);
+    const tag = await page.evaluate(async (id) => { const S = await import('./js/store.js'); return S.photoTag(S.getRaw(id)).subjectIds.length; }, P2[0]);
+    await page.evaluate(() => document.querySelector('.tagger-close').click());
+    yes(tag === 2, 'HX3 標記照片：很快點兩個人，兩個都記到', tag);
+
+    const sum = await page.evaluate(async (T) => { const x = await import('./js/photoexport.js'), db = await import('./js/db.js'); await db.deleteBlob('bbo'); return x.exportSummary(T.t, new Set(await db.allBlobKeys())).withOriginal; }, T);
+    await go(page, `#/trip/${T.t}/album`, '.page');
+    await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => /匯出.*照片/.test(b.textContent))?.click());
+    await page.waitForSelector('.modal-overlay', { timeout: 5000 }).catch(() => {});
+    const ask = await page.evaluate(() => document.getElementById('modalRoot').textContent);
+    await btn(page, '.modal-overlay button', '取消');
+    yes(sum === 1 && /1 張有原始檔/.test(ask) && /1 張沒有原始檔/.test(ask), 'HX10 匯出照片：原始檔只算這支手機真的有的', { sum, ask: ask.slice(0, 80) });
+
+    await page.evaluate(async (g) => { const db = await import('./js/db.js'); for (const h of ['aap', 'aat', 'bbp', 'bbt']) await db.outboxPut({ id: `blob:${g}:${h}`, op: 'blob', groupId: g, hash: h, tries: 0, nextAt: 0 }); }, T.g);   // 四個檔都排著等上傳
+    await page.evaluate(async (id) => { await (await import('./js/store.js')).deleteSubmission(id); }, P2[0]);
+    const keys = await page.evaluate(async () => (await (await import('./js/db.js')).allBlobKeys()).filter((k) => /^(aa|bb)/.test(k)).sort());
+    yes(J(keys) === J(['bbp', 'bbt']), 'HX4 刪掉的照片：檔案也從手機清掉，別張的不動', keys);
+
+    srv.pull = null; srv.put.length = 0;
+    await page.evaluate(async (T) => {
+      (await import('./js/sync.js')).setConfig({ mode: 'lan', url: 'http://sync.example' });
+      const o = await import('./js/outbox.js'); await o.drain({ force: true }); await o.idle();
+    }, T);
+    yes(srv.put.includes('bbp') && !srv.put.some((x) => x.startsWith('aa')), 'HX4b 刪掉的照片還沒上傳：不再傳上去，別張照傳', srv.put);
+
+    // HX9：大圖不在手機、伺服器有
+    const bundle = (has) => { srv.blob = has ? () => ({ status: 200, headers: cors, contentType: 'image/jpeg', body: 'bbp' }) : null; return page.evaluate(async (T) => {
+      const db = await import('./js/db.js'); await db.deleteBlob('bbp');
+      let rep = null; const b = await (await import('./js/share.js')).exportBundle(T.t, { onReport: (r) => { rep = r; } });
+      return { rep, has: 'bbp' in JSON.parse(await b.text()).blobs };
+    }, T); };
+    const b1 = await bundle(false), b2 = await bundle(true);
+    yes(b1.rep.missing === 1 && !b1.has, 'HX9 備份時大圖抓不到：算得出缺幾個', b1);
+    yes(b2.rep.missing === 0 && b2.has, 'HX9b 大圖在伺服器上：備份時抓回來放進去', b2);
+
+    // HX5
+    const syncBtn = async () => { await go(page, '#/settings', '.contact-row'); await btn(page, 'button', '立即同步一次'); await sleep(1500); return tp(); };
+    const s1 = await syncBtn();
+    srv.pull = async () => ({ status: 500, headers: cors, body: '' });
+    const s2 = await syncBtn();
+    await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false }));
+    const s3 = await syncBtn();
+    yes(/同步完成/.test(s1) && /還沒傳完/.test(s2) && /沒有網路/.test(s3), 'HX5 立即同步：成功、伺服器連不上、沒網路，三種講的不一樣', { s1, s2, s3 });
+
+    // HX7、HX6
+    const join = (o) => page.evaluate(async (o) => {
+      const t0 = Date.now(); const sh = await import('./js/share.js'), { uuid } = await import('./js/ids.js');
+      try { await sh.joinInvite({ kind: 'sync', short: true, groupId: uuid(), secret: 'cd'.repeat(16), url: '', tripPrefix: '' }, o.cancel ? { cancelled: () => window.__c } : {}); return { m: 'OK' }; } catch (e) { return { m: e.message, ms: Date.now() - t0 }; }
+    }, o);
+    srv.pull = async () => ({ status: 404, headers: cors, body: '' });
+    const j1 = await join({});
+    await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true }));
+    srv.pull = async () => ({ status: 403, headers: cors, body: '' });
+    const j2 = await join({});
+    yes(/沒有網路/.test(j1.m) && j1.ms < 3000, 'HX7 沒網路時加入：馬上講，不叫旅伴重傳', j1);
+    yes(/連結不完整/.test(j2.m) && j2.ms < 3000, 'HX7b 連結少了字：馬上講，不等 40 秒', j2);
+    const gid = 'f0000000-0000-4000-8000-000000000001';
+    srv.pull = async () => { await sleep(1500); return json({ records: [{ id: gid, type: 'group', name: '範例丁', createdAt: 1, updatedAt: 1 }, { id: gid.replace(/1$/, '2'), type: 'trip', groupId: gid, title: '範例丁行程', createdAt: 1, updatedAt: 1 }], seq: 5, more: false }); };
+    const url6 = `#/join?g=${Buffer.from(gid.replace(/-/g, ''), 'hex').toString('base64url')}&k=${'cd'.repeat(16)}&t=f0000000`;
+    const join6 = async (leave) => {
+      await go(page, '#/', '.page'); await go(page, url6, '.join-progress');
+      await btn(page, 'button', '加入這個旅程') || await btn(page, 'button', '直接加入');
+      await sleep(300); await leave(); await sleep(2600);
+      return page.evaluate(async (g) => ({ h: location.hash, modal: document.querySelectorAll('.modal-overlay').length, in: !!(await import('./js/store.js')).get(g) }), gid);
+    };
+    const l1 = await join6(() => btn(page, 'button', '先不要'));
+    const l2 = await join6(() => page.evaluate(() => { location.hash = '#/settings'; }));
+    yes(!l1.in && l1.modal === 0 && !/trip/.test(l1.h), 'HX6 加入途中按「先不要」：真的不加入', l1);
+    yes(l2.in && l2.modal === 0 && l2.h === '#/settings', 'HX6b 加入途中去了別頁：照樣加入，但不把人拉走、不跳視窗', l2);
+    srv.pull = null;
+
+    // HX8
+    await go(page, `#/trip/${T.t}/people`, '.page');
+    const count = () => page.evaluate(() => (document.querySelector('.page').textContent.match(/(\d+) 張照片/) || [])[1]);
+    const k1 = await count();
+    await page.evaluate(async (T) => { const { uuid } = await import('./js/ids.js'); await (await import('./js/store.js')).importRecords([{ id: uuid(), type: 'submission', tripId: T.t, questId: T.q, memberId: T.m2, photoHash: 'cc', thumbHash: 'cc', createdAt: Date.now() }], { merge: true }); }, T);
+    await sleep(800);
+    const k2 = await count();
+    yes(k1 === '1' && k2 === '2', 'HX8 照片牆開著，旅伴的新照片進來就補上', { k1, k2 });
+
+    // HX11
+    const broke = await page.evaluate(async () => {
+      const r = await import('./js/router.js');
+      r.route('/hx11', async () => { throw new Error('壞'); });
+      location.hash = '#/hx11'; await new Promise((x) => setTimeout(x, 500));
+      return document.querySelector('.page-broken')?.textContent || document.querySelector('.page')?.textContent.slice(0, 40);
+    });
+    yes(/這一頁打不開/.test(broke), 'HX11 頁面壞掉：講出來，不停在上一頁', broke);
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await open();
+    const T = await mk(page, { start: '2024-03-01', end: '2024-03-05' });
+
+    // HX12
+    const g12 = await page.evaluate(async (t) => {
+      const g = await import('./js/quests/generate.js');
+      const n = async (x) => (await g.matchPlace(x))?.name || null;
+      const one = async (it) => { const r = await g.generateForTrip({ tripId: t, items: [{ day: 1, ...it }] }); return r.spots[0].source === 'curated' ? r.quests.length > 0 : r.quests.length; };
+      return { other: [await n('鹿港龍山寺'), await n('鳳山龍山寺')], own: [await n('京都清水寺'), await n('台北龍山寺')],
+        base: await one({ name: '清水寺' }), far: await one({ name: '清水寺', at: { lat: 24.2, lng: 120.6 } }), near: await one({ name: '清水寺', at: { lat: 34.9949, lng: 135.785 } }),
+        addrFar: await one({ name: '清水寺', addr: '台中市某區某路 1 號' }), addrOk: await one({ name: '清水寺', addr: '日本京都市東山區' }) };
+    }, T.t);
+    yes(J(g12.other) === J([null, null]) && g12.own.every(Boolean), 'HX12 名字結尾相同的別處景點不套景點庫；前面是自己的地區才算', g12);
+    yes(g12.base === true && g12.near === true && g12.far === 0, 'HX12b 同名、但挑的那一筆在別的城市：不套、不出題', g12);
+    yes(g12.addrOk === true && g12.addrFar === 0, 'HX12c Google 那一筆的地址在別的城市：不套、不出題', g12);
+
+    // HX13
+    const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+    const r13 = await page.evaluate(async (T, days) => {
+      const S = await import('./js/store.js'), R = await import('./js/recap.js');
+      const real = window.fetch; let mode = 'null', urls = [];
+      window.fetch = async (u, o) => {
+        if (!/open-meteo/.test(String(u))) return real(u, o);
+        const q = new URL(u).searchParams; urls.push(String(u));
+        const past = Number(q.get('past_days') || 0);
+        const time = q.get('start_date') ? ['2024-03-01', '2024-03-02', '2024-03-03', '2024-03-04', '2024-03-05'] : Array.from({ length: past + 16 }, (_, i) => new Date(Date.now() + (i - past) * 86400000).toISOString().slice(0, 10));
+        const v = (x) => time.map((_, i) => (mode === 'null' || (mode === 'part' && i === 4) ? null : x + i));
+        return new Response(JSON.stringify({ daily: { time, temperature_2m_max: v(20), temperature_2m_min: v(10), precipitation_sum: v(0) } }), { status: 200 });
+      };
+      const out = {};
+      for (const k of ['null', 'part', 'full']) { mode = k; out[k] = (await R.buildRecap(T.t)).weather; }
+      const all = await R.buildRecap(T.t);
+      await S.patch(T.sp2, { lat: null, lng: null });
+      const miss = await R.buildRecap(T.t);
+      await S.patch(T.t, { startDate: days[0], endDate: days[1] });
+      const now = (await R.buildRecap(T.t)).weather;
+      await S.patch(T.t, { startDate: '2024-03-01', endDate: '2024-03-05' }); await S.patch(T.sp2, { lat: 25.05, lng: 121.51 });
+      window.fetch = real;
+      return { ...out, days: all.dayCount, km: all.distanceKm, kmMiss: miss.distanceKm, wxMiss: !!miss.weather, now };
+    }, T, [day(-4), day(0)]);
+    yes(r13.days === 5 && r13.km > 0 && r13.kmMiss === 0 && r13.wxMiss, 'HX13 回顧：天數照日期算；有一站沒位置就不給公里數、天氣照給', r13);
+    yes(r13.null === null && r13.part === null && r13.full && r13.full.hi === 24, 'HX13b 回顧的天氣：缺任何一天就不寫，齊了才寫', r13);
+    yes(r13.now && r13.now.days === 5, 'HX13c 旅程最後一天看回顧：前幾天的天氣也算進來', r13.now);
+
+    // HX14、HX15、HX16
+    const r14 = await page.evaluate(async (T) => {
+      const S = await import('./js/store.js'), E = await import('./js/enrich.js'), G = await import('./js/geocode.js'), { uuid } = await import('./js/ids.js');
+      const real = window.fetch; let img = 503, far = false, wiki = 'fail', calls = 0;
+      const bytes = new Uint8Array(3000).fill(7);
+      window.fetch = async (u, o) => {
+        u = String(u); const js = (x, s = 200) => new Response(JSON.stringify(x), { status: s, headers: { 'content-type': 'application/json' } });
+        if (u.startsWith(location.origin)) return real(u, o);
+        calls++;
+        if (/img\.example/.test(u)) return img === 200 ? new Response(new Blob([bytes], { type: 'image/jpeg' })) : new Response('', { status: img });
+        if (/nominatim/.test(u)) return js([]);
+        if (/opensearch/.test(u)) { if (wiki === 'fail') throw new Error('timeout'); return js(['x', ['範例機場']]); }
+        if (/rest_v1/.test(u)) return js({ title: '範例機場', coordinates: { lat: 42.7, lon: 141.6 } });
+        if (/w\/api\.php/.test(u) && /titles=/.test(u)) return js({ query: { pages: [{ title: '範例寺', thumbnail: { source: 'https://img.example/a.jpg' }, extract: '範例介紹。', coordinates: [far ? { lat: 35, lon: 135 } : { lat: 25.06, lon: 121.52 }] }] } });
+        return js({ query: { pages: [], search: [] } });
+      };
+      const add = async (name) => { const id = uuid(); await S.put({ id, type: 'spot', tripId: T.t, name, day: 1, order: 9 }); return id; };
+      const a = await add('範例寺一');
+      await E.enrichSpot(S.getRaw(a)); const down = { no: !!S.getRaw(a)._noHero, v: S.getRaw(a)._enrichV || 0 };
+      img = 200; await E.enrichSpot(S.getRaw(a)); const up = !!S.getRaw(a).heroHash, src = S.getRaw(a).geoSrc;
+      far = true; const b = await add('範例寺二'); await E.enrichSpot(S.getRaw(b)); const fb = S.getRaw(b);
+      const g1 = await G.geocodeSearch('範例新千', {}); wiki = 'ok'; const g2 = await G.geocodeSearch('範例新千', {});
+      const n = calls; const g3 = await G.geocodeSearch('範例新千', {});
+      for (const id of [a, b]) await S.remove(id);
+      window.fetch = real;
+      return { down, up, src, far: { lat: fb.lat ?? null, blurb: fb.blurb || '', hero: !!fb.heroHash }, geo: [g1.length, g2.length, g3.length, calls - n],
+        paste: ['121.767, 24.677', '24.677, 121.767', '25.0330 121.5654', '-33.8568, 151.2153'].map((x) => { const p = G.parseCoordInput(x); return p && [p.lat, p.lng]; }) };
+    }, T);
+    yes(!r14.down.no && !r14.down.v && r14.up, 'HX14 示意圖下載失敗：不記成沒有圖，下次補得到', r14);
+    yes(r14.src === 'wiki' && r14.far.lat === null && !r14.far.blurb && !r14.far.hero, 'HX14b 查到的是別的城市同名的地方：位置、介紹、圖都不採用', r14.far);
+    yes(J(r14.geo) === J([0, 1, 1, 0]), 'HX15 查地名時維基沒回：不記住，下次查得到；查到的照樣記住', r14.geo);
+    yes(J(r14.paste) === J([[24.677, 121.767], [24.677, 121.767], [25.033, 121.5654], [-33.8568, 151.2153]]), 'HX16 貼座標：經度在前也讀得對', r14.paste);
+
+    // HX17
+    await patch(page, T.sp, { heroHash: 'h17', blurb: '舊介紹', _enrichV: 99 });
+    const sent = []; const spy = (r) => { if (/wikipedia|wikimedia/.test(r.url())) sent.push(r.url()); };
+    page.on('request', spy);
+    await go(page, `#/trip/${T.t}/spot/${T.sp}`, '.spot-stay');
+    await patch(page, T.sp, { startMin: 840 });                  // 頁面開著，旅伴改成 14:00
+    await page.evaluate(() => { document.querySelector('.page input[type="text"]').value = '丙・碼頭'; });
+    await btn(page, 'button', '儲存'); await sleep(900);
+    const s17 = await rec(page, T.sp);
+    page.off('request', spy);
+    yes(s17.name === '丙・碼頭' && s17.startMin === 840, 'HX17 景點設定只改名字：旅伴剛改的時間還在', s17);
+    yes(!s17.heroHash && !s17.blurb && sent.length === 0, 'HX17b 改名：舊地方的圖和介紹清掉；關掉示意圖時不對外查', { h: s17.heroHash, b: s17.blurb, sent });
+
+    // HX18、HX20c
+    await page.evaluate(async (T) => {
+      const S = await import('./js/store.js'), db = await import('./js/db.js'); S.setActiveMember(T.t, T.m);
+      await db.putBlob({ hash: 'zz', blob: new Blob(['zz'], { type: 'image/jpeg' }), bytes: 2, kind: 'photo' });
+      await S.addSubmission({ tripId: T.t, questId: T.q, memberId: T.m, photoHash: 'zz', thumbHash: 'zz', takenAt: Date.now(), w: 1, h: 1, bytes: 2 });
+    }, T);
+    await go(page, '#/', '.page'); await go(page, `#/trip/${T.t}/people`, '.page');
+    const view = () => page.evaluate(async (T) => { const S = await import('./js/store.js'); window.__tag = 0; (await import('./js/viewer.js')).openViewer(T.t, S.submissionsOfTrip(T.t), 0, { onTag: () => { window.__tag++; } }); }, T);
+    await view(); await page.waitForSelector('.pv');
+    await page.evaluate(() => { const f = document.querySelector('.pv-cadd .field'); f.value = '好看'; const b = document.querySelector('.pv-cadd .btn'); b.click(); b.click(); });
+    await sleep(500);
+    const cm = await page.evaluate(async (T) => { const S = await import('./js/store.js'); return S.commentsOf(S.submissionsOfTrip(T.t)[0].id).length; }, T);
+    yes(cm === 1, 'HX20c 留言連點兩下：只送一則', cm);
+    await page.evaluate(() => document.querySelector('.pv-tag').click()); await sleep(500);
+    const v18 = await page.evaluate(() => ({ tag: window.__tag, open: !!document.querySelector('.pv'), st: !!(history.state && history.state.tqViewer) }));
+    yes(v18.tag === 1 && !v18.open && !v18.st, 'HX18 看照片按標記：開啟時多的那一筆歷史有退掉，返回不會空按', v18);
+
+    // HX20
+    await go(page, `#/trip/${T.t}/findspot`, '.page');
+    await btn(page, 'button', '手動'); await page.waitForSelector('.modal-overlay input[type="text"]');
+    const before = await page.evaluate(async (t) => (await import('./js/store.js')).spotsOf(t).length, T.t);
+    await page.evaluate(() => { const i = document.querySelector('.modal-overlay input[type="text"]'); i.value = '丁・攤子'; const b = [...document.querySelectorAll('.modal-overlay .fs-panel .btn-primary')].pop(); b.click(); b.click(); });
+    await sleep(1500);
+    const after = await page.evaluate(async (t) => (await import('./js/store.js')).spotsOf(t).length, T.t);
+    yes(after === before + 1, 'HX20 加入景點連點兩下：只加一站', { before, after });
+
+    await go(page, `#/trip/${T.t}/itinposter`, '.ip-seg');
+    await page.evaluate(() => { const b = document.querySelectorAll('.ip-seg')[1].querySelectorAll('button'); b[b.length - 1].click(); });
+    await page.waitForFunction(() => !document.querySelector('.pager').hidden, { timeout: 15000 });
+    await sleep(800);
+    const p20 = await page.evaluate(async () => {
+      const b = document.querySelectorAll('.pager-btn')[1]; for (let i = 0; i < 12; i++) b.click();
+      await new Promise((r) => setTimeout(r, 2500));
+      return { page: document.querySelector('.poster-canvas').dataset.page, lbl: document.querySelector('.pager-lbl').textContent, toast: document.getElementById('toast').textContent };
+    });
+    yes(Number(p20.page) >= 1 && !/畫不出來/.test(p20.toast) && p20.lbl, 'HX20b 海報翻頁連點：停在最後一張，不會畫不出來', p20);
+
+    // HX19：行程表 → 景點設定 → 刪除 → 退回行程表，再按返回就離開行程表
+    await go(page, `#/trip/${T.t}/people`, '.page'); await go(page, `#/trip/${T.t}/plan`, '.page'); await go(page, `#/trip/${T.t}/spot/${T.sp2}`, '.spot-stay');
+    const h0 = await page.evaluate(() => history.length);
+    await btn(page, 'button', '刪除這個景點'); await page.waitForSelector('.modal-overlay');
+    await btn(page, '.modal-overlay button', '刪掉'); await sleep(900);
+    const at1 = await page.evaluate(() => location.hash);
+    await page.evaluate(() => history.back()); await sleep(700);
+    const at2 = await page.evaluate(() => location.hash);
+    yes(/plan$/.test(at1) && /people$/.test(at2), 'HX19 刪掉景點回到調整行程，再按返回就離開，不會空按一下', { at1, at2, h0 });
     await ctx.close();
   }
 } catch (e) { fail++; console.log('✗ 測試中斷 ' + (e && e.stack || e)); } finally {

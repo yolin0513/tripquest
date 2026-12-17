@@ -43,7 +43,7 @@ export default async function spot(tripId, spotId, { drawPage, setTop }) {
   const drawPos = () => {
     const cur = store.getRaw(spotId);
     posLine.textContent = cur.lat != null
-      ? `已有位置（${{ photo: '來自照片', osm: '地名查詢', wiki: '維基百科', manual: '手動設定' }[cur.geoSrc] || '景點資料庫'}）`
+      ? `已有位置（${{ photo: '來自照片', osm: '地名查詢', wiki: '維基百科', manual: '手動設定', db: '景點資料庫' }[cur.geoSrc] || (cur.source === 'curated' ? '景點資料庫' : '自動找到')}）`
       : '還沒有位置 —— 路線圖上看不到這個點';
   };
   const posBtns = h('div', { class: 'row2', style: 'margin-bottom:4px' },
@@ -52,7 +52,7 @@ export default async function spot(tripId, spotId, { drawPage, setTop }) {
       try {
         const { locateSpot } = await import('../geocode.js');
         const cur = store.getRaw(spotId);
-        const r = await locateSpot(cur, {});   // 不帶城市字尾（2026-12-10 Yolin：行程會跨縣市甚至跨國，搜尋不再加行程的城市字尾）
+        const r = await locateSpot(cur, { others: store.spotsOf(tripId).filter((x) => x.id !== spotId && x.lat != null && x.lng != null) });   // 不帶城市字尾（2026-12-10 Yolin：行程會跨縣市甚至跨國，搜尋不再加行程的城市字尾）
         if (!r) { toast('查不到這個名字的位置，可以改用「貼座標」'); return; }
         await store.patch(spotId, { lat: r.lat, lng: r.lng, geoSrc: r.src });
         drawPos(); toast('找到了，已存位置');
@@ -101,18 +101,21 @@ export default async function spot(tripId, spotId, { drawPage, setTop }) {
     const startMin = pickedMin();
     const stayMin = stayField.value ? parseInt(stayField.value, 10) : null;
     const renamed = name !== s.name;
+    const retimed = startMin !== (tm.startMin ?? null) || stayMin !== (tm.stayMin ?? null);
+    const cleared = renamed && s.source !== 'curated';
+    // 只送改過的：整組送會把旅伴剛改的時間或名字蓋回開頁時的舊值
     await store.patch(spotId, {
-      name,
-      startMin, stayMin,
+      ...(renamed ? { name } : {}),
       // 舊的字串欄位清掉，只留一套，免得海報／回顧讀到過期的值
-      startTime: '', endTime: '',
+      ...(retimed ? { startMin, stayMin, startTime: '', endTime: '' } : {}),
       // 改了名字就重新去找示意圖（原本那張是照舊名字抓的）
       ...(renamed ? { _enrichV: 0, _noHero: false } : {}),
+      ...(cleared ? { heroHash: '', heroUrl: '', heroAttr: null, heroPool: [], wikiExtract: '', ...(s.blurbManual ? {} : { blurb: '' }) } : {}),
     });
-    if (renamed) enrichSpot(store.getRaw(spotId)).catch(() => {});
+    if (renamed && (store.get(tripId) || t).allowWiki !== false) enrichSpot(store.getRaw(spotId)).catch(() => {});
     // 改了時間 → 檢查有沒有任務跟新時段不合（例：改成早上、任務卻是「夜裡點燈」）。
     // 已拍照片的任務絕不動；使用者不換也尊重（提示一次，不強迫）。
-    if (startMin !== tm.startMin || stayMin !== tm.stayMin) {
+    if (retimed) {
       await offerTimeFixQuests();
     }
     // 回行程頁時停在剛改的這一站那一天（不然新打開一律回今天，他改的第 2 天看不到）。
@@ -187,7 +190,7 @@ export default async function spot(tripId, spotId, { drawPage, setTop }) {
     }
     await store.remove(spotId);
     toast('已刪除');
-    navigate(`/trip/${tripId}/plan`, { replace: true });
+    back(`/trip/${tripId}/plan`);                    // 跟「儲存」一樣退回去：用換頁的話歷史裡會有兩筆一樣的，返回按了沒反應
   };
 
   drawPage(h('div', { class: 'page form compact' },

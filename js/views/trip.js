@@ -743,7 +743,7 @@ export async function tripHome(tripId, { fresh = false, drawPage, setTop } = {})
       posBanner(tripId)),
   );
 
-  // 天氣條（有座標景點、旅程還沒結束才有；背景載入）：放在下一站卡上面（第幾天那一行下面）
+  // 天氣條（有座標景點、旅程還沒結束才有——結束了預報是別的日子的；背景載入）：放在下一站卡上面（第幾天那一行下面）
   if (spots.some((s) => s.lat != null) && !ended) {
     const wxSlot = h('div', { class: 'wx-slot' });
     page.insertBefore(wxSlot, main && main.parentNode === page ? main : page.querySelector('.th-tools'));
@@ -1046,7 +1046,6 @@ async function fillWeather(slot, container, tripId, trip, { say = false, animate
     const days = tripForecastDays(trip, f.days);
     if (!days.length) return;
     const off = outOfForecast(trip, f.days);
-    if (off === 'past') return;                     // 旅程結束了：主頁不放天氣條（那是別的日子的天氣）
     // v1.86.0 之前這裡還把每天的天氣摘要塞進任務頁「天」的標題卡；標題卡拿掉了，現在只有主頁呼叫（畫天氣條）
 
     let hereTemp = null, hereName = '出發地';
@@ -2619,9 +2618,14 @@ export async function settings(tripId, { drawPage, setTop }) {
 
     h('div', { class: 'danger-zone' },
       h('button', { class: 'btn btn-soft btn-block', onclick: async () => {
-        toast('打包中…');
-        const blob = await exportBundle(tripId);
-        downloadBlob(blob, `${t.title || 'trip'}.tripquest.json`);
+        toast('打包中…', 8000);
+        try {
+          let rep = {};
+          const blob = await exportBundle(tripId, { onReport: (r) => { rep = r; } });
+          downloadBlob(blob, `${t.title || 'trip'}.tripquest.json`);
+          const notes = [rep.missing ? `有 ${rep.missing} 個照片檔還沒傳到這支手機，沒放進去` : '', rep.originals ? `原始檔（${rep.originals} 張）不在備份裡，要另外用「匯出照片」` : ''].filter(Boolean);
+          toast(notes.length ? '備份好了，但' + notes.join('；') : '備份好了', notes.length ? 7000 : undefined);
+        } catch (e) { console.error(e); toast('備份失敗：' + ((e && e.message) || '請再試一次'), 5000); }
       } }, '⬇️ 匯出完整備份（含照片）'),
       h('button', { class: 'btn btn-danger btn-block', onclick: () => removeTrip(tripId, t) },
         '🗑️ 從我的手機移除這趟旅程'),

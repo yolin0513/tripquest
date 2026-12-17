@@ -123,7 +123,8 @@ export async function updateNow(tripId, { force = false, high = false, sos = fal
   const now = Date.now();
   if (!force && now - lastAt < MIN_GAP_MS) return null;
   const pos = await currentPosition({ maxAgeMs: high ? 0 : 120000, high });
-  if (!pos) return null;
+  // 等 GPS 的那幾秒裡可能已經按了「停止分享」：再看一次，不然停了又送出去（2026-12-18）
+  if (!pos || !sharing(tripId) || !inTripWindow(store.get(tripId))) return null;
   lastAt = now;
   const id = posId(tripId, me);
   const cur = store.getRaw(id);

@@ -36,9 +36,9 @@ export default async function itinposter(tripId, { drawPage, setTop }) {
   const canvas = h('canvas', { class: 'poster-canvas', role: 'img', 'aria-label': '行程海報預覽' });
   const frame = h('div', { class: 'poster-frame ip-frame' }, canvas);
   const busy = h('div', { class: 'form-hint center', hidden: true });
-  const pagePrev = h('button', { class: 'btn btn-soft pager-btn', type: 'button', onclick: () => { page--; show(-1); } }, '‹ 前一張');
+  const pagePrev = h('button', { class: 'btn btn-soft pager-btn', type: 'button', onclick: () => flip(-1) }, '‹ 前一張');
   const pageLbl = h('span', { class: 'pager-lbl' });
-  const pageNext = h('button', { class: 'btn btn-soft pager-btn', type: 'button', onclick: () => { page++; show(1); } }, '下一張 ›');
+  const pageNext = h('button', { class: 'btn btn-soft pager-btn', type: 'button', onclick: () => flip(1) }, '下一張 ›');
   const pager = h('div', { class: 'pager', hidden: true }, pagePrev, pageLbl, pageNext);
 
   const seg = (key, opts, label) => h('div', { class: 'seg ip-seg', role: 'radiogroup', 'aria-label': label, dataset: { key } },
@@ -69,6 +69,10 @@ export default async function itinposter(tripId, { drawPage, setTop }) {
   async function rebuild() { model = await gatherModel(tripId, { forecast }); }
   function relayout() { pages = renderPages(model, { ...pref, art }); page = Math.max(0, Math.min(page, pages.length - 1)); show(0); }
 
+  function flip(d) {                                  // 連點最後一張前一張：不翻過頭
+    const n = Math.max(0, Math.min(pages.length - 1, page + d));
+    if (n !== page) { page = n; show(d); }
+  }
   // dir：-1 往前翻、+1 往後翻、0 換版型或第一次。翻頁動畫只動 transform（舊的滑出、新的滑入），減少動態效果就不動。
   async function show(dir) {
     if (!pages.length) return;

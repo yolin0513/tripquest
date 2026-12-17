@@ -19,6 +19,9 @@
 import * as db from './db.js';
 import * as store from './store.js';
 import { sha256Hex } from './ids.js';
+import { haversine } from './geo.js';
+
+let dlFails = 0;       // 圖檔下載失敗幾次（逾時、限流、伺服器忙；404 不算）：有失敗就不能說「真的沒有圖」
 
 const THUMB = 640;          // 景點示意圖寬度（.quest-focus-photo 最大用到 240px 高）
 const DISH_THUMB = 480;     // 美食示意圖小一點就夠
@@ -219,13 +222,14 @@ async function storeImage(url) {
   try {
     const res = await fetch(url, { mode: 'cors', signal: _to(20000) });
     if (res.status === 404 || res.status === 410) deadUrls.add(url);
+    else if (!res.ok) dlFails++;
     if (!res.ok) return null;
     const blob = await res.blob();
     if (!blob.type.startsWith('image/') || blob.size < 1500) return null;
     const hash = await sha256Hex(await blob.arrayBuffer());
     if (!(await db.getBlob(hash))) await db.putBlob({ hash, blob, bytes: blob.size, kind: 'hero' });
     return hash;
-  } catch { return null; }
+  } catch { dlFails++; return null; }
 }
 
 // 從維基頁面拿到的圖：優先走 Commons（才有作者與授權可以標），失敗才用 pageimages 的網址
@@ -363,9 +367,17 @@ export async function enrichSpot(spot) {
   return p;
 }
 
+// 查到的那一頁是不是別的地方（同名）：跟這一站自己的位置、沒有就跟同行程最近的一站比，120 公里以上就不要——
+// 介紹、座標、圖都會是別人的。景點庫指定條目的照信。都沒有位置可比就照舊。
+function elsewhere(spot, page) {
+  if (!page || page.lat == null || spot.wikiRef) return false;
+  const ref = spot.lat != null ? [spot] : store.spotsOf(spot.tripId).filter((s) => s.id !== spot.id && s.lat != null && s.lng != null);
+  return ref.length > 0 && Math.min(...ref.map((s) => haversine(s, page))) > 120000;
+}
+
 async function _enrich(spot) {
   const patch = { _enriched: true };
-  const net0 = netHits;
+  const net0 = netHits, fail0 = dlFails;
   try {
     let got = null;
     let source = null;
@@ -385,9 +397,10 @@ async function _enrich(spot) {
     const lang0 = (spot.wikiRef && spot.wikiRef.lang) || 'zh';
     const title0 = (spot.wikiRef && spot.wikiRef.title) || spot.name;
     let page = await wikiPage(lang0, title0);
+    if (elsewhere(spot, page)) page = null;
 
     if (page) {
-      if (page.lat != null && spot.lat == null) { patch.lat = page.lat; patch.lng = page.lng; }
+      if (page.lat != null && spot.lat == null) { patch.lat = page.lat; patch.lng = page.lng; patch.geoSrc = 'wiki'; }
       if (page.extract) {
         if (!spot.blurb) patch.blurb = trimExtract(page.extract);
         patch.wikiExtract = trimExtract(page.extract, 120);
@@ -404,7 +417,7 @@ async function _enrich(spot) {
           const alt = await wikiPage(lg, links[lg]);
           if (!alt) continue;
           if (!patch.wikiExtract && alt.extract) patch.wikiExtract = trimExtract(alt.extract, 120);
-          if (alt.lat != null && patch.lat == null && spot.lat == null) { patch.lat = alt.lat; patch.lng = alt.lng; }
+          if (alt.lat != null && patch.lat == null && spot.lat == null) { patch.lat = alt.lat; patch.lng = alt.lng; patch.geoSrc = 'wiki'; }
           got = await takeWikiImage(alt);
           if (got) { source = 'wikipedia:' + lg; break; }
         }
@@ -426,9 +439,9 @@ async function _enrich(spot) {
         const s = await wikiSearch(lg, spot.name, {
           strict: !ambiguous, needGeo: ambiguous, skip: page ? page.title : '',
         });
-        if (!s) continue;
+        if (!s || elsewhere(spot, s)) continue;
         if (!spot.blurb && !patch.blurb && s.extract) patch.blurb = trimExtract(s.extract);
-        if (s.lat != null && patch.lat == null && spot.lat == null) { patch.lat = s.lat; patch.lng = s.lng; }
+        if (s.lat != null && patch.lat == null && spot.lat == null) { patch.lat = s.lat; patch.lng = s.lng; patch.geoSrc = 'wiki'; }
         got = await takeWikiImage(s);
         if (got) { source = 'wikisearch:' + lg; break; }
       }
@@ -465,7 +478,7 @@ async function _enrich(spot) {
       patch._enrichV = ENRICH_VERSION;
     } else if (spot.heroHash) {
       patch._enrichV = ENRICH_VERSION;
-    } else if (netHits > net0) {
+    } else if (netHits > net0 && dlFails === fail0) {
       // 真的問過了、就是沒有 → 記下來，畫面用主題色塊佔位，也不用每次重打 API
       patch._noHero = true;
       patch._enrichV = ENRICH_VERSION;
@@ -485,14 +498,14 @@ export async function enrichFoodQuest(quest, { avoid } = {}) {
   if (inFlight.has(quest.id)) return inFlight.get(quest.id);
   const p = (async () => {
     const patch = {};
-    const net0 = netHits;
+    const net0 = netHits, fail0 = dlFails;
     try {
       const got = await dishImage(quest.title, { avoid });
       if (got) {
         patch.refHash = got.hash; patch.refAttr = got.attr; patch.refUrl = got.url || '';
         patch.refGeneric = true;
         patch._enrichV = ENRICH_VERSION;
-      } else if (netHits > net0) {
+      } else if (netHits > net0 && dlFails === fail0) {
         patch._enrichV = ENRICH_VERSION;     // 問過了就是沒有
       }
       // 連不上就不標，下次有網路再補

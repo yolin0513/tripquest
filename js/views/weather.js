@@ -6,6 +6,7 @@ import { navigate, refreshPage } from '../router.js';
 import { forecast, buildAdvice, wxIcon, wxText, hereTempNow, getHome } from '../weather.js';
 import { currentPosition } from '../geo.js';
 import { mountPerch } from '../perch.js';
+import { isGoogleTrip } from '../gtrip.js';
 
 // 目的地代表座標：有座標的景點取平均
 export function destCoords(tripId) {
@@ -51,7 +52,7 @@ export default async function weather(tripId, { drawPage, setTop }) {
 
   if (!dc) {
     page.append(h('div', { class: 'empty' }, h('p', {}, '這個行程的景點沒有座標，無法查天氣。'),
-      h('p', { class: 'muted sm' }, '可到景點頁補位置。')));
+      isGoogleTrip(trip, store.spotsOf(tripId)) ? null : h('p', { class: 'muted sm' }, '可到景點頁補位置。')));
     return;
   }
 

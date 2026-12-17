@@ -327,13 +327,16 @@ async function pasteJsKey(tripId, mp, refresh) {
 // ---------- P1：景點配 Google place ID（只由開行程者這台跑一次，結果同步出去）----------
 // 規格 §5：配對要使用者確認、不自動寫入；預選評論數最多的；區域型景點與菜名不硬配（使用者選「不配」）。
 // 只寫 place ID 進景點記錄（v1.104 起 spot.googlePlaceId，merge.js 的 gpid 組；以前寫 placeId）；名稱、地址、評論數只在這個對話框裡。
+const askedPlace = new Set();
 async function resolvePlaces(tripId, mp) {
   const { pickDefault, fallbackNotice } = await import('../mapsproxy.js');
   const { googlePlaceIdOf } = await import('../maps.js');
   // Worker 一次最多 20 個，而且會濾掉 trim 後是空的名稱——送出前先濾，回來的結果才跟 todo 一一對齊。
   // v1.104：待配的是「還沒有 Google 地點」的景點（以前是「沒有 placeId」——景點庫的景點 placeId 是景點庫編號，從來不會被列進來；
   // 現在景點庫的景點也會列進來配 Google 地點，導航才開得到對的那一間）
-  const todo = store.spotsOf(tripId).filter((s) => !googlePlaceIdOf(s) && typeof s.name === 'string' && s.name.trim()).slice(0, 20);
+  // 這次開 App 已經問過、選了「不配」的排後面，不然超過 20 站時後面的永遠輪不到
+  const left = store.spotsOf(tripId).filter((s) => !googlePlaceIdOf(s) && typeof s.name === 'string' && s.name.trim());
+  const todo = [...left.filter((s) => !askedPlace.has(s.id)), ...left.filter((s) => askedPlace.has(s.id))].slice(0, 20);
   if (!todo.length) { toast('每個景點都已經配好了'); return; }
   toast(`向 Google 查 ${todo.length} 個景點…`);
   const r = await mp.resolve(tripId, todo.map((s) => (s.lat != null && s.lng != null ? { q: s.name.trim(), lat: s.lat, lng: s.lng } : { q: s.name.trim() })));
@@ -365,8 +368,9 @@ async function resolvePlaces(tripId, mp) {
   });
   if (!ok) return;
   let n = 0;
-  for (const [s, sel] of sels) if (sel.value) { await store.patch(s.id, { googlePlaceId: sel.value }); n++; }
-  toast(`配好 ${n} 個景點`);
+  for (const [s, sel] of sels) { askedPlace.add(s.id); if (sel.value) { await store.patch(s.id, { googlePlaceId: sel.value }); n++; } }
+  const more = left.filter((s) => !askedPlace.has(s.id)).length;
+  toast(`配好 ${n} 個景點` + (more ? `，還有 ${more} 個，再按一次繼續` : ''), more ? 5000 : undefined);
 }
 
 // ---------- P2：歇業與營業時間（只有開行程者；結果只顯示、不存）----------
@@ -374,16 +378,18 @@ async function checkStatus(tripId, mp) {
   const { openAt, fallbackNotice } = await import('../mapsproxy.js');
   const { googlePlaceIdOf } = await import('../maps.js');
   const t = store.get(tripId) || {};
-  const spots = store.spotsOf(tripId).filter((s) => googlePlaceIdOf(s)).slice(0, 20);
+  const every = store.spotsOf(tripId).filter((s) => googlePlaceIdOf(s));
+  const spots = every.slice(0, 20);
   if (!spots.length) { toast('先按「幫景點配 Google 地點」'); return; }
   toast(`檢查 ${spots.length} 個景點…`);
   const r = await mp.status(tripId, spots.map((s) => googlePlaceIdOf(s)));
   if (!r.ok) { toast(fallbackNotice(r.reason) || 'Google 查詢暫時不能用'); return; }
   const by = new Map(r.results.map((x) => [x.placeId, x]));
   const lines = [];
+  let unknown = 0;
   for (const s of spots) {
     const x = by.get(googlePlaceIdOf(s));
-    if (!x || x.error) continue;
+    if (!x || x.error) { unknown++; continue; }
     if (x.closed === 'permanent') { lines.push(`⛔ ${s.name}：Google 標示已永久歇業`); continue; }
     if (x.closed === 'temporary') { lines.push(`⚠️ ${s.name}：Google 標示暫停營業`); continue; }
     // 預計幾點到 vs 營業時間：要有行程日期與「幾點到」才算得出來
@@ -399,7 +405,9 @@ async function checkStatus(tripId, mp) {
   await modal({
     title: '歇業與營業時間',
     body: h('div', {},
-      ...(lines.length ? lines.map((l) => h('p', {}, l)) : [h('p', {}, `查了 ${spots.length} 個景點，沒有看到歇業或打烊的。`)]),
+      ...(lines.length ? lines.map((l) => h('p', {}, l)) : [h('p', {}, unknown === spots.length ? '這次都沒查到，晚點再試。' : `查到的 ${spots.length - unknown} 個景點，沒有看到歇業或打烊的。`)]),
+      unknown && unknown < spots.length ? h('p', {}, `另外有 ${unknown} 個這次沒查到。`) : null,
+      every.length > spots.length ? h('p', {}, `一次查 20 個，後面還有 ${every.length - spots.length} 個沒查。`) : null,
       h('p', { class: 'form-hint' }, '資料來源 Google，以現場為準。')),
     actions: [{ label: '知道了', value: true }],
   });

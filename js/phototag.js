@@ -93,8 +93,8 @@ export function openTagger(tripId, startId, listIn) {
       // 點一下就存：標記寫進 phototag 記錄，統計與徽章下次讀就是新的
       async function save(changes, redraw) {
         try {
+          changed = true;                                // 先記：點完馬上關掉，照片牆也要重畫
           await store.setPhotoTag(sub.id, changes);
-          changed = true;
           saved.textContent = '✓ 已存';
           redraw();
           paintCta();
@@ -113,7 +113,7 @@ export function openTagger(tripId, startId, listIn) {
           ...members.map((m) => h('button', {
             class: 'tagger-chip' + (picked.has(m.id) ? ' on' : ''),
             onclick: () => {
-              const next = new Set(picked);
+              const next = new Set(store.photoTag(store.getRaw(sub.id)).subjectIds);   // 當場讀：連點兩個人時，上次重畫的那份還是舊的
               next.has(m.id) ? next.delete(m.id) : next.add(m.id);
               save({ subjectIds: [...next] }, drawSubjects);
             },

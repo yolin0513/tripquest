@@ -718,7 +718,9 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
     if (!pairs.length) { toast('這一天沒有可查的路段（要有座標、非跨區）'); return; }
 
     if (!t2.startDate) { toast('先設旅程日期，才查得到班次'); return; }
-    const date = toISO(new Date(parseISO(t2.startDate).getTime() + (d - 1) * dayMS));
+    const at = parseISO(t2.startDate);
+    at.setDate(at.getDate() + d - 1);
+    const date = toISO(at);
 
     const budget = await mapsBudget(tripId);
     if (budget.noKey) { toast('還沒設定地圖金鑰'); return; }

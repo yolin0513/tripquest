@@ -16,6 +16,7 @@ import { TRACKS, CATEGORIES, tracksOfCat, trackById, trackLabel, trackMusic, ens
 import { downloadBlob, nativeShare } from '../share.js';
 import { publishAlbum, unpublishAlbum, albumInfo, canPublish } from '../albumshare.js';
 import { exportPhotos, exportSummary } from '../photoexport.js';
+import { allBlobKeys } from '../db.js';
 
 const SYNTH_OPTS = [
   { id: 'gentle', label: STYLES.gentle.label },
@@ -533,11 +534,11 @@ export default async function album(tripId, { drawPage, setTop }) {
 
   // ---------- 匯出全部照片 ----------
   async function doExportPhotos() {
-    const s = exportSummary(tripId);
+    const s = exportSummary(tripId, new Set(await allBlobKeys()));
     const lines = [`要匯出這趟的 ${s.total} 張照片嗎？`, ''];
     if (s.compressedOnly) {
       lines.push(`⚠️ 其中 ${s.compressedOnly} 張沒有原始檔`,
-        '拍照或從相簿匯入時就已經縮到長邊 1600px 了，原始檔沒有留下來，沒辦法還原成原畫質。',
+        '匯入時就縮到長邊 1600px 了，或原始檔只在旅伴的手機裡，這裡拿不到原畫質。',
         '想保留原始檔請到「設定 → 照片品質」打開，之後拍的才會留。', '');
     }
     if (s.withOriginal) lines.push(`✅ ${s.withOriginal} 張有原始檔，會用原始檔匯出`, '');

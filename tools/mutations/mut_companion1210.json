@@ -224,8 +224,8 @@
     "why": "（事前寫：2026-12-10，跑之前）回到「沒有 placeId 才列」：景點庫的景點不會列進來。預期紅 U18「待配清單列出景點庫的景點」與「存進 googlePlaceId」（小樽運河沒被列、就沒被配）。",
     "expect": ["U18 P1 待配清單列出景點庫的景點", "U18 P1 存進 googlePlaceId"],
     "file": "js/views/ai-config.js",
-    "find": "const todo = store.spotsOf(tripId).filter((s) => !googlePlaceIdOf(s) &&",
-    "replace": "const todo = store.spotsOf(tripId).filter((s) => !s.placeId &&",
+    "find": "const left = store.spotsOf(tripId).filter((s) => !googlePlaceIdOf(s) &&",
+    "replace": "const left = store.spotsOf(tripId).filter((s) => !s.placeId &&",
     "cmd": "node scripts/mapsuitest.mjs"
   },
   {

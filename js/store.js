@@ -303,7 +303,7 @@ export async function deleteSubmission(id) {
   await queueSync('push', rec);
 }
 
-function retractedIds() {
+export function retractedIds() {
   const s = new Set();
   for (const r of state.byId.values()) if (r.type === 'retraction') s.add(r.submissionId);
   return s;
@@ -370,8 +370,9 @@ export function untaggedPhotos(tripId) {
 
 // 清掉不再被任何投稿參照的 blob
 export async function gcBlobs(candidates) {
-  const live = new Set();
+  const live = new Set(), gone = retractedIds();       // 刪掉的照片不算「還有人要」，不然檔案永遠清不掉、還沒上傳的也照傳
   for (const r of state.byId.values()) {
+    if (gone.has(r.id)) continue;
     // originalHash 也算「還有人要」—— 打開「保留原檔」之後那份原始檔只存在這台
     // 裝置上，被 GC 掉就永遠回不來了
     if (r.type === 'submission') { live.add(r.photoHash); live.add(r.thumbHash); live.add(r.originalHash); }

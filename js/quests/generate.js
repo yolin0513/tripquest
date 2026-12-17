@@ -20,6 +20,7 @@
 // 沒有任務的地點在行程頁上有「＋新增任務」與「＋照片」兩個一步就到的入口。
 
 import { uuid } from '../ids.js';
+import { haversine } from '../geo.js';
 import { loadThemes, trustedTheme } from '../theme.js';
 import { loadPhrases, makeCtx, composeBlurb, composeQuests } from './compose.js';
 
@@ -159,6 +160,17 @@ export function placeLookupSync() {
   return _allLoadedForSearch ? { placeById, matchPlace: matchLoaded } : null;
 }
 
+// 前面多出來的字要是「那一筆自己的地區」或泛稱才算同一個地方：「宜蘭幾米公園」算；
+// 「鹿港龍山寺」「鳳山龍山寺」是別的廟，以前會被換成台北龍山寺（名字、介紹、座標、任務全錯；2026-12-18 查到）
+const GENERIC_PRE = /^(?:國立|市立|縣立|私立|日本|台灣|臺灣|韓國)+/;
+function prefixFits(pre, p) {
+  const rest = pre.replace(GENERIC_PRE, '');
+  if (!rest) return true;
+  const own = [p.cityName, p.region, p.district].map((x) => norm(x).replace(/臺/g, '台')).filter(Boolean);
+  const r = rest.replace(/臺/g, '台').replace(/[市縣區鄉鎮町村]$/, '');
+  return r.length >= 2 && own.some((x) => x.includes(r) || (x.replace(/[市縣區鄉鎮町村]$/, '').length >= 2 && r.includes(x.replace(/[市縣區鄉鎮町村]$/, ''))));
+}
+
 function matchLoaded(name, cityHint = '') {
   const n = norm(name);
   if (n.length < 2) return null;
@@ -178,8 +190,8 @@ function matchLoaded(name, cityHint = '') {
       // 後綴造 1080 個假店名，1032 個誤命中。現在要求策展名在**結尾**、而且前面多出來的
       // 字不超過 4 個：「宜蘭幾米公園」留得住（前面是地區），「幾米公園停車場」擋掉
       // （後面接的是另一個場所）。
-      else if (names.some((x) => x.length >= 3 && q !== x && q.endsWith(x) && q.length - x.length <= 4)) s = 65;
-      else if (names.some((x) => looseHit(x, q))) s = 64;
+      else if (names.some((x) => x.length >= 3 && q !== x && q.endsWith(x) && q.length - x.length <= 4 && prefixFits(q.slice(0, q.length - x.length), p))) s = 65;
+      else if (names.some((x) => !q.endsWith(x) && looseHit(x, q))) s = 64;
       if (q !== n) s -= 3;                                 // 要去掉分店才對到的，稍微降一點
       score = Math.max(score, s);
     }
@@ -250,6 +262,9 @@ export async function generateForTrip({ tripId, items, itineraryText, region = '
     let place = null, viaPick = false;
     if (it.placeId) { await loadAllForSearch(); place = placeById(it.placeId); viaPick = !!place; }
     if (!place && it.name) place = await matchPlace(it.name, it.region || region);
+    // 使用者挑的那一筆有位置、或有地址：跟景點庫那一筆對不上（離 5 公里以上／不在同一個城市）就是同名的別處，不套景點庫
+    if (place && !viaPick && it.at && place.lat != null && haversine(it.at, place) > 5000) place = null;
+    if (place && !viaPick && typeof it.addr === 'string' && !norm(it.addr).replace(/臺/g, '台').includes(norm(place.cityName).replace(/臺/g, '台').replace(/[市縣]$/, ''))) place = null;
 
     let spot;
     if (place) {

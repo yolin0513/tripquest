@@ -30,8 +30,10 @@ export async function buildRecap(tripId) {
   const comments = store.exportRecords().filter((r) => r.type === 'comment' && r.tripId === tripId);
 
   // 路線距離（依 day/order 連線）
+  // 有一站沒位置就不給公里數：跳過它直接連線算出來的是假的（Google 加的站記錄裡沒有座標）
   let distM = 0;
-  const withCoord = spots.filter((s) => s.lat != null && s.lng != null);
+  const placed = spots.filter((s) => s.lat != null && s.lng != null);
+  const withCoord = placed.length === spots.length ? placed : [];
   for (let i = 1; i < withCoord.length; i++) {
     distM += haversine(
       { lat: withCoord[i - 1].lat, lng: withCoord[i - 1].lng },
@@ -93,9 +95,9 @@ export async function buildRecap(tripId) {
 
   // 天氣（過去 → archive；未來/進行中 → forecast）
   let weather = null;
-  const coord = withCoord.length
-    ? { lat: +(withCoord.reduce((a, s) => a + s.lat, 0) / withCoord.length).toFixed(3),
-        lng: +(withCoord.reduce((a, s) => a + s.lng, 0) / withCoord.length).toFixed(3) }
+  const coord = placed.length                      // 天氣有一站有位置就查得到，跟公里數不同
+    ? { lat: +(placed.reduce((a, s) => a + s.lat, 0) / placed.length).toFixed(3),
+        lng: +(placed.reduce((a, s) => a + s.lng, 0) / placed.length).toFixed(3) }
     : null;
   if (coord && trip.startDate) {
     weather = await tripWeather(coord, trip.startDate, trip.endDate || trip.startDate).catch(() => null);
@@ -109,7 +111,7 @@ export async function buildRecap(tripId) {
   return {
     title: trip.title || '我們的旅程',
     dateRange: [trip.startDate, trip.endDate].filter(Boolean).join(' – '),
-    dayCount: new Set(spots.map((s) => s.day || 1)).size || 1,
+    dayCount: tripDays(trip) || new Set(spots.map((s) => s.day || 1)).size || 1,
     spotCount: spots.length,
     questTotal: quests.length,
     doneCount,
@@ -129,6 +131,12 @@ export async function buildRecap(tripId) {
   };
 }
 
+// 起訖日都有就照日期算（有一天沒排景點也是一天）
+function tripDays(trip) {
+  const a = Date.parse(trip.startDate), b = Date.parse(trip.endDate);
+  return b >= a ? Math.round((b - a) / 86400000) + 1 : 0;
+}
+
 async function tripWeather(coord, start, end) {
   const past = new Date(end) < new Date(Date.now() - 86400000);
   const base = past ? 'https://archive-api.open-meteo.com/v1/archive' : 'https://api.open-meteo.com/v1/forecast';
@@ -138,7 +146,12 @@ async function tripWeather(coord, start, end) {
   u.searchParams.set('daily', 'temperature_2m_max,temperature_2m_min,weather_code,precipitation_sum');
   u.searchParams.set('timezone', 'auto');
   if (past) { u.searchParams.set('start_date', start); u.searchParams.set('end_date', end); }
-  else { u.searchParams.set('forecast_days', '16'); }
+  else {
+    u.searchParams.set('forecast_days', '16');
+    // 預報只從今天起：旅程中要把出發到昨天那幾天也要回來，不然拿一天冒充「這幾天」
+    const gone = Math.floor((Date.now() - new Date(start)) / 86400000);
+    if (gone > 0) u.searchParams.set('past_days', String(Math.min(92, gone + 1)));
+  }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 8000);
   let res;
@@ -151,6 +164,9 @@ async function tripWeather(coord, start, end) {
   if (!idx.length) return null;
   const maxes = idx.map((i) => dl.temperature_2m_max[i]).filter((x) => x != null);
   const mins = idx.map((i) => dl.temperature_2m_min[i]).filter((x) => x != null);
+  // 有哪一天還沒有資料就不講（歷史資料會慢幾天；空的算出來是 -Infinity 度）
+  const need = Math.round((new Date(end) - new Date(start)) / 86400000) + 1;
+  if (maxes.length < (past ? need : idx.length) || mins.length !== maxes.length || times[idx[0]] !== start) return null;
   const rain = idx.map((i) => dl.precipitation_sum[i] || 0);
   const rainyDays = rain.filter((r) => r >= 1).length;
   return {

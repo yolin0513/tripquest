@@ -24,12 +24,13 @@ export function openViewer(tripId, subs, index = 0, { onTag = null } = {}) {
     let changed = false;
     let closed = false;
     let pushed = false;
+    let after = null;
 
     // ---------- DOM ----------
     const counter = h('span', { class: 'pv-counter' });
     const closeBtn = h('button', { class: 'pv-btn pv-close', 'aria-label': '關閉', onclick: () => close() }, '✕');
     const tagBtn = h('button', { class: 'pv-btn pv-tag', 'aria-label': '標記與說明', hidden: !onTag,
-      onclick: async () => { if (!onTag) return; const cur = subs[i]; await closeNow(); onTag(cur); } }, '✏️');
+      onclick: () => { if (!onTag) return; const cur = subs[i]; after = () => onTag(cur); close(); } }, '✏️');   // 走 close()：要把開啟時推的那筆歷史退掉，不然之後「返回」會空按一下
     const track = h('div', { class: 'pv-track' });
     const stage = h('div', { class: 'pv-stage' }, track);
     const caption = h('div', { class: 'pv-caption' });
@@ -156,8 +157,9 @@ export function openViewer(tripId, subs, index = 0, { onTag = null } = {}) {
       if (!text) return;
       const actor = await ensureMember(tripId);
       if (!actor) { toast('先選一下你是誰'); return; }
-      await store.addComment(subs[i].id, actor, text);
+      if (!field.value.trim()) return;                // 連點：第一下已經送了
       field.value = '';
+      await store.addComment(subs[i].id, actor, text);
       changed = true;
       drawMeta();
     }
@@ -281,6 +283,7 @@ export function openViewer(tripId, subs, index = 0, { onTag = null } = {}) {
       document.body.classList.remove('pv-open');
       root.remove();
       resolve({ changed });
+      if (after) after();
       return Promise.resolve();
     }
 

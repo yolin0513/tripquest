@@ -1,6 +1,6 @@
 import { originalUsage, dropOriginals } from '../photoexport.js';
 import * as store from '../store.js';
-import { h, toast, confirmDialog, promptDialog, pasteDialog, modal, fmtBytes, mountPose } from '../ui.js';
+import { h, toast, confirmDialog, promptDialog, formDialog, pasteDialog, modal, fmtBytes, mountPose } from '../ui.js';
 import { iconText } from '../uiicons.js';
 import { navigate, refreshPage } from '../router.js';
 import { estimate, isPersisted, requestPersist, wipeAll } from '../db.js';
@@ -68,10 +68,11 @@ export default async function settings({ drawPage, setTop }) {
     const f = bundleInput.files[0]; bundleInput.value = '';
     if (!f) return;
     toast('匯入中…');
+    const at = location.hash;
     try {
       const tripId = await importBundle(f);
       toast('匯入完成');
-      if (tripId) navigate(`/trip/${tripId}`, { replace: true });
+      if (tripId && location.hash === at) navigate(`/trip/${tripId}`, { replace: true });
     } catch (e) { toast('匯入失敗：' + e.message); }
   });
 
@@ -174,7 +175,7 @@ export default async function settings({ drawPage, setTop }) {
       h('div', { class: 'stack', style: 'margin-top:10px' },
         syncEnabled() ? h('button', { class: 'btn btn-primary btn-block', onclick: async () => {
           toast('同步中…');
-          try { const r = await syncNow({ onProgress: (m) => toast(m) }); toast(r.skipped ? '目前是單機模式' : '同步完成'); }
+          try { const r = await syncNow({ onProgress: (m) => toast(m) }); toast(r.skipped === 'offline' ? '現在沒有網路，連上會自動同步' : r.skipped ? '目前是單機模式' : r.failed ? '有些還沒傳完，稍後會自動再試' : '同步完成', 3600); }
           catch (e) { toast('同步失敗：' + e.message); }
           refreshPage();
         } }, '🔄 立即同步一次') : null,
@@ -321,6 +322,13 @@ async function pickHome(refresh) {
   refresh();
 }
 
+// 一個視窗填完；按取消什麼都不動（以前一格一格問，電話那一步按取消會把電話清空）。緊急求助要打得出去，電話必填
+const contactForm = (title, c, okLabel = '儲存') => formDialog({ title, okLabel, fields: [
+  { key: 'name', label: '名字', value: c.name || '', required: true },
+  { key: 'phone', label: '電話', type: 'tel', value: c.phone || '', placeholder: '09xx-xxx-xxx', required: true },
+  { key: 'relation', label: '關係（例：兒子、女兒，可留空）', value: c.relation || '' },
+] });
+
 function emergencyContactEditor(refresh) {
   const wrap = h('div', {});
   const draw = async () => {
@@ -332,23 +340,20 @@ function emergencyContactEditor(refresh) {
           h('div', { class: 'muted sm' }, c.phone || '未填電話'),
         ),
         h('button', { class: 'btn btn-soft sm-btn', onclick: async () => {
-          const name = await promptDialog('名字', { value: c.name });
-          if (name === null) return;
-          const phone = await promptDialog('電話', { value: c.phone || '', placeholder: '09xx-xxx-xxx' });
-          const rel = await promptDialog('關係（例：兒子、女兒，可留空）', { value: c.relation || '' });
-          list[i] = { name: name || c.name, phone: (phone || '').trim(), relation: (rel || '').trim() };
+          const v = await contactForm('修改緊急聯絡人', c);
+          if (!v) return;
+          list[i] = v;
           await setContacts(list); draw();
         } }, '✎'),
         h('button', { class: 'btn btn-danger sm-btn', onclick: async () => {
+          if (!await confirmDialog(`刪除緊急聯絡人「${c.name}」？`, { danger: true, okLabel: '刪除' })) return;
           list.splice(i, 1); await setContacts(list); draw();
         } }, '🗑️'),
       )),
       h('button', { class: 'btn btn-soft btn-block', style: 'margin-top:8px', onclick: async () => {
-        const name = await promptDialog('聯絡人名字', { okLabel: '下一步' });
-        if (!name) return;
-        const phone = await promptDialog('電話', { placeholder: '09xx-xxx-xxx', okLabel: '下一步' });
-        const rel = await promptDialog('關係（可留空）', { okLabel: '加入' });
-        list.push({ name, phone: (phone || '').trim(), relation: (rel || '').trim() });
+        const v = await contactForm('加緊急聯絡人', {}, '加入');
+        if (!v) return;
+        list.push(v);
         await setContacts(list); draw();
       } }, '＋ 加緊急聯絡人'),
     );
@@ -376,6 +381,7 @@ function removedTripsCard(refresh) {
           h('button', {
             class: 'btn btn-soft', onclick: async () => {
               toast('加回來中…');
+              const at = location.hash;
               try {
                 const store = await import('../store.js');
                 store.unforget(it.groupId);
@@ -385,7 +391,7 @@ function removedTripsCard(refresh) {
                 const rest = ((await db.metaGet('removedGroups')) || []).filter((x) => x.groupId !== it.groupId);
                 await db.metaSet('removedGroups', rest);
                 toast('已加回來');
-                navigate(`/trip/${tid}`, { replace: true });
+                if (location.hash === at) navigate(`/trip/${tid}`, { replace: true });
               } catch (e) { toast('加不回來：' + e.message, 4000); }
             },
           }, '加回來'),
@@ -406,12 +412,14 @@ function removedTripsCard(refresh) {
 export async function joinByText(raw) {
   const s = String(raw || '').trim();
   if (!s) return false;
+  const at = location.hash;                             // 等的時候已經去了別頁：只說一聲，不跳視窗、不換頁
   try {
     const short = parseInviteText(s);
     if (s.includes('j=')) {
       toast('加入中…（最多約 1 分鐘）', 4000);
       const tripId = await joinInvite(s.split('j=')[1].trim().split(/[&\s]/)[0]);
       toast('已加入');
+      if (location.hash !== at) return true;
       await ensureMember(tripId, { force: true });       // 「這是誰的手機？」跟點連結加入的一樣問
       navigate(`/trip/${tripId}`, { replace: true });
     } else if (short) {
@@ -419,6 +427,7 @@ export async function joinByText(raw) {
       toast('加入中…（最多約 1 分鐘）', 4000);
       const tripId = await joinInvite(short);
       toast('已加入');
+      if (location.hash !== at) return true;
       await ensureMember(tripId, { force: true });
       navigate(`/trip/${tripId}`, { replace: true });
     } else {
@@ -429,7 +438,7 @@ export async function joinByText(raw) {
     }
     return true;
   } catch (e) {
-    toast(/伺服器上還沒有/.test(e.message) ? e.message : '連結無法解析：' + inviteErrorText(e), 4000);
+    toast(/伺服器上還沒有|沒有網路|連結不完整/.test(e.message) ? e.message : '連結無法解析：' + inviteErrorText(e), 4000);
     return false;
   }
 }

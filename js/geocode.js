@@ -231,7 +231,7 @@ export async function wikiLookup(q, region = '') {
     }
   // 網路失敗不要寫 30 天負面快取：使用者剛好在維基慢的那一秒查「新千歲」，
   // 之後整整一個月都只看得到大阪的公車站（v1.64 健檢）
-  } catch { return null; }
+  } catch { return undefined; }                    // undefined＝沒問到（跟 null「沒有這個條目」分開，呼叫端不能記住）
   await db.metaSet(key, { ts: Date.now(), v });
   return v;
 }
@@ -248,12 +248,15 @@ export async function geocodeSearch(q, { limit = 5, region = '', near = null } =
   let list = rankHits(raw, q, near);
   // 結果太弱（空、或全是被降權的站點）→ 問維基百科這個詞到底是什麼
   const weak = !list.length || list.every((x) => x._score < 0);
+  let unsure = false;                              // 有一步沒問到：這次照給，但不記 30 天
   if (weak) {
     const w = await wikiLookup(String(q).trim(), region);
+    if (w === undefined) unsure = true;
     if (w && w.title) {
       const extra = [];
       if (w.title !== String(q).trim()) {
         const raw2 = await nearFirst([w.title, region].filter(Boolean).join(' '), { limit, near });
+        if (raw2 === undefined) unsure = true;
         if (Array.isArray(raw2)) extra.push(...rankHits(raw2, w.title, near));
       }
       if (w.lat != null) extra.push({ name: w.title, fullName: w.desc || '維基百科', lat: w.lat, lng: w.lng, cls: 'wiki', type: 'wiki', wiki: true, _score: 0.5 });
@@ -264,7 +267,7 @@ export async function geocodeSearch(q, { limit = 5, region = '', near = null } =
     }
   }
   list = list.map(({ _score, ...x }) => x).slice(0, limit + 2);
-  await db.metaSet(key, { ts: Date.now(), list });
+  if (!unsure) await db.metaSet(key, { ts: Date.now(), list });
   return list;
 }
 
@@ -299,7 +302,8 @@ export function stripBranch(name) {
   return s.length >= 2 && s !== name ? s : null;
 }
 
-export async function locateSpot(spot, { region = '', centroid = null } = {}) {
+// others：同行程其他有位置的站。離最近的一站都超過 120 公里＝同名的別處（跨國行程不能只看中心點）
+export async function locateSpot(spot, { region = '', centroid = null, others = [] } = {}) {
   const pg = photoCoordsForSpot(spot.id);
   if (pg) return { lat: pg.lat, lng: pg.lng, src: 'photo' };
   const name = cleanName(spot.name);
@@ -315,6 +319,7 @@ export async function locateSpot(spot, { region = '', centroid = null } = {}) {
     const r = await geocodeQuery(q);
     if (!r) continue;
     if (centroid && haversine(centroid, r) > MAX_DIST_M) continue;   // 離整趟太遠 → 查到同名的別家，丟掉
+    if (others.length && Math.min(...others.map((s) => haversine(s, r))) > MAX_DIST_M) continue;
     // 2026-12-11（北海道神宮被標到旭川美術館）：用 Google 加的景點，找到的那一筆名字要跟景點名字對得上（一個含另一個）——
     // 免費地圖對中文名字會拆成單字去比，「北海道神宮」第一筆是 140 公里外的美術館；120 公里的距離防呆擋不住。對不上就不補（照樣沒有位置）
     if (spot.googlePlaceId && !placeMatches({ name: String(r.label || '').split(',')[0].trim() }, name, '')) continue;
@@ -359,8 +364,9 @@ export function parseCoordInput(text) {
     /[?&](?:ll|sll|center|daddr|saddr)=(-?\d{1,2}\.\d+)(?:,|%2C)\s*(-?\d{1,3}\.\d+)/,
     /[?&]q=(?:loc:)?(-?\d{1,2}\.\d+)\s*(?:,|%2C)\s*(-?\d{1,3}\.\d+)/,
     /\bgeo:(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)/i,
-    /(-?\d{1,2}\.\d{2,})\s*[,，]\s*(-?\d{1,3}\.\d{2,})/,
-    /(-?\d{1,2}\.\d{4,})\s+(-?\d{1,3}\.\d{4,})/,          // 只有空格分隔（要夠多小數位才敢猜）
+    // 前面不准還有數字：「121.767, 24.677」以前會從中間開始讀成緯度 21.767
+    /(?:^|[^\d.-])(-?\d{1,2}\.\d{2,})\s*[,，]\s*(-?\d{1,3}\.\d{2,})/,
+    /(?:^|[^\d.-])(-?\d{1,2}\.\d{4,})\s+(-?\d{1,3}\.\d{4,})/,          // 只有空格分隔（要夠多小數位才敢猜）
   ];
   for (const p of pats) {
     const m = s.match(p);
@@ -368,6 +374,9 @@ export function parseCoordInput(text) {
     const lat = +m[1], lng = +m[2];
     if (Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng };
   }
+  // 經度在前（超過 90 的一定是經度）：換過來
+  const sw = s.match(/(?:^|[^\d.-])(-?1\d{2}\.\d{2,})\s*[,，]\s*(-?\d{1,2}\.\d{2,})(?![\d.])/);
+  if (sw && Math.abs(+sw[1]) <= 180 && Math.abs(+sw[2]) <= 90) return { lat: +sw[2], lng: +sw[1] };
   return null;
 }
 

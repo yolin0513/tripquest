@@ -136,10 +136,12 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     const pickedMin = () => { const m = /^(\d{1,2}):(\d{2})/.exec(timeIn.value || ''); return m ? (+m[1]) * 60 + (+m[2]) : null; };
     const addBtn = h('button', {
       class: 'btn btn-primary btn-block',
-      onclick: () => {
+      onclick: async () => {
         addBtn.textContent = labelFn();
-        onAdd(Math.max(1, parseInt(daySel.value, 10) || day || 1),
+        addBtn.disabled = true;                         // 存好之前再點一下會加兩站
+        try { await onAdd(Math.max(1, parseInt(daySel.value, 10) || day || 1),
           pickedMin(), staySel.value ? +staySel.value : null);
+        } catch (e) { console.error(e); toast('加不進去，再試一次'); } finally { addBtn.disabled = false; }
       },
     }, labelFn());
     return h('div', { class: 'fs-panel' + (sheet ? ' fs-sheet' : ''), role: sheet ? 'dialog' : null, 'aria-label': sheet ? sheet.title : null },
@@ -413,15 +415,14 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       if (!res) {
         list.replaceChildren(h('p', { class: 'form-hint center' }, '查詢中…'));
         const r = await mp.recommend(tripId, k, spot.lat, spot.lng);
-        if (curSpot !== spot || curCat !== k) return;           // 查的時候換了站或類別：不畫舊的
+        if (r.ok) { recUsed++; recCache.set(ck, r.results); }   // 已經算一次查詢了：換了類別也要記住，切回來不重查
+        if (curSpot !== spot || curCat !== k) { drawCats(); return; }   // 查的時候換了站或類別：不畫舊的
         if (!r.ok) {
           gOk = mp.shared(tripId);
           list.replaceChildren(h('p', { class: 'form-hint fs-recmsg' }, REC_TEXT[r.reason] || '推薦景點暫時不能用（同步伺服器可能還沒更新），等一下再試。'));
           return;
         }
-        recUsed++;
         res = r.results;
-        recCache.set(ck, res);
         drawCats();
       }
       const have = new Set(store.spotsOf(tripId).map((x) => x.googlePlaceId).filter(Boolean));
@@ -517,7 +518,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
         panel = settingsPanel(async (d, startMin, stayMin) => {
           // v1.114（第 6 點）：有開 Google 的行程不拿 Google 的名字去查免費地圖（條款 3.2.3(a)(c)；地圖用 place ID 在每台手機取座標）
           const pos = gTrip() ? null : await nominatimFor(g);
-          await addSpot({ name: g.name, googlePlaceId: g.placeId, lat: pos ? pos.lat : null, lng: pos ? pos.lng : null,
+          await addSpot({ name: g.name, googlePlaceId: g.placeId, lat: pos ? pos.lat : null, lng: pos ? pos.lng : null, addr: g.addr || '',
             manual: !pos && !gTrip() }, d, startMin, stayMin, row);
         }, () => `加入「${g.name}」`, { title: g.name, onClose: () => toggle() });
         openSheet(row, panel, () => toggle());
@@ -590,7 +591,8 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     const { spots: gs, quests: gq } = await generateForTrip({
       tripId, region: t.region || '',
       // 景點資料庫的候選帶它的 id 進去（跟階層選擇同一條路）：不靠名字再比一次，確定對到的是使用者點的那一筆、會出題
-      items: [{ name: cand.name, day: d, startMin, stayMin, ...(cand.curated && cand.curated.id ? { placeId: cand.curated.id } : {}) }],
+      items: [{ name: cand.name, day: d, startMin, stayMin, ...(cand.curated && cand.curated.id ? { placeId: cand.curated.id } : {}),
+        ...(cand.lat != null ? { at: { lat: cand.lat, lng: cand.lng } } : {}), ...(cand.addr != null ? { addr: cand.addr } : {}) }],
     });
     if (!gs.length) { toast('建立失敗，換個名字再試一次'); return; }
     // 那天最大的 order ＋1（2026-12-10）：原本用「那天有幾筆」，刪過景點留下空號時會跟最後一站同號

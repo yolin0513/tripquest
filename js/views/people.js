@@ -1,6 +1,6 @@
 import * as store from '../store.js';
 import { h, avatar, toast, chooseFrom, mountPose } from '../ui.js';
-import { navigate, refreshPage } from '../router.js';
+import { navigate, refreshPage, refreshPageHeld } from '../router.js';
 import { hashHue } from '../ids.js';
 import { subPhoto } from '../photoimg.js';
 import { ensureMember, activeMemberId } from '../claim.js';
@@ -185,6 +185,22 @@ export default async function people(tripId, { drawPage, setTop }) {
 
   drawPage(page);
 
+  // 旅伴的新照片同步進來就補上（以前要離開再進來）。正在看大圖、開著視窗、打字時先等一下，不打斷
+  const sig = () => store.submissionsOfTrip(tripId).map((s) => s.id).join();
+  const was = sig();
+  let timer = 0;
+  const check = () => {
+    clearTimeout(timer);
+    if (!page.isConnected) { off(); return; }
+    if (sig() === was) return;
+    if (document.getElementById('modalRoot').childElementCount || document.querySelector('.pv')
+      || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) { timer = setTimeout(check, 2000); return; }
+    const y = window.scrollY;
+    selfRedraw = true;
+    refreshPageHeld(() => window.scrollTo(0, y));
+  };
+  const off = store.subscribe(check);
+
   if (view.mode === 'grid') {
     if (subs.length) page.append(gridView(tripId, t, subs, spotOf, members.length > 1));
     return;
@@ -211,7 +227,8 @@ function gridView(tripId, trip, subs, spotOf, multi) {
   };
   const dateOfDay = (d) => {
     if (!trip.startDate || !d) return '';
-    const x = new Date(new Date(trip.startDate + 'T00:00:00').getTime() + (d - 1) * 86400000);
+    const x = new Date(trip.startDate + 'T00:00:00');
+    x.setDate(x.getDate() + d - 1);                 // 不用毫秒加：換夏令時間那週會少一天
     return `${x.getMonth() + 1}/${x.getDate()}`;
   };
   const groups = new Map();

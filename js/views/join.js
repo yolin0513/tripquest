@@ -72,7 +72,9 @@ export default async function join(query, { drawPage, setTop }) {
   // 加入：按鈕原地變成進度卡（連線 → 接收 N 筆 → 整理），成功就進行程頁；
   // 失敗不只 toast，卡片留在原地講清楚原因並給「再試一次」
   const progress = h('div', { class: 'join-progress', hidden: true });
+  let gaveUp = false;
   const doJoin = async (btn) => {
+    gaveUp = false;
     btn.disabled = true;
     const original = btn.textContent;
     btn.hidden = true;
@@ -83,12 +85,14 @@ export default async function join(query, { drawPage, setTop }) {
       const tripId = (syncCode || short)
         ? await joinInvite(syncCode || short, {
             onProgress: (m) => { line.textContent = m; },
+            cancelled: () => gaveUp,
             // 連結指定了非內建的同步伺服器 → 一定要使用者看過主機名再點頭
             confirmHost: async (host) => confirmDialog(
               `這個邀請要把你的資料同步到「${host}」（不是 TripQuest 的預設伺服器）。`
               + '只有在這是你家人自己架的伺服器時才繼續。', { danger: true, okLabel: '我認得，繼續' }),
           })
         : await importShareCode(copyCode);
+      if (!progress.isConnected) { toast('已加入旅程，在「我的旅程」裡', 4000); return; }   // 等的時候去了別頁：不跳視窗、不換頁
       line.textContent = '好了，帶你進行程…';
       if (std) dropInvite();                        // Safari 那一份留著：他可能加入之後才加到主畫面
       if ((syncCode || short) && tripId) await ensureMember(tripId, { force: true });   // 「這是誰的手機？」
@@ -175,7 +179,7 @@ export default async function join(query, { drawPage, setTop }) {
         }, ...iconText('phoneAdd', '順便把 App 放到主畫面'))
       : null,
 
-    h('button', { class: 'btn btn-ghost btn-block', onclick: () => { dropInvite(); navigate('/'); } }, '先不要'),
+    h('button', { class: 'btn btn-ghost btn-block', onclick: () => { gaveUp = true; dropInvite(); navigate('/'); } }, '先不要'),
     h('p', { class: 'form-hint center' }, info.sync
       ? '你的照片會存在自己手機，也會同步一份到旅伴共用的伺服器。'
       : '加入後會在你的裝置建立一份任務清單，照片只留在自己手機。'),

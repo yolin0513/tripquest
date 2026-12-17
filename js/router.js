@@ -3,7 +3,7 @@
 // 「返回」= 回到使用者上一個實際造訪的畫面（用瀏覽器 history），不是硬寫的父層。
 // 只在 App 內走過至少一步時才 history.back()；直接深連結進來就退到 fallback。
 
-import { mount } from './ui.js';
+import { h, mount } from './ui.js';
 
 const routes = [];
 let notFound = null;
@@ -121,7 +121,9 @@ async function resolve({ again = false } = {}) {
     restoredScroll = restore != null;
     curRaw = raw;
   }
+  let drew = false;
   const drawPage = (node) => {
+    drew = true;
     if (my !== gen) return false;      // 已經有更新的一次換頁 → 這一份過期了，不畫
     mount(view, node);
     return true;
@@ -148,7 +150,11 @@ async function resolve({ again = false } = {}) {
       // （行程頁畫完才去算移動時間），不檢查的話轉圈圈會把已經畫好的頁面蓋掉。
       let slow = setTimeout(() => { if (my === gen && !view.firstChild) mount(view, spinner()); }, 250);
       try { await r.handler({ params, query, path, fresh: !again, drawPage, setTop }); }
-      catch (e) { console.error(e); }
+      catch (e) {
+        console.error(e);
+        // 這一頁什麼都還沒畫就壞了：講出來，不要停在上一頁或一直轉圈
+        if (!drew && my === gen) mount(view, h('div', { class: 'page' }, h('div', { class: 'empty page-broken' }, h('p', {}, '這一頁打不開。資料還在，請把 App 關掉再開一次。'))));
+      }
       finally { clearTimeout(slow); slow = null; }
       // 這一次已經被更新的換頁取代 → 不捲（不然會把下一頁捲到這一頁記住的位置）
       if (restore != null && my === gen) {

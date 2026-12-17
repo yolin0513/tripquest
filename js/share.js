@@ -7,6 +7,7 @@
 import * as store from './store.js';
 import * as db from './db.js';
 import { uuid } from './ids.js';
+import { photoBlob } from './photos.js';
 import { getConfig, setConfig, syncEnabled, DEFAULT_CLOUD_URL } from './sync.js';
 
 // 128-bit 群組祕鑰（放在邀請連結的 #fragment，永不進伺服器的網址記錄）。
@@ -233,7 +234,7 @@ export async function peekInvite(code) {
     dates: Array.isArray(p.dates) ? p.dates : [], who: Array.isArray(p.who) ? p.who : [], preview: Array.isArray(p.preview) ? p.preview : [] };
 }
 
-export async function joinInvite(code, { onProgress = null, confirmHost = null } = {}) {
+export async function joinInvite(code, { onProgress = null, confirmHost = null, cancelled = () => false } = {}) {
   const prog = (m) => { try { onProgress && onProgress(m); } catch { /* noop */ } };
   // v1.58：也接受已解析的短連結物件（parseShortInvite 的結果）；字串則是舊版 gzip 碼
   const p = typeof code === 'string' ? JSON.parse(await gunzip(code)) : code;
@@ -276,7 +277,12 @@ export async function joinInvite(code, { onProgress = null, confirmHost = null }
       for (let guard = 0; guard < 30; guard++) {
         let res;
         try { res = await adapter.pull(since); }
-        catch { return { all, since }; }               // 404 / 網路問題 → 當作這次還拉不到
+        catch (e) {
+          // 等再久也不會好的，馬上講：祕鑰不對（連結少貼了字）、自己這邊沒網路
+          if (/^pull 403$/.test(String(e && e.message))) throw new Error('這個連結不完整或已經失效，請旅伴重新傳一次。');
+          if (navigator.onLine === false) throw new Error('現在沒有網路，連上之後再按一次。');
+          return { all, since };                       // 404／逾時 → 當作這次還拉不到
+        }
         if (res.records && res.records.length) { all.push(...res.records); prog(`正在接收行程… ${all.length} 筆`); }
         if (typeof res.seq === 'number') since = res.seq;
         if (!res.more) break;
@@ -291,10 +297,12 @@ export async function joinInvite(code, { onProgress = null, confirmHost = null }
     const delays = [2000, 3000, 5000, 8000, 10000, 12000];
     prog('連線到旅伴的伺服器…');
     for (let i = 0; i <= delays.length; i++) {
+      if (cancelled()) break;
       ({ all, since } = await pullAll());
       if (all.length) break;
       if (i < delays.length) { prog(`旅伴的資料還在上傳中，等一下再試（第 ${i + 1} 次）`); await new Promise((r) => setTimeout(r, delays[i])); }
     }
+    if (cancelled()) throw new Error('已取消加入');       // 按了「先不要」：資料到了也不放進來
     if (!all.length) throw new Error('伺服器上還沒有這趟旅程的資料，可能是行程比較大、推送還沒完成。請等旅伴那邊網路穩定一點後再分享一次連結，或請他到「設定 → 多人同步」按「立即同步」後再分享。');
     prog(`整理 ${all.length} 筆資料…`);
     store.unforget(p.groupId);                     // 這次開 App 剛移除過這趟：現在是自己要加回來
@@ -406,23 +414,31 @@ export async function importShareCode(code) {
 }
 
 // ---------- 完整備份（含照片）----------
-export async function exportBundle(tripId) {
+// onReport({ missing, originals })：幾張照片還沒傳到這台、有幾張原始檔沒放進去——呼叫端要講給使用者聽
+export async function exportBundle(tripId, { onReport = null } = {}) {
   const trip = store.get(tripId);
   const ids = new Set([tripId, trip.groupId]);
   for (const r of store.exportRecords()) {
     if (r.tripId === tripId || (r.type === 'member' && r.groupId === trip.groupId)) ids.add(r.id);
   }
   const records = store.exportRecords().filter((r) => ids.has(r.id));
-  const hashes = new Set();
+  const hashes = new Set(), gone = store.retractedIds();
+  const local = new Set(await db.allBlobKeys());
+  let originals = 0, missing = 0;
   for (const r of records) {
-    if (r.type === 'submission') { hashes.add(r.photoHash); hashes.add(r.thumbHash); }
+    if (r.type === 'submission' && r.originalHash && local.has(r.originalHash) && !gone.has(r.id)) originals++;
+    if (r.type === 'submission' && !gone.has(r.id)) { hashes.add(r.photoHash); hashes.add(r.thumbHash); }
   }
   const blobs = {};
   for (const hHash of hashes) {
     if (!hHash) continue;
-    const entry = await db.getBlob(hHash);
+    let entry = await db.getBlob(hHash);
+    // 大圖平常點開才下載：備份要完整，這裡先去抓回來
+    if (!entry) { try { if (await photoBlob(hHash)) entry = await db.getBlob(hHash); } catch { /* 下面算進缺的 */ } }
+    if (!entry) missing++;
     if (entry) blobs[hHash] = { b64: await blobToB64(entry.blob), kind: entry.kind, type: entry.blob.type };
   }
+  if (onReport) onReport({ missing, originals });
   const bundle = { app: 'tripquest', v: 1, exportedAt: Date.now(), records, blobs };
   return new Blob([JSON.stringify(bundle)], { type: 'application/json' });
 }

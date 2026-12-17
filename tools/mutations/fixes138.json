@@ -94,8 +94,8 @@
     "why": "（事前寫：2026-12-17）預期只紅 FX7d。",
     "expect": ["FX7d "],
     "file": "js/views/trip.js",
-    "find": "    if (off === 'past') return;",
-    "replace": "    if (off === 'nope') return;",
+    "find": "  if (spots.some((s) => s.lat != null) && !ended) {\n    const wxSlot",
+    "replace": "  if (spots.some((s) => s.lat != null)) {\n    const wxSlot",
     "cmd": "node scripts/fixes138test.mjs"
   },
   {
