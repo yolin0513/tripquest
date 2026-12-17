@@ -276,6 +276,9 @@ try {
     const st = await a1.evaluate(async () => ({ hash: location.hash.slice(0, 7), n: (await import('./js/store.js')).trips().length }));
     yes(st.hash === '#/join?' && st.n === 0 && await has(a1, '宜蘭遊') && await has(a1, '加入這個旅程'), 'IB03 主畫面 App 第一次打開：直接到加入頁、看得到是哪個行程；沒有自己加入', JSON.stringify(st));
     await clickText(a1, 'button', '加入這個旅程');
+    // 加入之後會問「這是誰的手機？」，挑一個人才會繼續
+    await a1.waitForSelector('.member-pick', { timeout: 40000 }).catch(() => {});
+    await a1.evaluate(() => document.querySelector('.member-pick .btn')?.click());
     await a1.waitForFunction(() => location.hash.startsWith('#/trip/'), { timeout: 30000 }).catch(() => {});
     const en = await a1.evaluate(async () => ({ hash: location.hash.slice(0, 7), n: (await import('./js/store.js')).trips().length, ck: document.cookie }));
     yes(en.hash === '#/trip/' && en.n === 1 && en.ck === '', 'IB04 按「加入」就有行程；cookie 用完刪掉', JSON.stringify(en));

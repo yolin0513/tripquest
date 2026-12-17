@@ -1,6 +1,6 @@
 {
   "affectedtest": {
-    "sec": 19.6,
+    "sec": 12.5,
     "at": "2026-12-17"
   },
   "validate-places": {
@@ -12,19 +12,19 @@
     "at": "2026-12-17"
   },
   "secret-leak-test": {
-    "sec": 3.8,
+    "sec": 4.2,
     "at": "2026-12-17"
   },
   "aitest": {
-    "sec": 21.8,
+    "sec": 21.3,
     "at": "2026-12-17"
   },
   "screenshots": {
-    "sec": 150.6,
+    "sec": 150,
     "at": "2026-12-17"
   },
   "synctest": {
-    "sec": 6.6,
+    "sec": 6.4,
     "at": "2026-12-17"
   },
   "tagtest": {
@@ -32,27 +32,27 @@
     "at": "2026-12-17"
   },
   "scrolltest": {
-    "sec": 234.1,
+    "sec": 235.7,
     "at": "2026-12-17"
   },
   "imgtest": {
-    "sec": 78.6,
+    "sec": 78.1,
     "at": "2026-12-17"
   },
   "walltest": {
-    "sec": 40.1,
+    "sec": 40,
     "at": "2026-12-17"
   },
   "updatetest": {
-    "sec": 55.9,
+    "sec": 56,
     "at": "2026-12-17"
   },
   "importtest": {
-    "sec": 9.3,
+    "sec": 9.6,
     "at": "2026-12-17"
   },
   "installtest": {
-    "sec": 36.1,
+    "sec": 72.7,
     "at": "2026-12-17"
   },
   "densitytest": {
