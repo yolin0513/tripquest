@@ -424,7 +424,9 @@ try {
     await tap(page, '.fs-bar button');
     await page.waitForFunction(() => !!document.querySelector('.fs-results .fs-row, .fs-results .empty, .fs-results .fs-gnote'), { timeout: 15000 }).catch(() => {});
     await sleep(300);
-    return page.evaluate(() => ({
+    return readFind(page);
+  };
+  const readFind = (page) => page.evaluate(() => ({
       names: [...document.querySelectorAll('.fs-results .fs-name')].map((x) => x.textContent),
       ghead: !!document.querySelector('.fs-results .fs-ghead'),
       note: document.querySelector('.fs-results .fs-gnote')?.textContent || '',
@@ -433,7 +435,6 @@ try {
       why: document.querySelector('.fs-gwhy')?.textContent || '',
       meta: [...document.querySelectorAll('.fs-results .fs-grow .fs-meta')].map((x) => x.textContent),
     }));
-  };
   searchMode = 'ok';
   const sq0 = upCalls.filter((c) => c.url.endsWith('/places:searchText') && String(c.body.textQuery).includes('合成星野')).length;
   const geo0 = geoHits.length;
@@ -482,6 +483,7 @@ try {
   // U22c（Yolin 2026-12-17 第 4 點：「現在找飯店沒辦法用Google 查詢，但我猜可能是因為沒有用量了嗎？」）：今天額度用完時鈕還在、按了講明原因與幾點恢復
   await A.evaluate(async (tid) => { (await (await import('./js/mapsproxy.js')).live())._off.set(tid, 'quota'); }, TRIP);
   await go(A, 'home'); await go(A, 'stays');
+  await A.waitForSelector('.stay-addbtn', { timeout: 10000 }).catch(() => {});   // 頁面還沒畫好就按會按空
   await A.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('加一間住宿'))?.click());
   await A.waitForSelector('.stay-google', { timeout: 8000 }).catch(() => {});
   const sq22c = countMaps('A', (r) => r.op === 'search');
@@ -494,7 +496,10 @@ try {
 
   // U11 Google 失敗（上游 500）：退回免費地圖、講出原因、留一顆「用 Google 找」可以重試
   searchMode = 'fail';
-  const fF = await findOn(A, '合成星野');
+  await findOn(A, '合成星野');
+  // 免費地圖的列先出來、講原因那一句後到：機器忙時 300ms 不夠，等到那一句出來再讀（沒出來就照樣讀、照樣紅）
+  await A.waitForFunction(() => document.querySelector('.fs-results .fs-gnote'), { timeout: 8000 }).catch(() => {});
+  const fF = await readFind(A);
   yes(fF.note.includes('Google 查詢暫時不能用') && fF.names.includes('合成北野OSM') && fF.gBtn && geoHits.length > geo0,
     'U11 Google 搜尋失敗：退回免費地圖的結果、上面一句講原因、可以再按「用 Google 找」', J({ fF, geo: geoHits.length - geo0 }));
   searchMode = 'ok';
