@@ -1724,6 +1724,8 @@ textarea.field { resize: vertical; line-height: 1.6; }
   text-align: center; padding: 24px;
 }
 .record-pct { font-size: 2rem; font-weight: 800; }
+/* 輸入框的提示字：瀏覽器預設是固定的灰，深色底上幾乎看不到（2026-12-18） */
+::placeholder { color: var(--muted); opacity: 1; }
 
 .music-pick { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
 .music-pick button {
@@ -1916,9 +1918,10 @@ textarea.field { resize: vertical; line-height: 1.6; }
 .plan-row-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
 .plan-row-actions .plan-mini {
   display: flex; align-items: center; justify-content: center; gap: 4px;
-  width: 100%; min-height: 44px; padding: 4px 6px; font-size: 0.85rem; border-radius: 10px;
+  width: 100%; min-height: 44px; padding: 4px 3px; font-size: 0.85rem; border-radius: 10px;   /* 左右 6 → 3：320 寬時「任務」才放得下 */
 }
 .plan-mini-ic { font-size: 0.95rem; line-height: 1; flex: none; }
+@media (max-width: 359px) { .plan-row-actions .plan-mini-ic { display: none; } }   /* 320 寬：圖示加數字就擠掉「任務」兩個字，留字 */
 /* v1.73.5：nowrap 的標籤在特大字級下比按鈕寬，畫到旁邊的 ▲▼ 上。
    跟 .qline-sub 同一個病 —— 排不下就用「…」收掉，不要蓋到別人。 */
 .plan-mini-t { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -2315,11 +2318,15 @@ textarea.field { resize: vertical; line-height: 1.6; }
 }
 .badge-stat b { display: block; font-size: 1.3rem; }
 .badge-stat span { font-size: 0.75rem; color: var(--muted); }
+@media (max-width: 359px) { .badge-stats { grid-template-columns: repeat(2, 1fr); } }
 .badge-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
 .badge-card {
   background: var(--bg-elev); border: 1px solid var(--line); border-radius: 16px;
-  padding: 16px 12px; text-align: center; opacity: 0.55;
+  padding: 16px 12px; text-align: center;
 }
+/* 還沒拿到的：只把鎖頭調淡，名稱和條件要看得清楚（那是「怎麼拿」） */
+.badge-card:not(.got) .badge-emoji { opacity: 0.55; }
+.badge-card:not(.got) .badge-name { color: var(--muted); }
 .badge-card.got { opacity: 1; border-color: color-mix(in srgb, var(--accent) 50%, transparent); background: color-mix(in srgb, var(--accent) 10%, var(--bg-elev)); }
 .badge-emoji { font-size: 2.4rem; }
 .badge-name { font-weight: 800; margin: 6px 0 3px; }

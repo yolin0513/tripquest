@@ -214,9 +214,11 @@ async function langLinks(lang, title) {
 }
 
 // ---------- 下載並存進 IndexedDB（之後離線也看得到）----------
+const deadUrls = new Set();                                  // 網址真的不在了（404／410），跟「這次沒下載成」分開
 async function storeImage(url) {
   try {
     const res = await fetch(url, { mode: 'cors', signal: _to(20000) });
+    if (res.status === 404 || res.status === 410) deadUrls.add(url);
     if (!res.ok) return null;
     const blob = await res.blob();
     if (!blob.type.startsWith('image/') || blob.size < 1500) return null;
@@ -582,6 +584,8 @@ async function repairImages(tripId, tell) {
         tell('spot', s.id);
         continue;
       }
+      // 網路不穩沒下載成：記錄不動、下次再補。以前在這裡把 heroHash 清掉，會同步出去，旅伴的圖也跟著變佔位圖
+      if (!deadUrls.has(s.heroUrl)) continue;
     }
     // 沒存網址（v1.26 之前寫的記錄）→ 整個重抓一次
     await store.patch(s.id, { _enrichV: 0, _noHero: false, heroHash: null, heroAttr: null });
@@ -595,6 +599,7 @@ async function repairImages(tripId, tell) {
         tell('quest', q.id);
         continue;
       }
+      if (!deadUrls.has(q.refUrl)) continue;
     }
     await store.patch(q.id, { _enrichV: 0, refHash: null, refAttr: null });
   }

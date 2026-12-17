@@ -65,7 +65,8 @@ export async function forecast(lat, lng) {
       rainProb: dl.precipitation_probability_max?.[i] ?? 0,
       snowCm: +(dl.snowfall_sum?.[i] ?? 0),
       windMax: Math.round(dl.wind_speed_10m_max?.[i] ?? 0),
-    }));
+      // 最後一兩天常常缺溫度（null）：整天不列，不然會當成 0 度、叫人帶厚外套
+    })).filter((_, i) => dl.temperature_2m_max?.[i] != null && dl.temperature_2m_min?.[i] != null);
     const out = {
       elevation: Math.round(d.elevation ?? 0),
       tz: d.timezone || '',

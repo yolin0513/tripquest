@@ -16,7 +16,7 @@
 
 import * as store from './store.js';
 import { blobURL } from './photos.js';
-import { collectSlides, pickHighlights, fitText, computeMapLayout, drawLabel, pickMime } from './memory.js';
+import { collectSlides, pickHighlights, fitText, computeMapLayout, drawLabel, pickMime, stopRecording, abortErr } from './memory.js';
 import { createMusic, musicFromFile, createTrailerScore } from './music.js';
 import { trackMusic, isTrackStyle, musicCredit } from './tracks.js';
 import { planTrailer, shotAt, BEAT, MIN_PHOTOS, NEED } from './trailerplan.js';
@@ -785,6 +785,7 @@ export async function recordTrailer(tripId, opts = {}) {
   await music?.start().catch(() => {});
   clock.begin(0, !opts.musicFile && opts.music === TRAILER_MUSIC ? music : null);
   for (;;) {
+    if (opts.signal?.aborted) { await stopRecording(rec, music, tl.frames); throw abortErr(); }
     const gt = clock.now();
     const i = photoIdxAt(tl, gt);
     if (i != null && !tl.frames.has(i)) await tl.frames.ensure(i);

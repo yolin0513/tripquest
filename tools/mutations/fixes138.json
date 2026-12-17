@@ -1,0 +1,164 @@
+[
+  {
+    "name": "fixes138 急救查詢不看 remark",
+    "why": "（事前寫：2026-12-17）逾時被當成「查到 0 個」。預期只紅 FX1。",
+    "expect": ["FX1 急救查詢逾時"],
+    "file": "js/nearby.js",
+    "find": "      if (/runtime error|timed out|out of memory/i.test(String(d.remark || ''))) continue;\n      const items = [];\n      for (const el of d.elements || []) {\n        const t = el.tags || {};\n        const kind = classify(t);",
+    "replace": "      const items = [];\n      for (const el of d.elements || []) {\n        const t = el.tags || {};\n        const kind = classify(t);",
+    "cmd": "node scripts/fixes138test.mjs"
+  },
+  {
+    "name": "fixes138 急救查詢空的也存",
+    "why": "（事前寫：2026-12-17）預期只紅 FX1b。",
+    "expect": ["FX1b "],
+    "file": "js/nearby.js",
+    "find": "      if (items.length) writeCache(lat, lng, items);   // 空的不存",
+    "replace": "      writeCache(lat, lng, items);   // 空的不存",
+    "cmd": "node scripts/fixes138test.mjs"
+  },
+  {
+    "name": "fixes138 重新產生改回先刪",
+    "why": "（事前寫：2026-12-17）v1.137.0 的做法：按下去就把舊文案刪掉。預期只紅 FX2。",
+    "expect": ["FX2 重新產生"],
+    "file": "js/aicontent.js",
+    "find": "    if (rec) { await store.patch(rec.id, { sig: STALE_SIG }); n++; }",
+    "replace": "    if (rec) { await store.remove(rec.id); n++; }",
+    "cmd": "node scripts/fixes138test.mjs"
+  },
+  {
+    "name": "fixes138 字幕每次整份重問",
+    "why": "（事前寫：2026-12-17）多一張就全部重寫。預期只紅 FX3（FX3b 照片沒變，簽章相同不會問）。",
+    "expect": ["FX3 多拍一張"],
+    "file": "js/aicontent.js",
+    "find": "  let have = rec && capReusable(rec.sig) ? { ...rec.payload } : {};",
+    "replace": "  let have = {};",
+    "cmd": "node scripts/fixes138test.mjs"
+  },
+  {
+    "name": "fixes138 匯入截斷不講",
+    "why": "（事前寫：2026-12-17）預期只紅 FX4。",
+    "expect": ["FX4 匯入的行程太長"],
+    "file": "js/ai.js",
+    "find": "  if (res.cut) return { error: 'cut', microUsd: res.microUsd };\n",
+    "replace": "",
+    "cmd": "node scripts/fixes138test.mjs"
+  },
+  {
+    "name": "fixes138 圖沒下載成就清記錄",
+    "why": "（事前寫：2026-12-17）只改景點那一半。預期只紅 FX5（503 那條）。",
+    "expect": ["FX5 圖暫時下載不到"],
+    "file": "js/enrich.js",
+    "find": "      if (!deadUrls.has(s.heroUrl)) continue;\n",
+    "replace": "",
+    "cmd": "node scripts/fixes138test.mjs"
+  },
+  {
+    "name": "fixes138 網址不在了也不重找",
+    "why": "（事前寫：2026-12-17）預期只紅 FX5b。",
+    "expect": ["FX5b "],
+    "file": "js/enrich.js",
+    "find": "    if (res.status === 404 || res.status === 410) deadUrls.add(url);\n",
+    "replace": "",
+    "cmd": "node scripts/fixes138test.mjs"
+  },
+  {
+    "name": "fixes138 早鳥用 UTC 日期",
+    "why": "（事前寫：2026-12-17）預期只紅 FX6。",
+    "expect": ["FX6 "],
+    "file": "js/badges.js",
+    "find": "    return localDay(s.takenAt || s.createdAt) === day1;",
+    "replace": "    return new Date(s.takenAt || s.createdAt).toISOString().slice(0, 10) === day1;",
+    "cmd": "node scripts/fixes138test.mjs"
+  },
+  {
+    "name": "fixes138 範圍外照標第幾天",
+    "why": "（事前寫：2026-12-17）預期紅 FX7 純函式與 FX7c 畫面（FX7d 看的是提醒與天氣條在不在，不受影響）。",
+    "expect": ["FX7 預報範圍", "FX7c "],
+    "file": "js/views/weather.js",
+    "find": "  return allDays.slice(0, 5).map((d) => ({ ...d }));",
+    "replace": "  return allDays.slice(0, 5).map((d, i) => ({ ...d, _tripDay: i + 1 }));",
+    "cmd": "node scripts/fixes138test.mjs"
+  },
+  {
+    "name": "fixes138 還早也說今天會下雨",
+    "why": "（事前寫：2026-12-17）主頁天氣條照舊算提醒。預期只紅 FX7c。",
+    "expect": ["FX7c "],
+    "file": "js/views/trip.js",
+    "find": "    const alert = off ? null : wx.dayAlert(trip, days, today);",
+    "replace": "    const alert = wx.dayAlert(trip, days, today);",
+    "cmd": "node scripts/fixes138test.mjs"
+  },
+  {
+    "name": "fixes138 結束後主頁照放天氣條",
+    "why": "（事前寫：2026-12-17）預期只紅 FX7d。",
+    "expect": ["FX7d "],
+    "file": "js/views/trip.js",
+    "find": "    if (off === 'past') return;",
+    "replace": "    if (off === 'nope') return;",
+    "cmd": "node scripts/fixes138test.mjs"
+  },
+  {
+    "name": "fixes138 缺溫度當 0 度",
+    "why": "（事前寫：2026-12-17）預期只紅 FX7e。",
+    "expect": ["FX7e "],
+    "file": "js/weather.js",
+    "find": "    })).filter((_, i) => dl.temperature_2m_max?.[i] != null && dl.temperature_2m_min?.[i] != null);",
+    "replace": "    }));",
+    "cmd": "node scripts/fixes138test.mjs"
+  },
+  {
+    "name": "fixes138 錄影不理取消",
+    "why": "（事前寫：2026-12-17）按取消只收遮罩、錄影照跑到完。預期紅 FX8、FX8b（兩條都量錄影機有沒有停）。",
+    "expect": ["FX8 錄影中按取消", "FX8b "],
+    "file": "js/memory.js",
+    "find": "    if (opts.signal?.aborted) { await stopRecording(rec, music, timeline.frames); throw abortErr(); }\n",
+    "replace": "",
+    "cmd": "node scripts/fixes138test.mjs"
+  },
+  {
+    "name": "fixes138 播放器各做各的",
+    "why": "（事前寫：2026-12-17）不共用正在做的那一份。預期只紅 FX9。",
+    "expect": ["FX9 "],
+    "file": "js/views/album.js",
+    "find": "    if (!making) {\n      const mine",
+    "replace": "    if (true) {\n      const mine",
+    "cmd": "node scripts/fixes138test.mjs"
+  },
+  {
+    "name": "fixes138 窄螢幕照放圖示",
+    "why": "（事前寫：2026-12-17）「任務」兩個字又被擠掉。預期只紅 FX10 按鈕那條。",
+    "expect": ["FX10 320 寬"],
+    "file": "css/style.css",
+    "find": "@media (max-width: 359px) { .plan-row-actions .plan-mini-ic { display: none; } }",
+    "replace": "",
+    "cmd": "node scripts/fixes138test.mjs"
+  },
+  {
+    "name": "fixes138 徽章統計擠一排",
+    "why": "（事前寫：2026-12-17）預期只紅 FX10b。",
+    "expect": ["FX10b "],
+    "file": "css/style.css",
+    "find": "@media (max-width: 359px) { .badge-stats { grid-template-columns: repeat(2, 1fr); } }",
+    "replace": "",
+    "cmd": "node scripts/fixes138test.mjs"
+  },
+  {
+    "name": "fixes138 提示字用瀏覽器的灰",
+    "why": "（事前寫：2026-12-17）預期只紅 FX10d。",
+    "expect": ["FX10d "],
+    "file": "css/style.css",
+    "find": "::placeholder { color: var(--muted); opacity: 1; }\n",
+    "replace": "",
+    "cmd": "node scripts/fixes138test.mjs"
+  },
+  {
+    "name": "fixes138 到期後永遠不再試",
+    "why": "（事前寫：2026-12-17）改回 v1.137.0 的不過期（把 10 分鐘拉到一年）。預期只紅 C09f。",
+    "expect": ["C09f "],
+    "file": "js/mapsproxy.js",
+    "find": "const GONE_MS = 10 * 60000;",
+    "replace": "const GONE_MS = 365 * 86400000;",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  }
+]

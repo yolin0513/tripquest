@@ -55,13 +55,14 @@ export function newOwnerCode() {
 // 「這次畫面已知不能用」的記憶（v1.135.0；Yolin 2026-12-17：「已經9點了，但用量沒有更新」）。
 // 以前是一個普通的 Map：額度用完記一次，App 沒關掉重開就永遠不再送，隔天伺服器歸零了也一樣。
 // 現在額度類會過期：quota 到下一個 UTC 日（台灣早上 8 點，跟 Worker 的計數視窗同一刻）、google-quota 10 分鐘；
-// closed／expired 不過期（要開行程者重新開，enable 會清掉）。
+// closed／expired 10 分鐘（2026-12-18）：開行程者重新開之後，旅伴那台不用重開 App 就會再試一次；還是沒開就再記 10 分鐘。
 const DAY_MS = 86400000;
 const GOOGLE_QUOTA_MS = 10 * 60000;
+const GONE_MS = 10 * 60000;
 function offMap() {
   const m = new Map();                                                    // tripId → { reason, until }（until null＝不過期）
   const until = (reason) => (reason === 'quota' ? (Math.floor(Date.now() / DAY_MS) + 1) * DAY_MS
-    : reason === 'google-quota' ? Date.now() + GOOGLE_QUOTA_MS : null);
+    : Date.now() + (reason === 'google-quota' ? GOOGLE_QUOTA_MS : GONE_MS));
   const get = (id) => {
     const v = m.get(id);
     if (!v) return undefined;

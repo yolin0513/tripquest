@@ -108,6 +108,8 @@ export async function nearbyFacilities(lat, lng, { radius = 3000, fresh = false 
       const res = await fetch(ep, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, signal: _to(mi === 0 ? 12000 : 6000) });
       if (!res.ok) continue;
       const d = await res.json();
+      // 逾時也回 200、只在 remark 寫明、elements 是空的（同 nearbyLife）：急救畫面不可以把「沒查到」說成「沒有」
+      if (/runtime error|timed out|out of memory/i.test(String(d.remark || ''))) continue;
       const items = [];
       for (const el of d.elements || []) {
         const t = el.tags || {};
@@ -125,7 +127,7 @@ export async function nearbyFacilities(lat, lng, { radius = 3000, fresh = false 
           erNo: kind === 'hospital' && t.emergency === 'no',
         });
       }
-      writeCache(lat, lng, items);
+      if (items.length) writeCache(lat, lng, items);   // 空的不存：存了就三天都說「附近沒有資料」
       return { at: Date.now(), stale: false, results: rank(items, lat, lng) };
     } catch { /* 換下一個鏡像 */ }
   }

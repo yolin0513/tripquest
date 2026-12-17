@@ -16,6 +16,13 @@ export function destCoords(tripId) {
   return { lat: +lat.toFixed(3), lng: +lng.toFixed(3), maxElev: 0 };
 }
 
+// 有日期、但預報裡沒有這趟的任何一天：'early'（還沒到）｜'past'（已經結束）；其餘 null
+export function outOfForecast(trip, allDays) {
+  if (!trip || !trip.startDate || !allDays || !allDays.length) return null;
+  if (trip.startDate > allDays[allDays.length - 1].date) return 'early';
+  return (trip.endDate || trip.startDate) < allDays[0].date ? 'past' : null;
+}
+
 // 行程日期 → 對應到預報的哪幾天（帶 _tripDay）
 export function tripForecastDays(trip, allDays) {
   if (!allDays || !allDays.length) return [];
@@ -29,8 +36,8 @@ export function tripForecastDays(trip, allDays) {
       _tripDay: Math.round((new Date(d.date + 'T00:00:00') - start) / 86400000) + 1,
     }));
   }
-  // 沒日期或超出預報範圍：給接下來 5 天
-  return allDays.slice(0, 5).map((d, i) => ({ ...d, _tripDay: i + 1 }));
+  // 沒日期或超出預報範圍：給接下來 5 天，**不標第幾天**（那幾天不是行程的日子）
+  return allDays.slice(0, 5).map((d) => ({ ...d }));
 }
 
 export default async function weather(tripId, { drawPage, setTop }) {
@@ -70,7 +77,9 @@ export default async function weather(tripId, { drawPage, setTop }) {
     if (pos) { hereTemp = await hereTempNow(pos.lat, pos.lng); hereName = '你的位置'; }
   }
 
-  const tips = buildAdvice({ dest: { elevation: f.elevation }, destDays: days, hereTemp, hereName });
+  // 預報裡沒有這趟的日子：不提醒要帶什麼（那是別的日子的天氣）
+  const off = outOfForecast(trip, f.days);
+  const tips = off ? [] : buildAdvice({ dest: { elevation: f.elevation }, destDays: days, hereTemp, hereName });
 
   const out = h('div', {});
 
@@ -95,7 +104,7 @@ export default async function weather(tripId, { drawPage, setTop }) {
       pk.cheer(el, { soft: true });   // 從卡片後面慢慢探上來，傘輕晃／雪板左右滑一下（v1.85.0）；減少動態效果時不動
     }
     out.append(card);
-  } else {
+  } else if (!off) {
     out.append(h('div', { class: 'wx-advice wx-ok' },
       h('div', { class: 'wx-advice-head' }, '🙂 天氣還算舒服'),
       h('p', { class: 'sm' }, '這幾天沒有特別要注意的，帶件薄外套備用就好。')));
@@ -120,9 +129,10 @@ export default async function weather(tripId, { drawPage, setTop }) {
   out.append(h('p', { class: 'form-hint' },
     `海拔約 ${f.elevation} 公尺。資料：Open-Meteo（每 3 小時更新）${f.stale ? '・目前顯示快取' : ''}。`));
 
-  if (trip.startDate && f.days.length && trip.startDate > f.days[f.days.length - 1].date) {
-    out.insertBefore(h('p', { class: 'form-hint', style: 'margin-bottom:10px' },
-      '出發日還早（超過 16 天），先看接下來幾天的天氣參考，接近出發再回來看。'), out.firstChild);
+  if (off) {
+    out.insertBefore(h('p', { class: 'form-hint wx-off', style: 'margin-bottom:10px' },
+      off === 'early' ? '出發日還早，預報還看不到那幾天。下面是目的地接下來幾天的天氣，接近出發再回來看。'
+        : '這趟已經結束了。下面是目的地接下來幾天的天氣。'), out.firstChild);
   }
 
   page.replaceChildren(out);

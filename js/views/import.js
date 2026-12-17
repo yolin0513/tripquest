@@ -158,6 +158,7 @@ async function runAi(files) {
       const msg = res.error === 'no-key' ? '這台手機還沒設定 AI 金鑰。'
         : res.error === 'over-cap' ? '這支金鑰的花費上限已經用完了。'
           : res.error === 'parse' ? 'AI 有回覆，但我看不懂它整理出來的格式。可以再試一次，或改用「直接打字」。'
+            : res.error === 'cut' ? '內容太長，AI 還沒整理完就到上限了。請分成兩次匯入（例如前幾天一次、後幾天一次）。'
             : /401|authentication/i.test(res.error) ? '金鑰不正確，請重新設定。'
               : /abort|network|failed/i.test(res.error) ? '連不上網路，或是等太久了。'
                 : '辨識失敗：' + res.error;

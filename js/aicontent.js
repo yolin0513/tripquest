@@ -456,6 +456,12 @@ export async function autoQuestNote(tripId) {
 
 // ================= 4. 照片字幕（只補使用者沒寫 caption 的）=================
 // payload: { [photoHash]: caption }
+// 只問還沒有字幕的、每批 CAP_BATCH 張（2026-12-18）：以前多拍一張，進相簿頁就把整趟的字幕全部重寫、重付一次錢，
+// 已經看過的字幕也跟著換掉。按「重新產生」（STALE_SIG）或提示詞換版才會整份重寫。
+const CAP_BATCH = 30;
+const capSig = (hashes) => `c${PROMPT_V}:` + sigOf(hashes.slice().sort());
+// 沒有 c 前綴的是改版前（PROMPT_V 2）產的：提示詞沒換，照用
+const capReusable = (sig) => !!sig && sig !== STALE_SIG && (/^c\d+:/.test(sig) ? sig.startsWith(`c${PROMPT_V}:`) : PROMPT_V === 2);
 export async function ensurePhotoCaptions(tripId) {
   const gone = new Set(store.exportRecords().filter((r) => r.type === 'retraction').map((r) => r.submissionId));
   const subs = store.submissionsOfTrip(tripId).filter((s) => !gone.has(s.id) && !store.photoCaption(s).trim());
@@ -471,9 +477,25 @@ export async function ensurePhotoCaptions(tripId) {
     targets.push({ hash: s.photoHash, quest: q?.title || '', spot: spot?.name || '', who: member?.displayName || '', day: spot?.day || 1 });
   }
   if (targets.length < 2) return null;
-  const sig = sigOf([PROMPT_V, targets.map((t) => t.hash).sort()]);
+  const all = targets.map((t) => t.hash);
+  const rec = aiTextRec(tripId, 'photoCaptions');
+  let have = rec && capReusable(rec.sig) ? { ...rec.payload } : {};
+  if (rec && rec.sig === capSig(all)) return rec.payload;      // 問過了（AI 沒給的那幾張不再反覆問）
+  const todo = targets.filter((t) => !have[t.hash]);
+  if (!todo.length) return have;
+  for (let i = 0; i < todo.length; i += CAP_BATCH) {
+    const last = i + CAP_BATCH >= todo.length;
+    const batch = todo.slice(i, i + CAP_BATCH);
+    const got = await captionBatch(tripId, batch, have, last ? capSig(all) : capSig(Object.keys(have).concat(batch.map((t) => t.hash))));
+    if (!got) break;                                            // 這一批沒成：前面寫好的留著，後面的不再花錢
+    have = got;
+  }
+  return Object.keys(have).length ? have : null;
+}
 
-  return ensure(tripId, 'photoCaptions', sig, async (onFail) => {
+// 一批：跟已經有的合在一起寫進去。沒產成回 null
+async function captionBatch(tripId, targets, have, sig) {
+  const r = await ensure(tripId, 'photoCaptions', sig, async (onFail) => {
     const list = targets.map((t, i) => `${i + 1}. 第${t.day}天 ${t.spot}｜任務：${t.quest}${t.who ? '｜拍攝：' + t.who : ''}`).join('\n');
     const arr = await aiJSON(tripId, {
       feature: 'narrate', maxTokens: 400 + targets.length * 80, onFail,
@@ -483,13 +505,16 @@ export async function ensurePhotoCaptions(tripId) {
       prompt: `照片清單：\n${list}\n\n只回 JSON 陣列`,
     });
     if (!Array.isArray(arr)) return null;
-    const out = {};
+    const out = { ...have };
+    let added = 0;
     targets.forEach((t, i) => {
       const c = String(arr[i] || '').trim().replace(/^\d+[.、]\s*/, '').replace(/^["「]|["」]$/g, '');
-      if (c.length >= 4) out[t.hash] = c.slice(0, 40);
+      if (c.length >= 4) { out[t.hash] = c.slice(0, 40); added++; }
     });
-    return Object.keys(out).length ? out : null;
+    return added ? out : null;
   });
+  const now = aiTextRec(tripId, 'photoCaptions');
+  return now && now.sig === sig ? r : null;
 }
 
 // ================= 5. 最終回顧文案 =================
@@ -565,27 +590,29 @@ export async function canRegenerate(tripId) {
   return { ok: true };
 }
 
-// 把這趟已經產好的 AI 文案全部丟掉，下次進行程頁就會重新產一份。
+// 把這趟已經產好的 AI 文案標成過期，下次進行程頁就會重新產一份；**產出來之前舊的留著**。
+// 以前是先刪再產：沒網路、供應商忙的時候按下去，舊文案沒了、新的也沒來，而且刪除會同步給旅伴。
 // 給「文案讀起來怪怪的」時用 —— AI 的輸出沒辦法事先保證，總要有一條重來的路。
-// 注意：aiText 是同步記錄，刪掉會同步給整個群組（旅伴那邊也會換成新的一份），
-// 這是對的：大家看的本來就該是同一份文案。
+// aiText 是同步記錄，新的一份產好後旅伴那邊也會換：大家看的本來就該是同一份文案。
+const STALE_SIG = 'redo';
 export const AI_TEXT_KEYS = ['tripText', 'spotBlurbs', 'spotQuests', 'photoCaptions', 'recapText'];
 
 export async function clearTripText(tripId) {
+  // 進頁時那一輪可能還在跑：等它收工再標過期，不然「重新產生」會搭到它的車、什麼都沒重產
+  if (warmingTrips.has(tripId)) await warmingTrips.get(tripId);
   for (const key of [...AI_TEXT_KEYS, 'autoQuests']) setWait(tripId + ':' + key, null);
   let n = 0;
   for (const key of AI_TEXT_KEYS) {
     const rec = aiTextRec(tripId, key);
-    if (rec) { await store.remove(rec.id); n++; }
-  }
-  // 景點介紹會寫回 spot.blurb —— 把 AI 版換回內建版，不然畫面上還是舊句子
-  for (const s of store.spotsOf(tripId)) {
-    const fresh = store.getRaw(s.id);
-    if (!fresh || !fresh.aiBlurb || fresh.blurbManual) continue;
-    await store.patch(s.id, { blurb: fresh.blurbBuiltin || '', aiBlurb: false });
+    if (rec) { await store.patch(rec.id, { sig: STALE_SIG }); n++; }
   }
   return n;
 }
+// 標成過期之後，行程頁會產的那三份還有沒有沒換成新的（給「重新產生」講實話用）
+export function redoPending(tripId) {
+  return ['tripText', 'spotBlurbs', 'spotQuests'].some((key) => { const r = aiTextRec(tripId, key); return !!r && r.sig === STALE_SIG; });
+}
+export const redoFailWhy = (tripId) => ['tripText', 'spotBlurbs', 'spotQuests'].map((k) => lastFail.get(tripId + ':' + k)).find(Boolean) || '';
 
 // 行程頁載入時在背景把該產的都產一產（安靜、有快取就秒回）。
 // 回傳 true = 這次真的有新內容產生 / 更新（呼叫端才需要重繪，避免無限重繪）。

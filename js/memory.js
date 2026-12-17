@@ -1027,6 +1027,14 @@ export function pickMime() {
 }
 
 // opts: { length, music, musicFile, onProgress }
+// 取消錄影（2026-12-18；以前按返回之後遮罩和配樂會一直續到錄完）。recordTrailer 共用
+export const abortErr = () => Object.assign(new Error('已取消'), { name: 'AbortError' });
+export async function stopRecording(rec, music, frames) {
+  try { await music?.fadeOutStop(0.1); } catch { /* noop */ }
+  try { rec.stop(); } catch { /* noop */ }
+  frames.clear();
+}
+
 export async function recordVideo(tripId, opts = {}) {
   const timeline = await buildTimeline(tripId, opts);
   if (!timeline.photoCount) throw new Error('還沒有照片');
@@ -1061,6 +1069,7 @@ export async function recordVideo(tripId, opts = {}) {
   // 用 async 迴圈而不是 setInterval：需要的那一張還沒解碼好時可以等它，
   // 影片頂多多停一格，不會出現空白畫面。
   for (;;) {
+    if (opts.signal?.aborted) { await stopRecording(rec, music, timeline.frames); throw abortErr(); }
     const t = (performance.now() - startT) / 1000;
     const gt = Math.min(t, timeline.total);
     const i = frameIndexAt(timeline, gt);

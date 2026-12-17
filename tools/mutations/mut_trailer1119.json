@@ -193,8 +193,8 @@
     "why": "（事前寫 2026-11-19 11:3x）js/views/album.js 的 ensurePlayer 建預告片播放器時 calm 一律 false：說明寫「預覽做成平穩版」，實際播的卻是有推鏡的完整版。只紅 TR13（拖到第一張的 7.9 與 8.6 秒畫面不同；完整版的第一張在 7.2～9.6 秒，兩個時刻仍在同一張）。TR05 直接建播放器、不經過相簿頁，不受影響。",
     "expect": ["TR13 減少動態效果"],
     "file": "js/views/album.js",
-    "find": "? await createTrailerPlayer(canvas, tripId, { calm: reducedMotion(), level: degradeLevel, onDegrade })",
-    "replace": "? await createTrailerPlayer(canvas, tripId, { calm: false, level: degradeLevel, onDegrade })",
+    "find": "? createTrailerPlayer(canvas, tripId, { calm: reducedMotion(), level: degradeLevel, onDegrade })",
+    "replace": "? createTrailerPlayer(canvas, tripId, { calm: false, level: degradeLevel, onDegrade })",
     "cmd": "node scripts/trailertest.mjs"
   },
   {

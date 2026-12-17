@@ -200,10 +200,11 @@ export async function aiReadItinerary({ files = [], text = '' }) {
   content.push({ type: 'text', text: '請把上面的行程整理成 JSON 陣列。' });
 
   const res = await callClaude(k.key, {
-    system: IMPORT_SYSTEM, content, model: VISION_MODEL, maxTokens: 4000, timeout: 90000,
+    system: IMPORT_SYSTEM, content, model: VISION_MODEL, maxTokens: 12000, timeout: 120000, think: false,
   });
+  if (res.microUsd) await addUsage(DEVICE_KEY_ID, res.microUsd);   // 失敗了也要入帳
   if (res.error) return { error: res.error };
-  await addUsage(DEVICE_KEY_ID, res.microUsd);
+  if (res.cut) return { error: 'cut', microUsd: res.microUsd };
 
   const scrub = scrubSecrets(res.text || '');
   const m = scrub.match(/\[[\s\S]*\]/);

@@ -342,8 +342,10 @@ const mate = device('M', { trips: new Map([[TRIP, tripRec(TRIP, { mapsShared: tr
     answer = [200, { capDay: 300 }]; const sc = await cl.setCap(TRIP, 300);
     yes(q1.r === 'quota' && !q1.s && sc.ok && cl.shared(TRIP), 'C09e 額度用完後調高上限：當場恢復、不用等到明天', J({ q1, sc, shared: cl.shared(TRIP) }));
     cl._off.delete(TRIP);
-    const cx = await ask(410, 'expired'); now += 3 * DAY; const s3 = cl.shared(TRIP); now -= 3 * DAY;
-    yes(cx.r === 'expired' && !cx.s && !s3, 'C09f 到期、關掉的不會過幾天自己恢復', J({ cx, s3 }));
+    // 2026-12-18 改：以前永遠不再試，開行程者重新開了，旅伴要整個關掉 App 重開才會恢復。改成 10 分鐘試一次；還是到期就再停 10 分鐘
+    const cx = await ask(410, 'expired'); now += 9 * 60000; const s3 = cl.shared(TRIP); now += 2 * 60000; const s4 = cl.shared(TRIP);
+    const cy = await ask(410, 'expired'); now -= 11 * 60000;
+    yes(cx.r === 'expired' && !cx.s && !s3 && s4 && cy.r === 'expired' && !cy.s, 'C09f 到期、關掉的：停 10 分鐘才再試一次，還是不行就再停', J({ cx, s3, s4, cy }));
   }
 
   // offline

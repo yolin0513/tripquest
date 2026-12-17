@@ -470,7 +470,7 @@ async function saveKey(tripId, isMaps, val, refresh) {
 async function setCap(tripId, refresh) {
   const { promptDialog } = await import('../ui.js');
   const u = await usageOf(tripId);
-  const v = await promptDialog('AI 每月上限（美金）', { value: String(u ? u.capUsd : 2) });
+  const v = await promptDialog('這趟的 AI 上限（美金，累計不歸零）', { value: String(u ? u.capUsd : 2) });
   if (v === null) return;
   const n = Math.max(0.5, Math.min(50, parseFloat(v) || 2));
   await setTripKey(tripId, { capUsd: n });

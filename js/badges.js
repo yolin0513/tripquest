@@ -5,6 +5,12 @@ import * as db from './db.js';
 import { myDeviceId } from './identity.js';
 import { qty } from './ui.js';
 
+// 手機當地的日期。用 toISOString 是 UTC：台灣早上 8 點以前拍的會算成前一天，第一天清晨拍的拿不到「早鳥」
+export function localDay(v) {
+  const d = new Date(v);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 // 照片的歸屬一律走 store.photoTag()，事後標記改了這裡就跟著變（統計即時重算）。
 
 // 完成歸屬：標記過就以標記的拍攝者為準；沒標記過的舊資料維持原本的代拍規則
@@ -60,7 +66,7 @@ export function statsFor(tripId, memberId) {
   const byDay = {};
   for (const q of doneByMe) {
     const s = subs.find((x) => x.questId === q.id && creditOf(x) === memberId);
-    const d = new Date(s?.takenAt || s?.createdAt || Date.now()).toISOString().slice(0, 10);
+    const d = localDay(s?.takenAt || s?.createdAt || Date.now());
     byDay[d] = (byDay[d] || 0) + 1;
   }
   const maxInDay = Math.max(0, ...Object.values(byDay));
@@ -80,7 +86,7 @@ export function statsFor(tripId, memberId) {
   const earlyBird = doneByMe.some((q) => {
     const s = subs.find((x) => x.questId === q.id && creditOf(x) === memberId);
     if (!s || !day1) return false;
-    return new Date(s.takenAt || s.createdAt).toISOString().slice(0, 10) === day1;
+    return localDay(s.takenAt || s.createdAt) === day1;
   });
   const nightOwl = mySubs.some((s) => {
     const hr = new Date(s.takenAt || s.createdAt).getHours();

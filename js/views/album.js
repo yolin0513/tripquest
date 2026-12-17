@@ -368,7 +368,7 @@ export default async function album(tripId, { drawPage, setTop }) {
   drawMusicPick();
   drawShare();
 
-  let player = null, barIv = 0, dragging = false;
+  let player = null, making = null, barIv = 0, dragging = false;
   ensurePlayer().then((p) => { p.seek(1.4); updateBar(); });
 
   // 健檢抓到的 bug：router 沒有 teardown 機制，播放中切到別頁，
@@ -377,6 +377,7 @@ export default async function album(tripId, { drawPage, setTop }) {
     if (location.hash.includes(`/trip/${tripId}/album`)) return;
     window.removeEventListener('hashchange', stopOnLeave);
     clearInterval(barIv);
+    making = null;
     if (player) { try { player.destroy(); } catch { /* noop */ } player = null; }
     stopPreview(true);
   };
@@ -428,23 +429,33 @@ export default async function album(tripId, { drawPage, setTop }) {
 
   function resetPlayer() {
     if (player) { try { player.destroy(); } catch { /* noop */ } }
-    player = null;
+    player = null; making = null;
     playBtn.textContent = '▶ 播放預覽';
     clearInterval(barIv);
     barFill.style.width = '0';
     ensurePlayer().then((p) => { p.seek(1.4); updateBar(); });
   }
   async function ensurePlayer() {
-    if (!player) {
-      player = vstyle === 'trailer'
-        ? await createTrailerPlayer(canvas, tripId, { calm: reducedMotion(), level: degradeLevel, onDegrade })
-        : await createPlayer(canvas, tripId, { length });
+    if (player) return player;
+    // 正在做的那一份大家共用：以前還沒做好就按播放會做出兩個，配樂疊在一起、其中一個停不掉
+    if (!making) {
+      const mine = vstyle === 'trailer'
+        ? createTrailerPlayer(canvas, tripId, { calm: reducedMotion(), level: degradeLevel, onDegrade })
+        : createPlayer(canvas, tripId, { length });
+      making = mine;
+      mine.then((p) => {
+        if (making === mine) { player = p; making = null; }
+        else { try { p.destroy(); } catch { /* noop */ } }        // 做好時已經換設定或離開這頁：丟掉
+      }, () => { if (making === mine) making = null; });
     }
-    return player;
+    const want = making;
+    const p = await want;
+    return player !== p && (player || making) ? ensurePlayer() : p;
   }
   async function togglePlay() {
     stopPreview();
     const p = await ensurePlayer();
+    if (player !== p) return;                                   // 等的時候離開這頁了
     if (p.playing) { p.pause(); clearInterval(barIv); updateBar(); syncBtn(); return; }
     clearInterval(barIv);
     barIv = setInterval(updateBar, 100);
@@ -563,12 +574,17 @@ export default async function album(tripId, { drawPage, setTop }) {
     if (player?.playing) { player.pause(); clearInterval(barIv); syncBtn(); }
     const isTr = vstyle === 'trailer';
     const est = isTr ? { seconds: tInfo.seconds } : estimateDuration(tripId, length);
+    const stop = new AbortController();
     const overlay = h('div', { class: 'record-overlay' },
       h('div', { class: 'spinner' }),
       h('div', { class: 'record-pct' }, '準備中…'),
       h('p', { class: 'form-hint' }, `即時錄製，約 ${mmss(est.seconds)}。別鎖螢幕。`),
+      h('button', { class: 'btn btn-soft rec-cancel', onclick: () => stop.abort() }, '取消'),
     );
     document.body.append(overlay);
+    const leave = () => { if (!location.hash.includes(`/trip/${tripId}/album`)) stop.abort(); };
+    window.addEventListener('hashchange', leave);
+    stop.signal.addEventListener('abort', () => overlay.remove());
     const pct = overlay.querySelector('.record-pct');
     let recMusic = musicFile ? 'none' : music;
     if (!musicFile && isTrackStyle(recMusic)) {
@@ -579,7 +595,7 @@ export default async function album(tripId, { drawPage, setTop }) {
       const onProgress = (r) => { pct.textContent = Math.round(r * 100) + '%'; };
       const { blob, ext } = isTr
         ? await recordTrailer(tripId, {
-          music: recMusic, musicFile, onProgress, onDegrade, level: degradeLevel,
+          music: recMusic, musicFile, onProgress, onDegrade, level: degradeLevel, signal: stop.signal,
           calm: reducedMotion() && !exportFull,
         })
         : await recordVideo(tripId, {
@@ -587,6 +603,7 @@ export default async function album(tripId, { drawPage, setTop }) {
           music: recMusic,
           musicFile,
           onProgress,
+          signal: stop.signal,
         });
       overlay.remove();
       if (!t.albumMade) store.patch(tripId, { albumMade: true }).catch(() => {});
@@ -596,9 +613,10 @@ export default async function album(tripId, { drawPage, setTop }) {
       toast(ext === 'webm' ? '已存 .webm（有些相簿 App 需轉檔）' : '已存成影片');
     } catch (e) {
       overlay.remove();
+      if (stop.signal.aborted) { toast('已取消錄影'); return; }
       console.error(e);
       toast('錄製失敗，請改用分享網址：' + e.message);
-    }
+    } finally { window.removeEventListener('hashchange', leave); }
   }
 }
 

@@ -1036,7 +1036,7 @@ function dayCollapse(day, daySpots, tripId, t, ctx) {
 // say：可以放吉祥物那一句（主頁上沒有別句的時候）——下雨／下雪那天放在天氣條下面（js/says.js 的 weatherLine）
 async function fillWeather(slot, container, tripId, trip, { say = false, animate = true } = {}) {
   try {
-    const [{ destCoords, tripForecastDays }, wx, geo] = await Promise.all([
+    const [{ destCoords, tripForecastDays, outOfForecast }, wx, geo] = await Promise.all([
       import('./weather.js'), import('../weather.js'), import('../geo.js'),
     ]);
     const dc = destCoords(tripId);
@@ -1045,6 +1045,8 @@ async function fillWeather(slot, container, tripId, trip, { say = false, animate
     if (!f) return;
     const days = tripForecastDays(trip, f.days);
     if (!days.length) return;
+    const off = outOfForecast(trip, f.days);
+    if (off === 'past') return;                     // 旅程結束了：主頁不放天氣條（那是別的日子的天氣）
     // v1.86.0 之前這裡還把每天的天氣摘要塞進任務頁「天」的標題卡；標題卡拿掉了，現在只有主頁呼叫（畫天氣條）
 
     let hereTemp = null, hereName = '出發地';
@@ -1054,13 +1056,13 @@ async function fillWeather(slot, container, tripId, trip, { say = false, animate
       const pos = await geo.currentPosition({ timeout: 5000, maxAgeMs: 900000 }).catch(() => null);
       if (pos) { hereTemp = await wx.hereTempNow(pos.lat, pos.lng); hereName = '你的位置'; }
     }
-    const tips = wx.buildAdvice({ dest: { elevation: f.elevation }, destDays: days, hereTemp, hereName });
+    const tips = off ? [] : wx.buildAdvice({ dest: { elevation: f.elevation }, destDays: days, hereTemp, hereName });
     // 「那一天」會下雨／下雪（旅程中看今天、還沒出發看出發那天）：提示那一行換成那一天、有數字的一句（全部的提醒在天氣頁）。
     // 2026-11-13 第四段，Dispatch 定 A：只用這裡本來就有的預報，不多送任何資料。
     // 天氣條上不放探頭圖、也不加高（Yolin 2026-11-13：任務頁東西一多，任務就被擠到下面）；探頭圖只在天氣頁的出門提醒卡。
     const now = new Date();
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    const alert = wx.dayAlert(trip, days, today);
+    const alert = off ? null : wx.dayAlert(trip, days, today);   // 還早：預報裡的是別的日子，不能說「今天可能下雨」
 
     const btn = h('button', {
       class: 'wx-strip', onclick: () => navigate(`/trip/${tripId}/weather`),
@@ -1074,7 +1076,7 @@ async function fillWeather(slot, container, tripId, trip, { say = false, animate
         ? h('div', { class: 'wx-strip-tip', 'data-wx': alert.kind }, alert.text)
         : tips.length
           ? h('div', { class: 'wx-strip-tip' }, '🧳 ' + tips[0].text)
-          : h('div', { class: 'wx-strip-tip muted' }, '天氣還算舒服'),
+          : h('div', { class: 'wx-strip-tip muted' }, off ? '出發日還早，這是目的地這幾天的天氣' : '天氣還算舒服'),
     );
     // 天氣條跟吉祥物那一句同一次放上去（只動一次版面）。那一句不放進天氣條的按鈕裡：✕ 才不會被當成「點天氣條」
     // v1.87.1（Yolin 看 v1.87.0 實機）：講話的換成天氣頁那一張探頭圖——下雨＝鬍鬍撐傘、下雪＝山雀踩雪板——從對話框上緣探頭，
@@ -2570,7 +2572,7 @@ export async function settings(tripId, { drawPage, setTop }) {
       if (res) { await store.patch(tripId, { startDate: res.start, endDate: res.end }); toast('已更新日期'); refreshPage(); }
     } }, t.startDate ? rangeLabel(t.startDate, t.endDate) : '選擇')),
 
-    settingRow('目的地國家（緊急電話用）', h('button', { class: 'btn btn-soft', onclick: () => pickCountry(tripId) },
+    settingRow('目的地國家', h('button', { class: 'btn btn-soft', onclick: () => pickCountry(tripId) },
       countryName(t.country) || '未設定')),
 
     // 行程海報（v1.88.0 起在行程頁；2026-12-11 下午 Yolin「移到旅程設定內」）。沒有景點就不放（做不出東西）
@@ -2728,7 +2730,7 @@ function aiTextRow(tripId) {
 // **先確認這台真的產得出來再刪** —— v1.72.0 沒確認就刪，沒有金鑰的裝置按下去
 // 會把文案刪光又產不回來，影片字卡直接變空白（實測確認）。
 async function redoAiText(tripId, after) {
-  const { canRegenerate, clearTripText, warmTripContent } = await import('../aicontent.js');
+  const { canRegenerate, clearTripText, warmTripContent, redoPending, redoFailWhy } = await import('../aicontent.js');
   const can = await canRegenerate(tripId);
   if (!can.ok) {
     const w = AI_WHY[can.why] || AI_WHY.pending;
@@ -2742,7 +2744,8 @@ async function redoAiText(tripId, after) {
   toast('正在重新產生…');
   await clearTripText(tripId);
   await warmTripContent(tripId);
-  toast('文案已重新產生');
+  if (redoPending(tripId)) { const why = redoFailWhy(tripId); toast(`有些沒產生成，先留著原本的文案${why ? `（${why}）` : ''}`, 4600); }
+  else toast('文案已重新產生');
   if (after) await after();
 }
 
