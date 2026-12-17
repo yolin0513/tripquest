@@ -497,7 +497,7 @@ try {
   // U11 Google 失敗（上游 500）：退回免費地圖、講出原因、留一顆「用 Google 找」可以重試
   searchMode = 'fail';
   await findOn(A, '合成星野');
-  // 免費地圖的列先出來、講原因那一句後到：機器忙時 300ms 不夠，等到那一句出來再讀（沒出來就照樣讀、照樣紅）
+  // 免費地圖的列先出來、講原因那一句後到：等到那一句出來再讀（沒出來就照樣讀、照樣紅）
   await A.waitForFunction(() => document.querySelector('.fs-results .fs-gnote'), { timeout: 8000 }).catch(() => {});
   const fF = await readFind(A);
   yes(fF.note.includes('Google 查詢暫時不能用') && fF.names.includes('合成北野OSM') && fF.gBtn && geoHits.length > geo0,
