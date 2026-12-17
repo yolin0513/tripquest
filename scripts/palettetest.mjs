@@ -67,6 +67,8 @@ const ALL_THEMES = {
   '.tagger-photo': ON_PHOTO + '（照片本身）',
   '.modal-overlay': '遮罩；字在對話框自己的底上',
   '.record-overlay': '遮罩；字在對話框自己的底上',
+  // v1.135.0 日期列的捲動進度條：底（::before）與滑塊（i）都是 aria-hidden 的色條
+  '.ds-bar::before': NO_TEXT, '.ds-bar > i': NO_TEXT,
   '.fs-sheet-bg': '遮罩（v1.103.7 找景點「加入」底部面板後面那層）；沒有字，字在面板 .fs-sheet 自己的底上',
   '.avatar': '每人一個色相（--h），靜態算不出；白字在 46% 亮度上，部分色相可能不到 4.5——v1.74.11 之前就有，另案',
 };
