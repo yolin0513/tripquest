@@ -38,7 +38,7 @@ async function open(width = 390) {
     if (u.startsWith(BASE) || /^(data|blob):/.test(u)) return r.continue().catch(() => {});
     if (r.method() === 'OPTIONS') return r.respond({ status: 204, headers: { ...cors, 'access-control-allow-methods': '*' } }).catch(() => {});
     let a = null;
-    if (/interpreter/.test(u)) { net.overpassN++; a = net.overpass; }
+    if (/interpreter/.test(u)) { net.overpassN++; a = net.overpassFn ? await net.overpassFn(u) : net.overpass; }
     else if (u.includes('api.anthropic.com')) { const b = JSON.parse(r.postData() || '{}'); net.aiReq.push(b); a = net.ai && net.ai(b); }
     else if (u.includes('img.example')) a = net.img;
     else if (u.includes('api.open-meteo.com/v1/forecast')) a = net.wx;
@@ -88,6 +88,22 @@ try {
     net.overpass = { status: 200, contentType: 'application/json', headers: cors, body: J({ elements: [{ type: 'node', id: 1, lat: 25.041, lon: 121.501, tags: { amenity: 'pharmacy', name: '合成藥局' } }] }) };
     const a2 = await ask();
     yes(!e1.failed && e1.n === 0 && a2.n === 1, 'FX1b 空的結果不存：下一次再問就看得到', { e1, a2 });
+    // FX1c（v1.144.0）主站很慢（6 秒）：等 hedgeMs 就再問下一個鏡像，用先回來的那一份、不必等主站
+    const okBody = { status: 200, contentType: 'application/json', headers: cors, body: J({ elements: [{ type: 'node', id: 2, lat: 35.011, lon: 135.761, tags: { amenity: 'hospital', name: '合成醫院' } }] }) };
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    net.overpassFn = async (u) => { if (u.includes('overpass-api.de')) await wait(6000); return okBody; };
+    net.overpassN = 0;
+    const timed = (opt, lat) => page.evaluate(async (o, la) => { const t0 = performance.now(); const r = await (await import('./js/nearby.js')).nearbyFacilities(la, 135.76, o); return { failed: !!r.failed, n: r.results.length, ms: Math.round(performance.now() - t0) }; }, opt, lat);
+    const c1 = await timed({ hedgeMs: 400, totalMs: 20000 }, 35.01);
+    yes(!c1.failed && c1.n === 1 && c1.ms >= 350 && c1.ms < 4000 && net.overpassN === 2, `FX1c 主站慢：${c1.ms}ms 就拿到第二個鏡像的（問了 ${net.overpassN} 個），不等主站的 6 秒`, c1);
+    // FX1d 全部都不回：到整體上限（1.5 秒）就說查詢失敗，不會一直等
+    net.overpassFn = async () => { await wait(6000); return okBody; };
+    const d1 = await timed({ hedgeMs: 300, totalMs: 1500 }, 36.01);
+    yes(d1.failed && d1.ms >= 1300 && d1.ms < 4000, `FX1d 鏡像都不回：${d1.ms}ms 到整體上限就說查詢失敗`, d1);
+    // FX1e 預設值：整體最久等 45 秒（Yolin 12-18 要拉長）；單一鏡像慢 13 秒（以前 12 秒就放棄）現在等得到
+    const W = await page.evaluate(async () => (await import('./js/nearby.js')).SOS_WAIT_MS);
+    yes(W === 45000, 'FX1e 整體上限是 45 秒', W);
+    net.overpassFn = null;
 
     // FX6：台灣 3/1 早上 7 點＝UTC 2/29 23 點
     const d = await page.evaluate(async () => (await import('./js/badges.js')).localDay(Date.UTC(2024, 1, 29, 23)));

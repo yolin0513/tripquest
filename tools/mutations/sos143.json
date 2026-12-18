@@ -1,24 +1,15 @@
 [
   {
-    "name": "sos143 地圖資料沒有醫院時不問 Google",
-    "why": "（事前寫：2026-12-18，跑之前）拿掉醫院的退路。地圖資料沒回應時醫院那一類沒有 Google 的列。預期紅 U04b 第一項；U04c 的字照樣是「這次沒查到」，不紅。",
-    "expect": ["U04b 地圖資料沒回應"],
+    "name": "sos144 醫院也問 Google",
+    "why": "（事前寫：2026-12-18，跑之前）醫院那一類也送 Google（Yolin 實測都是診所牙醫）。預期紅 U04 醫院不送 Google、U04b 第一項、U04d；U04c 的醫院欄一開始就有 Google 的列、不寫還在查，也紅。",
+    "expect": ["U04 醫院不送 Google", "U04b 地圖資料沒回應", "U04c ", "U04d "],
     "file": "js/views/sos.js",
-    "find": "  if (!osm0.results.some((r) => r.kind === 'hospital')) {",
-    "replace": "  if (false) {",
+    "find": "const SOS_GOOGLE = ['police', 'pharmacy'];",
+    "replace": "const SOS_GOOGLE = ['police', 'pharmacy', 'hospital'];",
     "cmd": "node scripts/mapsuitest.mjs"
   },
   {
-    "name": "sos143 地圖資料有醫院也問 Google",
-    "why": "（事前寫：2026-12-18，跑之前）不管地圖資料有沒有醫院都問 Google、蓋掉有急診分級的那份。預期紅 U04 醫院不送 Google、U04d。",
-    "expect": ["U04 醫院不送 Google", "U04d "],
-    "file": "js/views/sos.js",
-    "find": "  if (!osm0.results.some((r) => r.kind === 'hospital')) {",
-    "replace": "  if (true) {",
-    "cmd": "node scripts/mapsuitest.mjs"
-  },
-  {
-    "name": "sos143 查不到的畫面沒有改用 Google",
+    "name": "sos144 查不到的畫面沒有改用 Google",
     "why": "（事前寫：2026-12-18，跑之前）地圖資料整個查不到的那個畫面不放「改用 Google 的結果」。預期紅 U04b 第二項。",
     "expect": ["U04b 改看地圖資料也查不到"],
     "file": "js/views/sos.js",
@@ -27,12 +18,48 @@
     "cmd": "node scripts/mapsuitest.mjs"
   },
   {
-    "name": "sos143 沒查到說成附近沒有",
-    "why": "（事前寫：2026-12-18，跑之前）伺服器沒回也寫「附近沒有資料」。預期紅 U04c。",
+    "name": "sos144 沒查到說成附近沒有",
+    "why": "（事前寫：2026-12-18，跑之前）伺服器沒回也寫「附近沒有資料」。預期紅 U04b 第一項。",
+    "expect": ["U04b 地圖資料沒回應"],
+    "file": "js/views/sos.js",
+    "find": "          : osm.failed ? h('div', { class: 'sos-none' },",
+    "replace": "          : false ? h('div', { class: 'sos-none' },",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "sos144 整頁等地圖資料回來才畫",
+    "why": "（事前寫：2026-12-18，跑之前）Google 的警局藥局等地圖資料回來才畫（最久 45 秒）。預期紅 U04c（醫院欄沒有「還在查」的那一刻）。",
     "expect": ["U04c "],
     "file": "js/views/sos.js",
-    "find": "!g[k] && osm && osm.failed ? ",
-    "replace": "false ? ",
+    "find": "  await Promise.resolve();                               // 已經回來的（快取）這一拍就拿得到",
+    "replace": "  await osmSafe;",
     "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "sos144 慢的鏡像不再問下一個",
+    "why": "（事前寫：2026-12-18，跑之前）拿掉 hedge：一個鏡像沒回就一直等它。預期紅 FX1c（要等主站的 6 秒）；FX1d 靠整體上限，不紅。",
+    "expect": ["FX1c "],
+    "file": "js/nearby.js",
+    "find": "      const hedge = setTimeout(next, hedgeMs);",
+    "replace": "      const hedge = setTimeout(() => {}, hedgeMs);",
+    "cmd": "node scripts/fixes138test.mjs"
+  },
+  {
+    "name": "sos144 沒有整體上限",
+    "why": "（事前寫：2026-12-18，跑之前）整體上限不作用，鏡像都不回就一直等。預期紅 FX1d。",
+    "expect": ["FX1d "],
+    "file": "js/nearby.js",
+    "find": "    const kill = setTimeout(() => finish(null), totalMs);",
+    "replace": "    const kill = setTimeout(() => {}, totalMs);",
+    "cmd": "node scripts/fixes138test.mjs"
+  },
+  {
+    "name": "sos144 整體上限改回 12 秒",
+    "why": "（事前寫：2026-12-18，跑之前）預設的整體上限縮回 12 秒。預期紅 FX1e。",
+    "expect": ["FX1e "],
+    "file": "js/nearby.js",
+    "find": "export const SOS_WAIT_MS = 45000;",
+    "replace": "export const SOS_WAIT_MS = 12000;",
+    "cmd": "node scripts/fixes138test.mjs"
   }
 ]

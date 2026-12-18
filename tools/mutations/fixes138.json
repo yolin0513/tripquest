@@ -4,8 +4,8 @@
     "why": "（事前寫：2026-12-17）逾時被當成「查到 0 個」。預期只紅 FX1。",
     "expect": ["FX1 急救查詢逾時"],
     "file": "js/nearby.js",
-    "find": "      if (/runtime error|timed out|out of memory/i.test(String(d.remark || ''))) continue;\n      const items = [];\n      for (const el of d.elements || []) {\n        const t = el.tags || {};\n        const kind = classify(t);",
-    "replace": "      const items = [];\n      for (const el of d.elements || []) {\n        const t = el.tags || {};\n        const kind = classify(t);",
+    "find": "  if (/runtime error|timed out|out of memory/i.test(String(d.remark || ''))) throw new Error('remark');\n",
+    "replace": "",
     "cmd": "node scripts/fixes138test.mjs"
   },
   {
@@ -13,7 +13,7 @@
     "why": "（事前寫：2026-12-17）預期只紅 FX1b。",
     "expect": ["FX1b "],
     "file": "js/nearby.js",
-    "find": "      if (items.length) writeCache(lat, lng, items);   // 空的不存",
+    "find": "    if (items.length) writeCache(lat, lng, items);   // 空的不存",
     "replace": "      writeCache(lat, lng, items);   // 空的不存",
     "cmd": "node scripts/fixes138test.mjs"
   },

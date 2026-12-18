@@ -6,6 +6,7 @@ import { haversine } from './geo.js';
 const CACHE = 'tripquest.nearby';
 const ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',   // v1.144.0：12-18 實測主站很慢時這個 9～16 秒回得來
   'https://overpass.kumi.systems/api/interpreter',
 ];
 
@@ -37,8 +38,7 @@ function writeCache(lat, lng, data) {
 }
 
 function buildQuery(lat, lng, radius) {
-  // 伺服器逾時（10 秒）要小於客戶端的 12 秒：反過來的話我們放棄了、對方還在跑，
-  // 接著又對第二個鏡像送同一個重查詢，等於一次操作佔掉兩個鏡像各 25 秒（v1.64 健檢）
+  // 伺服器逾時 25 秒，小於客戶端整體的 45 秒（SOS_WAIT_MS）：我們放棄之後對方不會還在跑
   // 醫院 / 急診用大一點的半徑（真正緊急時，遠一點的大醫院比隔壁小診所有用）
   const hospRadius = Math.max(radius * 3, 8000);
   const parts = [
@@ -54,7 +54,7 @@ function buildQuery(lat, lng, radius) {
   // 80 筆會被小診所塞滿、真正的大醫院整個不在回應裡（台北某處實測：附近兩家醫學中心都沒進來，
   // 只擠進 1 筆醫院，清單前幾名變成診所與被標成 clinic 的國術館 —— 使用者回報的正是這個）。
   // 現在只查 amenity=hospital，筆數本來就少，上限再放寬當保險。
-  return `[out:json][timeout:10];(${parts});out center tags 300;`;
+  return `[out:json][timeout:25];(${parts});out center tags 300;`;
 }
 
 function classify(tags) {
@@ -91,45 +91,69 @@ function addr(tags) {
 // 回傳 { at, stale, results: [{id,kind,name,lat,lng,dist,addr,phone}] }
 const _to = (ms) => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined);
 
-export async function nearbyFacilities(lat, lng, { radius = 3000, fresh = false } = {}) {
+// v1.144.0（Yolin 2026-12-18：人在石牌、榮總與振興查不到，「請考慮將逾時時間拉長，因為緊急時會需要大醫院或是有急診的」）。
+// 那天實測：主站 39～57 秒才回、第二個鏡像資料庫故障（回 200 的 HTML）、第三個 9～16 秒。以前主站等 12 秒、第二個 6 秒就放棄。
+// 現在：一個鏡像失敗（非 200、不是 JSON、remark 說逾時）馬上換下一個；還沒回的等 hedgeMs 也再問下一個（前一個不取消、誰先回用誰）；
+// 整體最久等 totalMs。拿到一份就把其他的取消。全部失敗回 null。
+// 慢的時候會同時問到兩三個志工鏡像——只有這支（走失／急救畫面）這樣做，生活類的找附近不這樣。
+async function askOne(ep, body, signal) {
+  const res = await fetch(ep, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, signal });
+  if (!res.ok) throw new Error('http');
+  const d = await res.json();
+  // 逾時也回 200、只在 remark 寫明、elements 是空的（同 nearbyLife）：急救畫面不可以把「沒查到」說成「沒有」
+  if (/runtime error|timed out|out of memory/i.test(String(d.remark || ''))) throw new Error('remark');
+  const items = [];
+  for (const el of d.elements || []) {
+    const t = el.tags || {};
+    const kind = classify(t);
+    if (!kind || !t.name) continue;
+    const p = el.center || el;
+    if (p.lat == null) continue;
+    items.push({
+      id: el.type[0] + el.id, kind, name: t.name,
+      lat: p.lat, lng: p.lon,
+      addr: addr(t), phone: t.phone || t['contact:phone'] || t['emergency:phone'] || '',
+      tier: kind === 'hospital' ? hospTier(t, el.type !== 'node') : 0,
+      // 只有 OSM 明說 emergency=yes 才敢寫「有急診」；沒資料就不裝懂（見 sos.js）
+      er: kind === 'hospital' && t.emergency === 'yes',
+      erNo: kind === 'hospital' && t.emergency === 'no',
+    });
+  }
+  return items;
+}
+function askMirrors(body, { hedgeMs, totalMs }) {
+  const eps = ENDPOINTS;
+  const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  return new Promise((resolve) => {
+    let i = 0, live = 0, done = false;
+    const finish = (v) => { if (done) return; done = true; clearTimeout(kill); if (ctl) ctl.abort(); resolve(v); };
+    const kill = setTimeout(() => finish(null), totalMs);
+    const next = () => {
+      if (done || i >= eps.length) return;
+      const ep = eps[i++];
+      live++;
+      const hedge = setTimeout(next, hedgeMs);          // 這一個還沒回：再問下一個（這一個繼續等）
+      askOne(ep, body, ctl ? ctl.signal : undefined).then(
+        (items) => { clearTimeout(hedge); live--; finish(items); },
+        () => { clearTimeout(hedge); live--; if (i < eps.length) next(); else if (!live) finish(null); },
+      );
+    };
+    next();
+  });
+}
+export const SOS_WAIT_MS = 45000;
+
+export async function nearbyFacilities(lat, lng, { radius = 3000, fresh = false, hedgeMs = 5000, totalMs = SOS_WAIT_MS } = {}) {
   const cached = readCache(lat, lng);
   if (cached && !fresh && Date.now() - cached.at < 3 * 86400000) {
     return { at: cached.at, stale: false, results: rank(cached.data, lat, lng) };
   }
 
   const body = 'data=' + encodeURIComponent(buildQuery(lat, lng, radius));
-  // v1.73.2：兩個鏡像序列跑、各 12 秒 ＝ 全掛時要等 24 秒才給任何回應（實測 24021ms）。
-  // 這支是走失／急救的畫面在用的。第二個鏡像給比較短的預算（第一個已經花了 12 秒，
-  // 這時候還在等的人要的是「快點告訴我不行」，不是「再多試一下」）。
-  // 不改成兩個併發：那會讓兩個志工營運的鏡像每次都各收一份請求，不禮貌。
-  for (let mi = 0; mi < ENDPOINTS.length; mi++) {
-    const ep = ENDPOINTS[mi];
-    try {
-      const res = await fetch(ep, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body, signal: _to(mi === 0 ? 12000 : 6000) });
-      if (!res.ok) continue;
-      const d = await res.json();
-      // 逾時也回 200、只在 remark 寫明、elements 是空的（同 nearbyLife）：急救畫面不可以把「沒查到」說成「沒有」
-      if (/runtime error|timed out|out of memory/i.test(String(d.remark || ''))) continue;
-      const items = [];
-      for (const el of d.elements || []) {
-        const t = el.tags || {};
-        const kind = classify(t);
-        if (!kind || !t.name) continue;
-        const p = el.center || el;
-        if (p.lat == null) continue;
-        items.push({
-          id: el.type[0] + el.id, kind, name: t.name,
-          lat: p.lat, lng: p.lon,
-          addr: addr(t), phone: t.phone || t['contact:phone'] || t['emergency:phone'] || '',
-          tier: kind === 'hospital' ? hospTier(t, el.type !== 'node') : 0,
-          // 只有 OSM 明說 emergency=yes 才敢寫「有急診」；沒資料就不裝懂（見 sos.js）
-          er: kind === 'hospital' && t.emergency === 'yes',
-          erNo: kind === 'hospital' && t.emergency === 'no',
-        });
-      }
-      if (items.length) writeCache(lat, lng, items);   // 空的不存：存了就三天都說「附近沒有資料」
-      return { at: Date.now(), stale: false, results: rank(items, lat, lng) };
-    } catch { /* 換下一個鏡像 */ }
+  const items = await askMirrors(body, { hedgeMs, totalMs });
+  if (items) {
+    if (items.length) writeCache(lat, lng, items);   // 空的不存：存了就三天都說「附近沒有資料」
+    return { at: Date.now(), stale: false, results: rank(items, lat, lng) };
   }
 
   if (cached) return { at: cached.at, stale: true, results: rank(cached.data, lat, lng) };
