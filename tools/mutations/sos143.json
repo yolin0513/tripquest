@@ -1,0 +1,38 @@
+[
+  {
+    "name": "sos143 地圖資料沒有醫院時不問 Google",
+    "why": "（事前寫：2026-12-18，跑之前）拿掉醫院的退路。地圖資料沒回應時醫院那一類沒有 Google 的列。預期紅 U04b 第一項；U04c 的字照樣是「這次沒查到」，不紅。",
+    "expect": ["U04b 地圖資料沒回應"],
+    "file": "js/views/sos.js",
+    "find": "  if (!osm0.results.some((r) => r.kind === 'hospital')) {",
+    "replace": "  if (false) {",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "sos143 地圖資料有醫院也問 Google",
+    "why": "（事前寫：2026-12-18，跑之前）不管地圖資料有沒有醫院都問 Google、蓋掉有急診分級的那份。預期紅 U04 醫院不送 Google、U04d。",
+    "expect": ["U04 醫院不送 Google", "U04d "],
+    "file": "js/views/sos.js",
+    "find": "  if (!osm0.results.some((r) => r.kind === 'hospital')) {",
+    "replace": "  if (true) {",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "sos143 查不到的畫面沒有改用 Google",
+    "why": "（事前寫：2026-12-18，跑之前）地圖資料整個查不到的那個畫面不放「改用 Google 的結果」。預期紅 U04b 第二項。",
+    "expect": ["U04b 改看地圖資料也查不到"],
+    "file": "js/views/sos.js",
+    "find": "    await googleBack();\n    spot.replaceWith(wrap);",
+    "replace": "    spot.replaceWith(wrap);",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "sos143 沒查到說成附近沒有",
+    "why": "（事前寫：2026-12-18，跑之前）伺服器沒回也寫「附近沒有資料」。預期紅 U04c。",
+    "expect": ["U04c "],
+    "file": "js/views/sos.js",
+    "find": "!g[k] && osm && osm.failed ? ",
+    "replace": "false ? ",
+    "cmd": "node scripts/mapsuitest.mjs"
+  }
+]

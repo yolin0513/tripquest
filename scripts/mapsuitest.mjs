@@ -103,6 +103,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.endsWith('/places:searchNearby')) {
     if (upMode === 'fail') return new Response('{"error":{"code":500,"status":"INTERNAL"}}', { status: 500, headers: { 'content-type': 'application/json' } });
     const ty = (body.includedTypes || []).join(',');
+    if (hospFail && ty.includes('hospital')) return new Response('{"error":{"code":500,"status":"INTERNAL"}}', { status: 500, headers: { 'content-type': 'application/json' } });
     const name = ty.includes('police') ? '合成警局G' : ty.includes('pharmacy') ? '合成藥局G' : ty.includes('hospital') ? '合成醫院G'
       : ty.includes('parking') ? '合成停車場G' : '合成地點G';
     return gOk({ places: [{ id: 'ChIJuiNear' + rand(6), displayName: { text: name }, shortFormattedAddress: '合成路 1 號',
@@ -132,6 +133,8 @@ function overpassFor(q) {
 // ---------- 攔截 ----------
 const blocked = [];          // 擋下的對外請求（不含本機與合成的端點）
 const geoHits = [];          // 免費地圖（合成的 geo.test＝Nominatim）收到的查詢 {who, q}
+let overFail = false;         // U04b：合成 OSM 整個不回（504）
+let hospFail = false;         // U04c：Google 的醫院那一類也失敗
 let overHits = 0;            // 合成 OSM 被問了幾次（U05c）
 let syncLive = false;
 let push429 = false;         // U27：新群組的 POST /push 回 429（跟 Worker 的 LIMITS.newgroup 一樣），不靠分鐘邊界
@@ -171,6 +174,7 @@ async function wire(page, who) {
       }
       if (/overpass/.test(u)) {
         overHits++;
+        if (overFail) return req.respond({ status: 504, headers: cors, body: 'gateway timeout' });
         return req.respond({ status: 200, headers: { ...cors, 'content-type': 'application/json' },
           body: JSON.stringify(overpassFor(decodeURIComponent(req.postData() || ''))) });
       }
@@ -329,6 +333,39 @@ try {
     'U04 共用開著：緊急求助的警局、藥局是 Google 的、標 Google', J(s1.groups));
   yes(group(s1, '醫院').google === 0 && group(s1, '醫院').names.some((n) => n.includes('合成醫院OSM')) && !types.some((t) => t.includes('hospital')) && types.length === 2,
     'U04 醫院不送 Google：醫院那一類是 OSM、上游 nearby 只有警局與藥局兩個', J({ hosp: group(s1, '醫院'), types }));
+
+  // U04b（v1.143.0，Yolin 12-18 選甲）：地圖資料的伺服器沒回 → 醫院改問 Google 補上、寫明沒有急診分級；警局藥局照樣是 Google
+  const sosFresh = async () => {
+    await A.evaluate(() => { localStorage.removeItem('tripquest.nearby'); location.hash = '#/'; });
+    await sleep(300);
+    await go(A, 'sos');
+    return sosLoaded(A, true);
+  };
+  overFail = true;
+  const s4b = await sosFresh();
+  const hint4b = await A.evaluate(() => document.querySelector('.sos-hosp-g')?.textContent || '');
+  yes(s4b.proxy && group(s4b, '醫院').names.some((n) => n.includes('合成醫院G')) && group(s4b, '醫院').google >= 1 && hint4b.includes('沒有急診分級') && group(s4b, '警察').google >= 1,
+    'U04b 地圖資料沒回應：醫院改列 Google 的、寫明沒有急診分級；警局照樣在', J({ g: s4b.groups, hint4b }));
+  // 按「改看地圖資料」：查不到的畫面要有「重新查詢」與「改用 Google 的結果」，按了回得去
+  await tap(A, '.sos-proxy-osm');
+  await A.waitForSelector('.sos-proxy-back', { timeout: 15000 }).catch(() => {});
+  const dead = await A.evaluate(() => ({ back: !!document.querySelector('.sos-proxy-back'), again: !!document.querySelector('.sos-again'), proxy: !!document.querySelector('.sos-proxy') }));
+  await tap(A, '.sos-proxy-back');
+  const s4b2 = await sosLoaded(A, true);
+  yes(dead.back && dead.again && !dead.proxy && s4b2.proxy && group(s4b2, '警察').google >= 1,
+    'U04b 改看地圖資料也查不到：有「重新查詢」與「改用 Google 的結果」，按了警局回來', J({ dead, g: s4b2.groups }));
+  // U04c Google 的醫院也沒拿到：寫「這次沒查到」、不寫「附近沒有資料」，有「重新查詢」
+  hospFail = true;
+  const s4c = await sosFresh();
+  const none4c = await A.evaluate(() => ({ t: [...document.querySelectorAll('.sos-none')].map((x) => x.textContent).join('|'), again: !!document.querySelector('.sos-again') }));
+  yes(s4c.proxy && none4c.t.includes('這次沒查到') && !none4c.t.includes('附近沒有資料') && none4c.again && group(s4c, '警察').google >= 1,
+    'U04c 兩邊都沒有醫院：寫「這次沒查到」不寫「附近沒有資料」、有「重新查詢」', J({ none4c, g: s4c.groups }));
+  overFail = false; hospFail = false;
+  // 對照：地圖資料正常時醫院還是 OSM 的、不多問 Google
+  const b4d = nearbyTypes().length;
+  const s4d = await sosFresh();
+  yes(group(s4d, '醫院').names.some((n) => n.includes('合成醫院OSM')) && !nearbyTypes().slice(b4d).some((t) => t.includes('hospital')),
+    'U04d 地圖資料正常：醫院是 OSM 的、沒有多問 Google', J({ h: group(s4d, '醫院'), types: nearbyTypes().slice(b4d) }));
 
   // ================= 旅伴 B：零設定 =================
   const B = await phone('B', { mapsShared: true, createdByDevice: 'devOtherSynth' });
