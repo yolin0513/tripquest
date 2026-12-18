@@ -10,7 +10,7 @@ import { travelMatrix, estimateSec, chainTimes, timeConflicts, suggestOrder, lon
 import { googlePlaceIdOf } from '../maps.js';
 import { loadThemes } from '../theme.js';
 import * as store from '../store.js';
-import { h, mount, toast, promptDialog, formDialog, confirmDialog, modal, nth } from '../ui.js';
+import { h, busyIco, mount, toast, promptDialog, formDialog, confirmDialog, modal, nth } from '../ui.js';
 import { iconText } from '../uiicons.js';
 import { navigate, refreshPage } from '../router.js';
 import { uuid } from '../ids.js';
@@ -110,7 +110,7 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
         { okLabel: '開始查詢' });
       if (!go) return;
       const line = h('div', { class: 'record-pct' }, '查詢中…');
-      const ov = h('div', { class: 'record-overlay' }, h('div', { class: 'spinner' }), line,
+      const ov = h('div', { class: 'record-overlay' }, busyIco('scope', 96), line,
         h('p', { class: 'form-hint' }, '一秒查一個，請稍等'));
       document.body.append(ov);
       try {

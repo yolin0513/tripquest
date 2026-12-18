@@ -11,7 +11,7 @@
 // 即時資訊列為未來的自帶金鑰選配。
 
 import * as store from '../store.js';
-import { h, mount } from '../ui.js';
+import { h, busyIco, mount } from '../ui.js';
 import { iconText } from '../uiicons.js';
 import { currentPosition, navUrl, fmtDist } from '../geo.js';
 import { nearbyLife, LIFE } from '../nearby.js';
@@ -137,7 +137,7 @@ export default async function nearbyView(tripId, { drawPage, setTop }) {
       note.textContent = '🅿️ 車位數是地圖上登記的「總車位」，不是現在剩幾格；收費與否也以現場為準。（即時剩餘車位目前沒有免金鑰的資料來源，先不提供）';
     } else { note.hidden = true; }
     pnote.hidden = true;
-    mount(listBox, h('div', { class: 'nl-loading' }, h('div', { class: 'spinner' }), `正在找附近的${meta.label}…`));
+    mount(listBox, h('div', { class: 'nl-loading' }, busyIco('lens', 36), `正在找附近的${meta.label}…`));
     // OSM 一定要跑（離線退路；它的快取只有這裡會更新），跟 Google 並行
     // 中心是 Google 的座標：不送去 OSM（條款），只問 Google
     const onlyG = !!center.google;

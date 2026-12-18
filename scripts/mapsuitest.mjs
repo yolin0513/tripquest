@@ -380,6 +380,29 @@ try {
   yes(group(s4d, '醫院').names.some((n) => n.includes('合成醫院OSM')) && !nearbyTypes().slice(b4d).some((t) => t.includes('hospital')),
     'U04d 地圖資料正常：醫院是 OSM 的、沒有問 Google', J({ h: group(s4d, '醫院'), types: nearbyTypes().slice(b4d) }));
 
+  // U04e（v1.145.0）找附近在等的時候：字旁邊是拿放大鏡的小張吉祥物（不是轉圈）、圖載得到；查到之後就不見
+  overDelay = 2500;
+  await A.evaluate(() => {
+    localStorage.removeItem('tripquest.nearlife'); location.hash = '#/';
+    window.__busySeen = null;
+    new MutationObserver(() => {
+      const b = document.querySelector('.nl-loading .busy-ico');
+      if (b && !window.__busySeen) window.__busySeen = { kind: b.dataset.kind, src: b.getAttribute('src'), spin: !!document.querySelector('.nl-loading .spinner'), text: b.parentElement.textContent };
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await sleep(300);
+  await go(A, 'nearby');
+  await A.waitForSelector('.nl-card', { timeout: 15000 }).catch(() => {});
+  overDelay = 0;
+  const bz = await A.evaluate(async () => {
+    const s = window.__busySeen || {};
+    const im = new Image(); im.src = s.src || 'x';
+    await new Promise((r) => { im.onload = r; im.onerror = r; });
+    return { ...s, w: im.naturalWidth, left: !!document.querySelector('.nl-loading') };
+  });
+  yes(bz.kind === 'lens' && bz.w > 0 && bz.spin === false && String(bz.text).includes('正在找附近的') && !bz.left,
+    'U04e 找附近等待中：字旁邊是放大鏡那張忙碌小圖（載得到、沒有轉圈），查到就收掉', J(bz));
+
   // ================= 旅伴 B：零設定 =================
   const B = await phone('B', { mapsShared: true, createdByDevice: 'devOtherSynth' });
   await go(B, 'settings');

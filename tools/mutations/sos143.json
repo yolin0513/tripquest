@@ -1,5 +1,32 @@
 [
   {
+    "name": "busy145 找附近等待又用轉圈",
+    "why": "（事前寫：2026-12-18，跑之前）找附近的等待改回轉圈。預期紅 U04e。",
+    "expect": ["U04e "],
+    "file": "js/views/nearby.js",
+    "find": "h('div', { class: 'nl-loading' }, busyIco('lens', 36),",
+    "replace": "h('div', { class: 'nl-loading' }, h('div', { class: 'spinner' }),",
+    "cmd": "node scripts/mapsuitest.mjs"
+  },
+  {
+    "name": "busy145 離線清單漏了天線那張",
+    "why": "（事前寫：2026-12-18，跑之前）sw.js 的離線清單少一張。預期紅 BZ1。",
+    "expect": ["BZ1 "],
+    "file": "sw.js",
+    "find": "  './media/busy/antenna.png',\n",
+    "replace": "",
+    "cmd": "node scripts/fixes138test.mjs"
+  },
+  {
+    "name": "busy145 情境都用同一張",
+    "why": "（事前寫：2026-12-18，跑之前）不管要哪一種都給看地圖那張（連線中又變成查地圖的樣子）。預期紅 BZ1、U04e。",
+    "expect": ["BZ1 "],
+    "file": "js/ui.js",
+    "find": "  const k = BUSY_KINDS.includes(kind) ? kind : 'map';",
+    "replace": "  const k = 'map';",
+    "cmd": "node scripts/fixes138test.mjs"
+  },
+  {
     "name": "sos144 醫院也問 Google",
     "why": "（事前寫：2026-12-18，跑之前）醫院那一類也送 Google（Yolin 實測都是診所牙醫）。預期紅 U04 醫院不送 Google、U04b 第一項、U04d；U04c 的醫院欄一開始就有 Google 的列、不寫還在查，也紅。",
     "expect": ["U04 醫院不送 Google", "U04b 地圖資料沒回應", "U04c ", "U04d "],

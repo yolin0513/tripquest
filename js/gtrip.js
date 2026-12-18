@@ -7,7 +7,7 @@
 //     → 沒有 Google 地點的站：**不畫**，列在圖下「沒位置的站」（不把免費地圖查來的座標畫上 Google 地圖）。
 //     → 載不起來（沒網路、沒設第二把金鑰、共用被關／到期、額度用完、金鑰被拒）：**只列站名，不退回免費地圖**。
 //   · **沒開 Google 的行程**：完全照舊（免費地圖；C6）。這支不會被叫到。
-import { h } from './ui.js';
+import { h, busyIco } from './ui.js';
 import { googlePlaceIdOf } from './maps.js';
 import { dayRealMap } from './realmap.js';
 import { tripOverviewMap } from './overmap.js';
@@ -71,7 +71,7 @@ async function prepare(tripId, pids) {
 
 // 一個先佔位、準備好再換成地圖（或清單）的元素
 function deferred(build, fallbackItems) {
-  const box = h('div', { class: 'daymap is-gloading' }, h('p', { class: 'rm-hint' }, 'Google 地圖載入中…'));
+  const box = h('div', { class: 'daymap is-gloading' }, h('p', { class: 'rm-hint' }, busyIco('map'), 'Google 地圖載入中…'));
   // 整頁已經重畫過的話，box 在舊的那棵樹裡，換了也看不到——不影響
   build().then((el) => box.replaceWith(el)).catch(() => box.replaceWith(fallbackItems('error')));
   return box;

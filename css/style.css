@@ -3116,6 +3116,13 @@ details[open] > .fold-arrow::after { transform: rotate(45deg); }
   24.9% { opacity: 1; transform: translateY(0); }
   25%, 99.9% { opacity: 0; transform: translateY(0); }
 }
+/* v1.145.0 等待時字旁邊的小張忙碌吉祥物（js/ui.js busyIco）。輕輕上下動；減少動態效果時由全域規則停住。深色主題補白邊（同 .perch） */
+.busy-ico { display: inline-block; flex: none; vertical-align: middle; margin-right: 8px; max-width: none; object-fit: contain; animation: busy-bob 1.1s ease-in-out infinite; }
+html:not([data-theme="washi"]) .busy-ico, .record-overlay > .busy-ico { filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 -1px 0 #fff) drop-shadow(0 1px 0 #fff); }
+.busy-stand { display: flex; justify-content: center; margin: 4px 0 10px; }
+.busy-stand .busy-ico, .record-overlay > .busy-ico { margin-right: 0; }
+.sync-banner .busy-ico { margin-right: 0; }
+@keyframes busy-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 .busy-text { margin: 4px 0 0; font-weight: 800; font-size: 1.15rem; }
 .busy-sub { margin: 0; color: var(--muted); min-height: 1.5em; text-align: center; }
 .busy-skip { margin-top: 10px; }

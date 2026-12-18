@@ -14,7 +14,7 @@
 // 這一頁是規劃用（年輕人操作），密度可以高；產出給長輩看的行程頁維持既有原則。
 
 import * as store from '../store.js';
-import { h, toast, toastDone, modal, hintMore, mountPose } from '../ui.js';
+import { h, busyIco, toast, toastDone, modal, hintMore, mountPose } from '../ui.js';
 import { iconText } from '../uiicons.js';
 import { navigate } from '../router.js';
 import { geocodeSearch, geoTypeLabel, cityOfAddr, placeMatches } from '../geocode.js';
@@ -171,7 +171,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     const q = input.value.trim();
     if (!q) { input.focus(); return; }
     searchBtn.disabled = true;
-    results.replaceChildren(h('p', { class: 'form-hint center' }, '搜尋中…'));
+    results.replaceChildren(h('p', { class: 'form-hint center' }, busyIco('lens'), '搜尋中…'));
     let gDone = false;
     let notice = '';
     try {
@@ -361,7 +361,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     const gpos = new Map();                                        // place ID → { lat, lng }
     const needG = store.spotsOf(tripId).filter((s) => (s.lat == null || s.lng == null) && googlePlaceIdOf(s)).map((s) => googlePlaceIdOf(s));
     if (needG.length) {
-      const wait = h('p', { class: 'form-hint fs-recmsg fs-rec-wait' }, '取得景點位置中…');
+      const wait = h('p', { class: 'form-hint fs-recmsg fs-rec-wait' }, busyIco('scope'), '取得景點位置中…');
       box.append(wait);
       try {
         const gc = (await import('../gcoords.js')).live();
@@ -413,7 +413,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
       const ck = spot.id + '|' + k;
       let res = recCache.get(ck);
       if (!res) {
-        list.replaceChildren(h('p', { class: 'form-hint center' }, '查詢中…'));
+        list.replaceChildren(h('p', { class: 'form-hint center' }, busyIco('lens'), '查詢中…'));
         const r = await mp.recommend(tripId, k, spot.lat, spot.lng);
         if (r.ok) { recUsed++; recCache.set(ck, r.results); }   // 已經算一次查詢了：換了類別也要記住，切回來不重查
         if (curSpot !== spot || curCat !== k) { drawCats(); return; }   // 查的時候換了站或類別：不畫舊的

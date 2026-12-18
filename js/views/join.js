@@ -1,4 +1,4 @@
-import { h, toast, spinnerBox, confirmDialog, mountPose } from '../ui.js';
+import { h, busyIco, toast, spinnerBox, confirmDialog, mountPose } from '../ui.js';
 import { iconText } from '../uiicons.js';
 import { navigate } from '../router.js';
 import { importShareCode, peekShareCode, peekInvite, joinInvite, parseShortInvite, fetchInviteSummary, inviteErrorText } from '../share.js';
@@ -80,7 +80,7 @@ export default async function join(query, { drawPage, setTop }) {
     btn.hidden = true;
     progress.hidden = false;
     const line = h('div', {}, '連線中…'), sub = h('div', { class: 'jp-sub' }, '大行程最多約 1 分鐘');
-    progress.replaceChildren(h('div', { class: 'spinner', style: 'margin:0 auto 8px' }), line, sub);
+    progress.replaceChildren(h('div', { class: 'busy-stand' }, busyIco('antenna', 64)), line, sub);
     try {
       const tripId = (syncCode || short)
         ? await joinInvite(syncCode || short, {

@@ -1,5 +1,5 @@
 import * as store from '../store.js';
-import { h, toast, mount, confirmDialog, promptDialog, formDialog, modal, fmtDate, avatar, smoothScrollTo, KIND_META, qty, mountPeek, mountPose, unmountPeek, hintMore } from '../ui.js';
+import { h, busyIco, toast, mount, confirmDialog, promptDialog, formDialog, modal, fmtDate, avatar, smoothScrollTo, KIND_META, qty, mountPeek, mountPose, unmountPeek, hintMore } from '../ui.js';
 import { uiIcon, iconText } from '../uiicons.js';
 import { navigate, back, navRestoredScroll, refreshPage, refreshPageHeld } from '../router.js';
 import { getPrefs } from '../prefs.js';
@@ -1244,6 +1244,7 @@ function legRow(prev, s, i) {
     const t = store.get(s.tripId);
     if (altLegs.has(`${prev.id}>${s.id}`) || !LEG_ASK.includes(k) || !t || t.mapsShared !== true) return;
     note.textContent = `${keep}向 Google 查時間中…`;
+    note.prepend(busyIco('scope', 24));
     asking = askLeg(prev, s).then(() => {
       paint();
       if (draft !== k || src === 'typed') return;
@@ -1824,7 +1825,7 @@ function syncBanner(tripId, t) {
   const group = store.getRaw(t.groupId);
   if (!group || !group.syncSecret) return null;
   const line = h('span', {}, '正在接收照片…');
-  const el = h('div', { class: 'sync-banner', hidden: true }, h('div', { class: 'spinner' }), line);
+  const el = h('div', { class: 'sync-banner', hidden: true }, busyIco('upload', 28), line);
   let shown = false, timer = 0;
   let idle = 0;
   const tick = async () => {
@@ -1842,7 +1843,7 @@ function syncBanner(tripId, t) {
     if (st && st.dead && !n) {
       clearInterval(timer);
       el.hidden = false; shown = true;
-      el.classList.add('done'); el.querySelector('.spinner')?.remove();
+      el.classList.add('done'); el.querySelector('.busy-ico')?.remove();
       line.textContent = st.deadBlobs
         ? `⚠️ 有 ${st.deadBlobs} 張照片傳不出去（${st.deadWhy}）—— 這幾張只存在這支手機，移除旅程前請先「匯出完整備份」`
         : `⚠️ 這趟的資料傳不出去（${st.deadWhy}）—— 旅伴看不到你這邊的更新`;
@@ -1851,7 +1852,7 @@ function syncBanner(tripId, t) {
     if (n > 0) { el.hidden = false; shown = true; line.textContent = st && st.uploads && !st.missing ? `正在上傳照片… 還有 ${st.uploads} 張` : `正在接收照片… 還有 ${n} 張`; }
     else if (shown) {
       clearInterval(timer);
-      el.classList.add('done'); el.querySelector('.spinner')?.remove(); line.textContent = '✓ 照片都到齊了';
+      el.classList.add('done'); el.querySelector('.busy-ico')?.remove(); line.textContent = '✓ 照片都到齊了';
       setTimeout(() => el.remove(), 2500);
       store.notifyExternalChange();
     } else { clearInterval(timer); el.remove(); }

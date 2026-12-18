@@ -3,7 +3,7 @@
 // 版型兩種（路線圖、分天色帶）、張數兩種（全部一張、每天一張）；上次選的記在這台手機（localStorage，不同步）。
 // 預覽跟成品畫的是同一份版面（js/itinposter/）——預覽跟成品不一樣就是騙人。
 import * as store from '../store.js';
-import { h, toast, qty } from '../ui.js';
+import { h, busyIco, toast, qty } from '../ui.js';
 import { navigate } from '../router.js';
 import { downloadBlob, nativeShare } from '../share.js';
 import { gatherModel, tripForecast, renderPages, drawPoster, pngFiles, pdfFile, safeName, headerArtReady } from '../itinposter/index.js';
@@ -104,7 +104,7 @@ export default async function itinposter(tripId, { drawPage, setTop }) {
   }
 
   async function doExport(type) {
-    const overlay = h('div', { class: 'record-overlay' }, h('div', { class: 'spinner' }), h('div', { class: 'record-pct' }, '準備中…'));
+    const overlay = h('div', { class: 'record-overlay' }, busyIco('craft', 96), h('div', { class: 'record-pct' }, '準備中…'));
     document.body.append(overlay);
     const pct = overlay.querySelector('.record-pct');
     try {

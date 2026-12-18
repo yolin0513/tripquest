@@ -10,7 +10,7 @@
 // 隱私：照片在送出前會重新繪製成 JPEG，EXIF 與 GPS 不會跟著走；原始檔只活在
 // 這個函式的區域變數裡，流程結束就沒了，不進 IndexedDB、不進快取、不上傳到同步後端。
 
-import { h, modal, toast, pasteDialog } from '../ui.js';
+import { h, busyIco, modal, toast, pasteDialog } from '../ui.js';
 import { uiIcon } from '../uiicons.js';
 import { parseItinerary, fromRows, annotate, fmtTime } from '../itinerary.js';
 import { stayOptions } from '../spottime.js';
@@ -381,7 +381,7 @@ function busyBox(title, sub) {
   const el = h('div', { class: 'modal-overlay' },
     h('div', { class: 'modal-card', style: 'text-align:center' },
       h('div', { class: 'modal-body' },
-        h('div', { class: 'spinner', style: 'margin:8px auto 14px' }),
+        h('div', { class: 'busy-stand' }, busyIco('list', 72)),
         h('p', { style: 'margin:0;font-weight:700' }, title),
         sub ? h('p', { class: 'sm muted', style: 'margin:6px 0 0' }, sub) : null)));
   root.append(el);

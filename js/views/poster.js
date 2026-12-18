@@ -1,5 +1,5 @@
 import * as store from '../store.js';
-import { h, toast, qty } from '../ui.js';
+import { h, busyIco, toast, qty } from '../ui.js';
 import { iconText } from '../uiicons.js';
 import { navigate } from '../router.js';
 import { renderPreview, renderPoster, presetList, warmPosterAi } from '../poster/index.js';
@@ -117,7 +117,7 @@ export default async function poster(tripId, { drawPage, setTop }) {
 
   async function doExport(mode) {
     const overlay = h('div', { class: 'record-overlay' },
-      h('div', { class: 'spinner' }),
+      busyIco('craft', 96),
       h('div', { class: 'record-pct' }, '準備中…'),
     );
     document.body.append(overlay);

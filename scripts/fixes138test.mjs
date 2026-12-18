@@ -105,6 +105,22 @@ try {
     yes(W === 45000, 'FX1e 整體上限是 45 秒', W);
     net.overpassFn = null;
 
+    // BZ1（v1.145.0）忙碌小圖八種：每一張檔案都在、都在離線清單裡；沒這一種就用看地圖那張
+    const bzs = await page.evaluate(async () => {
+      const u = await import('./js/ui.js');
+      const sw = await (await fetch('./sw.js')).text();
+      const out = [];
+      for (const k of u.BUSY_KINDS) {
+        const el = u.busyIco(k, 40);
+        const im = new Image(); im.src = el.getAttribute('src');
+        await new Promise((r) => { im.onload = r; im.onerror = r; });
+        out.push({ k, kind: el.dataset.kind, w: im.naturalWidth, off: sw.includes(`'./media/busy/${k}.png'`), size: el.width, cls: el.className });
+      }
+      return { out, bad: u.busyIco('nope').dataset.kind };
+    });
+    yes(bzs.out.length === 8 && bzs.out.every((x) => x.kind === x.k && x.w >= 200 && x.off && x.size === 40 && x.cls === 'busy-ico') && bzs.bad === 'map',
+      'BZ1 忙碌小圖八種：檔案都在、都在離線清單、照指定的大小；沒這一種就用看地圖那張', bzs);
+
     // FX6：台灣 3/1 早上 7 點＝UTC 2/29 23 點
     const d = await page.evaluate(async () => (await import('./js/badges.js')).localDay(Date.UTC(2024, 1, 29, 23)));
     const T6 = await mkTrip(page, { photos: 1, subs: 0 });

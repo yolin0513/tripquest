@@ -1,5 +1,5 @@
 import * as store from '../store.js';
-import { h, toast, confirmDialog, fmtBytes, modal, qty } from '../ui.js';
+import { h, busyIco, toast, confirmDialog, fmtBytes, modal, qty } from '../ui.js';
 import { iconText } from '../uiicons.js';
 import { navigate } from '../router.js';
 import {
@@ -579,7 +579,7 @@ export default async function album(tripId, { drawPage, setTop }) {
     const est = isTr ? { seconds: tInfo.seconds } : estimateDuration(tripId, length);
     const stop = new AbortController();
     const overlay = h('div', { class: 'record-overlay' },
-      h('div', { class: 'spinner' }),
+      busyIco('craft', 96),
       h('div', { class: 'record-pct' }, '準備中…'),
       h('p', { class: 'form-hint' }, `即時錄製，約 ${mmss(est.seconds)}。別鎖螢幕。`),
       h('button', { class: 'btn btn-soft rec-cancel', onclick: () => stop.abort() }, '取消'),
@@ -625,7 +625,7 @@ export default async function album(tripId, { drawPage, setTop }) {
 
 function progressOverlay(text) {
   const line = h('div', { class: 'record-pct' }, text);
-  const el = h('div', { class: 'record-overlay' }, h('div', { class: 'spinner' }), line);
+  const el = h('div', { class: 'record-overlay' }, busyIco('craft', 96), line);
   document.body.append(el);
   return { set: (s) => { line.textContent = s; }, remove: () => el.remove() };
 }

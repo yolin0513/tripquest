@@ -275,6 +275,20 @@ export async function pasteDialog({ title, hint = '', okLabel = '確定', placeh
   return res ? field.value.trim() : null;
 }
 
+// 等待時放在字旁邊的小張忙碌吉祥物（v1.145.0；Yolin 2026-12-18：「需要查詢或等待一小段時間的地方…加上吉祥物忙碌圖片，規格先縮小放文字旁」）。
+// kind 照情境挑（他定的：「連線中不要是查地圖的樣子，要是像拿著天線找訊號那樣」）：
+//   map 看地圖、rolls 抱地圖卷、lens 放大鏡找、scope 望遠鏡看遠方（這四張同 js/busycover.js）；
+//   antenna 舉天線找訊號（連線、同步）、list 讀清單（匯入行程表）、craft 剪底片（做相簿、影片、海報）、upload 抱照片跑（照片上傳下載）。
+// 緊急求助頁不放（12-17 定案：真的出事時看的）。圖載不到就什麼都沒有，字照舊在。
+export const BUSY_KINDS = Object.freeze(['map', 'rolls', 'lens', 'scope', 'antenna', 'list', 'craft', 'upload']);
+export function busyIco(kind, size = 32) {
+  const k = BUSY_KINDS.includes(kind) ? kind : 'map';
+  const img = h('img', { class: 'busy-ico', src: `./media/busy/${k}.png`, alt: '', width: size, height: size, 'aria-hidden': 'true' });
+  img.dataset.kind = k;
+  img.onerror = () => img.remove();
+  return img;
+}
+
 // SVG 進度環
 // 等待中的畫面一定要有字。長輩看到一顆沒有說明的轉圈圈，會以為當掉了就把 App 關掉
 // —— 而關掉的往往正是「本來再等三秒就好了」的那一次。
