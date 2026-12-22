@@ -329,7 +329,8 @@ export async function generateForTrip({ tripId, items, itineraryText, region = '
     spots.push(spot);
     for (const q of themed) quests.push(mkQuest(tripId, spotId, q));
   }
-  return { spots, quests };
+  // items：排過順序的輸入，跟 spots 一對一（名字可能換成景點庫的，靠名字對不回來；重新匯入要知道哪一站是哪一列）
+  return { spots, quests, items: list.filter(Boolean) };
 }
 
 // 人工題組（若有）優先，再補主題化任務，去重

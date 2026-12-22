@@ -2452,8 +2452,15 @@ textarea.field { resize: vertical; line-height: 1.6; }
 }
 .imp-row.off { opacity: 0.45; }
 .imp-r1 { display: flex; align-items: center; gap: 6px; }
-/* 三個窄欄位排成等寬三欄。擠在同一行會被截成「第 1 ラ」「-- --:-」那種樣子 */
-.imp-r2 { display: grid; grid-template-columns: 78px 1.35fr 1fr; gap: 6px; margin-top: 8px; }
+/* 第幾天、幾點、停留多久：放得下就三格一排；放不下（320 寬、大字）停留自己換到下一行，不要截成「上午 1」（v1.147.0，以前寫死三欄） */
+.imp-r2 { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.imp-day-sel { flex: 0 0 4.6em; }
+.imp-time { flex: 1.35 1 7.2em; }
+.imp-stay { flex: 1 1 5.5em; }
+@media (pointer: coarse) {        /* 手機點這一格的任何地方都會打開選時間的畫面，時鐘圖示的位置讓給時間（360 寬剛好放得下三格） */
+  .imp-time { flex-basis: 6em; }
+  .imp-time::-webkit-calendar-picker-indicator { display: none; }
+}
 .imp-chk-w { display: grid; place-items: center; width: 38px; height: 44px; flex: none; }
 .imp-chk { width: 26px; height: 26px; accent-color: var(--primary); }
 .imp-in {
@@ -2478,6 +2485,27 @@ textarea.field { resize: vertical; line-height: 1.6; }
   padding: 10px 12px; margin-bottom: 8px;
 }
 .imp-bad-t { font-size: 0.85rem; color: var(--muted); word-break: break-all; }
+
+/* 重新匯入（v1.147.0）：每一列標「留／新」，行程表上沒有的那一組放最上面 */
+.imp-re { overflow-anchor: none; outline: none; }  /* 上面那一組變高變矮由 import.js 補捲動位置，瀏覽器不要再補一次 */
+.imp-tag {
+  flex: none; min-width: 28px; padding: 2px 6px; border-radius: 8px;
+  text-align: center; font-size: 0.8rem; font-weight: 800; line-height: 1.5; color: var(--muted);
+}
+.imp-tag.keep { color: var(--ok-text); background: color-mix(in srgb, var(--ok) 16%, transparent); }
+.imp-tag.add { color: var(--primary-ink); background: var(--primary); }      /* 實色：淡底配 --primary-text 在深色只有 3.90 */
+.imp-tag.drop { color: var(--danger-text); background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.imp-was { font-size: 0.82rem; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+.imp-gone {
+  background: color-mix(in srgb, var(--danger) 8%, var(--bg-elev));
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, transparent);
+  border-radius: 14px; padding: 10px 12px; margin-bottom: 10px;
+}
+.imp-gone-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; }
+.imp-gone-h span { display: inline-block; }        /* 窄螢幕換行時斷在逗號後面 */
+.imp-gone-row { display: flex; align-items: center; gap: 6px; padding: 7px 0; border-top: 1px solid color-mix(in srgb, var(--danger) 22%, transparent); }
+.imp-gone-t { flex: 1 1 auto; min-width: 0; line-height: 1.4; overflow-wrap: anywhere; }
+.imp-gone-t b, .imp-gone-t .sm { display: block; }
 
 .btn-sm { padding: 8px 14px; font-size: 0.85rem; min-height: 40px; border-radius: 10px; }
 

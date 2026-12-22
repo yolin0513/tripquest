@@ -10,17 +10,25 @@
 // 隱私：照片在送出前會重新繪製成 JPEG，EXIF 與 GPS 不會跟著走；原始檔只活在
 // 這個函式的區域變數裡，流程結束就沒了，不進 IndexedDB、不進快取、不上傳到同步後端。
 
+import * as store from '../store.js';
 import { h, busyIco, modal, toast, pasteDialog } from '../ui.js';
 import { uiIcon } from '../uiicons.js';
 import { parseItinerary, fromRows, annotate, fmtTime } from '../itinerary.js';
-import { stayOptions } from '../spottime.js';
+import { stayOptions, spotTimes, stayText } from '../spottime.js';
+import { parseISO, nightsDays } from '../daterange.js';
+import { replan, spotsSig, rowTimes, rowDay, nameKey, photosOf } from '../reimport.js';
 
 // 停留時間的選項跟景點設定頁共用（js/spottime.js）——
 // 「非預設值會顯示成『不設定』」那個坑不要在兩個地方各踩一次
 
-// 主入口。回傳 { items, usedAi } 或 null（使用者取消）
-export default async function openImport({ cityHint = '' } = {}) {
-  const src = await pickSource();
+// 主入口。回傳 { items, usedAi, title } 或 null（使用者取消）。
+// 給了 tripId（v1.147.0，「調整行程」最下面的「重新匯入行程表」）＝匯進已經有的旅程：確認清單改成
+// 「留著的／新加的／會移除的」，回傳 { rows, stays, usedAi }，由 reimport.js 的 applyReimport 一次寫完。
+export default async function openImport({ cityHint = '', tripId = '' } = {}) {
+  const trip = tripId ? store.get(tripId) : null;
+  const names = trip ? store.spotsOf(tripId).map((s) => s.name) : [];
+  const into = trip ? { startDate: trip.startDate, endDate: trip.endDate, names } : null;
+  const src = await pickSource(names.length > 0);
   if (!src) return null;
 
   let parsed = null;
@@ -29,13 +37,13 @@ export default async function openImport({ cityHint = '' } = {}) {
   if (src === 'text') {
     const text = await askText();
     if (!text) return null;
-    parsed = parseItinerary(text);
+    parsed = parseItinerary(text, { into });
   } else {
     const files = await pickFiles(src);
     if (!files || !files.length) return null;
     const got = await runAi(files);
     if (!got) return null;
-    parsed = fromRows(got.rows);
+    parsed = fromRows(got.rows, '', { into });
     usedAi = true;
     if (got.microUsd) parsed.warnings.push(`這次辨識花了約 US$${(got.microUsd / 1e6).toFixed(3)}`);
   }
@@ -45,13 +53,13 @@ export default async function openImport({ cityHint = '' } = {}) {
     return null;
   }
 
-  const confirmed = await confirmItems(parsed, cityHint);
+  const confirmed = await confirmItems(parsed, cityHint, tripId);
   if (!confirmed) return null;
-  return { items: confirmed, usedAi, title: parsed.title || '' };
+  return tripId ? { ...confirmed, usedAi } : { items: confirmed, usedAi, title: parsed.title || '' };
 }
 
 // ---------- 步驟 1：選來源 ----------
-function pickSource() {
+function pickSource(again) {
   return new Promise((resolve) => {
     const root = document.getElementById('modalRoot');
     const close = (v) => { overlay.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
@@ -62,9 +70,10 @@ function pickSource() {
 
     const overlay = h('div', { class: 'modal-overlay', onclick: (e) => { if (e.target === overlay) close(null); } },
       h('div', { class: 'modal-card', role: 'dialog', 'aria-modal': 'true' },
-        h('h2', { class: 'modal-title' }, '匯入行程表'),
+        h('h2', { class: 'modal-title' }, again ? '重新匯入行程表' : '匯入行程表'),
         h('div', { class: 'modal-body' },
-          h('p', { class: 'sm muted', style: 'margin:0 0 14px' }, '把行程表變成拍照任務。'),
+          h('p', { class: 'sm muted', style: 'margin:0 0 14px' },
+            again ? '名字一樣的景點會留著照片和任務。換掉之前，先列給你看。' : '把行程表變成拍照任務。'),
           big('⌨️', '直接打字或貼上', '最單純，不用網路也能用', 'text'),
           big(uiIcon('camera', 28), '拍照片或從相簿選', '需要 AI 辨識文字，會先問過你', 'photo'),
           big('📄', '選 PDF 檔', '需要 AI 辨識文字，會先問過你', 'pdf'),
@@ -238,19 +247,54 @@ async function noKeyHelp() {
 }
 
 // ---------- 步驟 4：確認與修改 ----------
-async function confirmItems(parsed, cityHint) {
-  const items = parsed.items.map((it) => ({ ...it }));
+async function confirmItems(parsed, cityHint, tripId) {
+  const items = parsed.items.map((it) => ({ ...it, dayGuess: !!tripId && !parsed.dayKnown }));
   let nextId = items.length;
 
   const list = h('div', { class: 'imp-list' });
   const summary = h('div', { class: 'imp-sum' });
 
-  const draw = () => {
+  // ---- 重新匯入（有 tripId）才用到的 ----
+  const trip = tripId ? store.get(tripId) : null, had = trip ? store.spotsOf(tripId) : [];
+  const gone = h('div', { class: 'imp-gone', hidden: true });      // 行程表上沒有的那一組，放在清單最上面
+  const paints = [];                    // 每一列：照最新的比對結果更新自己
+  let now = null, sig = '';             // replan() 的結果（寫進去的也是它）；算的那一刻，現有景點的樣子
+  let typing = 0, goneAll = false;
+  // 行程表上沒有的預設移除。兩種情形先留著：只貼了後面幾天的，沒寫到的那幾天；沒寫第幾天、而這趟不只一天的（看不出是不是整份）
+  const wrote = new Set(items.map((i) => i.day));
+  const part = !items.length || (parsed.dayKnown ? Math.min(...wrote) > 1 : had.some((s) => (s.day || 1) > 1));
+  const choice = new Map();             // 使用者自己勾過的：景點 id → 要不要留
+  const stays = (s) => choice.get(s.id) ?? (part && !(parsed.dayKnown && wrote.has(s.day || 1)));
+  const reckon = () => { sig = spotsSig(tripId); now = replan(tripId, items, stays); };
+  const spotOf = (it) => (now ? now.pair.get(it) || now.off.get(it) : null);     // 這一列是現有的哪一站（建旅程時一律沒有）
+
+  // 上面那一組變高變矮時，手指正在看的那一列不動
+  const hold = (fn) => {
+    if (!tripId) { fn(); return; }
+    const top = list.getBoundingClientRect().top;
+    fn();
+    const box = list.closest('.modal-body');
+    if (box) box.scrollTop += list.getBoundingClientRect().top - top;
+  };
+  // 某一列改了：不重建清單（正在打字、正在轉時間的那一格不能被換掉），只更新標籤、上面那一組與統計
+  const again = () => (tripId ? hold(() => { reckon(); for (const p of paints) p(); drawGone(); tally(); }) : tally());
+
+  const span = Math.max(0, ...had.map((s) => s.day || 1), (trip && nightsDays(trip.startDate, trip.endDate) || { days: 0 }).days);     // 旅程現在有幾天
+  const md = (at) => `${at.getMonth() + 1}/${at.getDate()}`;
+  const dayTitle = (d) => {
+    const at = trip && parseISO(trip.startDate);
+    if (at) at.setDate(at.getDate() + d - 1);
+    return `第 ${d} 天` + (at ? `（${md(at)}）` : '');
+  };
+
+  const draw = () => hold(() => {
     list.replaceChildren();
-    const days = [...new Set(items.map((i) => i.day))].sort((a, b) => a - b);
+    paints.length = 0;
+    if (tripId) { reckon(); drawGone(); }
+    const days = (tripId ? [...now.days.keys()] : [...new Set(items.map((i) => i.day))]).sort((a, b) => a - b);
     for (const d of days) {
-      list.append(h('div', { class: 'imp-day' }, `第 ${d} 天`));
-      for (const it of items.filter((x) => x.day === d)) list.append(row(it));
+      list.append(h('div', { class: 'imp-day' }, dayTitle(d)));
+      for (const it of tripId ? now.days.get(d) : items.filter((x) => x.day === d)) list.append(row(it));
       list.append(h('button', {
         class: 'imp-add', type: 'button',
         onclick: () => { items.push(blank(d, nextId++)); draw(); },
@@ -278,17 +322,46 @@ async function confirmItems(parsed, cityHint) {
           }, '手動加進來'))));
     }
     tally();
-  };
+  });
 
   const picked = () => items.filter((i) => i.include && i.name.trim());
   const tally = () => {
-    const on = picked();
+    const re = !!now && now.pair.size + now.extra.length > 0;      // 旅程裡本來就有景點
+    const on = re ? now.add : picked();
     const warn = on.filter((i) => (i.warnings || []).length);
+    const n = re ? [`留 ${now.pair.size + now.left.length} 個`, now.add.length && `新加 ${now.add.length} 個`, now.drop.length && `移除 ${now.drop.length} 個`] : [];
     // 原生 replaceChildren 不會略過 null：沒有提醒時會變成「要建立 N 個景點null」（v1.87.1 掃出來）
     summary.replaceChildren(
-      h('b', {}, `要建立 ${on.length} 個景點`),
+      h('b', {}, re ? n.filter(Boolean).join('・') : `要建立 ${on.length} 個景點`),
       // 「有提醒」不是「有問題」。全部預設建立，這些只是我覺得值得多看一眼的
       ...(warn.length ? [h('span', { class: 'imp-warn-c' }, `　⚠ ${warn.length} 個有提醒`)] : []),
+      ...(now && now.end ? [h('div', { class: 'imp-was' }, `天數變多，回程日會改成 ${md(parseISO(now.end))}`)] : []),
+    );
+  };
+
+  // 新行程沒有的那一組（行程表沒寫，或那一列被取消勾選、按掉了）：勾著＝移除，取消勾選＝留著。
+  // 照片不刪（reimport.js 不碰照片），所以每一站都寫有幾張
+  const drawGone = () => {
+    const all = now.extra, off = now.drop.length;
+    gone.hidden = !all.length;
+    const set = (spots, keep) => { for (const s of spots) choice.set(s.id, keep); reckon(); for (const p of paints) p(); drawGone(); tally(); };
+    const pics = now.drop.reduce((n, s) => n + photosOf(s.id), 0);
+    gone.replaceChildren(
+      h('div', { class: 'imp-gone-h' },
+        h('b', {}, ...(off === all.length ? [`會移除 ${off} 個`] : off ? [h('span', {}, `移除 ${off} 個，`), h('span', {}, `留著 ${all.length - off} 個`)] : [`${all.length} 個都留著`])),
+        all.length > 1 ? h('button', { class: 'btn btn-ghost sm-btn', type: 'button', onclick: () => set(all, off > 0) }, off ? '全部留著' : '全部移除') : null),
+      h('p', { class: 'sm muted', style: 'margin:4px 0 6px' },
+        (now.pair.size ? '新行程沒有這幾個' : '沒有一個名字跟現有的一樣') + '，想留的取消勾選。' + (pics ? `${pics} 張照片不會刪，都還在「照片」。` : '')),
+      ...(goneAll || all.length <= 6 ? all : all.slice(0, 4)).map((s) => {
+        const keep = now.left.includes(s), n = photosOf(s.id);
+        const chk = h('input', { type: 'checkbox', class: 'imp-chk', checked: !keep });
+        chk.addEventListener('change', () => set([s], !chk.checked));
+        return h('label', { class: 'imp-gone-row', dataset: { id: s.id } },
+          h('span', { class: 'imp-chk-w' }, chk),
+          h('span', { class: 'imp-gone-t' }, h('b', {}, s.name), h('span', { class: 'sm muted' }, `第 ${s.day || 1} 天` + (n ? `・${n} 張照片` : ''))),
+          h('span', { class: 'imp-tag ' + (keep ? 'keep' : 'drop') }, keep ? '留著' : '移除'));
+      }),
+      ...(goneAll || all.length <= 6 ? [] : [h('button', { class: 'imp-add', type: 'button', onclick: () => { goneAll = true; drawGone(); } }, `看全部 ${all.length} 個`)]),
     );
   };
 
@@ -299,43 +372,75 @@ async function confirmItems(parsed, cityHint) {
 
   function row(it) {
     const chk = h('input', { type: 'checkbox', class: 'imp-chk', checked: it.include });
-    chk.addEventListener('change', () => { it.include = chk.checked; card.classList.toggle('off', !chk.checked); tally(); });
+    chk.addEventListener('change', () => { it.include = chk.checked; card.classList.toggle('off', !chk.checked); again(); });
 
+    // 換完會是第幾天、幾點、停多久：留著的那一站，行程表沒寫的就是它原本的（reimport.js）
+    const at = () => rowTimes(it, spotOf(it)), dayNow = () => rowDay(it, spotOf(it));
     const daySel = h('select', { class: 'imp-in imp-day-sel' },
-      ...Array.from({ length: Math.max(6, Math.max(...items.map((x) => x.day)) + 1) }, (_, i) =>
-        h('option', { value: String(i + 1), selected: it.day === i + 1 }, `第${i + 1}天`)));
-    daySel.addEventListener('change', () => { it.day = parseInt(daySel.value, 10); draw(); });
+      ...Array.from({ length: Math.max(6, Math.max(...items.map((x) => x.day)) + 1, span) }, (_, i) =>
+        h('option', { value: String(i + 1), selected: dayNow() === i + 1 }, `第${i + 1}天`)));
+    daySel.addEventListener('change', () => { it.day = parseInt(daySel.value, 10); it.dayGuess = false; draw(); });
 
-    const time = h('input', { class: 'imp-in imp-time', type: 'time', value: fmtTime(it.startMin) });
+    const time = h('input', { class: 'imp-in imp-time', type: 'time', value: fmtTime(at().startMin) });
     time.addEventListener('change', () => {
       const m = time.value.match(/^(\d{2}):(\d{2})$/);
       it.startMin = m ? +m[1] * 60 + +m[2] : null;
-      it.timeApprox = false;
+      it.timeApprox = false; it.timeSet = true;
       it.warnings = (it.warnings || []).filter((w) => !w.includes('時間'));
-      redrawWarn();
+      redrawWarn(); again();
     });
 
     // 解析出來的時間不見得剛好是選單裡的那幾個（14:00-16:30 就是 150 分）。
     // 沒有對應選項時 select 會顯示「不設定」，看起來像被丟掉了 —— 所以把實際值補進去。
-    const cur = String(it.stayMin || '');
-    const opts = stayOptions(it.stayMin);
-    const stay = h('select', { class: 'imp-in imp-stay' },
-      ...opts.map((s) => h('option', { value: s.v, selected: cur === s.v }, s.label)));
-    stay.addEventListener('change', () => { it.stayMin = stay.value ? parseInt(stay.value, 10) : null; it.stayGuess = false; });
+    const stay = h('select', { class: 'imp-in imp-stay' });
+    const fillStay = () => {
+      const cur = String(at().stayMin || '');
+      if (stay.childElementCount && stay.value === cur) return;
+      stay.replaceChildren(...stayOptions(at().stayMin).map((s) => h('option', { value: s.v, selected: cur === s.v }, s.label)));
+    };
+    fillStay();
+    stay.addEventListener('change', () => { it.stayMin = stay.value ? parseInt(stay.value, 10) : null; it.stayGuess = false; it.staySet = true; again(); });
 
     const name = h('input', { class: 'imp-in imp-name', type: 'text', value: it.name, placeholder: '景點名稱', maxlength: 40 });
     name.addEventListener('input', () => {
       it.name = name.value;
       it.warnings = (it.warnings || []).filter((w) => !w.includes('名字'));
-      redrawWarn(); tally();
+      redrawWarn();
+      if (!tripId) { tally(); return; }
+      clearTimeout(typing);                                       // 重新比對等手停下來再做：注音打到一半的字不要一直跳來跳去
+      typing = setTimeout(() => { typing = 0; again(); }, 250);
     });
 
-    const badge = h('span', { class: 'imp-badge', title: it.matched ? '這個景點我認得，會自動配圖與出題' : '' }, it.matched ? '✓' : '');
+    const badge = had.length ? h('span', { class: 'imp-tag' })
+      : h('span', { class: 'imp-badge', title: it.matched ? '這個景點我認得，會自動配圖與出題' : '' }, it.matched ? '✓' : '');
+    const was = h('div', { class: 'imp-was', hidden: true });
     const warnBox = h('div', { class: 'imp-warn' });
     const redrawWarn = () => {
-      const ws = it.warnings || [];
+      const s = spotOf(it);
+      // 留著的站：名字、是不是景點，早就在旅程裡了，只提醒時間
+      const ws = !s ? it.warnings || []
+        : it.startMin != null && it.timeApprox ? [spotTimes(s).startMin != null ? '行程表上的時間不確定，先用原本的' : '時間是我猜的'] : [];
       warnBox.replaceChildren(...(ws.length ? [h('span', {}, '⚠ ' + ws.join('、'))] : []));
       warnBox.hidden = !ws.length;
+    };
+    const paint = () => {                                         // 重新匯入：這一列是留著的還是新加的、跟原本差在哪
+      const s = spotOf(it), o = spotTimes(s), d = dayNow(), t = at(), on = now.pair.has(it);
+      if (had.length) {
+        const tag = s ? (now.drop.includes(s) ? 'drop' : 'keep') : now.add.includes(it) ? 'add' : '';
+        badge.className = 'imp-tag ' + tag;
+        badge.textContent = { keep: '留', add: '新', drop: '移除' }[tag] || '';
+      }
+      daySel.value = String(d);
+      if (document.activeElement !== time) time.value = fmtTime(t.startMin);
+      fillStay();
+      const old = o.startMin !== t.startMin || o.stayMin !== t.stayMin ? o.label || (o.stayMin ? stayText(o.stayMin) : '') : '';     // 會被蓋掉的時間；原本沒寫的不用講
+      const diff = !on ? [] : [
+        nameKey(it.name) !== nameKey(s.name) && `就是現有的「${s.name}」，名字不改`,
+        (s.day || 1) !== d ? `原本第 ${s.day || 1} 天${old && ' ' + old}` : old && `原本 ${old}`,
+      ].filter(Boolean);
+      was.textContent = diff.join('・');
+      was.hidden = !diff.length;
+      redrawWarn();
     };
 
     // 名字放第一行、獨佔整個寬度 —— 那是長輩要看的東西。
@@ -345,30 +450,49 @@ async function confirmItems(parsed, cityHint) {
         h('button', { class: 'imp-del', type: 'button', title: '刪掉這一筆',
           onclick: () => { items.splice(items.indexOf(it), 1); draw(); } }, '✕')),
       h('div', { class: 'imp-r2' }, daySel, time, stay),
-      warnBox,
+      was, warnBox,
     );
-    redrawWarn();
+    if (tripId) { paints.push(paint); paint(); } else redrawWarn();
     return card;
   }
 
   draw();
 
   // 對照策展地點庫，把「我不認得這個名字」標出來 —— 這是最值得長輩多看一眼的那幾筆
-  annotate(items, cityHint).then(() => draw()).catch(() => {});
+  if (!had.length) annotate(items, cityHint || (trip && trip.region) || '').then(() => draw()).catch(() => {});
 
-  const ok = await modal({
-    title: '確認一下再建立',
-    body: h('div', { class: 'imp-wrap' },
-      parsed.warnings.length
-        ? h('div', { class: 'imp-note' }, ...parsed.warnings.map((w) => h('p', { style: 'margin:0 0 4px' }, '· ' + w)))
-        : null,
-      h('p', { class: 'sm muted', style: 'margin:10px 0' }, '可直接改；取消勾選就不建立。'),
-      summary, list),
+  const notes = [...parsed.warnings];
+  if (now && part && now.extra.length) {
+    notes.push(parsed.dayKnown && wrote.size ? `只寫了第 ${[...wrote].sort((a, b) => a - b).join('、')} 天，其他天的景點先留著` : '看不出是不是整份行程，沒列到的景點先留著');
+  }
+  const wrap = h('div', { class: 'imp-wrap' + (tripId ? ' imp-re' : ''), tabindex: tripId ? '-1' : null },
+    notes.length
+      ? h('div', { class: 'imp-note' }, ...notes.map((w) => h('p', { style: 'margin:0 0 4px' }, '· ' + w)))
+      : null,
+    h('p', { class: 'sm muted', style: 'margin:10px 0' }, had.length
+      ? '名字一樣的留著照片和任務，只換第幾天、順序和時間。旅伴的手機會跟著換；換完可以復原。'
+      : '可直接改；取消勾選就不建立。'),
+    summary, gone, list);
+  const asked = modal({
+    title: had.length ? '確認一下再換' : '確認一下再建立',
+    body: wrap,
     sticky: true,          // 改到一半碰到視窗外面不能全部不見
-    actions: [{ label: '取消', value: false }, { label: '就這樣建立', value: true, primary: true,
-      check: () => picked().length > 0 || (toast('一個景點都沒勾'), false) }],
+    actions: [{ label: '取消', value: false }, { label: had.length ? '就這樣換' : '就這樣建立', value: true, primary: true,
+      check: () => {
+        if (!picked().length) { toast('一個景點都沒勾'); return false; }
+        // 看到的要跟換上去的一樣：旅伴剛改過行程、或名字才打完還沒重新比對，就重算一次再請他看
+        if (!tripId || (!typing && spotsSig(tripId) === sig)) return true;
+        clearTimeout(typing); typing = 0;
+        draw();
+        toast('行程剛剛有更動，已重新比對，再看一次');
+        return false;
+      } }],
   });
+  if (had.length) wrap.focus({ preventScroll: true });            // 不然一打開，框線會落在第一顆按鈕「全部留著」上，像是要人按它
+  const ok = await asked;
+  clearTimeout(typing);
   if (!ok) return null;
+  if (tripId) return { rows: items, stays };
 
   return picked().map((i) => ({
     name: i.name.trim(), day: i.day,

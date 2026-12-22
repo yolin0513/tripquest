@@ -24,6 +24,7 @@ import { getMapsKey, mapsBudget, addMapsCalls } from '../aikeys.js';
 import { storedLegMin } from '../autolegs.js';
 import { legModeOf, LEG_LABEL } from '../legs.js';
 import { isGoogleTrip } from '../gtrip.js';
+import { applyReimport, undoOf, undoDrift, undoReimport } from '../reimport.js';
 
 const dayMS = 86400000;
 
@@ -136,8 +137,44 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
     } catch { /* 沒有代理就不出現 */ }
   })();
 
+  // ---------- 重新匯入行程表（v1.147.0，2026-12-22 Yolin 選的做法；比對、寫入、復原都在 js/reimport.js） ----------
+  // 換完在最上面留一張卡，一天內都能復原（App 關掉再開也在）。入口在這一頁最下面、匯出的旁邊
+  let busy = false;                                // 連按兩下只開一個視窗
+  async function reimport() {
+    if (busy) return;
+    busy = true;
+    try {
+      const { default: openImport } = await import('./import.js');
+      const got = await openImport({ tripId });
+      if (!got) return;
+      if (!await applyReimport(tripId, got.rows, got.stays)) { toast('跟現在的行程一樣，沒有東西要改'); return; }
+      enrichTrip(tripId).catch(() => {});
+      await refreshPage();
+      window.scrollTo(0, 0);
+    } catch (e) { console.error(e); toast('沒有換成功，行程還是原本的樣子'); } finally { busy = false; }
+  }
+  async function undoNow() {
+    const u = undoOf(tripId);
+    if (u) {
+      const { moved, photos } = undoDrift(u);
+      const since = [moved && `改過 ${moved} 個景點`, photos && `在新加的景點拍了 ${photos} 張照片`].filter(Boolean).join('、');
+      if (since && !await confirmDialog(`換完之後又${since}。復原會回到換之前的行程${photos ? '，照片不會刪，都還在「照片」' : ''}。`, { okLabel: '復原' })) return;
+      try { await undoReimport(tripId); } catch (e) { console.error(e); toast('沒有復原成功，請再按一次'); return; }
+      toast('已復原成換之前的行程');
+    }
+    await refreshPage();
+    window.scrollTo(0, 0);
+  }
+  const u0 = undoOf(tripId);
+  const redone = u0 ? h('div', { class: 'chk-item done plan-redone' },
+    h('div', { class: 'chk-t' }, u0.n.keep || u0.n.drop ? '✓ 已換成新的行程表' : '✓ 已匯入行程表'),
+    h('div', { class: 'chk-a' }, [u0.n.keep && `留 ${u0.n.keep} 個`, u0.n.add && `新加 ${u0.n.add} 個`, u0.n.drop && `移除 ${u0.n.drop} 個`].filter(Boolean).join('・')
+      + `。${u0.n.photos ? `移除的景點有 ${u0.n.photos} 張照片，都還在「照片」。` : ''}一天內都可以復原。`),
+    h('div', { class: 'chk-btns' }, h('button', { class: 'btn btn-ghost sm-btn', type: 'button', onclick: undoNow }, '復原'))) : null;
+
   drawPage(h('div', { class: 'page' },
     h('p', { class: 'plan-tip' }, '按住 ☰ 拖曳換順序。'),
+    redone,
     recSlot,
     // v1.102 的「📖 從景點清單挑」（views/pickspot.js）在 v1.103 拿掉：景點庫的清單併進找景點頁還沒打字時（SPEC_簡化排行程 §3.3）
     geoBtn,
@@ -204,6 +241,8 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
       h('button', { class: 'btn btn-ghost', onclick: removeLastDay }, '－ 減一天'),
     ));
     list.append(h('button', { class: 'btn btn-soft btn-block', style: 'margin-top:8px', onclick: exportText }, ...iconText('share', '匯出成文字')));
+    list.append(h('button', { class: 'btn btn-soft btn-block plan-reimport', style: 'margin-top:8px', onclick: reimport },
+      ...iconText('calendar', spots.length ? '重新匯入行程表' : '匯入行程表')));
     list.append(h('button', {
       class: 'btn btn-primary btn-block btn-big', style: 'margin-top:18px',
       onclick: () => navigate(`/trip/${tripId}`),      // 同上：寫「回旅程」就要真的回旅程頁
@@ -1040,6 +1079,7 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
   const sigOf = () => store.spotsOf(tripId)
     .map((x) => `${x.id}:${x.day}:${x.order}:${x.startMin ?? ''}:${x.stayMin ?? ''}:${x.name}`).sort().join('|');
   const off = store.subscribe(() => {
+    if (!list.isConnected) { off(); return; }        // 這一頁重畫過自己（重新匯入、復原、補位置）：舊的那一份不要再跟著算
     const sg = sigOf();
     if (sg === lastSig) return;
     // 對話框開著、正在拖曳：不要抽掉腳下的畫面，等結束再補畫（以前不補，接著一拖就把旅伴的新順序蓋回去）

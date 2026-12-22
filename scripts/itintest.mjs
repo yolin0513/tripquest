@@ -10,6 +10,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseItinerary, fromRows, normalize, fmtTime, fmtStay, parseDuration } from '../js/itinerary.js';
+import { matchSpots, dayOrder } from '../js/reimport.js';
 
 let pass = 0;
 const ok = (m) => { pass++; console.log('✓ ' + m); };
@@ -366,6 +367,60 @@ const spot = (r, n) => r.items.find((i) => i.name === n);
   // 時間順序
   const d1 = r.items.filter((x) => x.day === 1).map((x) => x.startMin);
   yes(d1.every((v, i) => i === 0 || v >= d1[i - 1]), '真實資料：第 1 天的時間是遞增的');
+}
+
+// ---------- 17. 天標記後面的日期、日期標題、重新匯入（v1.147.0）----------
+// 「匯出成文字」就是「第1天 (2031/03/01)」這種標題。整份沒寫時間時，標題後面會被當成在列景點
+// （「第1天 清水寺、金閣寺」），於是日期變成一個叫「2031/03/01」的景點。
+{
+  const list = (text, into) => { const r = parseItinerary(text, into ? { into } : undefined); return r.items.map((i) => i.day + i.name).join(' '); };
+  const T = '第1天 (2031/03/01)\n甲景點\n乙景點\n\n第2天 (2031/03/02)\n丙景點\n';
+  eq(list(T), '1甲景點 1乙景點 2丙景點', '整份沒寫時間：天標記後面的日期不會變成景點');
+  eq(list('Day 1 3/1（六）\n甲景點\nDay 2 3/2（日）\n乙景點'), '1甲景點 2乙景點', 'Day 1 3/1（六）：日期和星期都不算景點');
+  eq(list('第1天 3/1 週六 清水寺、金閣寺\n第2天（日）二條城'), '1清水寺 1金閣寺 2二條城', '天標記、日期、景點寫在同一行：日期剝掉，景點留著');
+  eq(list('第1天 7-11 買早餐\n第2天 85度C'), '17-11 買早餐 285度C', '「7-11」不會被當成日期剝掉（對照）');
+  eq(list('3/1（六）\n09:00 甲\n3/2（日）\n10:00 乙\n3/4（二）\n11:00 丙'), '1甲 2乙 4丙', '只寫日期、跳過一天：空一天，不會往前擠');
+  eq(list('12/30\n09:00 甲\n1/2\n10:00 乙'), '1甲 4乙', '只寫日期、跨年：照差幾天算');
+  eq(list('3/1\n09:00 甲\n3/1\n14:00 乙\n3/2\n09:00 丙'), '1甲 1乙 2丙', '同一個日期寫兩次：同一天');
+
+  const trip = { startDate: '2031-03-01', endDate: '2031-03-05', names: ['7-11', '第二天早餐', '金閣寺、銀閣寺', '1.5倍速咖啡', '甲店｜全市最好吃'] };
+  eq(list('第3天\n09:00 甲\n第5天\n10:00 乙', trip) + '｜' + list('第3天\n09:00 甲\n第5天\n10:00 乙'), '3甲 5乙｜1甲 3乙', '重新匯入：從第 3 天寫起就是第 3 天（一般匯入照舊從第 1 天算起）');
+  eq(list('3/3（一）\n09:00 甲\n3/5（三）\n10:00 乙', trip), '3甲 5乙', '重新匯入：只寫日期的，照這趟的出發日算第幾天');
+  eq(list('5/1\n09:00 甲\n5/2\n10:00 乙', trip), '1甲 2乙', '重新匯入：日期不在這趟裡面，照先後算');
+  eq(list('第1天\n' + trip.names.join('\n') + '\n第2天\n' + trip.names.map((n, i) => `1${i}:00 ${n} (停留 01時30分)`).join('\n'), trip),
+    [1, 2].flatMap((d) => trip.names.map((n) => d + n)).join(' '), '重新匯入：現有景點的名字裡有天數、日期、頓號、廣告詞，一字不差讀回來');
+  const u = parseItinerary('甲\n乙', { into: trip });
+  yes(!u.dayKnown && u.warnings.some((w) => w.includes('留在原本那一天')) && parseItinerary(T).dayKnown, '沒寫第幾天：講得出來（dayKnown），重新匯入時說現有的留在原本那一天', JSON.stringify(u.warnings));
+  const ai = (into) => fromRows([{ day: 3, name: '甲' }, { day: 5, name: '乙', start: '14:00', uncertain: true }], '', { into }).items;
+  yes(ai(trip).map((i) => i.day).join() === '3,5' && ai(null).map((i) => i.day).join() === '1,3' && ai(trip)[1].timeApprox && !ai(null)[1].timeApprox, 'AI 讀回來的也一樣：重新匯入照寫的天數；它自己不確定的時間標成「概略」');
+}
+
+// ---------- 18. 重新匯入：對上現有的景點、當天先後（js/reimport.js，v1.147.0；從畫面走一遍的在 reimporttest）----------
+{
+  // 每一列、每一站：[名字, 第幾天, 有沒有照片]；回傳每一列配到第幾個景點（s0、s1…），沒配到是 -
+  const pair = (rows, spots, place = {}) => {
+    const rs = rows.map(([name, day = 1]) => ({ name, day })), ss = spots.map(([name, day = 1, photo], i) => ({ id: 's' + i, name, day, photo }));
+    const m = matchSpots(rs, ss, { placeName: (n) => place[n] || '', hasPhoto: (s) => !!s.photo });
+    return rs.map((r) => (m.get(r) ? m.get(r).id : '-')).join(' ');
+  };
+  eq(pair([['臺北示範站']], [['台北示範站']]), 's0', '對名字：臺、台算一樣');
+  eq(pair([['ＡＢＣ示範店']], [['ABC示範店']]), 's0', '對名字：全形、半形算一樣');
+  eq(pair([['abc示範店']], [['ABC示範店']]), 's0', '對名字：大小寫算一樣');
+  eq(pair([['示範・咖啡 本店']], [['示範咖啡本店']]), 's0', '對名字：標點、空白不算');
+  eq(pair([['甲店']], [['乙店'], ['甲店｜全市最好吃的甜點']]), 's1', '對名字：店名後面那串廣告詞不算');
+  eq(pair([['示範故宮']], [['國立示範故宮']], { 示範故宮: '國立示範故宮' }), 's0', '對名字：行程表寫簡稱，現有的是景點庫換過的正式名稱');
+  eq(pair([['甲店二館'], ['乙']], [['甲店'], ['乙店']]), '- -', '對名字：只有一部分一樣的不配');
+  eq(pair([['']], [['']]), '-', '對名字：沒有名字的不配');
+  eq(pair([['甲店'], ['甲店｜分店']], [['甲店｜分店'], ['甲店']]), 's1 s0', '對名字：一字不差的先配');
+  eq(pair([['旅館', 2], ['旅館', 3]], [['旅館', 1, true], ['旅館', 2], ['旅館', 3]]), 's1 s2', '同名好幾站：同一天的先配');
+  eq(pair([['旅館', 1], ['旅館', 2], ['旅館', 3]], [['旅館', 1], ['旅館', 2]]), 's0 s1 -', '同名好幾站：行程表比較多，多出來的是新加的');
+  eq(pair([['旅館', 5]], [['旅館', 1], ['旅館', 2, true], ['旅館', 3]]), 's1', '同名好幾站：行程表比較少，留下有照片的那一站');
+
+  const line = (...a) => dayOrder(a.map(([n, startMin = null]) => ({ n, startMin }))).map((x) => x.n).join('');
+  eq(line(['甲', 540], ['乙', 840], ['丙', 600]), '甲丙乙', '當天先後：照時間排');
+  eq(line(['甲'], ['乙', 540], ['丙'], ['丁', 480]), '甲丁乙丙', '當天先後：沒寫時間的跟著它前面那一站，一開頭就沒寫的留在最前面');
+  eq(line(['甲', 540], ['乙', 1380], ['丙', 30]), '甲乙丙', '當天先後：晚上之後的半夜算在最後');
+  eq(line(['甲', 30], ['乙', 540]), '甲乙', '當天先後：半夜開始的那一天（紅眼班機），半夜的留在最前面');
 }
 
 console.log(`\n${pass} 項通過` + (process.exitCode ? '，有失敗' : ''));

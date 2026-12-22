@@ -91,6 +91,26 @@ function dateOnlyLine(line) {
   return /^\d{1,2}\s*[/月-]\s*\d{1,2}\s*日?\s*$/.test(t) || /^\d{4}\s*[-/]\s*\d{1,2}\s*[-/]\s*\d{1,2}\s*$/.test(t);
 }
 
+// 上面那種行是哪一天（毫秒，UTC）。沒寫年份的挑離 near 最近的那一年：12/30 的下一個 1/2 是隔年
+const DAY_MS = 86400000;
+function dateMs(line, near) {
+  const n = (line.replace(/[（(][^）)]*[）)]/g, '').match(/\d+/g) || []).map(Number);
+  if (n.length === 3) return Date.UTC(n[0], n[1] - 1, n[2]);
+  const at = near ?? Date.UTC(2028, 6, 1), y = new Date(at).getUTCFullYear();      // 沒有得比的時候只是要算相差幾天，挑一個閏年
+  return [y - 1, y, y + 1].map((yy) => Date.UTC(yy, n[0] - 1, n[1]))
+    .reduce((a, b) => (Math.abs(b - at) < Math.abs(a - at) ? b : a));
+}
+const isoMs = (iso) => { const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null; };
+
+// 天標記後面剩下的字。接在後面的日期、星期一起剝掉（「第1天 (2031/03/01)」「Day 2 3/2(日)」「第3天(一)」）：那是標題的一部分，
+// 不是景點。v1.147.0 以前，整份都沒寫時間的行程表會讀出一個叫「(2031/03/01)」的景點，而「匯出成文字」就是這個寫法。
+const HEAD_DATE = /^(?:\(\s*(?:(?:\d{4}\s*[-/.年]\s*)?\d{1,2}\s*[-/.月]\s*\d{1,2}(?!\d)\s*[日號]?)?\s*(?:(?:星期|禮拜|週|周)?[一二三四五六日天]|(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?)?\s*\)|\d{4}\s*[-/.年]\s*\d{1,2}\s*[-/.月]\s*\d{1,2}(?!\d)\s*[日號]?|\d{1,2}\s*[/月]\s*\d{1,2}(?!\d)\s*[日號]?|(?:星期|禮拜|週|周)[一二三四五六日天](?![\p{L}\p{N}]))\s*/iu;
+function afterMark(line, dm) {
+  let t = line.slice(dm.len).trim();
+  for (let m = t.match(HEAD_DATE); m && m[0]; m = t.match(HEAD_DATE)) t = t.slice(m[0].length);
+  return t.replace(/^[：:.\-\s]+/, '');
+}
+
 const TIME_RE = /(\d{1,2})\s*[:：]\s*(\d{2})|(\d{1,2})\s*點(半|\d{1,2}\s*分)?/g;
 
 function toMin(h, m) { return Math.max(0, Math.min(24 * 60, h * 60 + (m || 0))); }
@@ -260,7 +280,7 @@ function stripNoteParens(tail) {
   return t ? t + ' ' : ' ';
 }
 
-function cleanName(s) {
+export function cleanName(s) {
   let t = s;
   for (const re of NOISE) t = t.replace(re, ' ');
   t = t
@@ -348,8 +368,13 @@ function resplit(line) {
   return out.length ? out : (carry ? [carry] : []);
 }
 
-// 主要入口。回傳 { days: [{day, items:[…]}], warnings: […], unparsed: […] }
-export function parseItinerary(text) {
+// 主要入口。回傳 { items, warnings, unparsed, title, dayKnown }；dayKnown＝行程表上有寫第幾天或日期。
+//
+// into（v1.147.0，重新匯入行程表）：匯進已經有的旅程，{ startDate, endDate, names: [現有景點的名字] }——
+//   · 第幾天照寫的，不把最早那天平移成第 1 天（只貼第 3 天的，就是第 3 天）；
+//   · 日期標題落在旅程期間裡，照那一天算第幾天；
+//   · 整行、整段剛好就是現有景點的名字，原樣收下：不拆頓號、不當成日期、不洗名字，匯出再匯入才會跟沒動過一樣。
+export function parseItinerary(text, { into = null } = {}) {
   const src = normalize(text);
   const rawLines = src.split('\n').filter((l) => l.trim());
   const items = [];
@@ -359,10 +384,20 @@ export function parseItinerary(text) {
   let sawDayMark = false;
   let mark = '';                 // 上一個換天的標記是哪一種；後面出現景點就清掉
   let wasResplit = false;
+  const known = new Map(((into && into.names) || []).map((n) => [normalize(n), n]));
+  const isKnown = (s) => known.has(normalize(s));
+  // 拿掉時間、停留之後剛好是現有景點的名字（「15:00 第一天飯店」）：不要因為名字裡有天數、時刻就拆開
+  const isOwn = (l) => {
+    if (!known.size) return false;
+    const t = leadingTime(l), rest = t ? t.rest : l, dur = explicitDuration(rest);
+    return isKnown(l) || isKnown(rest) || (!!dur && isKnown(stripDurationPhrase(rest, dur.raw)));
+  };
+  const trip0 = into ? isoMs(into.startDate) : null, trip1 = into ? isoMs(into.endDate) : null;
+  let last = null;               // 上一個日期標題：{ ms, day }
 
   const lines = [];
   for (const l of rawLines) {
-    const pieces = resplit(l);
+    const pieces = isOwn(l) ? [l] : resplit(l);
     if (pieces.length > 1) wasResplit = true;
     for (const p of pieces) lines.push({ text: p, raw: l });
   }
@@ -374,7 +409,7 @@ export function parseItinerary(text) {
   // 反過來，整份都沒有時間時（「第1天 清水寺、金閣寺」），那才真的是在列景點。
   const anyTimed = lines.some((x) => {
     const d = dayMark(x.text);
-    return !!leadingTime(d ? x.text.slice(d.len).trim() : x.text);
+    return !!leadingTime(d ? afterMark(x.text, d) : x.text);
   });
 
   const titleHit = extractTitle(lines);
@@ -385,32 +420,41 @@ export function parseItinerary(text) {
     if (!line) continue;
     if (titleHit && li === titleHit.at) continue;      // 這行是旅程名稱，不是景點
 
+    const asIs = isKnown(line);                        // 整行就是現有景點的名字（「7-11」「第二天早餐」）
     // 「第 2 天」下一行又寫日期：同一天，不要多加一天；日期接著日期：中間那天是空的，照樣算一天
-    if (dateOnlyLine(line)) {
-      if (mark !== 'day' && (items.length || mark)) day += 1;
+    if (!asIs && dateOnlyLine(line)) {
+      const ms = dateMs(line, last ? last.ms : trip0);
+      if (mark !== 'day') {
+        // 日期跳過幾天，就空幾天（v1.147.0；以前一律只加一天，3/2 接 3/4 會變成連續兩天）。差太多的多半是讀錯，照舊加一天
+        const to = last ? last.day + Math.round((ms - last.ms) / DAY_MS)
+          : trip0 != null && ms >= trip0 && ms <= (trip1 ?? trip0) ? Math.round((ms - trip0) / DAY_MS) + 1 : null;
+        if (to != null && (!last || (to >= day && to - day <= 7))) day = to;
+        else if (items.length || mark) day += 1;
+      }
+      last = { ms, day };
       sawDayMark = true; mark = 'date'; continue;
     }
 
-    const dm = dayMark(line);
+    const dm = asIs ? null : dayMark(line);
     if (dm) {
       sawDayMark = true;
       day = dm.next ? day + 1 : dm.day;
       mark = 'day';
-      line = line.slice(dm.len).trim();
+      line = afterMark(line, dm);
       if (!line) continue;
-      if (anyTimed && !leadingTime(line)) continue;    // 這是當天的標題，不是景點
+      if (anyTimed && !leadingTime(line) && !isKnown(line)) continue;    // 這是當天的標題，不是景點
     }
 
-    const t = leadingTime(line);
+    const t = isKnown(line) ? null : leadingTime(line);
     let rest = t ? t.rest : line;
-    const dur = explicitDuration(rest);
+    const dur = isKnown(rest) ? null : explicitDuration(rest);
     if (dur) rest = stripDurationPhrase(rest, dur.raw);
 
     // 沒有時間資訊時才拆多景點，有時間的話拆了會讓時間對不上
-    const pieces = t ? [rest] : rest.split(/[、，,→>＞]+/).map((s) => s.trim()).filter(Boolean);
+    const pieces = t || isKnown(rest) ? [rest] : rest.split(/[、，,→>＞]+/).map((s) => s.trim()).filter(Boolean);
 
     for (const piece of pieces) {
-      let name = cleanName(piece);
+      let name = isKnown(piece) ? known.get(normalize(piece)) : cleanName(piece);      // 現有景點原本的寫法（「1.5倍速咖啡」的「1.」會被當成編號拿掉）
       if (!name) {
         // 清理把名字清光了 → 退回原文。真的一個字都沒有（只有時間的行）才算看不懂。
         const back = piece.replace(/^[\s\-|·：:]+/, '').replace(/[\s\-|·：:，,。]+$/, '').trim();
@@ -458,10 +502,12 @@ export function parseItinerary(text) {
     }
   }
 
-  if (!sawDayMark && items.length) warnings.push('沒看到「第幾天」的字樣，我先全部放在第 1 天');
+  if (!sawDayMark && items.length) {
+    warnings.push(into ? '沒看到「第幾天」的字樣：現有的景點留在原本那一天，新的先放第 1 天' : '沒看到「第幾天」的字樣，我先全部放在第 1 天');
+  }
   if (unparsed.length) warnings.push(`有 ${unparsed.length} 行看不懂，沒有放進來`);
 
-  shiftDays(items, warnings);
+  shiftDays(items, warnings, into);
 
   // 同名的地方出現不只一次（住兩晚的飯店最常見）—— 不擅自刪，但要講出來
   const times = new Map();
@@ -471,14 +517,14 @@ export function parseItinerary(text) {
   }
 
   const title = titleHit ? titleHit.title : '';
-  if (title) warnings.push(`旅程名稱讀到「${title}」，會幫你填進去`);
-  return { items, warnings, unparsed, title };
+  if (title && !into) warnings.push(`旅程名稱讀到「${title}」，會幫你填進去`);     // 已經有的旅程不改名字
+  return { items, warnings, unparsed, title, dayKnown: sawDayMark };
 }
 
 // AI 看圖／看 PDF 回來的列，轉成跟規則式解析一模一樣的形狀。
 // 兩條路匯流成同一種資料，確認畫面才只需要寫一套；而且 AI 也會出錯
 // （把「下午 1:00」寫成 01:00、把飯店當景點），所以同樣要過這裡的守門。
-export function fromRows(rows, title = '') {
+export function fromRows(rows, title = '', { into = null } = {}) {
   const items = [];
   const warnings = [];
   const hhmm = (v) => {
@@ -510,31 +556,34 @@ export function fromRows(rows, title = '') {
       id: 'ai' + items.length, day, name,
       startMin: start, endMin: end, stayMin: stay,
       stayGuess: !(Number.isFinite(+r.stayMin) && +r.stayMin > 0) && !(start != null && end != null),
-      timeApprox: !!r.approx,
+      timeApprox: !!(r.approx || (into && r.uncertain)),       // 「下午」這種它會給概略時間、標不確定：重新匯入時不要蓋掉原本填好的
       include: true,                                  // 一個都不排除，見上面 parseItinerary 的說明
       kind: NON_SPOT.test(name) ? 'other' : 'spot',
       raw: String(r.raw || name), warnings: w,
     });
   }
   if (bad) warnings.push(`有 ${bad} 筆沒有名字，我跳過了`);
-  if (title) warnings.push(`旅程名稱讀到「${title}」，會幫你填進去`);
-  shiftDays(items, warnings);
-  return { items, warnings, unparsed: [], title };
+  if (title && !into) warnings.push(`旅程名稱讀到「${title}」，會幫你填進去`);
+  shiftDays(items, warnings, into);
+  return { items, warnings, unparsed: [], title, dayKnown: true };
 }
 
 // 天號從 1 開始（有人從 Day 0 或 Day 3 寫起）：整串平移，**中間空白的那天留著**。
 // 2026-12-18 以前是把出現過的天號擠成 1..N：第 2 天寫「自由活動」，第 3 天的景點就跑到第 2 天，日期全錯。
 // 空超過一個星期的多半是讀錯（「85 度 C」之類），照以前擠在一起。
-function shiftDays(items, warnings) {
+// into（重新匯入，v1.147.0）：從第 3 天寫起的就是第 3 天，不平移（只有 Day 0 才整串往後一天）；這趟本來就有的天數不算讀錯。
+function shiftDays(items, warnings, into = null) {
   const seen = [...new Set(items.map((x) => x.day))].sort((a, b) => a - b);
   if (!seen.length) return;
-  const wild = seen.some((d, i) => i > 0 && d - seen[i - 1] > 7);
-  const to = new Map(seen.map((d, i) => [d, wild ? i + 1 : d - seen[0] + 1]));
+  const len = into ? (isoMs(into.endDate) - isoMs(into.startDate)) / DAY_MS + 1 : 0;
+  const wild = seen.some((d, i) => i > 0 && d - seen[i - 1] > 7 && d > len);
+  const first = into ? Math.min(1, seen[0]) : seen[0];
+  const to = new Map(seen.map((d, i) => [d, wild ? i + 1 : d - first + 1]));
   for (const it of items) it.day = to.get(it.day);
   if (wild) return;
   const have = new Set(to.values()), blank = [];
-  for (let d = 1; d < Math.max(...have); d++) if (!have.has(d)) blank.push(d);
-  if (blank.length) warnings.push(`第 ${blank.join('、')} 天沒有讀到景點，先留空`);
+  for (let d = Math.min(...have); d < Math.max(...have); d++) if (!have.has(d)) blank.push(d);
+  if (blank.length && (!into || have.has(1))) warnings.push(`第 ${blank.join('、')} 天沒有讀到景點，先留空`);     // 只貼後面幾天的，沒寫到的那幾天照舊留著，不是留空
 }
 
 export function fmtTime(min) {

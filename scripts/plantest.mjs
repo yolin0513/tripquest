@@ -291,9 +291,13 @@ try {
   await page.waitForSelector('.qcollapse', { timeout: 15000 });
   await page.evaluate(() => document.querySelectorAll('.qcollapse').forEach((x) => x.classList.add('open')));
   await sleep(600);
-  const onTrip = await page.evaluate(() => document.body.innerText);
-  yes(onTrip.includes('香草菲菲（改過）'), '行程頁上的名字同步更新');
-  yes(/18:30 停留 1 小時 30 分/.test(onTrip), '行程頁上的時間也同步更新（18:30 停留 1 小時 30 分）');
+  // v1.146.0 起卡片裡只寫停留多久，幾點到在同一站卡片正上方那一格（.tl-time）
+  const onTrip = await page.evaluate((sid) => {
+    const card = document.querySelector(`.qcollapse[data-spot="${sid}"]`), li = card && card.closest('.tl-item');
+    return card ? { card: card.innerText, at: li ? li.querySelector('.tl-time').textContent : '（不在時間軸裡）' } : { card: '', at: '（找不到這一站的卡片）' };
+  }, ids.sid);
+  yes(onTrip.card.includes('香草菲菲（改過）'), '行程頁上的名字同步更新');
+  yes(onTrip.at === '18:30' && onTrip.card.includes('停留 1 小時 30 分') && !onTrip.card.includes('18:30'), `行程頁上的時間也同步更新（卡片正上方 18:30、卡片裡停留 1 小時 30 分；實際「${onTrip.at}」）`);
 
   // ---------- 6. 刪除要說清楚會連帶刪掉什麼 ----------
   console.log('\n— 刪除確認 —');

@@ -2217,7 +2217,7 @@ async function copyArtPrompt(tripId) {
 // 這趟旅程在本機留下的所有 localStorage 旗標
 function clearTripKeys(tripId) {
   const spotIds = store.spotsOf(tripId).map((s) => s.id);
-  const keys = ['me', 'welcome', 'claimseen', 'poshare', 'wall', 'focus', 'here', 'daySel', 'dayJump', 'said'].map((k) => `tripquest.${k}.${tripId}`);
+  const keys = ['me', 'welcome', 'claimseen', 'poshare', 'wall', 'focus', 'here', 'daySel', 'dayJump', 'said', 'reimport'].map((k) => `tripquest.${k}.${tripId}`);
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);

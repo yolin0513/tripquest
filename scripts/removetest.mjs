@@ -100,6 +100,8 @@ try {
   }, setup);
   yes(blocked === 1, '待送佇列有東西時 pendingOf 抓得到（UI 會擋住移除）');
   await B.evaluate(async (o) => { await (await import('./js/db.js')).outboxDelete('blob:' + o.gid + ':fakehash'); }, setup);
+  // 「重新匯入行程表」記的復原資料（v1.147.0）也是這趟的東西：先放一份，下面「本機清乾淨」會一起查
+  await B.evaluate((o) => { localStorage.setItem('tripquest.reimport.' + o.tid, JSON.stringify({ at: Date.now(), n: {}, was: [], now: [], added: [], gone: [] })); }, setup);
 
   // ---------- B 從 UI 移除 ----------
   console.log('\n— B 移除（走真的按鈕）—');

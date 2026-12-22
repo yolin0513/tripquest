@@ -86,11 +86,16 @@ function stamp(rec, prev = null) {
   return rec;
 }
 
-export async function put(rec) {
+function readyPut(rec) {
   if (!rec.id) rec.id = uuid();
   if (!rec.createdAt) rec.createdAt = Date.now();
   stamp(rec, state.byId.get(rec.id));
   if (groupsOf(rec.type)) rec._f = seedF(rec, rec.updatedAt);   // 欄位級合併的時間戳（merge.js）
+  return rec;
+}
+
+export async function put(rec) {
+  readyPut(rec);
   state.byId.set(rec.id, rec);
   await db.putRecord(rec);
   emit();
@@ -98,7 +103,8 @@ export async function put(rec) {
   return rec;
 }
 
-export async function patch(id, changes) {
+// 改欄位的規則（哪幾組欄位算改過、時間戳怎麼推）：patch 與 writeAll 共用
+function readyPatch(id, changes) {
   const cur = state.byId.get(id);
   if (!cur) throw new Error('找不到記錄 ' + id);
   const next = { ...cur, ...changes };
@@ -119,6 +125,11 @@ export async function patch(id, changes) {
   // 它的**非追蹤欄位**（blurb / emoji / heroPool）就壓過旅伴較新的版本。
   // 按一下行程檢查的「這樣沒關係」，不該讓別人剛抓好的示意圖倒退。
   if (!onlyFlags) stamp(next, cur);
+  return { next, onlyFlags };
+}
+
+export async function patch(id, changes) {
+  const { next, onlyFlags } = readyPatch(id, changes);
   state.byId.set(id, next);
   await db.putRecord(next);
   emit();
@@ -126,6 +137,26 @@ export async function patch(id, changes) {
   //（順帶更正一個過期的註解：_wikiTried 全 repo 沒有任何寫入點，早就不存在了）
   if (!onlyFlags) await queueSync('push', next);
   return next;
+}
+
+// 一次寫很多筆（v1.147.0，重新匯入行程表）：puts＝整筆新的，patches＝[[id, 要改的欄位]]。要是同一趟的，同一筆只能出現一次。
+// 每一筆的時間戳規則跟 put／patch 一樣；差別是整批一個交易（寫不進去就一筆都不算，記憶體也退回去）、
+// 畫面只通知一次、同步只排一次——一筆一筆寫的話，40 站的行程畫面要重畫上百次。
+export async function writeAll(puts, patches) {
+  const list = [...puts.map(readyPut), ...patches.map(([id, changes]) => readyPatch(id, changes).next)];
+  if (!list.length) return;
+  const before = list.map((r) => state.byId.get(r.id));
+  for (const r of list) state.byId.set(r.id, r);      // 先進記憶體再落地，跟 put／patch 同一個順序：背景正在補圖的那一筆會接在新的上面
+  try { await db.putRecords(list); } catch (e) {
+    list.forEach((r, i) => {
+      if (state.byId.get(r.id) !== r) return;         // 這中間又被改過：留新的
+      if (before[i]) state.byId.set(r.id, before[i]); else state.byId.delete(r.id);
+    });
+    emit();
+    throw e;
+  }
+  emit();
+  await queueSync('push', list[0]);
 }
 
 // ---------- 本機移除（v1.62，三代理 3:0）----------
