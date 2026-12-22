@@ -17,8 +17,8 @@
       "P05 對照"
     ],
     "file": "js/views/trip.js",
-    "find": "  for (const k of Object.keys(r).sort()) if (!ENRICH_ONLY_FIELDS.has(k)) s += k + '=' + JSON.stringify(r[k]) + ';';",
-    "replace": "  for (const k of Object.keys(r).sort()) if (false && !ENRICH_ONLY_FIELDS.has(k)) s += k + '=' + JSON.stringify(r[k]) + ';';",
+    "find": "  for (const k of Object.keys(r).sort()) if (k[0] !== '_' && !ENRICH_ONLY_FIELDS.has(k) && !(noPos && POS_FIELDS.has(k))) s += k + '=' + JSON.stringify(r[k]) + ';';",
+    "replace": "  for (const k of Object.keys(r).sort()) if (false && !ENRICH_ONLY_FIELDS.has(k) && !(noPos && POS_FIELDS.has(k))) s += k + '=' + JSON.stringify(r[k]) + ';';",
     "cmd": "node scripts/pickertest.mjs"
   },
   {

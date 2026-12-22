@@ -112,6 +112,35 @@ function parse(hash) {
 }
 
 let gen = 0;
+// 換頁了、新的一頁還沒掛上去：{ raw, restore }。捲動位置跟新的一頁同一刻才換（v1.146.0）——以前一按就先把
+// 「還在畫面上的舊頁」捲回最上面，再等新的一頁算好才換，看起來像跳了兩次（任務頁算 1.4 秒，舊頁就停在頂端 1.4 秒）。
+// 不放在 resolve 裡：還沒掛上去就被重畫自己（again）取代時，由那一次接手。
+let landing = null;
+function swap(node) {          // 只給「這一次仍是最新的」用：呼叫前先看 gen
+  const to = landing;
+  landing = null;
+  if (to) {
+    curRaw = to.raw;                                           // 舊頁還在的時候，捲動仍然記在舊頁名下
+    placing = to.restore == null ? null : { y: to.restore, at: performance.now(), hit: false };
+  }
+  if (to && to.restore == null) window.scrollTo(0, 0);         // 先捲再掛：同一刻做完，畫面上看不到舊頁跳
+  mount(view, node);
+  if (to) place();
+}
+
+// 放回上次看到的地方。剛掛上去的一頁可能還是空的（求助頁、天氣、回顧：拿到資料才放進去），捲不到那麼低，
+// 所以那一頁的事做完之前，頁面每次變高就再放一次；放到了過半秒、或使用者自己碰了畫面，就不再動。
+// 那一頁的事做完之後才出來的（附近的清單）也不動：那是新查的結果，從頭看。
+// v1.146.0 以前只在事情全部做完時才放：求助頁要等手機定位，再打開它，先停在「前一頁捲到的位置」，
+// 好幾秒後畫面才自己跳走，已經在滑的人也被拉走。
+let placing = null;            // { y, at, hit }：要放到哪、哪一刻掛上去的、放到了沒
+function place() {
+  const p = placing;
+  if (!p || (p.hit && performance.now() - p.at > 500)) return;
+  window.scrollTo(0, p.y);
+  p.hit = Math.abs(window.scrollY - p.y) <= 2;
+}
+
 // again：畫面要重畫自己（refreshPage）——同一個網址、不是導覽，所以不動捲動位置、fresh 是 false
 async function resolve({ again = false } = {}) {
   const my = ++gen;
@@ -119,13 +148,13 @@ async function resolve({ again = false } = {}) {
   const restore = again ? null : (scrollMemory.has(raw) ? scrollMemory.get(raw) : null);
   if (!again) {
     restoredScroll = restore != null;
-    curRaw = raw;
+    landing = { raw, restore };
   }
   let drew = false;
   const drawPage = (node) => {
     drew = true;
     if (my !== gen) return false;      // 已經有更新的一次換頁 → 這一份過期了，不畫
-    mount(view, node);
+    swap(node);
     return true;
   };
   const setTop = (opts) => {
@@ -140,7 +169,6 @@ async function resolve({ again = false } = {}) {
       const params = {};
       r.keys.forEach((k, i) => (params[k] = decodeURIComponent(m[i + 1])));
       current = { path, params, query, pattern: r.pattern };
-      if (restore == null && !again) window.scrollTo(0, 0);
       // view 函式是 async 的（載幣別、算矩陣、抓天氣…）。在它呼叫 drawPage() 之前，
       // 畫面上停的是上一頁的內容 —— 冷啟動或從空白進來時就是**全空、也沒有轉圈圈**，
       // 使用者分不出「在載入」與「壞掉了」（線上巡檢就是這樣量到分帳頁 0 字的）。
@@ -153,14 +181,14 @@ async function resolve({ again = false } = {}) {
       catch (e) {
         console.error(e);
         // 這一頁什麼都還沒畫就壞了：講出來，不要停在上一頁或一直轉圈
-        if (!drew && my === gen) mount(view, h('div', { class: 'page' }, h('div', { class: 'empty page-broken' }, h('p', {}, '這一頁打不開。資料還在，請把 App 關掉再開一次。'))));
+        if (!drew && my === gen) swap(h('div', { class: 'page' }, h('div', { class: 'empty page-broken' }, h('p', {}, '這一頁打不開。資料還在，請把 App 關掉再開一次。'))));
       }
       finally { clearTimeout(slow); slow = null; }
       // 這一次已經被更新的換頁取代 → 不捲（不然會把下一頁捲到這一頁記住的位置）
-      if (restore != null && my === gen) {
-        window.scrollTo(0, restore);
+      if (my === gen) {
+        place();
         // 有些畫面會在 render 之後才把內容補進來（照片、天氣條），再校正一次
-        requestAnimationFrame(() => { if (my === gen) window.scrollTo(0, restore); });
+        requestAnimationFrame(() => { if (my === gen) { place(); placing = null; } });
       }
       return;
     }
@@ -198,8 +226,12 @@ function onHashChange() {
 }
 
 export function startRouter() {
+  // 捲到哪由這裡記（scrollMemory）。瀏覽器自己那一套會在按返回的當下，先把還沒換掉的舊頁捲到別的位置
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   window.addEventListener('hashchange', onHashChange);
   window.addEventListener('scroll', rememberScroll, { passive: true });
+  new ResizeObserver(place).observe(view);
+  for (const ev of ['pointerdown', 'wheel']) window.addEventListener(ev, () => { placing = null; }, { passive: true, capture: true });   // 手指、滑鼠滾輪
   const { raw } = parse();
   if (!location.hash) { location.replace('#/'); trail.push('/'); }
   else trail.push(raw);

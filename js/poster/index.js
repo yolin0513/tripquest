@@ -103,14 +103,29 @@ async function loadPageImages(pages) {
   return imgs;
 }
 
+// 手寫感的標題字（拉丁字用）只有海報要，所以要畫海報時才去拿。v1.146.0 以前放在 index.html：外部樣式表會擋住第一個畫面，
+// Google 字型回得慢的時候（漫遊、飯店 Wi-Fi），開 App 就是一片空白等它。拿不到就用系統字，不影響功能。
+const FONT_CSS = 'https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&display=swap';
+let fontCss = null;
+const loadFontCss = () => {
+  if (!fontCss) {
+    fontCss = new Promise((res) => {
+      const l = document.createElement('link');
+      l.rel = 'stylesheet';
+      l.href = FONT_CSS;
+      l.onload = () => res();
+      l.onerror = () => { l.remove(); fontCss = null; res(); };      // 這次沒拿到：下次畫海報再試
+      document.head.append(l);
+    });
+  }
+  return fontCss;
+};
 async function ensureFont() {
   try {
-    if (document.fonts && document.fonts.load) {
-      await Promise.race([
-        Promise.all([document.fonts.load('700 40px Caveat'), document.fonts.load('600 28px Caveat')]),
-        new Promise((r) => setTimeout(r, 2500)),
-      ]);
-    }
+    await Promise.race([
+      loadFontCss().then(() => Promise.all([document.fonts.load('700 40px Caveat'), document.fonts.load('600 28px Caveat')])),
+      new Promise((r) => setTimeout(r, 2500)),
+    ]);
   } catch { /* 系統字頂著 */ }
 }
 

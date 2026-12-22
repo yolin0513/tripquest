@@ -1036,9 +1036,13 @@ try {
   yes(/script-src[^;]*maps\.googleapis\.com/.test(csp) && /script-src[^;]*'unsafe-eval'/.test(csp) && /worker-src[^;]*blob:/.test(csp) && /frame-src[^;]*google\.com/.test(csp) && /object-src 'none'/.test(csp),
     'GM15 CSP 放寬到 Maps JS 要的（script-src 加 Google、unsafe-eval；worker-src blob:；frame-src google），object-src 照舊', csp.slice(0, 200));
 
-  // 字型本來就從 fonts.googleapis.com 載（跟地圖無關、舊行為），只看地圖相關的網域
-  const g = blocked.filter((u) => /maps\.googleapis\.com|maps\.gstatic\.com|\/\/[a-z0-9.]*google\.com\//.test(u));
-  yes(g.length === 0 && blocked.some((u) => u.includes('fonts.googleapis.com')), 'GM16 瀏覽器一個真的 Google 地圖請求都沒有發（地圖是假的載入器；攔截器有在記錄：字型那幾個有記到）', J(g));
+  // 對照：查完之後自己故意發一個，同一個攔截器、同一條樣式要抓得到它，前面的 0 才算數。
+  // （v1.146.0 以前拿「字型那幾個有記到」當對照；字型改成畫海報時才載，這支測試不進海報，就沒有字型請求了）
+  const isMap = (u) => /maps\.googleapis\.com|maps\.gstatic\.com|\/\/[a-z0-9.]*google\.com\//.test(u);
+  const g = blocked.filter(isMap);
+  await B.evaluate(() => fetch('https://maps.googleapis.com/maps/api/js?probe=1').then(() => {}, () => {}));
+  const probe = blocked.filter(isMap).length - g.length;
+  yes(g.length === 0 && probe === 1, 'GM16 瀏覽器一個真的 Google 地圖請求都沒有發（地圖是假的載入器；攔截器有在記錄：最後故意發的那一個有抓到）', J({ g, probe }));
 } catch (e) {
   fail++; console.log('✗ 例外：' + (e && e.stack || e));
 } finally {

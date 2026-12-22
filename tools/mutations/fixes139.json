@@ -52,7 +52,7 @@
   {"name":"fixes141 備份不說缺幾張","why":"（事前寫：2026-12-18）預期只紅 HX9。","expect":["HX9 備份"],"file":"js/share.js","find":"    if (!entry) missing++;\n","replace":"","cmd":"node scripts/fixes139test.mjs"},
   {"name":"fixes141 備份不補抓大圖","why":"（事前寫：2026-12-18）預期只紅 HX9b。","expect":["HX9b "],"file":"js/share.js","find":"if (await photoBlob(hHash)) entry","replace":"if (false) entry","cmd":"node scripts/fixes139test.mjs"},
   {"name":"fixes141 旅伴的原始檔也算有","why":"（事前寫：2026-12-18）預期只紅 HX10。","expect":["HX10 "],"file":"js/photoexport.js","find":"(!have || have.has(x.originalHash))","replace":"true","cmd":"node scripts/fixes139test.mjs"},
-  {"name":"fixes141 頁面壞掉不說","why":"（事前寫：2026-12-18）預期只紅 HX11。","expect":["HX11 "],"file":"js/router.js","find":"if (!drew && my === gen) mount","replace":"if (false) mount","cmd":"node scripts/fixes139test.mjs"},
+  {"name":"fixes141 頁面壞掉不說","why":"（事前寫：2026-12-18）預期只紅 HX11。","expect":["HX11 "],"file":"js/router.js","find":"if (!drew && my === gen) swap","replace":"if (false) swap","cmd":"node scripts/fixes139test.mjs"},
   {"name":"fixes141 前面是哪裡都算","why":"（事前寫：2026-12-18）預期只紅 HX12。","expect":["HX12 "],"file":"js/quests/generate.js","find":"  return r.length >= 2 && own","replace":"  return r.length >= 0 || own","cmd":"node scripts/fixes139test.mjs"},
   {"name":"fixes141 挑的位置不核對","why":"（事前寫：2026-12-18）預期只紅 HX12b。","expect":["HX12b "],"file":"js/quests/generate.js","find":"haversine(it.at, place) > 5000","replace":"haversine(it.at, place) > 5e9","cmd":"node scripts/fixes139test.mjs"},
   {"name":"fixes141 Google 地址不核對","why":"（事前寫：2026-12-18）預期只紅 HX12c。","expect":["HX12c "],"file":"js/quests/generate.js","find":"it.addr && !addrFits(it.addr, place)","replace":"false","cmd":"node scripts/fixes139test.mjs"},

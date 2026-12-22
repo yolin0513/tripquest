@@ -1,7 +1,7 @@
 // 行程最終回顧 —— 一份可留念的成果報告 + 可匯出的回顧卡。
 
 import * as store from '../store.js';
-import { h, toast, avatar, spinnerBox, qty, mountPose } from '../ui.js';
+import { h, toast, avatar, spinnerBox, qty, dotted, mountPose } from '../ui.js';
 import { uiIcon, iconText } from '../uiicons.js';
 import { navigate } from '../router.js';
 import { hashHue } from '../ids.js';
@@ -53,13 +53,15 @@ export default async function recap(tripId, { drawPage, setTop }) {
   }
 
   // 大數字
-  const nums = h('div', { class: 'recap-nums' },
+  const cells = [
     num(uiIcon('camera', 24), r.photoCount, '張照片'),
     num(uiIcon('pin', 24), r.spotCount, '個地方'),
     num('✅', `${r.doneCount}/${r.questTotal}`, '個任務'),
     r.distanceKm >= 0.1 ? num('👣', r.distanceKm, '公里') : null,
     r.interactions != null ? num('💬', r.interactions, '次互動') : null,   // null＝行程裡有舊式讚、數不準（recap.js）
-  );
+  ].filter(Boolean);
+  // 剛好四格時手機上排成兩列兩格（v1.146.0；原本一列放得下三格，第四格自己掉一列、右邊空一大塊）
+  const nums = h('div', { class: 'recap-nums' + (cells.length === 4 ? ' is-four' : '') }, ...cells);
   const board = pk ? pk.pose('board', 'c') : null;
   if (board) mountPose(nums, board);
   out.append(nums);
@@ -103,11 +105,11 @@ export default async function recap(tripId, { drawPage, setTop }) {
       avatar(m.name, hashHue(m.id)),
       h('div', { class: 'recap-person-main' },
         h('div', { style: 'font-weight:800' }, m.name, m.badges ? h('span', { class: 'pr-badges' }, ` 🏅${m.badges}`) : null),
-        h('div', { class: 'muted sm' },
-          `完成 ${m.done} · 拍 ${qty(m.shot, '張')}`
-          + (m.helped ? ` · 幫拍 ${m.helped}` : '')
-          + (m.inPhotos ? ` · 入鏡 ${m.inPhotos}` : '')
-          + (m.social ? ` · 互動 ${m.social}` : '')),
+        h('div', { class: 'muted sm' }, ...dotted([
+          `完成 ${m.done}`, `拍 ${qty(m.shot, '張')}`,
+          m.helped ? `幫拍 ${m.helped}` : '',
+          m.inPhotos ? `入鏡 ${m.inPhotos}` : '',
+          m.social ? `互動 ${m.social}` : ''])),
       ),
     ))));
 

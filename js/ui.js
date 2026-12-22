@@ -465,3 +465,8 @@ export const KIND_META = {
 export const NBSP = String.fromCharCode(160);
 export const qty = (n, unit) => `${n}${NBSP}${unit}`;             // 3 張、14 個
 export const nth = (n, unit) => `第${NBSP}${n}${NBSP}${unit}`;     // 第 1 天
+// 一小段字整塊換行（v1.146.0）：這一行放不下就整塊移到下一行；整塊比一行還寬（窄螢幕＋大字）才在裡面折，不會畫出框外（樣式 .chunk）
+export const chunk = (text) => h('span', { class: 'chunk' }, text);
+// 「完成 12 · 拍 12 張 · 互動 6」這種一串短項目：每一項是一塊、分隔點跟著前一項——
+// 折行時不會變成「互／動 6」，下一行也不會用分隔點開頭。整串字跟直接用「 · 」接起來的一樣
+export const dotted = (parts) => parts.filter(Boolean).flatMap((p, i, all) => (i === all.length - 1 ? [chunk(p)] : [chunk(`${p} ·`), ' ']));

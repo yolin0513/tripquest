@@ -107,8 +107,9 @@ try {
   yes(data.noQuest.length === data.names.length - data.curated.length, `線上：其餘 ${data.noQuest.length} 個地點留白（${data.noQuest.join('、')}）`);
   yes(data.t0 === 540 && data.s0 === 120, '線上：時間與停留有存進 spot');
   yes(String(data.days) === '1,1,1,2,2', `線上：天數分配正確（${data.days}）`);
-  const shown = await page.evaluate(() => document.body.textContent.includes('09:00 停留 2 小時'));
-  yes(shown, '線上：行程頁看得到「🕘 09:00 停留 2 小時」');
+  // v1.146.0：幾點到寫在卡片正上方、停留寫在卡片裡（同一站）
+  const shown = await page.evaluate(() => [...document.querySelectorAll('.tl-item')].some((li) => li.querySelector('.tl-time')?.textContent === '09:00' && (li.querySelector('.qc-theme')?.textContent || '').includes('停留 2 小時')));
+  yes(shown, '線上：任務頁第一站卡片上方寫「09:00」、卡片裡寫「停留 2 小時」');
 
   // 純文字流程不該碰到任何 AI 服務
   yes(!outbound.some((u) => /api.anthropic.com|texttospeech.googleapis.com/.test(u)), '線上：純文字流程沒有連到 AI 服務', outbound.filter((u) => /api.anthropic.com|texttospeech.googleapis.com/.test(u)).join(' '));

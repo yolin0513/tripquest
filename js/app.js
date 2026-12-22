@@ -235,6 +235,13 @@ setNotFound(() => {
   // 離線同步佇列：網路一好就自動補傳 / 補收
   import('./outbox.js').then((o) => o.startAutoDrain()).catch(() => {});
 
+  // v1.146.0：首頁畫好、閒下來時先把旅程那幾頁的程式載進來，打開 App 後第一次點旅程卡就不用等
+  // （模擬手機約 0.4 → 0.25～0.3 秒）。只在檔案已經存在手機裡時做（SW 接手之後，SHELL 只讀快取、不上網）；載不到就算了，點進去照舊會載。
+  if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+    const idle = window.requestIdleCallback || ((f) => setTimeout(f, 800));   // iPhone 沒有 requestIdleCallback
+    idle(() => { import('./views/trip.js').catch(() => {}); }, { timeout: 3000 });
+  }
+
   if ('serviceWorker' in navigator) {
     // 注意：這裡在 boot() 的兩個 await 之後才執行，load 事件很可能早就發生過了。
     // 只掛 listener 的話會永遠不觸發 —— 那就整個沒註冊：不能離線、也收不到更新。

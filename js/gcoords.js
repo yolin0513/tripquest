@@ -6,7 +6,8 @@
 //     （匯出只讀 IndexedDB 的 records；這裡不在那裡）。
 //   · 每筆帶取得時間；讀的時候超過 30 天的當作沒有、順手刪掉；寫的時候也清一次。
 //   · 拿到的座標**不准**拿去畫在免費地圖（OSM）、示意圖、海報上——呼叫端只有 js/gmapengine.js 那條路，
-//     加上 v1.116.0 調整行程頁的「排順序」（js/views/plan.js 的 suggestDayGoogle：只在記憶體裡算直線距離、不送第三方、不寫進記錄）。
+//     加上 v1.116.0 調整行程頁的「排順序」（js/views/plan.js 的 suggestDayGoogle：只在記憶體裡算直線距離、不送第三方、不寫進記錄），
+//     與 v1.146.0 找景點頁挑最近的城市（js/views/findspot.js 的 nearFirst：同樣只算直線距離，而且只讀已經存著的、不為它去取）。
 // 依賴用參數注入（storage、now、fetchCoords），測試在 node 裡直接跑。
 
 export const GCOORD_KEY = 'tripquest.gcoord';

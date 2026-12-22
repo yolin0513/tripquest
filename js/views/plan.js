@@ -10,7 +10,7 @@ import { travelMatrix, estimateSec, chainTimes, timeConflicts, suggestOrder, lon
 import { googlePlaceIdOf } from '../maps.js';
 import { loadThemes } from '../theme.js';
 import * as store from '../store.js';
-import { h, busyIco, mount, toast, promptDialog, formDialog, confirmDialog, modal, nth } from '../ui.js';
+import { h, busyIco, mount, toast, promptDialog, formDialog, confirmDialog, modal, nth, chunk } from '../ui.js';
 import { iconText } from '../uiicons.js';
 import { navigate, refreshPage } from '../router.js';
 import { uuid } from '../ids.js';
@@ -479,8 +479,9 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
           const dur = c.late >= 60 ? fmtDur(c.late * 60) : c.late + ' 分';
           bits.push(c.lateSoft ? `可能有點趕（推算晚 ${dur}，含估算）` : `⚠ 比預定晚 ${dur}`);
         }
-        if (c.stayAssumed) bits.push(`（停留未設，先用 ${fmtStay(c.stayUsed)}推算）`);
-        eta.textContent = bits.join('　');
+        // 每一站都可能有這一句，寫短、整塊換行（v1.146.0；原本「（停留未設，先用 1 小時 30 分推算）」320 寬要折三行、斷在字中間）
+        if (c.stayAssumed) bits.push(chunk(`停留推估 ${fmtStay(c.stayUsed)}`));
+        mount(eta, ...bits.flatMap((b, k) => (k ? ['　', b] : [b])));
         eta.hidden = !bits.length;
         eta.classList.toggle('warn', c.late > 0 && !c.lateSoft && !conflicted.has(c.id));
       });

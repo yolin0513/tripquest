@@ -5,7 +5,7 @@
 import * as store from '../store.js';
 import { h, mount, toast, toastDone, confirmDialog } from '../ui.js';
 import { uiIcon } from '../uiicons.js';
-import { staysOf, nightsOf, tripNights, checkStay, saveStay, removeStay, normDate } from '../stays.js';
+import { staysOf, nightsOf, tripNights, checkStay, saveStay, removeStay, normDate, stayMapUrl } from '../stays.js';
 import { datePickField, nw } from '../daterange.js';
 import { wizardBar, wizardNav } from '../wizard.js';
 import { mountPerch } from '../perch.js';
@@ -47,7 +47,8 @@ export default async function staysView(tripId, { drawPage, setTop, query = {} }
         h('p', { class: 'stay-dates' }, ...dates, n ? h('b', { class: 'stay-n nw' }, `・${n} 晚`) : null),
         where ? h('p', { class: 'stay-where' + (tn.inTrip ? '' : ' is-out') }, where) : null,
         s.address ? h('p', { class: 'stay-addr' }, uiIcon('pin', 18, true), s.address, ' ',
-          h('a', { class: 'stay-map', href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.address)}`, target: '_blank', rel: 'noopener' }, '開地圖')) : null,
+          // 跟行程頁「今晚住」同一支網址：有存 Google 地點代號就直接開那一間，不是只查地址（v1.146.0）
+          h('a', { class: 'stay-map', href: stayMapUrl(s, 'search'), target: '_blank', rel: 'noopener' }, '開地圖')) : null,
         s.note ? h('p', { class: 'stay-note' }, s.note) : null);
     }));
   }

@@ -38,11 +38,19 @@ function writeCache(key, data) {
   } catch { /* noop */ }
 }
 
+const keyOf = (lat, lng) => `${lat.toFixed(2)},${lng.toFixed(2)}`;
+// 3 小時內查過、不用上網的那一份；沒有就 null（主頁畫之前先問這支：有的話天氣條跟整頁一次出來，v1.146.0）
+export function cachedForecast(lat, lng) {
+  const c = readCache(keyOf(lat, lng));
+  return c && Date.now() - c.at < 3 * 3600000 ? { ...c.data, stale: false } : null;
+}
+
 // 目的地多日預報。回傳 { elevation, tz, days:[{date,tmax,tmin,rainMm,rainProb,snowCm,code,windMax}], current, stale }
 export async function forecast(lat, lng) {
-  const key = `${lat.toFixed(2)},${lng.toFixed(2)}`;
+  const key = keyOf(lat, lng);
   const cached = readCache(key);
-  if (cached && Date.now() - cached.at < 3 * 3600000) return { ...cached.data, stale: false };
+  const fresh = cachedForecast(lat, lng);
+  if (fresh) return fresh;
 
   const u = new URL('https://api.open-meteo.com/v1/forecast');
   u.searchParams.set('latitude', lat);

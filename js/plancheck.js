@@ -108,7 +108,7 @@ export function dayIssues(spots, chain, conflicts) {
   // 02:10 完全是三個猜出來的停留堆出來的，使用者從沒說過他要在夜市待 90 分鐘。
   //
   // 不刪掉這一條（「你這天比想像中長」是真的有用的訊息），但**要講清楚它是推算**。
-  // 這跟畫面上既有的「（停留未設，先用 1 小時推算）」是同一套誠實原則。
+  // 這跟畫面上既有的「停留推估 1 小時」是同一套誠實原則。
   const last = chain[chain.length - 1];
   if (last && Number.isFinite(last.leave) && last.leave >= 1440) {
     const guessed = chain.some((c) => c.stayAssumed);

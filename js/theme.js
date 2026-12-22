@@ -42,7 +42,7 @@ export function themeForSpot(spot, themes = _themes) {
 // 的隨機噪音，是家人之間看到互相矛盾的數字，而且沒有人解釋得出為什麼。
 //
 // 判定順序：名稱覆寫（最準，處理「機場 vs 捷運站」這種同類別差十倍的情況）→ 主題表 → 60。
-// 回傳的值一律當「假設」用，畫面上要標出來（見 plan.js 的「停留未設，先用 X 推算」）。
+// 回傳的值一律當「假設」用，畫面上要標出來（見 plan.js 的「停留推估 X」）。
 export const STAY_FALLBACK = 60;
 export function stayForSpot(spot, themes = _themes) {
   if (!spot || !themes) return STAY_FALLBACK;

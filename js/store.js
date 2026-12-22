@@ -9,10 +9,40 @@ import { uuid, deviceId } from './ids.js';
 import { mergeRecord, groupsOf, seedF, groupChanged, stable, APPEND_ONLY } from './merge.js';
 import { LIKE_TYPE, likeId, nextEmoji, likeSummary } from './likes.js';
 
+// v1.146.0 索引：下面的推導函式（某景點的任務、某任務的照片、整趟進度、讚數…）以前每叫一次就把全部紀錄掃一遍。
+// 10 天 40 站的任務頁一次要叫幾百次，手機等級的 CPU 光這件事就卡一秒多。改成紀錄有動才重建一次索引，之後直接查。
+//   · 失效掛在 Map 自己的寫入方法上，不靠每個寫入點記得叫一聲（漏叫一處，畫面就會停在舊資料、而且不會有任何錯誤）；
+//   · 只照不會變的身分欄位分組（type、tripId、spotId、questId、submissionId），放的是紀錄本身：刪了沒、順序、時間
+//     照舊在查的當下才讀，所以直接改紀錄物件的地方（旅程設定清 GPS）結果也跟以前一樣。
+// scripts/smoothtest.mjs 拿一份「每次全掃」的對照寫法，在每一種寫入之後逐項比對。
+let ix = null;
+class Records extends Map {
+  set(k, v) { ix = null; return super.set(k, v); }
+  delete(k) { ix = null; return super.delete(k); }
+  clear() { ix = null; super.clear(); }
+}
+
 const state = {
   ready: false,
-  byId: new Map(),      // id -> record（含墓碑）
+  byId: new Records(),  // id -> record（含墓碑）
 };
+
+const NONE = Object.freeze([]);
+function index() {
+  if (ix) return ix;
+  const t = { type: new Map(), spotsOfTrip: new Map(), questsOfSpot: new Map(), questsOfTrip: new Map(),
+    subsOfQuest: new Map(), subsOfTrip: new Map(), ofSub: new Map(), gone: new Set() };
+  const add = (m, k, r) => { const a = m.get(k); if (a) a.push(r); else m.set(k, [r]); };
+  for (const r of state.byId.values()) {
+    add(t.type, r.type, r);
+    if (r.submissionId) add(t.ofSub, r.submissionId, r);        // 讚、留言、撤回、標記
+    if (r.type === 'spot') add(t.spotsOfTrip, r.tripId, r);
+    else if (r.type === 'quest') { add(t.questsOfSpot, r.spotId, r); add(t.questsOfTrip, r.tripId, r); }
+    else if (r.type === 'submission') { add(t.subsOfQuest, r.questId, r); add(t.subsOfTrip, r.tripId, r); }
+    else if (r.type === 'retraction') t.gone.add(r.submissionId);
+  }
+  return (ix = t);
+}
 
 const listeners = new Set();
 export function subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); }
@@ -176,7 +206,7 @@ export async function toggleReaction(submissionId, actorId, emoji = '❤️') {
 
 // 讚數一律從這裡拿（{ count, mine, legacy, showCount }），不准再數紀錄筆數
 export function likesOf(submissionId, me = null) {
-  return likeSummary(state.byId.values(), submissionId, me);
+  return likeSummary(index().ofSub.get(submissionId) || NONE, submissionId, me);
 }
 
 export async function addComment(submissionId, actorId, text) {
@@ -202,7 +232,7 @@ export async function deleteComment(id) {
 }
 
 export function commentsOf(submissionId) {
-  return list().filter((r) => r.type === 'comment' && r.submissionId === submissionId)
+  return (index().ofSub.get(submissionId) || NONE).filter((r) => r.type === 'comment')
     .sort((a, b) => a.createdAt - b.createdAt);
 }
 
@@ -303,11 +333,7 @@ export async function deleteSubmission(id) {
   await queueSync('push', rec);
 }
 
-export function retractedIds() {
-  const s = new Set();
-  for (const r of state.byId.values()) if (r.type === 'retraction') s.add(r.submissionId);
-  return s;
-}
+export function retractedIds() { return new Set(index().gone); }      // 給外面的是複本，改了也動不到索引
 
 // ---------- 照片標記（上傳時不問，事後在照片牆標）----------
 // 為什麼不直接改投稿：投稿是 append-only，importRecords 合併時對已存在的投稿直接跳過，
@@ -383,37 +409,39 @@ export async function gcBlobs(candidates) {
 }
 
 // ---------- 選擇器 ----------
+// 都從索引拿那一小組，再濾、再排；回傳的一律是新陣列（filter 產生的），呼叫端可以安心排序、增刪。
 const alive = (r) => r && !r.deleted;
 const list = () => [...state.byId.values()];
+const ofType = (type) => index().type.get(type) || NONE;
 
 export function getRaw(id) { return state.byId.get(id) || null; }
 export function get(id) { const r = state.byId.get(id); return alive(r) ? r : null; }
 
 export function trips() {
-  return list().filter((r) => r.type === 'trip' && alive(r))
+  return ofType('trip').filter(alive)
     .sort((a, b) => (b.startDate || '').localeCompare(a.startDate || '') || b.createdAt - a.createdAt);
 }
 export function group(id) { return get(id); }
 export function membersOf(groupId) {
-  return list().filter((r) => r.type === 'member' && r.groupId === groupId && alive(r))
+  return ofType('member').filter((r) => r.groupId === groupId && alive(r))
     .sort((a, b) => a.createdAt - b.createdAt);
 }
 // 已移除的旅伴（唯讀）：移除是軟刪除，墓碑上的名字還在、也會同步。
 // 只給「帳面叫得出他」用（分帳的結清）；挑人的地方一律用 membersOf，不要讓他們出現。
 export function formerMembersOf(groupId) {
-  return list().filter((r) => r.type === 'member' && r.groupId === groupId && r.deleted)
+  return ofType('member').filter((r) => r.groupId === groupId && r.deleted)
     .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
 }
 export function spotsOf(tripId) {
-  return list().filter((r) => r.type === 'spot' && r.tripId === tripId && alive(r))
+  return (index().spotsOfTrip.get(tripId) || NONE).filter(alive)
     .sort((a, b) => (a.day || 0) - (b.day || 0) || (a.order || 0) - (b.order || 0) || a.createdAt - b.createdAt);
 }
 export function questsOf(spotId) {
-  return list().filter((r) => r.type === 'quest' && r.spotId === spotId && alive(r))
+  return (index().questsOfSpot.get(spotId) || NONE).filter(alive)
     .sort((a, b) => (a.order || 0) - (b.order || 0) || a.createdAt - b.createdAt);
 }
 export function questsOfTrip(tripId) {
-  return list().filter((r) => r.type === 'quest' && r.tripId === tripId && alive(r));
+  return (index().questsOfTrip.get(tripId) || NONE).filter(alive);
 }
 // 排序一定要有決勝條件：一次選三張同時匯入的照片 takenAt 會完全一樣（同一個
 // lastModified），JS 的 sort 是穩定的，平手時就保留「插入順序」—— 而插入順序在
@@ -425,19 +453,19 @@ const bySubTime = (a, b) =>
   String(a.id).localeCompare(String(b.id));
 
 export function submissionsOf(questId) {
-  const gone = retractedIds();
-  return list().filter((r) => r.type === 'submission' && r.questId === questId && !gone.has(r.id))
+  const { subsOfQuest, gone } = index();
+  return (subsOfQuest.get(questId) || NONE).filter((r) => !gone.has(r.id))
     .sort((a, b) => (a.createdAt - b.createdAt) || String(a.id).localeCompare(String(b.id)));
 }
 export function submissionsOfTrip(tripId) {
-  const gone = retractedIds();
-  return list().filter((r) => r.type === 'submission' && r.tripId === tripId && !gone.has(r.id))
-    .sort(bySubTime);
+  const { subsOfTrip, gone } = index();
+  return (subsOfTrip.get(tripId) || NONE).filter((r) => !gone.has(r.id)).sort(bySubTime);
 }
 
 // 任務完成 = 至少一張投稿（推導，不落地）
 export function isQuestDone(questId) {
-  return submissionsOf(questId).length > 0;
+  const { subsOfQuest, gone } = index();
+  return (subsOfQuest.get(questId) || NONE).some((r) => !gone.has(r.id));
 }
 export function tripProgress(tripId) {
   const qs = questsOfTrip(tripId);
@@ -481,7 +509,7 @@ function isForgottenRecord(rec) {
 }
 
 export function syncedGroups() {
-  return list().filter((r) => r.type === 'group' && r.syncSecret && !r.deleted);
+  return ofType('group').filter((r) => r.syncSecret && !r.deleted);
 }
 
 // 某個群組相關的所有記錄（含墓碑，要送出去）。
@@ -506,7 +534,7 @@ function stripForSync(r) {
 
 // 依照片雜湊找出它屬於哪個群組（延遲下載全圖用）
 export function groupForHash(hash) {
-  const sub = list().find((r) => r.type === 'submission' && (r.photoHash === hash || r.thumbHash === hash));
+  const sub = ofType('submission').find((r) => r.photoHash === hash || r.thumbHash === hash);
   if (!sub) return null;
   const trip = state.byId.get(sub.tripId);
   const group = trip && state.byId.get(trip.groupId);

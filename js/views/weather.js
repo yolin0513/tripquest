@@ -41,6 +41,17 @@ export function tripForecastDays(trip, allDays) {
   return allDays.slice(0, 5).map((d) => ({ ...d }));
 }
 
+// 這裡現在幾度（有設居住地用居住地，沒有就問手機定位）：跟目的地比「差多少」用。回傳 { temp, name } 或 null。
+// 定位在手機上常常要等幾秒，叫的人先畫、問到了再補（v1.146.0；之前主頁天氣條最久晚 5 秒才出現、天氣頁最久轉圈 6 秒，都在等它）
+export async function hereNow() {
+  const home = getHome();
+  if (home && home.lat != null) return { temp: await hereTempNow(home.lat, home.lng), name: home.name || '居住地' };
+  const pos = await currentPosition({ timeout: 6000, maxAgeMs: 900000 }).catch(() => null);
+  return pos ? { temp: await hereTempNow(pos.lat, pos.lng), name: '你的位置' } : null;
+}
+// 等一個 Promise，最多等 ms 毫秒；還沒好就回 undefined（那個 Promise 自己照跑，之後還可以再接）
+export const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
+
 export default async function weather(tripId, { drawPage, setTop }) {
   const trip = store.get(tripId);
   if (!trip) { navigate('/', { replace: true }); return; }
@@ -67,33 +78,36 @@ export default async function weather(tripId, { drawPage, setTop }) {
 
   const days = tripForecastDays(trip, f.days);
 
-  // 出發地當前氣溫（居住地 → GPS）
-  let hereTemp = null, hereName = '出發地';
-  const home = getHome();
-  if (home && home.lat != null) {
-    hereTemp = await hereTempNow(home.lat, home.lng);
-    hereName = home.name || '居住地';
-  } else {
-    const pos = await currentPosition({ timeout: 6000, maxAgeMs: 600000 }).catch(() => null);
-    if (pos) { hereTemp = await hereTempNow(pos.lat, pos.lng); hereName = '你的位置'; }
-  }
-
-  // 預報裡沒有這趟的日子：不提醒要帶什麼（那是別的日子的天氣）
+  // 預報裡沒有這趟的日子：不提醒要帶什麼（那是別的日子的天氣），也就不用問這裡幾度
   const off = outOfForecast(trip, f.days);
-  const tips = off ? [] : buildAdvice({ dest: { elevation: f.elevation }, destDays: days, hereTemp, hereName });
+  const asking = off ? null : hereNow().catch(() => null);
+  const here = asking ? await within(asking, 500) : null;      // undefined＝還在問：先畫，問到了補進提醒卡（下面）
 
   const out = h('div', {});
 
   // ---- 提醒卡 ----
-  if (tips.length) {
-    const card = h('div', { class: 'wx-advice' },
+  const card = h('div', { class: 'wx-advice' });
+  // 照「這裡幾度」（可能還不知道）填提醒卡；探頭的吉祥物留著不動
+  const fillAdvice = (got) => {
+    const temp = got && got.temp != null ? got.temp : null;
+    const list = buildAdvice({ dest: { elevation: f.elevation }, destDays: days, hereTemp: temp, hereName: got ? got.name : '出發地' });
+    const base = temp != null ? `對照基準：${got.name}目前約 ${temp} 度。`
+      : got === undefined ? '正在看你這裡現在幾度，等一下補上差幾度。' : '開定位或設居住地，就能比家裡溫度。';
+    for (const x of card.querySelectorAll(':scope > :not(.gl-peek)')) x.remove();
+    card.classList.toggle('wx-ok', !list.length);
+    card.prepend(...(list.length ? [
       h('div', { class: 'wx-advice-head' }, '🧳 出門提醒'),
-      h('ul', { class: 'wx-advice-list' }, ...tips.map((t) =>
-        h('li', { class: 'wx-tip wx-' + t.level }, t.text))),
-      hereTemp != null
-        ? h('p', { class: 'form-hint' }, `對照基準：${hereName}目前約 ${hereTemp} 度。`)
-        : h('p', { class: 'form-hint' }, '開定位或設居住地，就能比家裡溫度。'),
-    );
+      h('ul', { class: 'wx-advice-list' }, ...list.map((t) => h('li', { class: 'wx-tip wx-' + t.level }, t.text))),
+      h('p', { class: 'form-hint' }, base),
+    ] : [
+      h('div', { class: 'wx-advice-head' }, '🙂 天氣還算舒服'),
+      h('p', { class: 'sm' }, '這幾天沒有特別要注意的，帶件薄外套備用就好。'),
+    ]));
+    return list;
+  };
+  const tips = off ? [] : fillAdvice(here);
+  if (asking && here === undefined) asking.then(fillAdvice);
+  if (tips.length) {
     // 提醒裡有下雪或下雨：吉祥物從提醒卡上緣探頭（下雪優先，跟 weather.js 的規則同一條；2026-11-13 第四段之二）。
     // 每一條提醒照舊是字＋前面的小圖，不另外放圖。
     const wxKind = tips.some((t) => t.level === 'snow') ? 'snow' : tips.some((t) => t.level === 'rain') ? 'rain' : null;
@@ -104,12 +118,8 @@ export default async function weather(tripId, { drawPage, setTop }) {
       mountPeek(card, el);
       pk.cheer(el, { soft: true });   // 從卡片後面慢慢探上來，傘輕晃／雪板左右滑一下（v1.85.0）；減少動態效果時不動
     }
-    out.append(card);
-  } else if (!off) {
-    out.append(h('div', { class: 'wx-advice wx-ok' },
-      h('div', { class: 'wx-advice-head' }, '🙂 天氣還算舒服'),
-      h('p', { class: 'sm' }, '這幾天沒有特別要注意的，帶件薄外套備用就好。')));
   }
+  if (!off) out.append(card);
 
   // ---- 每天預報 ----
   out.append(h('div', { class: 'section-label' }, `${trip.region || '目的地'}　未來天氣`));

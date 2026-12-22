@@ -51,7 +51,7 @@
       "E1 選了日本"
     ],
     "file": "js/views/findspot.js",
-    "find": "        : (t.country ? all.filter((ci) => ci.country === t.country) : []);",
+    "find": "        : (t.country ? await nearFirst(all.filter((ci) => ci.country === t.country)) : []);",
     "replace": "        : [];",
     "cmd": "node scripts/pickertest.mjs"
   },

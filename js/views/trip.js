@@ -604,6 +604,7 @@ function claimNudge(tripId, t, members) {
 export async function tripHome(tripId, { fresh = false, drawPage, setTop } = {}) {
   const t = store.get(tripId);
   if (!t) { navigate('/', { replace: true }); return; }
+  const wxMods = tripEnded(t) ? null : weatherMods();      // 天氣條要用的：跟下面兩份一起載，不另外多等
   // 下一站卡、今天接下來的符號／圖示從景點庫重算（v1.94.0，js/placeicon.js 的 spotMark）——跟任務頁（trip()）同一套先載好；
   // 載不到就是 📍（placeLookupSync 回 null），不露出存著的、可能是照名字猜的符號
   await loadThemes().catch(() => {});
@@ -743,11 +744,13 @@ export async function tripHome(tripId, { fresh = false, drawPage, setTop } = {})
       posBanner(tripId)),
   );
 
-  // 天氣條（有座標景點、旅程還沒結束才有——結束了預報是別的日子的；背景載入）：放在下一站卡上面（第幾天那一行下面）
+  // 天氣條（有座標景點、旅程還沒結束才有——結束了預報是別的日子的）：放在下一站卡上面（第幾天那一行下面）。
+  // v1.146.0：3 小時內查過的跟整頁一次出來；沒查過的先放一條一樣高的「正在查」，查到了原地換上。
+  // 之前是整頁畫完才開始查、還要等手機定位（最久 5 秒），天氣條晚 5～6 秒才冒出來，把下一站卡往下推 276px——正要按「帶我去」就按到別的。
   if (spots.some((s) => s.lat != null) && !ended) {
     const wxSlot = h('div', { class: 'wx-slot' });
     page.insertBefore(wxSlot, main && main.parentNode === page ? main : page.querySelector('.th-tools'));
-    fillWeather(wxSlot, page, tripId, t, { say: !sayDepart && !sayEnd, animate: fresh });
+    await fillWeather(wxSlot, page, tripId, t, await wxMods, { say: !sayDepart && !sayEnd, animate: fresh });
   }
 
   const moneySlot = page.querySelector('.th-money-slot');
@@ -1033,29 +1036,33 @@ function dayCollapse(day, daySpots, tripId, t, ctx) {
 }
 
 
+const weatherMods = () => Promise.all([import('./weather.js'), import('../weather.js')]).catch(() => null);
+// 第一次查（3 小時內沒查過）：先放一條一樣高、寫著「正在查」的，查到了原地換上，下面的東西不會被推下去
+const wxWait = () => h('div', { class: 'wx-wait', role: 'status' },
+  h('div', { class: 'wx-strip-days', 'aria-hidden': 'true' }, ...Array.from({ length: 5 }, () => h('span', { class: 'wx-strip-day' },
+    h('span', {}, 'D1'), h('span', { class: 'wx-strip-ic' }, '☁️'), h('span', { class: 'wx-strip-t' }, '0°')))),
+  h('div', { class: 'wx-wait-tip muted' }, '正在查目的地的天氣…'));
+
+// 回傳的 Promise 完成時格子裡已經有東西了（天氣條，或「正在查」）：叫的人等它好了才把整頁放上去。
+// mods＝weatherMods() 載好的兩支；載不到（離線又沒存過）就不放，天氣是加分項
+async function fillWeather(slot, container, tripId, trip, mods, opts) {
+  const dc = mods && mods[0].destCoords(tripId);
+  if (!dc) return;
+  const show = (f) => drawWeather(slot, container, tripId, trip, mods, f, opts);
+  const got = mods[1].cachedForecast(dc.lat, dc.lng);
+  if (got) { await show(got); return; }
+  slot.replaceChildren(wxWait());
+  mods[1].forecast(dc.lat, dc.lng).then(show);
+}
+
 // say：可以放吉祥物那一句（主頁上沒有別句的時候）——下雨／下雪那天放在天氣條下面（js/says.js 的 weatherLine）
-async function fillWeather(slot, container, tripId, trip, { say = false, animate = true } = {}) {
+async function drawWeather(slot, container, tripId, trip, [{ tripForecastDays, outOfForecast, hereNow, within }, wx], f, { say = false, animate = true } = {}) {
   try {
-    const [{ destCoords, tripForecastDays, outOfForecast }, wx, geo] = await Promise.all([
-      import('./weather.js'), import('../weather.js'), import('../geo.js'),
-    ]);
-    const dc = destCoords(tripId);
-    if (!dc) return;
-    const f = await wx.forecast(dc.lat, dc.lng);
-    if (!f) return;
-    const days = tripForecastDays(trip, f.days);
-    if (!days.length) return;
+    const days = f ? tripForecastDays(trip, f.days) : [];
+    if (!days.length) { slot.replaceChildren(); return; }    // 查不到：把「正在查」收掉，照舊不出現
     const off = outOfForecast(trip, f.days);
     // v1.86.0 之前這裡還把每天的天氣摘要塞進任務頁「天」的標題卡；標題卡拿掉了，現在只有主頁呼叫（畫天氣條）
 
-    let hereTemp = null, hereName = '出發地';
-    const home = wx.getHome();
-    if (home && home.lat != null) { hereTemp = await wx.hereTempNow(home.lat, home.lng); hereName = home.name || '居住地'; }
-    else {
-      const pos = await geo.currentPosition({ timeout: 5000, maxAgeMs: 900000 }).catch(() => null);
-      if (pos) { hereTemp = await wx.hereTempNow(pos.lat, pos.lng); hereName = '你的位置'; }
-    }
-    const tips = off ? [] : wx.buildAdvice({ dest: { elevation: f.elevation }, destDays: days, hereTemp, hereName });
     // 「那一天」會下雨／下雪（旅程中看今天、還沒出發看出發那天）：提示那一行換成那一天、有數字的一句（全部的提醒在天氣頁）。
     // 2026-11-13 第四段，Dispatch 定 A：只用這裡本來就有的預報，不多送任何資料。
     // 天氣條上不放探頭圖、也不加高（Yolin 2026-11-13：任務頁東西一多，任務就被擠到下面）；探頭圖只在天氣頁的出門提醒卡。
@@ -1063,6 +1070,16 @@ async function fillWeather(slot, container, tripId, trip, { say = false, animate
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const alert = off ? null : wx.dayAlert(trip, days, today);   // 還早：預報裡的是別的日子，不能說「今天可能下雨」
 
+    // 其餘的日子那一行寫「跟這裡差幾度、要帶什麼」。這裡幾度常常要等手機定位幾秒：先畫，問到了只換那一行的字；
+    // 那一行用不到這裡幾度（講的是會下雨的那一天、或還看不到那幾天）就不問定位。
+    const tipOf = (here) => {
+      const tips = off ? [] : wx.buildAdvice({ dest: { elevation: f.elevation }, destDays: days, hereTemp: here ? here.temp : null, hereName: here ? here.name : '出發地' });
+      return tips.length ? h('div', { class: 'wx-strip-tip' }, '🧳 ' + tips[0].text)
+        : h('div', { class: 'wx-strip-tip muted' }, off ? '出發日還早，這是目的地這幾天的天氣' : '天氣還算舒服');
+    };
+    const asking = alert || off ? null : hereNow().catch(() => null);
+    const here = asking ? await within(asking, 0) : null;        // undefined＝還在問
+    const tip = alert ? h('div', { class: 'wx-strip-tip', 'data-wx': alert.kind }, alert.text) : tipOf(here);
     const btn = h('button', {
       class: 'wx-strip', onclick: () => navigate(`/trip/${tripId}/weather`),
     },
@@ -1071,11 +1088,7 @@ async function fillWeather(slot, container, tripId, trip, { say = false, animate
         h('span', { class: 'wx-strip-ic' }, wx.wxIcon(d.code)),
         h('span', { class: 'wx-strip-t' }, `${d.tmax}°`),
       ))),
-      alert
-        ? h('div', { class: 'wx-strip-tip', 'data-wx': alert.kind }, alert.text)
-        : tips.length
-          ? h('div', { class: 'wx-strip-tip' }, '🧳 ' + tips[0].text)
-          : h('div', { class: 'wx-strip-tip muted' }, off ? '出發日還早，這是目的地這幾天的天氣' : '天氣還算舒服'),
+      tip,
     );
     // 天氣條跟吉祥物那一句同一次放上去（只動一次版面）。那一句不放進天氣條的按鈕裡：✕ 才不會被當成「點天氣條」
     // v1.87.1（Yolin 看 v1.87.0 實機）：講話的換成天氣頁那一張探頭圖——下雨＝鬍鬍撐傘、下雪＝山雀踩雪板——從對話框上緣探頭，
@@ -1091,7 +1104,8 @@ async function fillWeather(slot, container, tripId, trip, { say = false, animate
     // 下雨／下雪那天整條天氣條都不見——A 場 peektest P1～P6、saytest S6～S10 抓到。
     if (line && pkEl) for (const x of container.querySelectorAll('.pose-host > .gl-peek.pose')) unmountPeek(x);
     slot.replaceChildren(...[btn, line].filter(Boolean));
-  } catch { /* 靜默：天氣是加分項 */ }
+    if (asking && here === undefined) asking.then((got) => { const next = tipOf(got); if (next.textContent !== tip.textContent) tip.replaceWith(next); });
+  } catch { slot.replaceChildren(); /* 靜默：天氣是加分項 */ }
 }
 
 // 兩站之間「怎麼去」的那一列。prev＝現在排在前面的那一站；顯示與否完全交給 legModeOf：
@@ -1472,7 +1486,10 @@ function spotSection(s, tripId, focusId, hereId) {
   const tm = themeMeta(tk);
   const trusted = trustedTheme(s, placeLookupSync()).key;
   const shown = trusted ? themeMeta(trusted) : null;
-  const when = spotTimes(s).label;
+  // 幾點到寫在這張卡正上方（時間軸的 .tl-time），卡片裡只補停留多久。v1.146.0 之前兩邊都寫幾點，
+  // 站名那一欄只有一百多 px，「🕘 09:00 停留 1 小時」一般手機寬就被截成「🕘 09:00 停留 …」——真正沒寫過的那半句看不到
+  const { startTime, stayMin } = spotTimes(s);
+  const when = startTime && stayMin ? stayText(stayMin) : '';
   const chev = h('span', { class: 'qc-chev' }, open ? '▾' : '▸');
   const sec = h('section', {
     class: 'qcollapse' + (open ? ' open' : '') + (isHere ? ' is-here' : ''),
@@ -1492,9 +1509,9 @@ function spotSection(s, tripId, focusId, hereId) {
         h('span', { class: 'qc-emoji' }, spotIcon(s)),
         h('span', { class: 'qc-name' }, s.name,
           isHere ? h('span', { class: 'qc-here' }, '📍 現在這一站') : null,
-          // 從行程表匯入的才有時間；時間與類別都沒有就整行不放
+          // 有填停留、或對得上景點庫的類別才有這一行；都沒有就整行不放
           (when || shown) ? h('span', { class: 'qc-theme' },
-            when ? '🕘 ' + when + (shown ? ' · ' : '') : '',
+            when ? when + (shown ? ' · ' : '') : '',
             shown ? shown.emoji + ' ' + shown.label : '') : null,
           // 使用者自己標的（不是猜的）：只在 === true 時顯示，沒標就什麼都不寫
           (s.important === true || s.booked === true) ? h('span', { class: 'qc-tags' },
@@ -1538,7 +1555,9 @@ async function ensurePhotoQuest(s) {
 // （那是先前定下來不能退讓的一條：加照片要一眼看到、一次點到），再放一組只會把
 // 卡片變高 —— 實測一個五個任務的景點會從 657px 變成 719px，densitytest 的門檻是 700。
 function spotAddRow(s, tripId, questCount) {
-  return h('div', { class: 'qline-add' + (questCount ? '' : ' empty') },
+  // v1.146.0：沒有任務時不再多加一個叫 empty 的 class——那是整頁空狀態的樣式（上下各留 44px、左右 20px），
+  // 撞名讓這種站卡上下各空一大塊、兩顆照片鈕也被擠成上下排
+  return h('div', { class: 'qline-add' },
     h('button', {
       class: 'btn btn-soft btn-sm', onclick: async () => {
         const { addQuestDialog } = await import('./plan.js');
@@ -1585,14 +1604,23 @@ let hereWatch = null;
 // 叫 repaintQuestPhoto 只換那一張（同步過來、本機沒圖的，也是 startEnrich 去抓、同一條路換上）。
 // 2026-12-09 實機回報：剛建好行程時畫面一直跳——補圖每寫回一個景點就推高 updatedAt → 下面的簽章變了 → 整頁重畫
 // （實測建好後 30 秒內重畫 5 次），展開的任務卡、捲動位置跟著被重設。清單照 enrich.js 每一個 store.patch 列的；
-// blurb、wikiExtract 這一頁不顯示；lat／lng 不放進來（補到座標要重算路線，讓它照舊重畫）。
-const ENRICH_ONLY_FIELDS = new Set(['heroHash', 'heroAttr', 'heroUrl', 'heroSource', 'heroPool', '_noHero', '_enrichV',
+// blurb、wikiExtract 這一頁不顯示；從維基順便補到的位置另外算（wikiPosSig）。
+// v1.146.0：底線開頭的（_f 合併時間戳、補圖的 _enriched／_enrichV／_noHero）是內部記號、畫面都不顯示，一律不算——
+// 原本一個一個列名字，漏了 _enriched，補圖每寫完一站還是整頁重畫（量到剛匯入 12 秒內任務頁換 5 次、主頁 13 次）。
+const ENRICH_ONLY_FIELDS = new Set(['heroHash', 'heroAttr', 'heroUrl', 'heroSource', 'heroPool',
   'refHash', 'refAttr', 'refUrl', 'refGeneric', 'blurb', 'wikiExtract', 'updatedAt', 'deviceId']);
+const POS_FIELDS = new Set(['lat', 'lng', 'geoSrc']);
+const wikiPos = (r) => r.lat != null && r.geoSrc === 'wiki';
 function contentSig(r) {
+  const noPos = r.lat == null || wikiPos(r);
   let s = '';
-  for (const k of Object.keys(r).sort()) if (!ENRICH_ONLY_FIELDS.has(k)) s += k + '=' + JSON.stringify(r[k]) + ';';
+  for (const k of Object.keys(r).sort()) if (k[0] !== '_' && !ENRICH_ONLY_FIELDS.has(k) && !(noPos && POS_FIELDS.has(k))) s += k + '=' + JSON.stringify(r[k]) + ';';
   return s;
 }
+// 補圖順便從維基補到的位置放在簽章最後一段：這支手機正在補的時候先攢著，不每補到一站就整頁重畫一次（見 watchHere）
+const SIG_POS = '\n#pos\n';
+const wikiPosSig = (tripId) => store.spotsOf(tripId).filter(wikiPos).map((s) => [s.id, s.lat, s.lng].join(',')).join(';');
+const onlyPosDiffers = (a, b) => a !== b && a.split(SIG_POS)[0] === b.split(SIG_POS)[0];
 // 只看補圖欄位的那一半：簽章不變、但某個景點／任務的圖欄位變了（旅伴同步進來、或不是這支手機的 startEnrich 寫的）
 // → 只換那幾張圖（repaintQuestPhoto），不整頁重畫。不然扣掉補圖欄位之後，同步進來的圖要離開再進來才看得到。
 const PHOTO_FIELDS = ['heroHash', 'heroUrl', 'heroPool', '_noHero', 'refHash', 'refUrl', 'refGeneric'];
@@ -1627,7 +1655,7 @@ function tripSignature(tripId) {
   const spots = store.spotsOf(tripId);
   const quests = store.questsOfTrip(tripId);
   return [store.getHereSpot(tripId) || '', claims, spots.length, quests.length,
-    store.submissionsOfTrip(tripId).length, store.membersOf(t.groupId).length, maxUp, content.join('\n')].join('|');
+    store.submissionsOfTrip(tripId).length, store.membersOf(t.groupId).length, maxUp, content.join('\n')].join('|') + SIG_POS + wikiPosSig(tripId);
 }
 // 「還在行程頁本身嗎？」—— 白名單，不是黑名單。
 //
@@ -1660,33 +1688,45 @@ function onTripPage(tripId) {
 // 只認看得到的：沒收起來就換到別天，藏著的那一個不算（以前會讓旅伴的更新一直出不來）
 function legPickOpen() { return [...document.querySelectorAll('.tl-leg-pick:not([hidden])')].some((e) => e.getClientRects().length); }
 let hereDirty = false;     // 選項開著時，有東西想重畫（簽章以外的來源，例：AI 文案回來）
-let flushHere = null;      // 選項收起來時叫它：剛才擋下的重畫補上
+let flushHere = null;      // 選項收起來、補圖補完時叫它：剛才擋下的重畫補上
+
+// 剛匯入的行程一站一站補圖，順便補到的位置會讓路線、天氣條、帶路跟著變，要重畫；但不必每補到一站就畫一次
+const POS_WAIT_MS = 10000;
+let posTimer = 0;
 
 function watchHere(tripId, sig = tripSignature) {
   if (hereWatch) { hereWatch(); hereWatch = null; }
+  clearTimeout(posTimer); posTimer = 0;
   let last = sig(tripId);
   let lastPhotos = photoSigs(tripId);
   hereDirty = false;                                 // 這一次畫的就是最新的
-  const check = () => {
+  const check = (due = false) => {
     if (!onTripPage(tripId)) return;
     const now = sig(tripId);
     const photos = photoSigs(tripId);
     if (legWriting) { last = now; return; }          // 自動查交通時間寫進去的：查完會一次重畫（autoLegsFor）
     if (aiWriting()) { last = now; return; }         // AI 在背景寫進去的：一批寫完會一次重畫（tq-autoquest、warmTripContent 之後）
     if (now === last && !hereDirty) { repaintChangedPhotos(lastPhotos, photos); lastPhotos = photos; return; }
+    // 這支手機還在補圖、變的只有順便補到的位置：先攢著，每 10 秒最多重畫一次；補完再畫最後一次（startEnrich 的 finally）
+    if (!due && !hereDirty && enriching === tripId && onlyPosDiffers(now, last)) {
+      repaintChangedPhotos(lastPhotos, photos); lastPhotos = photos;
+      posTimer = posTimer || setTimeout(() => { posTimer = 0; check(true); }, POS_WAIT_MS);
+      return;
+    }
     lastPhotos = photos;
     if (legPickOpen()) { hereDirty = true; return; }  // 先不重畫、last 不動；收起來時 flushHere 再看一次
     last = now;
     hereDirty = false;
     refreshInPlace();
   };
-  hereWatch = store.subscribe(check);
+  hereWatch = store.subscribe(() => check());
   flushHere = check;
   // 而且離開就退訂 —— 光靠上面那道守衛，訂閱會一直掛著（plan.js 與 sos.js
   // 都有做這件事，只有這裡沒有）。守衛是第二道防線，不是唯一那道。
   const off = () => {
     if (onTripPage(tripId)) return;                 // 只是換了 query／同一頁的話不退
     if (hereWatch) { hereWatch(); hereWatch = null; }
+    clearTimeout(posTimer); posTimer = 0;
     flushHere = null;
     window.removeEventListener('hashchange', off);
   };
@@ -1884,7 +1924,7 @@ function startEnrich(tripId) {
       if (type === 'spot') for (const q of store.questsOf(id)) repaintQuestPhoto(q.id);
       else repaintQuestPhoto(id);
     },
-  }).catch(() => {}).finally(() => { enriching = null; });
+  }).catch(() => {}).finally(() => { enriching = null; if (flushHere) flushHere(); });   // 攢著沒畫的位置補上
 }
 
 // 只換那一張卡的圖，不動其他 DOM
@@ -2519,11 +2559,11 @@ function itinSignature(tripId) {
   const { total, left } = buyCounts(tripId);
   const fl = flightsOf(tripId).map((f) => [f.id, f.flightNo, f.depDate, f.depTime, f.depPlace, f.arrDate, f.arrTime, f.arrPlace].join(',')).join(';');
   const sp = store.spotsOf(tripId).map((s) => [s.id, s.name, s.emoji, s.day, s.order, s.startMin, s.startTime, s.stayMin, s.endTime,
-    s.legFrom, s.legMode, s.legMin, s.legMinOf, s.lat, s.lng].join(',')).join(';');
+    s.legFrom, s.legMode, s.legMin, s.legMinOf, ...(wikiPos(s) ? ['', ''] : [s.lat, s.lng])].join(',')).join(';');
   // v1.130.0：住宿看內容、不只看幾間——路線圖從前一晚的住宿出發（v1.129.0），旅伴同步進來換了一間、改了日期、
   // 重新用 Google 選過，間數都沒變；只看間數的話這一頁不會重畫，出發點與圖下那句話停在舊的（gmaptest GH08 基準跑紅在這）。
   const st = staysOf(tripId).map((s) => [s.id, s.name, s.checkIn, s.checkOut, s.placeId, s.lat, s.lng].join(',')).join(';');
-  return [t.title, t.startDate, t.endDate, st, total, left, fl, sp, store.submissionsOfTrip(tripId).length].join('|');
+  return [t.title, t.startDate, t.endDate, st, total, left, fl, sp, store.submissionsOfTrip(tripId).length].join('|') + SIG_POS + wikiPosSig(tripId);
 }
 
 const advOpen = new Set();   // 旅程設定「進階」打開過的行程（同一次開 App 內記得；重開 App 照舊收著）

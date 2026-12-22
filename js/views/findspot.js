@@ -290,6 +290,23 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
   // 建行程頁的階層選景點拿掉之後，「會自動出拍照任務」的景點只從這裡和搜尋結果的景點庫那一塊加。
   // 哪些城市：這趟已經加過的景點庫景點所在的城市；一個都沒有就用建行程時選的國家（選填）的城市；
   // 兩個都沒有就只講一句、不列（不猜使用者要去哪）。點了照搜尋結果同一條路加入（帶景點庫 id、會出題）。
+  // 照國家列的時候，離行程最近的城市排最前面、先打開它（v1.146.0）。原本照資料庫的順序，去北海道的行程一打開是東京，
+  // 每一筆都寫「離行程約 805 公里」。先看要加的那一天，那天都沒有位置就看整趟；一站位置都不知道就照原本的順序。
+  // 用 Google 加的站記錄裡沒有座標：只讀這支手機已經存著的那一份，在記憶體裡算直線距離，不為了排順序去查（那會算次數）。
+  async function nearFirst(list) {
+    const spots = store.spotsOf(tripId);
+    const g = (await import('../gcoords.js')).live().get(spots.map((s) => googlePlaceIdOf(s)).filter(Boolean));
+    const at = (arr) => arr.map((s) => (s.lat != null && s.lng != null ? s : g.get(googlePlaceIdOf(s) || ''))).filter(Boolean);
+    const sameDay = at(spots.filter((s) => (s.day || 1) === day));
+    const from = sameDay.length ? sameDay : at(spots);
+    if (!from.length || list.length < 2) return list;
+    const far = new Map();
+    await Promise.all(list.map(async (ci) => {
+      const ps = (await placesOfCity(ci.id)).filter((p) => p.lat != null && p.lng != null);
+      far.set(ci.id, ps.length ? Math.min(...from.map((a) => Math.min(...ps.map((p) => haversine(a, p))))) : 4e7);
+    }));
+    return [...list].sort((a, b) => far.get(a.id) - far.get(b.id));
+  }
   async function drawCuratedEmpty() {
     let cities = [];
     try {
@@ -301,7 +318,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
         .map((x) => lookup && lookup.placeById(x.placeId)).filter(Boolean).map((p) => p.cityId);
       const ids = [...new Set(mine)];
       cities = ids.length ? all.filter((ci) => ids.includes(ci.id))
-        : (t.country ? all.filter((ci) => ci.country === t.country) : []);
+        : (t.country ? await nearFirst(all.filter((ci) => ci.country === t.country)) : []);
     } catch { cities = []; }
     if (input.value.trim() || results.childElementCount) return;          // 使用者已經開始搜尋了，不蓋掉
     const box = h('div', { class: 'fs-cur-empty' });

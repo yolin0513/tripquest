@@ -88,12 +88,11 @@ async function askText() {
       h('p', { class: 'sm muted', style: 'margin:0 0 10px' },
         '從 LINE、Email 或 PDF 複製起來貼進來就好。格式亂一點沒關係，我會盡量讀，讀完再給你確認。'),
       ta),
-    actions: [{ label: '取消', value: false }, { label: '讀讀看', value: true, primary: true }],
+    sticky: true,          // 貼了一整份行程，手指碰到視窗外面不能整份不見（v1.146.0；分帳那個表單早就這樣）
+    actions: [{ label: '取消', value: false }, { label: '讀讀看', value: true, primary: true,
+      check: () => !!ta.value.trim() || (toast('還沒貼上東西'), false) }],
   });
-  if (!ok) return null;
-  const t = ta.value.trim();
-  if (!t) { toast('還沒貼上東西'); return null; }
-  return t;
+  return ok ? ta.value.trim() : null;
 }
 
 // ---------- 步驟 2b：選檔案 ----------
@@ -281,8 +280,9 @@ async function confirmItems(parsed, cityHint) {
     tally();
   };
 
+  const picked = () => items.filter((i) => i.include && i.name.trim());
   const tally = () => {
-    const on = items.filter((i) => i.include && i.name.trim());
+    const on = picked();
     const warn = on.filter((i) => (i.warnings || []).length);
     // 原生 replaceChildren 不會略過 null：沒有提醒時會變成「要建立 N 個景點null」（v1.87.1 掃出來）
     summary.replaceChildren(
@@ -364,13 +364,13 @@ async function confirmItems(parsed, cityHint) {
         : null,
       h('p', { class: 'sm muted', style: 'margin:10px 0' }, '可直接改；取消勾選就不建立。'),
       summary, list),
-    actions: [{ label: '取消', value: false }, { label: '就這樣建立', value: true, primary: true }],
+    sticky: true,          // 改到一半碰到視窗外面不能全部不見
+    actions: [{ label: '取消', value: false }, { label: '就這樣建立', value: true, primary: true,
+      check: () => picked().length > 0 || (toast('一個景點都沒勾'), false) }],
   });
   if (!ok) return null;
 
-  const out = items.filter((i) => i.include && i.name.trim());
-  if (!out.length) { toast('一個景點都沒勾'); return null; }
-  return out.map((i) => ({
+  return picked().map((i) => ({
     name: i.name.trim(), day: i.day,
     startMin: i.startMin, stayMin: i.stayMin,
   }));

@@ -204,12 +204,19 @@ export function moveMascot(el) {
 // 相機後面是雪納瑞的頭頂、折耳、眉毛，兩隻手扶著機身；相片後面冒出白兔的兩隻耳朵。
 // 按鈕大小不變（任務列 46×46、展開後的大按鈕照舊），圖示是裝飾、aria-hidden：意思由按鈕自己的 aria-label／字講。
 // 圖裡沒有 id：每一列任務都有一組，同一頁幾十個也不會互相指錯。畫布 64×64。
+// 任務頁一次畫一百多顆：同一種同一個大小的字串只解析一次，之後複製節點（v1.146.0）。
+const iconTpl = new Map();
 export function photoIcon(kind, size = 30) {
   const a = ICON[kind];
   if (!a) throw new Error('沒有這個圖示：' + kind);
-  const el = svg('0 0 64 64', `gl-icon gl-icon-${kind}`, a, size, size);
-  el.setAttribute('data-icon', kind);
-  return el;
+  const key = `${kind}|${size}`;
+  let el = iconTpl.get(key);
+  if (!el) {
+    el = svg('0 0 64 64', `gl-icon gl-icon-${kind}`, a, size, size);
+    el.setAttribute('data-icon', kind);
+    iconTpl.set(key, el);
+  }
+  return el.cloneNode(true);
 }
 
 /* PHOTO-ICON-BEGIN */
