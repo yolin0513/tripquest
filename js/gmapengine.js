@@ -69,20 +69,26 @@ function mercator(lat, lng) {
 function unmercator(x, y) { return { lat: (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI, lng: x * 360 - 180 }; }
 // 把這幾點框進 w×h（四邊留白）的鏡頭：最大的整數層級＋外框中點。只有一點（或幾點疊在一起）用街區級。
 // 自己算、不用 fitBounds：要先知道終點才能一路滑過去（fitBounds 是直接跳）。
-export function fitTarget(pts, w, h) {
+// 選項（不給就跟以前一樣）：pad＝四邊留白（數字或 [左右, 上下]）；max＝最多放大到第幾級；
+// nudge＝v → v，把鏡頭挪一點讓標籤不被蓋住（座標是整個世界＝1×1）。
+export function fitTarget(pts, w, h, { pad = FIT_PAD, max = FIT_ZMAX, nudge = null } = {}) {
+  const [px, py] = Array.isArray(pad) ? pad : [pad, pad];
   const ws = pts.map((p) => mercator(p.lat, p.lng));
   const x0 = Math.min(...ws.map((p) => p.x)), x1 = Math.max(...ws.map((p) => p.x));
   const y0 = Math.min(...ws.map((p) => p.y)), y1 = Math.max(...ws.map((p) => p.y));
-  const c = unmercator((x0 + x1) / 2, (y0 + y1) / 2);
-  const fx = x1 > x0 ? Math.log2(Math.max(1, w - 2 * FIT_PAD) / (256 * (x1 - x0))) : Infinity;
-  const fy = y1 > y0 ? Math.log2(Math.max(1, h - 2 * FIT_PAD) / (256 * (y1 - y0))) : Infinity;
+  const fx = x1 > x0 ? Math.log2(Math.max(1, w - 2 * px) / (256 * (x1 - x0))) : Infinity;
+  const fy = y1 > y0 ? Math.log2(Math.max(1, h - 2 * py) / (256 * (y1 - y0))) : Infinity;
   const f = Math.min(fx, fy);
-  const z = Number.isFinite(f) ? Math.max(2, Math.min(FIT_ZMAX, Math.floor(f))) : FIT_ZONE;
+  const z = Number.isFinite(f) ? Math.max(2, Math.min(max, Math.floor(f))) : Math.min(max, FIT_ZONE);
+  const at = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, z }, v = nudge ? nudge(at) : at;
+  const c = unmercator(v.x, v.y);
   return { lat: c.lat, lng: c.lng, z };
 }
 
-// 跟 tileMap 同介面的 Google 底圖。gm＝google.maps（或測試的假物件）
-export function googleMap(gm, { height = 260, onHome = null } = {}) {
+// 跟 tileMap 同介面的 Google 底圖。gm＝google.maps（或測試的假物件）。
+// slim：手機（觸控）上收掉 ＋／－，已經在整天／整趟那一眼時連 ⌂ 也收掉——Google 地圖兩指就能縮放，不必多兩顆鈕。
+//       用滑鼠的裝置照樣留著（樣式在 css/style.css 的 .tm.is-slim）。
+export function googleMap(gm, { height = 260, onHome = null, slim = false } = {}) {
   const mapDiv = h('div', { class: 'gm-canvas', style: 'position:absolute;inset:0' });
   const over = h('div', { class: 'tm-over' });
   const btn = (cls, label, txt, fn) => h('button', { class: 'tm-btn ' + cls, type: 'button', 'aria-label': label, title: label, onclick: fn }, txt);
@@ -90,10 +96,13 @@ export function googleMap(gm, { height = 260, onHome = null } = {}) {
     btn('tm-zin', '放大', '＋', () => zoomBy(1)),
     btn('tm-zout', '縮小', '－', () => zoomBy(-1)),
     btn('tm-home', '回到整天路線', '⌂', () => { home(); if (onHome) onHome(); }));
-  const el = h('div', { class: 'tm is-google', style: `height:${height}px` }, mapDiv, over, ctrls);
+  const el = h('div', { class: 'tm is-google' + (slim ? ' is-slim' : ''), style: `height:${height}px` }, mapDiv, over, ctrls);
 
   const renderFns = [], statusFns = [];
-  let homePts = [], proj = null;
+  let homePts = [], homeOpt = {}, proj = null;
+  // atFit：畫面現在是 fit 出來的（使用者還沒自己動過）；is-home：而且那一眼就是呼叫端說的「整天／整趟」（fit 時帶 home:true）
+  let atFit = false, fitW = 0, fitZ = NaN, jumping = false;
+  const moved = () => { atFit = false; el.classList.remove('is-home'); };
   const map = new gm.Map(mapDiv, {
     center: { lat: 0, lng: 0 }, zoom: 2,
     disableDefaultUI: true, clickableIcons: false, keyboardShortcuts: false,
@@ -105,7 +114,13 @@ export function googleMap(gm, { height = 260, onHome = null } = {}) {
   ov.onRemove = () => {};
   ov.draw = () => { proj = ov.getProjection(); render(); };
   ov.setMap(map);
-  const render = () => { el.dataset.z = String(map.getZoom()); for (const f of renderFns) f(); };
+  const render = () => {
+    const z = map.getZoom();
+    el.dataset.z = String(z);
+    // 兩指縮放沒有 dragstart：層級離 fit 停下的那一級夠遠，就是使用者自己動過了
+    if (atFit && !jumping && !el.dataset.fly && Math.abs(z - fitZ) > 0.01) moved();
+    for (const f of renderFns) f();
+  };
   map.addListener('bounds_changed', render);
 
   function project(lat, lng) {
@@ -116,8 +131,11 @@ export function googleMap(gm, { height = 260, onHome = null } = {}) {
   }
   // 鏡頭一次到位（中心與層級同一刻換；沒有 moveCamera 的舊版或測試假物件就分兩步）
   const jump = (c) => {
-    if (typeof map.moveCamera === 'function') map.moveCamera({ center: { lat: c.lat, lng: c.lng }, zoom: c.z });
-    else { map.setCenter({ lat: c.lat, lng: c.lng }); map.setZoom(c.z); }
+    jumping = true;
+    try {
+      if (typeof map.moveCamera === 'function') map.moveCamera({ center: { lat: c.lat, lng: c.lng }, zoom: c.z });
+      else { map.setCenter({ lat: c.lat, lng: c.lng }); map.setZoom(c.z); }
+    } finally { jumping = false; }
   };
   // 滑過去（v1.130.0；Yolin 2026-12-15：「放大前畫面會閃一下才放大，沒有辦法順順的放大縮小，不要直接瞬過去的感覺」）：
   // 層級照時間線性走（畫面上就是等速放大縮小），中心跟著層級收斂——讓目的地在畫面上的位移是直線，不會中途滑出畫面。
@@ -148,39 +166,57 @@ export function googleMap(gm, { height = 260, onHome = null } = {}) {
     };
     requestAnimationFrame(tick);
   }
-  // atFit：畫面現在是 fit 出來的（使用者還沒自己動過）。第一次 fit 時元素還沒放進頁面、量不到寬度（先當 340），
-  // 放進去之後寬度不一樣就照真的寬度重框一次（直接到位，不滑）。
-  let atFit = false, fitW = 0;
-  map.addListener('dragstart', () => { stopFly(); atFit = false; });
+  // 第一次 fit 時元素還沒放進頁面、量不到寬度（先當 340），放進去之後寬度不一樣就照真的寬度重框一次（直接到位，不滑）。
+  map.addListener('dragstart', () => { stopFly(); moved(); });
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => {
     const w = mapDiv.clientWidth;
     if (!atFit || !w || w === fitW || !homePts.length || el.dataset.fly) return;
     fitW = w;
-    jump(fitTarget(homePts, w, mapDiv.clientHeight || height));
+    const to = fitTarget(homePts, w, mapDiv.clientHeight || height, homeOpt);
+    fitZ = to.z;
+    jump(to);
   }).observe(mapDiv);
-  function fit(pts) {
-    homePts = pts;
+  // opt：fitTarget 的選項，再加 home:true＝這一眼就是整天／整趟
+  function fit(pts, opt = {}) {
+    homePts = pts; homeOpt = opt;
     if (!pts.length) return;
     atFit = true; fitW = mapDiv.clientWidth || 0;
-    fly(fitTarget(pts, mapDiv.clientWidth || 340, mapDiv.clientHeight || height), FLY_MS);
+    el.classList.toggle('is-home', !!opt.home);
+    const to = fitTarget(pts, mapDiv.clientWidth || 340, mapDiv.clientHeight || height, opt);
+    fitZ = to.z;
+    fly(to, FLY_MS);
   }
-  const home = () => fit(homePts);
+  const home = () => fit(homePts, homeOpt);
   function focus(lat, lng, z) {
-    atFit = false;
+    moved();
     fly({ lat, lng, z: Math.max(Math.round(map.getZoom() || 0), z || 15) }, FLY_MS);
   }
-  function zoomBy(d) { stopFly(); atFit = false; map.setZoom(Math.max(2, Math.min(21, Math.round(map.getZoom() || 2) + d))); }
+  function zoomBy(d) { stopFly(); moved(); map.setZoom(Math.max(2, Math.min(21, Math.round(map.getZoom() || 2) + d))); }
   function view() { const c = map.getCenter(); return c ? { z: map.getZoom(), lat: c.lat(), lng: c.lng() } : null; }
-  function setView(v) { if (v && Number.isFinite(v.lat) && Number.isFinite(v.lng)) { stopFly(); atFit = false; map.setCenter({ lat: v.lat, lng: v.lng }); map.setZoom(v.z); } }
+  function setView(v) { if (v && Number.isFinite(v.lat) && Number.isFinite(v.lng)) { stopFly(); moved(); map.setCenter({ lat: v.lat, lng: v.lng }); map.setZoom(v.z); } }
+  // Google 自己畫的標誌（左下）與條款連結（右下）在哪：站名、交通牌子擺的時候避開，不蓋住（條款）。尺寸是官方樣式的大小抓寬一點
+  function keepOut() {
+    const w = mapDiv.clientWidth || 340, hh = mapDiv.clientHeight || height;
+    return [{ x: 0, y: hh - 28, w: 74, h: 28 }, { x: w - 200, y: hh - 16, w: 200, h: 16 }];
+  }
+
+  // 點了地圖哪裡（容器內的位置）。用 Google 自己的 click 事件：手勢由它判斷，兩指縮放、拖地圖不會被當成點
+  const tapFns = [];
+  map.addListener('click', (e) => {
+    if (!e || !e.latLng) return;
+    const q = project(e.latLng.lat(), e.latLng.lng());
+    for (const f of tapFns) f(q.x, q.y);
+  });
 
   // 金鑰在用的時候被拒（gm_authFailure）：報一次全部失敗，呼叫端退成清單
   const onAuth = () => { for (const f of statusFns) f({ loaded: 0, failed: 1, total: 1, reason: 'auth' }); };
   authFns.add(onAuth);
 
   return {
-    el, over, project, fit, focus, zoomBy, home, setView, view, map,
+    el, over, project, fit, focus, zoomBy, home, setView, view, map, keepOut,
     onRender: (f) => renderFns.push(f),
     onStatus: (f) => statusFns.push(f),
+    onTap: (f) => tapFns.push(f),
   };
 }
 

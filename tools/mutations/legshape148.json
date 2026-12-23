@@ -1,0 +1,425 @@
+[
+ {
+  "name": "legshape148 公車當成鐵路",
+  "why": "（事前寫 2026-12-23，跑之前）公車改照鐵軌。預期紅 SH01（對照表）、SH06 兩條（公車算進鐵路那一邊：第 1 天變平手、整趟變鐵路多）、SH11 兩條與 SH12（那一段是公車：變成問 App 內建的鐵路資料，沒送去 Google，來源也不是 g）。",
+  "expect": ["SH01 ", "SH06 那一天最常選的", "SH06 那一天沒有", "SH11 有開 Google", "SH11 存的鍵", "SH12 沒選怎麼去"],
+  "file": "js/legshape.js",
+  "find": "bus: 'drive'",
+  "replace": "bus: 'rail'",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 多遠算走得到",
+  "why": "（事前寫 2026-12-23，跑之前）沒選怎麼去時當走路的上限從 1.5 公里放到 1.7。預期紅 SH02（1.6 公里變走路）與 SH03（1.6 公里的住宿段也變走路）。",
+  "expect": ["SH02 ", "SH03 "],
+  "file": "js/legshape.js",
+  "find": "NEAR_WALK = 1500",
+  "replace": "NEAR_WALK = 1700",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 兩個景點之間沒選的也猜",
+  "why": "（事前寫 2026-12-23，跑之前）把「只有住宿那兩段」的限制拿掉。預期只紅 SH03（兩個景點之間沒選的也照鐵路畫）。",
+  "expect": ["SH03 "],
+  "file": "js/legshape.js",
+  "find": ": g.stay ? far : null;",
+  "replace": ": far;",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 夾著沒位置的站照樣沿路",
+  "why": "（事前寫 2026-12-23，跑之前）拿掉 gap 那一句。預期只紅 SH04。",
+  "expect": ["SH04 "],
+  "file": "js/legshape.js",
+  "find": "  if (g.gap) return null;\n",
+  "replace": "",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 多遠都查",
+  "why": "（事前寫 2026-12-23，跑之前）走路 20 公里、開車 600 公里的上限不看。預期只紅 SH05。",
+  "expect": ["SH05 "],
+  "file": "js/legshape.js",
+  "find": "m <= (REACH[k] || Infinity)",
+  "replace": "m < Infinity",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 平手也猜",
+  "why": "（事前寫 2026-12-23，跑之前）平手（含一段都沒選）一律當開車。預期紅 SH06 第一條（只有走路的那一天、平手的那一天）與第三條（唯一的選擇已經不算數，等於沒選）。第二條的整趟本來就是開車多，不紅。",
+  "expect": ["SH06 那一天最常選的", "SH06 重排過"],
+  "file": "js/legshape.js",
+  "find": "n.drive > n.rail ? 'drive' : n.rail > n.drive ? 'rail' : null",
+  "replace": "n.drive >= n.rail ? 'drive' : 'rail'",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 不看那個選擇還算不算數",
+  "why": "（事前寫 2026-12-23，跑之前）直接讀 legMode，不檢查它是不是對著現在的前一站選的。預期只紅 SH06 第三條（重排過的）。",
+  "expect": ["SH06 重排過"],
+  "file": "js/legshape.js",
+  "find": "KIND[legModeOf(l[i - 1], s)]",
+  "replace": "KIND[s.legMode]",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 不看整趟最常選的",
+  "why": "（事前寫 2026-12-23，跑之前）那一天沒有就不猜，不退到整趟。預期只紅 SH06 第二條。",
+  "expect": ["SH06 那一天沒有"],
+  "file": "js/legshape.js",
+  "find": "const trip = most([...days.values()]),",
+  "replace": "const trip = null,",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 頭不接到圖釘",
+  "why": "（事前寫 2026-12-23，跑之前）路的頭就在圖釘旁邊時不補那一點。預期紅 SH07（少一點、頭不在圖釘上）與 SH10 第一條（那條線要 5 點）。SH08 走路那條只看段數，不紅。",
+  "expect": ["SH07 ", "SH10 免費地圖的行程"],
+  "file": "js/legshape.js",
+  "find": " else first.g.unshift(a);",
+  "replace": "",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 離圖釘 600 公尺才補點線",
+  "why": "（事前寫 2026-12-23，跑之前）頭那一端的 60 公尺門檻改成 600。預期只紅 SH08 第一條（離 200 公尺，頭那一段點線沒了）。",
+  "expect": ["SH08 路離圖釘"],
+  "file": "js/legshape.js",
+  "find": "head > 60 && !first.walk",
+  "replace": "head > 600 && !first.walk",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 走路的線也補一段",
+  "why": "（事前寫 2026-12-23，跑之前）本來就是走路的線不直接接上、另外補一段。預期只紅 SH08 第二條。",
+  "expect": ["SH08 本來就是走路"],
+  "file": "js/legshape.js",
+  "find": "if (head > 60 && !first.walk) segs.unshift",
+  "replace": "if (head > 60) segs.unshift",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 對不起來的線照畫",
+  "why": "（事前寫 2026-12-23，跑之前）不管路的一頭離圖釘多遠都收。預期紅 SH09 第一條、第二條；第三條（空的、只有一點）是另一句擋的，不紅。",
+  "expect": ["SH09 路的一頭", "SH09 兩站越遠"],
+  "file": "js/legshape.js",
+  "find": "  if (head > far || tail > far) return null;\n",
+  "replace": "",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 容許的距離沒有上限",
+  "why": "（事前寫 2026-12-23，跑之前）6 公里的上限放到 60 公里。預期只紅 SH09 第二條（40 公里的兩站，離 6.5 公里也收）。",
+  "expect": ["SH09 兩站越遠"],
+  "file": "js/legshape.js",
+  "find": "Math.min(6000, 0.3",
+  "replace": "Math.min(60000, 0.3",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 只有一點也當成線",
+  "why": "（事前寫 2026-12-23，跑之前）只有一點的不丟掉。預期只紅 SH09 第三條（樣本的兩站很近，不會被「離太遠」那條順便擋掉）。",
+  "expect": ["SH09 空的"],
+  "file": "js/legshape.js",
+  "find": ".filter((s) => s.g.length > 1);",
+  "replace": ".filter((s) => s.g.length > 0);",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 手上有的照樣再問",
+  "why": "（事前寫 2026-12-23，跑之前）不看手上有沒有。預期紅 SH10 第三、四條（再問一次）、SH17 第二條（查過沒有路的又問）、SH19 第二條（拿到的那一段也再問）、SH20 第二條（拿過的第一段又問，共 4 次）。",
+  "expect": ["SH10 手上有了", "SH10 重開 App", "SH17 路線服務說沒有路", "SH19 那一段十分鐘後", "SH20 回來之後"],
+  "file": "js/legshape.js",
+  "find": "if (peek(x.key)) { had = true; continue; }",
+  "replace": "if (false) { had = true; continue; }",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 手上有的不通知重畫",
+  "why": "（事前寫 2026-12-23，跑之前）原本就有的不叫 ready。預期只紅 SH10 第三條（ready 沒有變 2）。",
+  "expect": ["SH10 手上有了"],
+  "file": "js/legshape.js",
+  "find": "        if (had) ready();\n",
+  "replace": "",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 手機裡存的不讀進來",
+  "why": "（事前寫 2026-12-23，跑之前）只刪過期的、沒過期的不放進記憶體。預期紅 SH10 第四條（重開 App 又問）、SH15 第二條（沒過期的當沒拿過）、第三條（不在記憶體裡就不會去刪手機那份）。",
+  "expect": ["SH10 重開 App", "SH15 沒過期的", "SH15 App 一直開著"],
+  "file": "js/legshape.js",
+  "find": "if (fresh(value)) mem.set(key, value); else await store.metaDelete(key);",
+  "replace": "if (!fresh(value)) await store.metaDelete(key);",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 過期的留在手機裡",
+  "why": "（事前寫 2026-12-23，跑之前）過期的只是不用、不刪。預期只紅 SH15 第一條。",
+  "expect": ["SH15 開 App 時"],
+  "file": "js/legshape.js",
+  "find": " else await store.metaDelete(key);",
+  "replace": "",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 Google 的座標當鍵",
+  "why": "（事前寫 2026-12-23，跑之前）鍵一律用座標。預期只紅 SH11 第二條（有開 Google 的行程，鍵裡出現 Google 給的座標）。〔跑完後的註（事後）：SH14 第二條也紅——鍵不分有沒有開 Google，沒開的那趟就撿到有開的那趟存下來的鐵路，沒有自己去問，App 內建鐵路資料只被問 1 次。預期補上這一條，標事後。〕",
+  "expect": ["SH11 存的鍵", "SH14 沒開 Google"],
+  "file": "js/legshape.js",
+  "find": "key: `${PFX}${src}1:${kind}:${ids[0]}>${ids[1]}`",
+  "replace": "key: `${PFX}${src}1:${kind}:${spotKey(g.a)}>${spotKey(g.b)}`",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 有開 Google 的行程送去免費服務",
+  "why": "（事前寫 2026-12-23，跑之前）來源一律用免費的路線服務（條款不准把 Google 座標送過去）。預期紅 SH11 兩條、SH12 第一條（來源不是 g）、SH13（沒有分批問 Google）、SH14 第一條（日本以外的鐵路沒有來源）、SH16、SH18、SH19 兩條——這幾條都要看到問了 Google 幾次。",
+  "expect": ["SH11 有開 Google", "SH11 存的鍵", "SH12 沒選怎麼去", "SH13 ", "SH14 鐵路：日本", "SH16 ", "SH18 ", "SH19 一批裡", "SH19 那一段十分鐘後"],
+  "file": "js/legshape.js",
+  "find": ": google ? 'g' : 'o';",
+  "replace": ": google ? 'o' : 'o';",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 沒選方式的近距離說成走路",
+  "why": "（事前寫 2026-12-23，跑之前）沒選方式的那一段不改回實線。預期只紅 SH12 第一條（假的 Google 跟真的 Worker 一樣，走路的線標 1）。",
+  "expect": ["SH12 沒選怎麼去"],
+  "file": "js/legshape.js",
+  "find": "        if (segs && x.kind === 'walk' && !g.mode) segs[0].walk = false;",
+  "replace": "",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 選了走路也畫實線",
+  "why": "（事前寫 2026-12-23，跑之前）不分有沒有選。預期只紅 SH12 的對照。",
+  "expect": ["SH12 對照"],
+  "file": "js/legshape.js",
+  "find": "if (segs && x.kind === 'walk' && !g.mode)",
+  "replace": "if (segs && x.kind === 'walk')",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 一次要 20 段",
+  "why": "（事前寫 2026-12-23，跑之前）超過 Worker 一次收的 10 段（多的會被整批拒絕）。預期只紅 SH13。",
+  "expect": ["SH13 "],
+  "file": "js/legshape.js",
+  "find": "const BATCH = 10;",
+  "replace": "const BATCH = 20;",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 國外的鐵路也找日本的資料",
+  "why": "（事前寫 2026-12-23，跑之前）不看在不在日本。預期紅 SH14 兩條。",
+  "expect": ["SH14 鐵路：日本", "SH14 沒開 Google"],
+  "file": "js/legshape.js",
+  "find": "kind === 'rail' && inJapan(g.a) && inJapan(g.b) ? 'r'",
+  "replace": "kind === 'rail' ? 'r'",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 國外的鐵路問開車的服務",
+  "why": "（事前寫 2026-12-23，跑之前）沒開 Google、又不在日本的鐵路沒有來源，本來就不查；拿掉那一句會拿去問免費的路線服務（畫成開車的路）。預期只紅 SH14 第二條。",
+  "expect": ["SH14 沒開 Google"],
+  "file": "js/legshape.js",
+  "find": "      if (kind === 'rail' && src === 'o') return null;\n",
+  "replace": "",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 沒有路的也記 30 天",
+  "why": "（事前寫 2026-12-23，跑之前）查過沒有路的應該 7 天後再問一次。預期紅 SH15 第一條（8 天前的還在）與第二條（還被當成沒有路）。",
+  "expect": ["SH15 開 App 時", "SH15 沒過期的"],
+  "file": "js/legshape.js",
+  "find": "(v.s.length ? TTL : NONE_TTL)",
+  "replace": "(v.s.length ? TTL : TTL)",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 存 60 天",
+  "why": "（事前寫 2026-12-23，跑之前）Google 條款是最多 30 天。預期只紅 SH15 第一條（它直接要求 30 天；樣本的時間是照 TTL 算的，所以其他條不紅）。",
+  "expect": ["SH15 開 App 時"],
+  "file": "js/legshape.js",
+  "find": "export const TTL = 30 * DAY;",
+  "replace": "export const TTL = 60 * DAY;",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 時間在未來的也收",
+  "why": "（事前寫 2026-12-23，跑之前）手機時鐘調過之後，時間在未來的那幾筆永遠不會到期。預期只紅 SH15 第一條。",
+  "expect": ["SH15 開 App 時"],
+  "file": "js/legshape.js",
+  "find": "v.t <= now() && ",
+  "replace": "",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 開著時到期只從記憶體拿掉",
+  "why": "（事前寫 2026-12-23，跑之前）手機裡那份沒刪。預期只紅 SH15 第三條。",
+  "expect": ["SH15 App 一直開著"],
+  "file": "js/legshape.js",
+  "find": " store.metaDelete(key).catch(() => {});",
+  "replace": "",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 開著時不看到期",
+  "why": "（事前寫 2026-12-23，跑之前）讀進來之後就一直用。預期只紅 SH15 第三條。",
+  "expect": ["SH15 App 一直開著"],
+  "file": "js/legshape.js",
+  "find": "if (!v || fresh(v)) return v;",
+  "replace": "if (!v || v) return v;",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 第二張地圖沒收到通知",
+  "why": "（事前寫 2026-12-23，跑之前）別人正在拿的那一段，後來的地圖不登記。預期只紅 SH16（只有總覽收到）。",
+  "expect": ["SH16 "],
+  "file": "js/legshape.js",
+  "find": " j.subs.push(sub);",
+  "replace": "",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 兩張地圖各問一次",
+  "why": "（事前寫 2026-12-23，跑之前）不看有沒有人正在拿。預期只紅 SH16（問了兩次）。",
+  "expect": ["SH16 "],
+  "file": "js/legshape.js",
+  "find": "if (j) { j.subs.push(sub);",
+  "replace": "if (false) { j.subs.push(sub);",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 免費服務連不上照樣一直試",
+  "why": "（事前寫 2026-12-23，跑之前）不休息。預期只紅 SH17 第一條（馬上又問一次）。",
+  "expect": ["SH17 免費的路線服務連不上"],
+  "file": "js/legshape.js",
+  "find": " rest.set('osrm', now() + 60000);",
+  "replace": "",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 沒有路當成連不上",
+  "why": "（事前寫 2026-12-23，跑之前）空字串（沒有路）跟 null（連不上）混在一起。預期只紅 SH17 第二條。",
+  "expect": ["SH17 路線服務說沒有路"],
+  "file": "js/legshape.js",
+  "find": "if (line === null) {",
+  "replace": "if (!line) {",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 今天的份用完只等十分鐘",
+  "why": "（事前寫 2026-12-23，跑之前）應該等到換日。預期只紅 SH18。",
+  "expect": ["SH18 "],
+  "file": "js/legshape.js",
+  "find": "why === 'shapes' ? (Math.floor(t / DAY) + 1) * DAY : t +",
+  "replace": "why === 'shapes' ? t + REST : t +",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 太頻繁也等十分鐘",
+  "why": "（事前寫 2026-12-23，跑之前）應該一分鐘後就再試。預期只紅 SH18。",
+  "expect": ["SH18 "],
+  "file": "js/legshape.js",
+  "find": "why === 'minute' ? 60000 : REST",
+  "replace": "why === 'minute' ? REST : REST",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 沒網路也等十分鐘",
+  "why": "（事前寫 2026-12-23，跑之前）沒網路應該下次就再試。預期只紅 SH18。",
+  "expect": ["SH18 "],
+  "file": "js/legshape.js",
+  "find": "if (why !== 'offline') rest.set(",
+  "replace": "if (why) rest.set(",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 沒拿到的記成沒有路",
+  "why": "（事前寫 2026-12-23，跑之前）一批裡某一段這次沒拿到（null），被記成查過沒有路，7 天內都是直連。預期紅 SH19 兩條。",
+  "expect": ["SH19 一批裡", "SH19 那一段十分鐘後"],
+  "file": "js/legshape.js",
+  "find": "      else rest.set(x.key, now() + REST);",
+  "replace": "      else save(x.key, []);",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 沒拿到的馬上再問",
+  "why": "（事前寫 2026-12-23，跑之前）那一段不休息。預期只紅 SH19 第二條。",
+  "expect": ["SH19 那一段十分鐘後"],
+  "file": "js/legshape.js",
+  "find": "      else rest.set(x.key, now() + REST);",
+  "replace": "",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 換頁了還是一直拿",
+  "why": "（事前寫 2026-12-23，跑之前）不看那張地圖還在不在。預期只紅 SH20 第一條。",
+  "expect": ["SH20 換到別頁"],
+  "file": "js/legshape.js",
+  "find": "if (!j || !j.subs.some((s) => s.alive())) {",
+  "replace": "if (!j) {",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 先來的先拿",
+  "why": "（事前寫 2026-12-23，跑之前）後來打開的地圖排在最後。預期只紅 SH21。",
+  "expect": ["SH21 "],
+  "file": "js/legshape.js",
+  "find": "queue = [...osrm, ...queue.filter((x) => !osrm.includes(x))];",
+  "replace": "queue = [...queue.filter((x) => !osrm.includes(x)), ...osrm];",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 同一個地點也去問",
+  "why": "（事前寫 2026-12-23，跑之前）兩站是同一個地點代號時照樣問。預期紅 SH22 第一條（問了 Google）；第二條也會紅（那一段被存進手機，它要求什麼都沒存）。",
+  "expect": ["SH22 兩站是同一個地點", "SH22 鐵路資料載不到"],
+  "file": "js/legshape.js",
+  "find": " && ids[0] !== ids[1] ? {",
+  "replace": " && ids[0] !== 0 ? {",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 鐵路資料載不到就一直試",
+  "why": "（事前寫 2026-12-23，跑之前）不休息。預期只紅 SH22 第二條。",
+  "expect": ["SH22 鐵路資料載不到"],
+  "file": "js/legshape.js",
+  "find": "} else rest.set(x.key, now() + REST);",
+  "replace": "} else rest.delete(x.key);",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 經緯度寫反",
+  "why": "（事前寫 2026-12-23，跑之前）OSRM 是經度在前。預期只紅 SH23 第一條。",
+  "expect": ["SH23 向免費"],
+  "file": "js/route.js",
+  "find": "${a.lng},${a.lat};${b.lng},${b.lat}?overview",
+  "replace": "${a.lat},${a.lng};${b.lat},${b.lng}?overview",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 沒有路跟連不上分不開",
+  "why": "（事前寫 2026-12-23，跑之前）NoRoute 不另外回空字串，落到 null。預期只紅 SH23 第二條。",
+  "expect": ["SH23 「沒有路」"],
+  "file": "js/route.js",
+  "find": "      if (j.code === 'NoRoute' || j.code === 'NoSegment') return '';\n",
+  "replace": "",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 座標各問各的",
+  "why": "（事前寫 2026-12-23，跑之前）不等別人正在問的那一批（v1.147 的樣子）。預期紅 SH24 第一條（問了 4 個）與第二條（同一個地點問兩次）。",
+  "expect": ["SH24 取座標失敗", "SH24 兩張地圖"],
+  "file": "js/gcoords.js",
+  "find": "mine = miss.filter((x) => !busy.has(x));",
+  "replace": "mine = miss;",
+  "cmd": "node scripts/legshapetest.mjs"
+ },
+ {
+  "name": "legshape148 失敗過的座標不再問",
+  "why": "（事前寫 2026-12-23，跑之前）那一批結束後不清掉登記，失敗的永遠等同一個舊結果。預期紅 SH24 第二條（拿不齊）與第三條（少兩個）。",
+  "expect": ["SH24 兩張地圖", "SH24 之後從手機"],
+  "file": "js/gcoords.js",
+  "find": "      job.then(() => { for (const x of part) busy.delete(x); });\n",
+  "replace": "",
+  "cmd": "node scripts/legshapetest.mjs"
+ }
+]

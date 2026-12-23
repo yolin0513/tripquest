@@ -342,4 +342,38 @@ async function legs(key, { from, to, depart }) {
   return { ok: true, units, data: { leg: out } };
 }
 
-export const UPSTREAM = { name: 'places-new', testKey, resolve, search, status, nearby, recommend, coords, legs };
+// ---------- shapes：幾段（各兩個 place ID＋怎麼去）→ 每段沿著路的線（v1.148.0，Yolin 2026-12-23「直接做沿路版」）----------
+// 每段一次 computeRoutes、一樣只用基本功能（Essentials）；最多 10 段，一起發（一段一段等的話要好幾秒）。
+// 只畫在 Google 地圖上；客戶端只存在那支手機 30 天（條款 15.3），不寫進記錄、不同步。
+// segs：[[1 走路｜0 搭車, 編碼 polyline]…]；[]＝Google 說沒有路；null＝這一段這次出錯（客戶端過一陣子再問，不記成「沒有路」）。
+// rail 只給日本以外用：Google 的大眾運輸在日本查不到（2026-12-23 實測），日本的鐵路由 App 自帶的資料畫。
+const F_SHAPE = 'routes.polyline.encodedPolyline';
+const F_SHAPE_RAIL = 'routes.legs.steps.polyline.encodedPolyline,routes.legs.steps.travelMode';
+// 鐵路要給一個出發時刻，不給就是「現在」：半夜看地圖會變成沒有車。下一個 UTC 8 點＝台灣下午 4 點、日韓 5 點、歐洲早上
+const dayTrain = () => { const d = new Date(Date.now() + 3600000); d.setUTCHours(d.getUTCHours() >= 8 ? 32 : 8, 0, 0, 0); return d.toISOString(); };
+const lineOf = (x) => (x && x.polyline && typeof x.polyline.encodedPolyline === 'string' ? x.polyline.encodedPolyline : '');
+async function shapes(key, { legs: list }) {
+  const got = await Promise.all(list.map(({ from, to, mode }) => call(ROUTES, {
+    key, fieldMask: mode === 'rail' ? F_SHAPE_RAIL : F_SHAPE, method: 'POST',
+    body: {
+      origin: { placeId: from }, destination: { placeId: to }, languageCode: 'zh-TW', polylineQuality: 'HIGH_QUALITY',
+      ...(mode === 'rail' ? { travelMode: 'TRANSIT', departureTime: dayTrain(), transitPreferences: { allowedTravelModes: ['TRAIN', 'SUBWAY', 'LIGHT_RAIL', 'RAIL'] } }
+        : { travelMode: mode === 'walk' ? 'WALK' : 'DRIVE' }),
+    },
+  })));
+  const units = list.length;
+  const stop = got.find((r) => !r.ok && (r.reason === 'invalid' || r.reason === 'denied' || r.reason === 'quota'));
+  if (stop) return { ok: false, units, reason: stop.reason, detail: stop.detail };
+  return { ok: true, units, data: { results: list.map(({ from, to, mode }, i) => {
+    const r = got[i], route = r.ok ? ((r.json && r.json.routes) || [])[0] : null;
+    let segs = r.ok ? [] : null;
+    if (route && mode !== 'rail') { const p = lineOf(route); if (p) segs = [[mode === 'walk' ? 1 : 0, p]]; }
+    if (route && mode === 'rail') {
+      for (const lg of route.legs || []) for (const st of (lg && lg.steps) || []) { const p = lineOf(st); if (p) segs.push([st.travelMode === 'WALK' ? 1 : 0, p]); }
+      if (!segs.some(([walk]) => !walk)) segs = [];        // 只有走路的「鐵路」＝那裡沒有鐵路
+    }
+    return { from, to, mode, segs };
+  }) } };
+}
+
+export const UPSTREAM = { name: 'places-new', testKey, resolve, search, status, nearby, recommend, coords, legs, shapes };

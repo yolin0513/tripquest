@@ -54,16 +54,32 @@ export function createGcoords({ storage, now = () => Date.now() } = {}) {
   }
   // 確保這些 place ID 都有座標：本機沒有（或過期）的分批向 Worker 取（fetchCoords(ids) → { ok, results, reason }）。
   // 回 { coords: Map, reason }——reason 是取不到時的原因（有一部分取到也照樣回已有的）。
+  // 別人正在取的就等那一批，不再問一次（v1.148.0）：總覽與每一天的地圖同時要，同一個地點以前會問兩遍，
+  // 而這一格是整趟每天 300 個——11 天的行程六支手機第一次打開就超過了。
+  const busy = new Map();                           // placeId → 那一批的 Promise（{ reason, got }）
   async function ensure(ids, fetchCoords) {
     const want = [...new Set((ids || []).filter((x) => PID_RE.test(String(x || ''))))];
     const have = get(want);
-    const miss = want.filter((x) => !have.has(x));
+    const miss = want.filter((x) => !have.has(x)), mine = miss.filter((x) => !busy.has(x));
+    const jobs = new Set(miss.map((x) => busy.get(x)).filter(Boolean));
+    const take = async (part) => {
+      try {
+        const r = await fetchCoords(part);
+        if (!r || !r.ok) return { reason: (r && r.reason) || 'error', got: [] };
+        put(r.results);
+        return { reason: null, got: r.results || [] };
+      } catch { return { reason: 'error', got: [] }; }
+    };
+    for (let i = 0; i < mine.length; i += BATCH) {
+      const part = mine.slice(i, i + BATCH), job = take(part);
+      for (const x of part) busy.set(x, job);
+      job.then(() => { for (const x of part) busy.delete(x); });
+      jobs.add(job);
+    }
     let reason = null;
-    for (let i = 0; i < miss.length; i += BATCH) {
-      const r = await fetchCoords(miss.slice(i, i + BATCH));
-      if (!r || !r.ok) { reason = (r && r.reason) || 'error'; break; }
-      put(r.results);
-      for (const x of r.results || []) if (x && Number.isFinite(x.lat) && Number.isFinite(x.lng)) have.set(x.placeId, { lat: x.lat, lng: x.lng });
+    for (const r of await Promise.all(jobs)) {
+      if (r.reason) reason = r.reason;
+      for (const x of r.got) if (x && want.includes(x.placeId) && Number.isFinite(x.lat) && Number.isFinite(x.lng)) have.set(x.placeId, { lat: x.lat, lng: x.lng });
     }
     return { coords: have, reason };
   }

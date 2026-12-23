@@ -1,10 +1,11 @@
 // 每日地圖播放列的畫面測試（npm run playertest；在 test:chain 裡）。
-// 涵蓋的程式：js/daymap.js js/realmap.js js/tilemap.js js/legs.js js/views/trip.js css/style.css
+// 涵蓋的程式：js/daymap.js js/realmap.js js/routeart.js js/tilemap.js js/legs.js js/views/trip.js css/style.css
 // 從一次性的 _playershots（被 .gitignore 擋）搬進來：2026-11-05 Dispatch A1——播放列只被不會自動跑的腳本驗過。
 // 截圖留在一次性腳本，這支只放斷言（內容與 _playershots 相同；_playershots 2026-11-04 實測 19 項全過）。
 // 驗什麼：×4 每站都停、沒位置的站停下寫明、移動中沒時鐘、×4 總時間 < ×1 的四成、
-// 鍵盤 Home／→ 拖進度條、手指點進度條（游標落在圖釘上＋對照組）、播放中拖到最後接著播完、
-// 播放列被換掉（回首頁再回來）之後倍速還是選的那一檔。
+// 鍵盤 Home／→ 拖進度條、手指點進度條、播放中拖到最後接著播完、播放列被換掉（回首頁再回來）之後倍速還是選的那一檔。
+// v1.148.0 新畫法：移動中游標走在那一段的線上、只有那一段亮著；停在某一站時游標收起來、換成那一站的編號變大（不蓋住編號）；
+// 輪到沒位置的站時，淡淡的游標留在上一站的編號上。
 // 圖磚攔成本機合成格線，不打 OSM。資料是合成的（日期 2024 年）。第 1 天 5 站、第 3 站沒座標。
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -36,7 +37,7 @@ try {
   await page.setRequestInterception(true);
   page.on('request', (rq) => {
     const u = new URL(rq.url());
-    if (u.hostname === 'tile.openstreetmap.org') { fail++; console.log('✗ 打到真的 OSM'); return rq.abort(); }
+    if (u.hostname === 'tile.openstreetmap.org' || u.hostname === 'routing.openstreetmap.de') { fail++; console.log('✗ 打到真的 OSM：' + rq.url()); return rq.abort(); }   // 這裡的站都沒選方式、又離得遠：不該去問路
     if (!u.pathname.startsWith('/__tiles/')) return rq.continue();
     const [, , x, y] = u.pathname.split('/').map((s) => parseInt(s, 10));
     rq.respond({ status: 200, contentType: 'image/svg+xml', headers: { 'Access-Control-Allow-Origin': '*' },
@@ -84,8 +85,14 @@ try {
   const st = () => page.evaluate(() => {
     const b = document.querySelector('.daycollapse.open .dm-player');
     const cur = document.querySelector('.daycollapse.open .rm-cursor');
-    const pin = (n) => document.querySelector(`.daycollapse.open .rm-pin[data-n="${n}"]`)?.style.transform || '';
-    return { phase: b.dataset.phase, step: b.dataset.step, speed: b.dataset.speed, clock: b.querySelector('.dm-clock').hidden ? '' : b.querySelector('.dm-clock').textContent,
+    const pin = (n) => document.querySelector(`.daycollapse.open .ra-pin.is-num[data-n="${n}"]`)?.style.transform || '';
+    // 移動中：亮著的是哪一段、游標離那條線多遠（px）
+    const lit = [...document.querySelectorAll('.daycollapse.open .ra-line path')];
+    const c = cur && !cur.hidden ? /translate\((-?[\d.]+)px,\s*(-?[\d.]+)px\)/.exec(cur.style.transform) : null;
+    let off = null;
+    if (c && lit.length === 1) { const L = lit[0].getTotalLength(); off = 999; for (let s = 0; s <= L; s += 1) { const q = lit[0].getPointAtLength(s); off = Math.min(off, Math.hypot(q.x - c[1], q.y - c[2])); } }
+    return { lit: lit.map((e) => e.dataset.from + '>' + e.dataset.to), off, now: [...document.querySelectorAll('.daycollapse.open .ra-pin.is-now')].map((e) => e.dataset.n).join(),
+      phase: b.dataset.phase, step: b.dataset.step, speed: b.dataset.speed, clock: b.querySelector('.dm-clock').hidden ? '' : b.querySelector('.dm-clock').textContent,
       where: b.querySelector('.dm-where').textContent, seek: b.querySelector('.dm-seek').value, max: b.querySelector('.dm-seek').max, vt: b.querySelector('.dm-seek').getAttribute('aria-valuetext'),
       btn: b.querySelector('.dm-play').textContent, spd: b.querySelector('.dm-speed').textContent,
       cur: cur && !cur.hidden ? cur.style.transform : '', curDim: !!cur?.classList.contains('is-dim'), pin2: pin(2), pin4: pin(4) };
@@ -116,8 +123,12 @@ try {
   yes(!!miss && miss.step === '3' && miss.where.includes('這一站沒有位置') && miss.curDim, `×4 沒位置的第 3 站照樣停下來寫明、游標留在上一站變淡（${miss && miss.where.replace('\n', '／')}）`);
   const moving = fast.log.filter((x) => x.phase === 'move');
   yes(moving.length > 0 && moving.every((x) => x.clock === ''), `移動中不顯示時鐘（移動中記到 ${moving.length} 筆，全部沒有時鐘）`);
+  // 第 3 站沒座標，所以往第 4 站那一段（2→4）從第 2 站出發；每一段都只亮自己那一條，游標就在那條線上
+  const legsSeen = [...new Set(moving.map((x) => x.lit.join('+')))];
+  yes(moving.length > 0 && moving.every((x) => x.lit.length === 1 && x.off !== null && x.off < 2) && legsSeen.length === 3, `移動中只亮正在走的那一段、游標走在那條線上（走過 ${legsSeen.length} 段；最遠離線 ${Math.max(...moving.map((x) => x.off ?? 999)).toFixed(1)}px）`, JSON.stringify(moving.find((x) => x.lit.length !== 1 || !(x.off < 2)) || legsSeen));
   const stops = fast.log.filter((x) => x.phase === 'stop');
   yes(stops.length > 0 && stops.every((x) => x.clock === SPOTS[Number(x.step) - 1][2] && x.seek === x.step), `到站時時鐘＝那一站填的時間、進度條在那一站（到站 ${stops.length} 筆）`);
+  yes(stops.length > 0 && stops.every((x) => x.now === x.step && x.cur === ''), `停在某一站時：只有那一站的編號變大、游標收起來（不蓋住編號；${[...new Set(stops.map((x) => x.now))].join('、')}）`, JSON.stringify(stops.find((x) => x.now !== x.step || x.cur !== '')));
   // ×1 再播一遍量時間（倍速鈕再點一下：×4 → ×1）
   await page.click('.daycollapse.open .dm-speed');
   s = await st();
@@ -133,7 +144,8 @@ try {
   yes(s.phase === 'idle' && s.seek === '0' && s.cur === '', `進度條拉回 0 → 回到還沒開始、游標收起來（${s.phase}）`);
   for (let k = 0; k < 3; k++) { await page.keyboard.press('ArrowRight'); await sleep(150); }
   s = await st();
-  yes(s.phase === 'missing' && s.step === '3' && s.where.includes('這一站沒有位置') && s.curDim && s.cur === s.pin2, `拖到第 3 站（沒位置）→ 停下來寫明、游標淡淡地留在第 2 站（${s.where.replace('\n', '／')}）`);
+  yes(s.pin2 !== '' && s.pin4 !== '' && s.pin2 !== s.pin4, '前置：第 2、第 4 站的編號都在地圖上、位置不同（下一條比得出差別）');
+  yes(s.phase === 'missing' && s.step === '3' && s.where.includes('這一站沒有位置') && s.curDim && s.cur === s.pin2 && s.now === '', `拖到第 3 站（沒位置）→ 停下來寫明、游標淡淡地留在第 2 站（${s.where.replace('\n', '／')}）`);
   yes(s.vt === '第 3 站 巷口的私房小店', `進度條念得出是哪一站（aria-valuetext：${s.vt}）`);
   await sleep(1200);
   s = await st();
@@ -143,8 +155,7 @@ try {
   await page.mouse.click(box.x + box.w * 0.8, box.y + box.h / 2);
   await sleep(300);
   s = await st();
-  yes(s.phase === 'stop' && s.step === '4' && s.clock === '15:00' && s.cur === s.pin4 && !s.curDim, `點進度條第 4 站的位置 → 到第 4 站：時鐘 15:00、游標正好在第 4 站的圖釘上（${s.step}，${s.clock}）`);
-  yes(s.cur !== s.pin2, '對照組：游標位置跟第 2 站的圖釘不同（比得出差別）');
+  yes(s.phase === 'stop' && s.step === '4' && s.clock === '15:00' && s.now === '4' && s.cur === '', `點進度條第 4 站的位置 → 到第 4 站：時鐘 15:00、只有第 4 站的編號變大（${s.step}，${s.clock}）`);
 
   // 播放中拖：先播，到第 2 站之後按 End → 跳到第 5 站，停完就「走完了」
   await page.focus('.daycollapse.open .dm-seek'); await page.keyboard.press('Home'); await sleep(150);

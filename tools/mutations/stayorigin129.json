@@ -1,20 +1,20 @@
 [
   {
     "name": "stayorigin129 當日回放不從住宿出發",
-    "why": "（事前寫 2026-12-15，跑之前）當日地圖的 originOf 永遠回 null：圖釘和線還在，但播放直接從第 1 站開始。預期只紅 GH02。",
+    "why": "（事前寫 2026-12-15，跑之前）當日地圖的 originOf 永遠回 null：圖釘和線還在，但播放直接從第 1 站開始。預期只紅 GH02。（2026-12-23 v1.148.0 錨點搬家：多了「第一站就是住的那一間就不用出發」，改壞的事不變。）",
     "expect": ["GH02 "],
     "file": "js/realmap.js",
-    "find": "    originOf: (s, last) => (origin && !last ? origin : null),",
+    "find": "    originOf: (s, last) => (origin && !last && !near(origin, s) ? origin : null),",
     "replace": "    originOf: () => null,",
     "cmd": "node scripts/gmaptest.mjs"
   },
   {
     "name": "stayorigin129 當日地圖不替住宿取座標",
-    "why": "（事前寫 2026-12-15，跑之前）googleDayMap 不把住宿的地點代號放進要取座標的清單。第 2 天的住宿變成沒位置：GH01（沒有圖釘）、GH02（沒有出發那一段）紅。總覽自己另外取，GH04 不紅；GH03 那一間本來就沒位置，不紅。〔跑之前改（12-15，第一次受影響測試紅在 GH05 之後、突變還沒跑過）：原本預期還有 GH05，但存下住宿的那一刻畫面上的總覽就會重畫去取一次，GH05 量的是「整體有沒有向 Google 取」，分不出是當日還是總覽取的，所以這條不會紅 GH05。當日這一支的取座標由 GH01／GH02 守。〕",
-    "expect": ["GH01 ", "GH02 "],
+    "why": "（事前寫 2026-12-15，跑之前）googleDayMap 不把住宿的地點代號放進要取座標的清單。第 2 天的住宿變成沒位置：GH01（沒有圖釘）、GH02（沒有出發那一段）紅。總覽自己另外取，GH04 不紅；GH03 那一間本來就沒位置，不紅。〔跑之前改（12-15，第一次受影響測試紅在 GH05 之後、突變還沒跑過）：原本預期還有 GH05，但存下住宿的那一刻畫面上的總覽就會重畫去取一次，GH05 量的是「整體有沒有向 Google 取」，分不出是當日還是總覽取的，所以這條不會紅 GH05。當日這一支的取座標由 GH01／GH02 守。〕（2026-12-23 v1.148.0 錨點搬家：今晚住的那一間也要取座標，兩間一起拿掉；所以加預期 GH09（今晚住的那一間沒畫出來）與 GH07 前置（丙館也沒有位置）。）",
+    "expect": ["GH01 ", "GH02 ", "GH09 ", "GH07 前置"],
     "file": "js/gtrip.js",
-    "find": "  const pids = [...daySpots.map((s) => googlePlaceIdOf(s)).filter(Boolean), ...(oPid ? [oPid] : [])];",
-    "replace": "  const pids = [...daySpots.map((s) => googlePlaceIdOf(s)).filter(Boolean)];",
+    "find": "[...daySpots.map((s) => googlePlaceIdOf(s)), stayPid(opts.originStay), stayPid(opts.tonightStay)]",
+    "replace": "[...daySpots.map((s) => googlePlaceIdOf(s))]",
     "cmd": "node scripts/gmaptest.mjs"
   },
   {
@@ -28,11 +28,11 @@
   },
   {
     "name": "stayorigin129 總覽回放不從住宿出發",
-    "why": "（事前寫 2026-12-15，跑之前）總覽的 originOf 永遠回 null：第 2 天照舊不畫移動。預期只紅 GH04。",
-    "expect": ["GH04 "],
+    "why": "（事前寫 2026-12-15，跑之前）總覽的 originOf 永遠回 null：第 2 天照舊不畫移動。預期只紅 GH04。（2026-12-23 v1.148.0 錨點搬家：originOf 拆成兩行，改掉回傳那一行；另加預期 GF02——它數的是出發那一段的滑動次數，沒有那一段就是 0 次。）",
+    "expect": ["GH04 ", "GF02 "],
     "file": "js/overmap.js",
-    "find": "    originOf: (s, last) => ((!last || last.d !== s.d) ? (origins.get(s.d) || null) : null),",
-    "replace": "    originOf: () => null,",
+    "find": "      return o && !near(o, s) ? o : null;",
+    "replace": "      return null;",
     "cmd": "node scripts/gmaptest.mjs"
   },
   {
@@ -55,19 +55,19 @@
   },
   {
     "name": "stayorigin129 住宿的舊座標畫上 Google 地圖",
-    "why": "（事前寫 2026-12-15，跑之前）住宿存過的舊座標被帶上 Google 地圖：stayWithCoords 取不到 Google 座標時退回記錄裡的 lat／lng。測試的乙館記錄裡留著舊座標、沒有地點代號：第 3 天會冒出出發點。預期紅 GH03（當日）與 GH04（總覽多一個第 3 天的出發點）。",
-    "expect": ["GH03 ", "GH04 "],
+    "why": "（事前寫 2026-12-15，跑之前）住宿存過的舊座標被帶上 Google 地圖：stayWithCoords 取不到 Google 座標時退回記錄裡的 lat／lng。測試的乙館記錄裡留著舊座標、沒有地點代號：第 3 天會冒出出發點。預期紅 GH03（當日）與 GH04（總覽多一個第 3 天的出發點）。（2026-12-23 v1.148.0 錨點搬家：多回傳地點代號；第 2 天今晚住的就是乙館，現在也會畫，所以加預期 GH01。GH08 那時乙館改成查不到的代號、舊座標還在，同樣會冒出來，加 GH08。）",
+    "expect": ["GH03 ", "GH04 ", "GH01 ", "GH08 "],
     "file": "js/gtrip.js",
-    "find": "  return c ? { name: st.name, lat: c.lat, lng: c.lng } : { name: st.name, picked: !!pid };",
-    "replace": "  return c ? { name: st.name, lat: c.lat, lng: c.lng } : { name: st.name, picked: !!pid, lat: st.lat, lng: st.lng };",
+    "find": "  return c ? { name: st.name, placeId: pid, lat: c.lat, lng: c.lng } : { name: st.name, picked: !!pid };",
+    "replace": "  return c ? { name: st.name, placeId: pid, lat: c.lat, lng: c.lng } : { name: st.name, picked: !!pid, lat: st.lat, lng: st.lng };",
     "cmd": "node scripts/gmaptest.mjs"
   },
   {
     "name": "stayorigin129 分區不看住宿",
-    "why": "（事前寫 2026-12-15 下午，跑之前；宣告完成前補的）dayAreas 只餵景點、不含住宿出發點。住宿很遠、當天四站擠在一起的那一天分不出區，回放到站也不放大。預期只紅 GH07 的第二項（「換住宿那天」那一句；前置那一句不紅）。",
+    "why": "（事前寫 2026-12-15 下午，跑之前；宣告完成前補的）dayAreas 只餵景點、不含住宿出發點。住宿很遠、當天四站擠在一起的那一天分不出區，回放到站也不放大。預期只紅 GH07 的第二項（「換住宿那天」那一句；前置那一句不紅）。（2026-12-23 v1.148.0 錨點搬家：今晚的住宿也算進去，兩間一起拿掉，改壞的事不變。）",
     "expect": ["GH07 換住宿那天"],
     "file": "js/realmap.js",
-    "find": "  const areas = dayAreas(origin ? [origin, ...m.placed] : m.placed);",
+    "find": "  const areas = dayAreas([...(origin ? [origin] : []), ...m.placed, ...(tonight ? [{ ...tonight, n: daySpots.length + 1 }] : [])]);",
     "replace": "  const areas = dayAreas(m.placed);",
     "cmd": "node scripts/gmaptest.mjs"
   },

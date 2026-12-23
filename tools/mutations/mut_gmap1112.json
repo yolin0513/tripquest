@@ -163,16 +163,17 @@
   },
   {
     "name": "gmap1112 底圖沒換",
-    "why": "（事前寫：2026-12-11 傍晚 v1.112.0，跑之前）realmap 不理 engine、永遠用免費地圖圖磚。預期紅 GM01 地圖那條、GM01 圖磚那條、GM04、GM05（它們也看是不是 Google 地圖）。",
+    "why": "（事前寫：2026-12-11 傍晚 v1.112.0，跑之前）realmap 不理 engine、永遠用免費地圖圖磚。預期紅 GM01 地圖那條、GM01 圖磚那條、GM04、GM05（它們也看是不是 Google 地圖）。（2026-12-23 v1.148.0 錨點搬家：地圖高度改用常數 H，改壞的地方一樣；expect 加 GM21——它數三張都是 Google 地圖。）〔跑完後的註（事後，2026-12-23）：35 條紅，除了 expect 這幾條，另外 30 條（GM02、GM18、GM20、GM22、GZ、GF01、GH）都是去看 Google 那張圖上的東西，圖不在就一起紅；不逐條列。〕",
     "expect": [
       "GM01 有開 Google 的行程：每天的地圖",
       "GM01 有開 Google 的行程：免費地圖的圖磚",
       "GM04 ",
-      "GM05 "
+      "GM05 ",
+      "GM21 "
     ],
     "file": "js/realmap.js",
-    "find": "  const map = (engine || tileMap)({ height: 280,",
-    "replace": "  const map = (tileMap)({ height: 280,",
+    "find": "  const map = (engine || tileMap)({ height: H,",
+    "replace": "  const map = (tileMap)({ height: H,",
     "cmd": "node scripts/gmaptest.mjs"
   }
 ]

@@ -1,0 +1,229 @@
+[
+  {
+    "name": "roadmap148 單日地圖不去要沿路的線",
+    "why": "（事前寫 2026-12-23，跑之前）總覽那張沒捲進畫面、不會自己去問，所以單日不問就完全沒有。預期紅 GM18 四條。",
+    "expect": ["GM18 兩站之間的線沿著路畫", "GM18 路的形狀是這支手機用地點代號", "GM18 路的形狀存在這支手機", "GM18 重開 App"],
+    "file": "js/realmap.js",
+    "find": "  withRoads(map, art, legs, shapes);",
+    "replace": "  withRoads(map, art, legs, null);",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "roadmap148 開了 Google 的行程也問免費路線服務",
+    "why": "（事前寫 2026-12-23，跑之前）Google 給的座標會送去免費的路線服務（條款不准）。測試裡那個服務被攔住，所以線也拿不到。預期紅 GM19 與 GM18 四條。",
+    "expect": ["GM18 兩站之間的線沿著路畫", "GM18 路的形狀是這支手機用地點代號", "GM18 路的形狀存在這支手機", "GM18 重開 App", "GM19 "],
+    "file": "js/legshape.js",
+    "find": ": google ? 'g' : 'o';",
+    "replace": ": google ? 'o' : 'o';",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "roadmap148 Google 地圖不報點了哪裡",
+    "why": "（事前寫 2026-12-23，跑之前）點線、點空白都不會有反應。預期紅 GM20 兩條。",
+    "expect": ["GM20 在 Google 地圖上點中間", "GM20 再點地圖空白"],
+    "file": "js/gmapengine.js",
+    "find": "    onTap: (f) => tapFns.push(f),",
+    "replace": "    onTap: () => {},",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "roadmap148 查詢用的那一份做好才記",
+    "why": "（事前寫 2026-12-23，跑之前）v1.147.0 以前的寫法：每張地圖各做一份、各拿一次金鑰。座標那邊有自己的「正在問」，不會多問。預期只紅 GM21。",
+    "expect": ["GM21 "],
+    "file": "js/mapsproxy.js",
+    "find": "  if (!_live) { _live = makeLive(); _live.catch(() => { _live = null; }); }\n  return _live;\n",
+    "replace": "  return _live ? Promise.resolve(_live) : makeLive().then((c) => (_live = c));\n",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "roadmap148 單日地圖不取今晚住宿的座標",
+    "why": "（事前寫 2026-12-23，跑之前）第 1 天前一晚沒有住宿，今晚住的那一間只有這裡會取。預期只紅 GH09。",
+    "expect": ["GH09 "],
+    "file": "js/gtrip.js",
+    "find": "stayPid(opts.originStay), stayPid(opts.tonightStay)]",
+    "replace": "stayPid(opts.originStay)]",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "roadmap148 手機上照樣放三顆按鈕",
+    "why": "（事前寫 2026-12-23，跑之前）預期紅 GM22，以及 GM23（右上角那一站的名字會被按鈕擠掉，寫不滿三個）。",
+    "expect": ["GM22 ", "GM23 "],
+    "file": "js/gmapengine.js",
+    "find": "(slim ? ' is-slim' : '')",
+    "replace": "(slim ? ' is-thin' : '')",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "roadmap148 不知道現在是整天那一眼",
+    "why": "（事前寫 2026-12-23，跑之前）「回到整天」一直放著。預期紅 GM22，以及 GM23（右上角那一站的名字會被那顆按鈕擠掉）。",
+    "expect": ["GM22 ", "GM23 "],
+    "file": "js/gmapengine.js",
+    "find": "    el.classList.toggle('is-home', !!opt.home);",
+    "replace": "    el.classList.toggle('is-home', false);",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "roadmap148 看著整天時照樣放回到整天",
+    "why": "（事前寫 2026-12-23，跑之前）樣式那一半。預期紅 GM22，以及 GM23（同上一條）。",
+    "expect": ["GM22 ", "GM23 "],
+    "file": "css/style.css",
+    "find": "  .is-slim .tm-zin, .is-slim .tm-zout, .is-slim.is-home .tm-home { display: none; }",
+    "replace": "  .is-slim .tm-zin, .is-slim .tm-zout { display: none; }",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "roadmap148 沒說 Google 條款連結在哪",
+    "why": "（事前寫 2026-12-23，跑之前）右下那一站的名字會壓上去。預期只紅 GM23。",
+    "expect": ["GM23 "],
+    "file": "js/gmapengine.js",
+    "find": "{ x: 0, y: hh - 28, w: 74, h: 28 }, { x: w - 200, y: hh - 16, w: 200, h: 16 }",
+    "replace": "{ x: 0, y: hh - 28, w: 74, h: 28 }, { x: 0, y: 0, w: 0, h: 0 }",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "roadmap148 沒說 Google 標誌在哪",
+    "why": "（事前寫 2026-12-23，跑之前）左下那一站的名字會壓上去。預期只紅 GM23。",
+    "expect": ["GM23 "],
+    "file": "js/gmapengine.js",
+    "find": "{ x: 0, y: hh - 28, w: 74, h: 28 }, { x: w - 200, y: hh - 16, w: 200, h: 16 }",
+    "replace": "{ x: 0, y: 0, w: 0, h: 0 }, { x: w - 200, y: hh - 16, w: 200, h: 16 }",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "roadmap148 擺站名時不看 Google 的標誌",
+    "why": "（事前寫 2026-12-23，跑之前）畫圖這一邊不問引擎。預期只紅 GM23。",
+    "expect": ["GM23 "],
+    "file": "js/routeart.js",
+    "find": "    if (map.keepOut) for (const q of map.keepOut())",
+    "replace": "    if (false) for (const q of map.keepOut())",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "roadmap148 播放：到站時游標照樣蓋在編號上",
+    "why": "（事前寫 2026-12-23，跑之前）預期紅「停在某一站時」與「點進度條第 4 站」（兩條都要求游標收起來）。",
+    "expect": ["停在某一站時：", "點進度條第 4 站的位置"],
+    "file": "js/routeart.js",
+    "find": "    if (!cur || !L || here) { cursor.hidden = true; return; }",
+    "replace": "    if (!cur || !L) { cursor.hidden = true; return; }",
+    "cmd": "node scripts/playertest.mjs",
+    "done": "^播放列：\\d+ 項通過"
+  },
+  {
+    "name": "roadmap148 播放：沒位置的站游標不變淡",
+    "why": "（事前寫 2026-12-23，跑之前）看起來像還在移動。預期紅兩條沒位置的第 3 站（自己播到、拖到）。",
+    "expect": ["×4 沒位置的第 3 站", "拖到第 3 站（沒位置）"],
+    "file": "js/routeart.js",
+    "find": "    cursor.classList.toggle('is-dim', !!cur.dim);\n",
+    "replace": "",
+    "cmd": "node scripts/playertest.mjs",
+    "done": "^播放列：\\d+ 項通過"
+  },
+  {
+    "name": "roadmap148 播放：到站的編號不變大",
+    "why": "（事前寫 2026-12-23，跑之前）預期紅「停在某一站時」與「點進度條第 4 站」。",
+    "expect": ["停在某一站時：", "點進度條第 4 站的位置"],
+    "file": "js/routeart.js",
+    "find": "    if (here) here.now = true;\n",
+    "replace": "",
+    "cmd": "node scripts/playertest.mjs",
+    "done": "^播放列：\\d+ 項通過"
+  },
+  {
+    "name": "roadmap148 總覽：夾了沒位置的站那段畫成一般的線",
+    "why": "（事前寫 2026-12-23，跑之前）預期紅「每天各自連線」（那一段標成淡）與「夾了沒位置的站那一段」。〔跑完後的註（事後）：只紅後面那一條——前面那條看的是 data-kind，不是線畫得多淡；預期寫錯，已改。〕",
+    "expect": ["夾了沒位置的站那一段"],
+    "file": "js/routeart.js",
+    "find": "        if (g.gap) { put('line', k, d, { stroke: g.color, 'stroke-width': on ? 4 : 2.8, 'stroke-opacity': on ? 0.7 : 0.45 }, id); return; }\n",
+    "replace": "",
+    "cmd": "node scripts/overviewtest.mjs",
+    "done": "^總覽地圖：\\d+ 項通過"
+  },
+  {
+    "name": "roadmap148 總覽：夾了沒位置的站那段照樣畫箭頭",
+    "why": "（事前寫 2026-12-23，跑之前）預期只紅「夾了沒位置的站那一段」。〔跑完後的註（事後）：第一次照樣全綠——測試裡那一段只有 58 像素，本來就放不下箭頭。測試的兩站換了先後、讓那一段夠長之後重跑。〕",
+    "expect": ["夾了沒位置的站那一段"],
+    "file": "js/routeart.js",
+    "find": "      if (off || g.gap) return;",
+    "replace": "      if (off) return;",
+    "cmd": "node scripts/overviewtest.mjs",
+    "done": "^總覽地圖：\\d+ 項通過"
+  },
+  {
+    "name": "roadmap148 總覽：點單獨一天的色塊只放大、不切換",
+    "why": "（事前寫 2026-12-23，跑之前）預期只紅「點總覽上第 1 天的色塊」。",
+    "expect": ["點總覽上第 1 天的色塊"],
+    "file": "js/routeart.js",
+    "find": "(one ? onDay(p.days[0]) : zoomTo(p))",
+    "replace": "(one ? zoomTo(p) : zoomTo(p))",
+    "cmd": "node scripts/overviewtest.mjs",
+    "done": "^總覽地圖：\\d+ 項通過"
+  },
+  {
+    "name": "roadmap148 總覽：色塊全部用第一天的顏色",
+    "why": "（事前寫 2026-12-23，跑之前）預期紅「同一天同色、兩天不同色」與「線的顏色＝那一天色塊的顏色」。",
+    "expect": ["同一天同色", "線的顏色＝"],
+    "file": "js/routeart.js",
+    "find": "`background:${dayHex(d)}`",
+    "replace": "`background:${dayHex(1)}`",
+    "cmd": "node scripts/overviewtest.mjs",
+    "done": "^總覽地圖：\\d+ 項通過"
+  },
+  {
+    "name": "roadmap148 怎麼去：到站時游標照樣蓋在編號上",
+    "why": "（事前寫 2026-12-23，跑之前）預期只紅「到站時游標收起來」。",
+    "expect": ["到站時游標收起來"],
+    "file": "js/routeart.js",
+    "find": "    if (!cur || !L || here) { cursor.hidden = true; return; }",
+    "replace": "    if (!cur || !L) { cursor.hidden = true; return; }",
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
+  },
+  {
+    "name": "roadmap148 怎麼去：沒座標的站游標不變淡",
+    "why": "（事前寫 2026-12-23，跑之前）預期只紅「輪到沒座標的丙」。",
+    "expect": ["輪到沒座標的丙："],
+    "file": "js/routeart.js",
+    "find": "    cursor.classList.toggle('is-dim', !!cur.dim);\n",
+    "replace": "",
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
+  },
+  {
+    "name": "roadmap148 怎麼去：游標不換成交通方式的圖示",
+    "why": "（事前寫 2026-12-23，跑之前）預期紅往乙（鐵路）與往戊（公車）兩條；往丁本來就是圓點、不紅。",
+    "expect": ["往乙移動中：", "往戊移動中："],
+    "file": "js/realmap.js",
+    "find": "img: (mode && LEG_ART[mode]) || '' });",
+    "replace": "img: '' });",
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
+  },
+  {
+    "name": "roadmap148 打開 App 不清滿 30 天的形狀",
+    "why": "（事前寫 2026-12-23，跑之前）沒打開那趟的地圖就一直留著（Google 條款只准 30 天）。預期只紅「路線形狀沒有照 30 天清掉」。",
+    "expect": ["路線形狀沒有照 30 天清掉"],
+    "file": "js/app.js",
+    "find": " import('./legshape.js').then((m) => m.purgeShapes()).catch(() => {});",
+    "replace": "",
+    "cmd": "node scripts/updatetest.mjs",
+    "done": "更新流程測試結束"
+  },
+  {
+    "name": "roadmap148 Google 縮放途中只信 getZoom",
+    "why": "（事前寫 2026-12-23，跑之前）getZoom() 已經是終點、底圖還在半路時，線與編號先跳到終點那一級。預期只紅 GM24 縮放途中那一條。",
+    "expect": ["GM24 Google 地圖放大的途中"],
+    "file": "js/routeart.js",
+    "find": "    return k > 0 && Math.abs(k - 1) > 0.003 ? z + Math.log2(k) : z;",
+    "replace": "    return z;",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "roadmap148 投影還沒準備好也照量到的算",
+    "why": "（事前寫 2026-12-23，跑之前）拿不到投影時兩點疊在一起、量到 0，層級變成負無限大，三站擠成一塊。預期只紅 GM24 地圖還沒準備好那一條。",
+    "expect": ["GM24 地圖還沒準備好"],
+    "file": "js/routeart.js",
+    "find": "    return k > 0 && Math.abs(k - 1) > 0.003 ? z + Math.log2(k) : z;",
+    "replace": "    return Math.abs(k - 1) > 0.003 ? z + Math.log2(k) : z;",
+    "cmd": "node scripts/gmaptest.mjs"
+  }
+]

@@ -239,7 +239,8 @@ setNotFound(() => {
   // （模擬手機約 0.4 → 0.25～0.3 秒）。只在檔案已經存在手機裡時做（SW 接手之後，SHELL 只讀快取、不上網）；載不到就算了，點進去照舊會載。
   if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
     const idle = window.requestIdleCallback || ((f) => setTimeout(f, 800));   // iPhone 沒有 requestIdleCallback
-    idle(() => { import('./views/trip.js').catch(() => {}); }, { timeout: 3000 });
+    // v1.148.0：順便把存滿 30 天的路線形狀刪掉（Google 條款；不等使用者再打開那趟的地圖）
+    idle(() => { import('./views/trip.js').catch(() => {}); import('./legshape.js').then((m) => m.purgeShapes()).catch(() => {}); }, { timeout: 3000 });
   }
 
   if ('serviceWorker' in navigator) {

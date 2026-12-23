@@ -25,16 +25,17 @@ export function fromWorld(x, y, z) {
   const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / s))) * 180) / Math.PI;
   return { lat, lng };
 }
-// 把所有點框進 w×h（留 pad）的最大整數層級；只有一點用 Z_ONE
-export function fitView(pts, w, h, pad = 36) {
+// 把所有點框進 w×h（留 pad）的最大整數層級；只有一點用 Z_ONE。pad 可以給 [左右, 上下]（圖釘上下比左右佔地方）
+export function fitView(pts, w, h, pad = 36, max = Z_FIT_MAX) {
   if (!pts.length) return null;
-  let z = pts.length === 1 ? Z_ONE : Z_FIT_MAX;
+  const [px, py] = Array.isArray(pad) ? pad : [pad, pad];
+  let z = pts.length === 1 ? Math.min(max, Z_ONE) : max;
   if (pts.length > 1) {
     for (; z > Z_MIN; z--) {
       const ws = pts.map((p) => toWorld(p.lat, p.lng, z));
       const sx = Math.max(...ws.map((p) => p.x)) - Math.min(...ws.map((p) => p.x));
       const sy = Math.max(...ws.map((p) => p.y)) - Math.min(...ws.map((p) => p.y));
-      if (sx <= w - 2 * pad && sy <= h - 2 * pad) break;
+      if (sx <= w - 2 * px && sy <= h - 2 * py) break;
     }
   }
   // 中心取世界座標的外框中點（Mercator 下緯度的中點不是畫面的中點）
@@ -55,7 +56,8 @@ export function tilesFor(view, w, h) {
 }
 
 // ---------- 元件 ----------
-// opts.height：地圖高（px）。回傳 { el, project, fit, focus, zoomBy, onRender, onStatus, home }。
+// opts.height：地圖高（px）。回傳 { el, project, fit, focus, zoomBy, onRender, onStatus, onTap, home }。
+// googleMap 有的 slim（收掉 ＋／－）這裡沒有：免費地圖不能兩指縮放，那兩顆拿掉就沒有辦法放大。
 export function tileMap({ height = 260, onHome = null } = {}) {
   const tiles = h('div', { class: 'tm-tiles', 'aria-hidden': 'true' });
   const over = h('div', { class: 'tm-over' });
@@ -67,8 +69,16 @@ export function tileMap({ height = 260, onHome = null } = {}) {
   const attr = h('div', { class: 'tm-attr' }, '© ',
     h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, 'OpenStreetMap'), ' contributors');
   const el = h('div', { class: 'tm', style: `height:${height}px` }, tiles, over, ctrls, attr);
+  // 圖上有免費路線服務算出來的線時加註（FOSSGIS 的使用條件：標出處、附「回報地圖錯誤」連結；js/routeart.js 的 withRoads 叫）
+  let credited = false;
+  const credit = () => {
+    if (credited) return;
+    credited = true;
+    attr.append('・路線 ', h('a', { href: 'https://routing.openstreetmap.de/about.html', target: '_blank', rel: 'noopener' }, 'FOSSGIS'),
+      '・', h('a', { href: 'https://www.openstreetmap.org/fixthemap', target: '_blank', rel: 'noopener' }, '回報錯誤'));
+  };
 
-  let view = null, homeView = null, homePts = [], started = false, gen = 0;
+  let view = null, homeView = null, homePts = [], homeOpt = {}, started = false, gen = 0;
   const renderFns = [], statusFns = [];
   const imgs = new Map();                                   // key → img（重畫時沿用，不重抓）
   const size = () => ({ w: el.clientWidth || 340, h: height });
@@ -118,14 +128,31 @@ export function tileMap({ height = 260, onHome = null } = {}) {
     const p = toWorld(lat, lng, view.z);
     return { x: p.x - view.cx + w / 2, y: p.y - view.cy + hh / 2 };
   }
-  function setView(v) { view = { z: Math.max(Z_MIN, Math.min(Z_MAX, v.z)), cx: v.cx, cy: v.cy }; el.dataset.z = String(view.z); render(); }
-  function fit(pts) {
-    homePts = pts;
+  function place(v) { view = { z: Math.max(Z_MIN, Math.min(Z_MAX, v.z)), cx: v.cx, cy: v.cy }; el.dataset.z = String(view.z); render(); }
+  // is-home：畫面現在就是呼叫端說的「整天／整趟」那一眼（fit 時帶 home:true）；使用者一動過就不是了。
+  // 樣式靠它決定要不要收掉「回到整天路線」那顆鈕，呼叫端靠它決定重畫時要不要記住目前的畫面。
+  const moved = () => el.classList.remove('is-home');
+  // opt：pad（數字或 [左右, 上下]）、max（最多放大到第幾級）、nudge（v → v，把鏡頭挪一點讓標籤不被蓋住；座標是整個世界＝1×1）、home
+  function fit(pts, opt = {}) {
+    homePts = pts; homeOpt = opt;
     const { w, h: hh } = size();
-    homeView = fitView(pts, w, hh);
-    if (homeView) setView(homeView);
+    let v = fitView(pts, w, hh, opt.pad, opt.max);
+    // 三顆按鈕（右上角一直排，約 66×166 含圖釘半徑）會蓋住站、而左邊比較空 → 換到左邊。
+    // 只在「整天／整趟」那一眼決定：點一站、點一段時鏡頭會動，按鈕跟著換邊的話手指會按錯
+    if (v && opt.home) {
+      const under = (left) => pts.filter((p) => { const q = toWorld(p.lat, p.lng, v.z), x = q.x - v.cx + w / 2; return q.y - v.cy + hh / 2 < 166 && (left ? x < 66 : x > w - 66); }).length;
+      el.classList.toggle('is-ctrl-left', under(false) > under(true));
+    }
+    if (v && opt.nudge) {
+      const s = worldSize(v.z), n = opt.nudge({ x: v.cx / s, y: v.cy / s, z: v.z });
+      v = { z: v.z, cx: n.x * s, cy: n.y * s };
+    }
+    homeView = v;
+    el.classList.toggle('is-home', !!(v && opt.home));
+    if (homeView) place(homeView);
   }
-  const home = () => fit(homePts);
+  const home = () => fit(homePts, homeOpt);
+  function setView(v) { moved(); place(v); }
   function focus(lat, lng, z) {
     const zz = Math.max(view ? view.z : Z_ONE, z || Z_ONE);
     const p = toWorld(lat, lng, zz);
@@ -157,12 +184,23 @@ export function tileMap({ height = 260, onHome = null } = {}) {
     const m = mid();
     view.cx -= m.x - lastMid.x; view.cy -= m.y - lastMid.y;
     lastMid = m;
+    moved();
     el.classList.add('is-dragging');
     later();
   });
   const up = (e) => { ptrs.delete(e.pointerId); lastMid = dragging() ? mid() : null; if (!dragging()) el.classList.remove('is-dragging'); };
   el.addEventListener('pointerup', up);
   el.addEventListener('pointercancel', up);
+  // 點了地圖哪裡（容器內的位置）：不含按鈕、圖釘、出處連結。用滑鼠拖完放開也會收到一次 click，移動超過 6px 的不算
+  const tapFns = [];
+  let downAt = null;
+  el.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY }; }, true);
+  el.addEventListener('click', (e) => {
+    if (e.target.closest('button, a')) return;
+    if (downAt && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 6) return;
+    const r = el.getBoundingClientRect();
+    for (const f of tapFns) f(e.clientX - r.left - el.clientLeft, e.clientY - r.top - el.clientTop);
+  });
 
   // 捲進畫面才開始抓圖磚（不看的那天不抓；OSM 條款也要求只抓需要的）
   const start = () => { if (started) return; started = true; render(); };
@@ -174,9 +212,10 @@ export function tileMap({ height = 260, onHome = null } = {}) {
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (homeView && view && homeView.z === view.z && homeView.cx === view.cx) home(); else render(); }).observe(el);
 
   return {
-    el, over, project, fit, focus, zoomBy, home, setView,
+    el, over, project, fit, focus, zoomBy, home, setView, credit,
     view: () => view,
     onRender: (f) => renderFns.push(f),
     onStatus: (f) => statusFns.push(f),
+    onTap: (f) => tapFns.push(f),
   };
 }

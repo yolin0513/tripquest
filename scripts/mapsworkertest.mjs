@@ -877,6 +877,63 @@ const J = (v) => JSON.stringify(v);
   yes(over.status === 429 && over.j.reason === 'legs' && calls.length === c1, 'M34 這趟每天 300 次（100 段）到了：429 legs、不打上游', over.status + ' ' + over.text.slice(0, 160));
 }
 
+// ===== M35 shapes：路線圖沿著路畫的線，一段一次 computeRoutes（v1.148.0，Yolin 2026-12-23「直接做沿路版」）=====
+{
+  nextDay();
+  const tk = G + '|' + TRIP, R = 'https://routes.googleapis.com/directions/v2:computeRoutes', dev = 'devShape0001';
+  const [A, B, C, NOWAY, BUSY, FOOT] = ['A', 'B', 'C', 'N', 'X', 'F'].map((k) => 'ChIJshape' + k + '000001');
+  const line = (s) => ({ polyline: { encodedPolyline: s } });
+  upstream = (url, init) => {
+    if (url !== R) return defaultUpstream(url, init);
+    const b = JSON.parse(init.body), from = b.origin.placeId;
+    if (b.travelMode === 'WALK') return ok({ routes: [line('walkLine')] });
+    if (b.travelMode === 'DRIVE') return from === NOWAY ? ok({}) : from === BUSY ? new Response('busy', { status: 503 }) : ok({ routes: [line('driveLine')] });
+    const st = (travelMode, s) => ({ travelMode, ...line(s) });
+    return ok({ routes: [{ legs: [{ steps: from === FOOT ? [st('WALK', 'w0')] : [st('WALK', 'w1'), st('TRANSIT', 'r1'), {}, st('WALK', 'w2')] }] }] });
+  };
+  const c0 = calls.length, day0 = rlN('mapsday:' + tk), dev0 = rlN('mapsdev:' + tk + '|' + dev), own0 = rlN('mapsshape:' + tk);
+  const good = [[A, B, 'walk'], [B, C, 'drive'], [C, A, 'rail'], [NOWAY, A, 'drive'], [BUSY, A, 'drive'], [FOOT, A, 'rail']].map(([from, to, mode]) => ({ from, to, mode }));
+  // 壞的四筆夾在中間：起訖一樣、ID 格式不對、不認得的方式、不是物件
+  const r = await mateQ(dev, 'shapes', { legs: [good[0], { from: A, to: A, mode: 'walk' }, good[1], { from: 'bad id!', to: B, mode: 'walk' }, good[2], { from: A, to: B, mode: 'fly' }, null, ...good.slice(3)] });
+  const ups = calls.slice(c0), bodies = ups.map((u) => { try { return JSON.parse(u.body); } catch { return {}; } });
+  yes(r.status === 200 && ups.length === 6 && ups.every((u) => u.url === R && u.method === 'POST'), 'M35 旅伴也能取路線形狀；一段一個 computeRoutes，壞的那幾筆略過、不影響其他段', r.status + ' 上游 ' + ups.length + ' ' + r.text.slice(0, 200));
+  yes(J(bodies.map((b) => [b.origin?.placeId, b.destination?.placeId, b.travelMode])) === J(good.map((g) => [g.from, g.to, { walk: 'WALK', drive: 'DRIVE', rail: 'TRANSIT' }[g.mode]]))
+    && bodies.every((b) => b.polylineQuality === 'HIGH_QUALITY' && !('routingPreference' in b) && !b.intermediates), 'M35 起訖用 place ID、三種方式對得上、要細的線；只用基本功能（不帶 TRAFFIC_AWARE、不帶中途點）', J(bodies));
+  yes(ups.every((u, i) => u.headers['x-goog-fieldmask'] === (good[i]?.mode === 'rail' ? 'routes.legs.steps.polyline.encodedPolyline,routes.legs.steps.travelMode' : 'routes.polyline.encodedPolyline')),
+    'M35 FieldMask 只要線（鐵路多要每一步是走路還是搭車）', J(ups.map((u) => u.headers['x-goog-fieldmask'])));
+  const res = r.j.results || [], seg = (i) => J(res[i] && res[i].segs);
+  yes(res.length === 6 && res.every((x, i) => x.from === good[i].from && x.to === good[i].to && x.mode === good[i].mode), 'M35 回來的每一筆寫明是哪一段、哪種方式', J(res));
+  yes(seg(0) === '[[1,"walkLine"]]' && seg(1) === '[[0,"driveLine"]]' && seg(2) === '[[1,"w1"],[0,"r1"],[1,"w2"]]', 'M35 走路標 1、搭車標 0；鐵路照每一步分開（走去車站、搭車、走去目的地）', J(res.slice(0, 3)));
+  yes(seg(3) === '[]' && seg(5) === '[]' && res[4] && res[4].segs === null, 'M35 Google 說沒有路、鐵路卻全程走路：回空的；只有這次連不上的那一段回 null（之後再問）', J(res.slice(3)));
+  yes(rlN('mapsshape:' + tk) - own0 === 6 && rlN('mapsday:' + tk) === day0 && rlN('mapsdev:' + tk + '|' + dev) === dev0, 'M35 路線形狀自己一格（一段算一次），不吃這趟每天與每支裝置的地圖額度', J({ own: rlN('mapsshape:' + tk) - own0, day: rlN('mapsday:' + tk) - day0 }));
+  // 鐵路要給白天的出發時刻（半夜看地圖不能變成「沒有車」）：下一個 UTC 8 點，至少一小時後；走路、開車不給
+  const dep = async (h) => { now = Math.floor(now / DAY) * DAY + h * 3600000; const k = calls.length; await mateQ(dev, 'shapes', { legs: [good[2]] }); return Date.parse(JSON.parse(calls[k].body).departureTime) - Math.floor(now / DAY) * DAY; };
+  const early = await dep(1), late = await dep(7.5), d3 = bodies.map((b) => 'departureTime' in b);
+  yes(early === 8 * 3600000 && late === 32 * 3600000 && J(d3) === J([false, false, true, false, false, true]) && J(bodies[2].transitPreferences) === J({ allowedTravelModes: ['TRAIN', 'SUBWAY', 'LIGHT_RAIL', 'RAIL'] }),
+    'M35 鐵路帶白天的出發時刻、只准有軌道的；走路、開車不帶時刻', J({ early: early / 3600000, late: late / 3600000, d3, t: bodies[2].transitPreferences }));
+  const many = Array.from({ length: 12 }, (_, i) => ({ from: 'ChIJshapeMany' + String(i).padStart(4, '0'), to: A, mode: 'walk' })), c1 = calls.length;
+  const m = await mateQ(dev, 'shapes', { legs: many });
+  yes(m.status === 200 && calls.length - c1 === 10 && m.j.results.length === 10, 'M35 一次最多 10 段', m.status + ' 上游 ' + (calls.length - c1));
+  const none = await mateQ(dev, 'shapes', { legs: [{ from: A, to: A, mode: 'walk' }] }), empty = await mateQ(dev, 'shapes', {});
+  yes(none.status === 400 && none.j.reason === 'legs' && empty.status === 400 && empty.j.reason === 'legs', 'M35 沒有一段是好的：400 legs', none.text + ' ' + empty.text);
+  preset('mapsshape:' + tk, 295);
+  const c2 = calls.length, over = await mateQ(dev, 'shapes', { legs: good });
+  yes(over.status === 429 && over.j.reason === 'shapes' && over.j.message.includes('每天 300 段') && over.j.message.includes('早上 8 點') && calls.length === c2, 'M35 這趟每天 300 段到了：429 shapes、不打上游', over.status + ' ' + over.text.slice(0, 160));
+  // 金鑰那一類的錯：整個停，照其他操作的規矩——設定被擋不刪金鑰，只有 Google 明說金鑰無效才刪
+  nextDay();
+  const bad = (f) => { upstream = (url, init) => (url === R && JSON.parse(init.body).origin.placeId === B ? f() : url === R ? ok({ routes: [line('walkLine')] }) : defaultUpstream(url, init)); };
+  bad(() => gErr(403, 'API_KEY_SERVICE_BLOCKED'));
+  const den = await mateQ(dev, 'shapes', { legs: good.slice(0, 2) }), kept = keyRows();
+  bad(() => gErr(429, 'RATE_LIMIT_EXCEEDED', 'RESOURCE_EXHAUSTED'));
+  const quo = await mateQ(dev, 'shapes', { legs: good.slice(0, 2) });
+  yes(quo.status === 429 && quo.j.reason === 'google-quota' && keyRows() === kept, 'M35 其中一段說 Google 額度用完：整個停（429 google-quota）、不刪金鑰', quo.status + ' ' + quo.text);
+  bad(() => gErr(400, 'API_KEY_INVALID', 'INVALID_ARGUMENT'));
+  const inv = await mateQ(dev, 'shapes', { legs: good.slice(0, 2) });
+  yes(den.status === 502 && den.j.reason === 'denied' && kept > 0, 'M35 其中一段說這把金鑰沒開路線功能：整個停、不刪金鑰', den.status + ' ' + den.text);
+  yes(inv.status === 410 && inv.j.reason === 'invalid' && keyRows() === kept - 1, 'M35 其中一段說金鑰無效：410 invalid、金鑰那一列刪掉', inv.status + ' ' + inv.text + ' 列 ' + kept + '→' + keyRows());
+  upstream = null;
+}
+
 // ===== M16 CORS 允許 PATCH =====
 {
   const r = await worker.fetch(new Request('https://worker.test/maps/key?g=' + G, { method: 'OPTIONS' }), env, {});

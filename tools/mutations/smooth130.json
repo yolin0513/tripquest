@@ -19,11 +19,11 @@
   },
   {
     "name": "smooth130 停在小數層級",
-    "why": "（事前寫 2026-12-15，跑之前）框景點的層級不取整數。預期紅 GF01（最後一次鏡頭的層級不是整數）。其餘量的是「超過 60 像素／小於 12 像素」這種寬鬆的大小，推論不紅；若有別條跟著紅，照實記。",
+    "why": "（事前寫 2026-12-15，跑之前）框景點的層級不取整數。預期紅 GF01（最後一次鏡頭的層級不是整數）。其餘量的是「超過 60 像素／小於 12 像素」這種寬鬆的大小，推論不紅；若有別條跟著紅，照實記。（2026-12-23 v1.148.0 錨點搬家：最大層級改由呼叫的人給 max，改壞的事不變。）",
     "expect": ["GF01 "],
     "file": "js/gmapengine.js",
-    "find": "Math.max(2, Math.min(FIT_ZMAX, Math.floor(f))) : FIT_ZONE;",
-    "replace": "Math.max(2, Math.min(FIT_ZMAX, f)) : FIT_ZONE;",
+    "find": "Math.max(2, Math.min(max, Math.floor(f))) : Math.min(max, FIT_ZONE);",
+    "replace": "Math.max(2, Math.min(max, f)) : Math.min(max, FIT_ZONE);",
     "cmd": "node scripts/gmaptest.mjs"
   },
   {

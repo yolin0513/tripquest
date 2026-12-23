@@ -761,8 +761,9 @@ try {
     return ids;
   }, { TRIP, C });
   await go(Cp, 'home'); await go(Cp, 'findspot?rec=1');
-  await wait(Cp, '.fs-rec .fs-rec-day', 8000);
-  const u31b = await Cp.evaluate(async (tid) => {
+  // 上一頁（U28d 打開的那一份）也有同一個下拉：新的一頁還沒換上來時一等就中，接著量就量到換頁的空檔（2026-12-23 電腦忙的時候紅過）。
+  // 所以反覆量到天數對了為止；等滿 8 秒還不對就拿最後一次的去比，照樣紅
+  const read31b = () => Cp.evaluate(async (tid) => {
     const s = await import('./js/store.js');
     const daysWithPos = [...new Set(s.spotsOf(tid).filter((x) => x.lat != null && x.lng != null).map((x) => x.day || 1))].sort((a, b) => a - b);
     const sel = document.querySelectorAll('.fs-rec .fs-rec-day');
@@ -770,6 +771,8 @@ try {
     return { daysWithPos, n: sel.length, opts: sel[0] ? [...sel[0].options].map((o) => o.textContent) : [], h: fld ? Math.round(fld.height) : 0,
       oneRow: !!lab && [...lab.children].every((c) => c.getBoundingClientRect().height < 80) };
   }, TRIP);
+  let u31b = await read31b();
+  for (const t0 = Date.now(); u31b.opts.length !== u31b.daysWithPos.length && Date.now() - t0 < 8000;) { await sleep(150); u31b = await read31b(); }
   await Cp.evaluate(async (ids) => { const s = await import('./js/store.js'); for (const id of ids) await s.remove(id); }, extraIds);
   yes(u31b.daysWithPos.length >= 3 && u31b.n === 1 && u31b.opts.length === u31b.daysWithPos.length && u31b.opts.every((t, i) => t.startsWith(`第 ${u31b.daysWithPos[i]} 天`)) && u31b.oneRow,
     'U31b 天數多（3 天有景點）：天數仍是一個下拉、選項就是那幾天、照順序、只佔一列', J(u31b));
@@ -794,6 +797,8 @@ try {
   const g30a = geoHits.length;
   const u30 = await addOne('合成神宮', '合成神宮');
   const q30 = geoHits.slice(g30a).map((x) => x.q);
+  // 等提示換成這一站的再讀（2026-12-23）：資料一進記憶體 addOne 就回來了，提示要等寫進手機才出現（晚 4～8 ms），太早讀會讀到上一句
+  await Cp.waitForFunction(() => (document.getElementById('toast')?.textContent || '').includes('合成神宮'), { timeout: 3000 }).catch(() => {});
   const t30 = await Cp.evaluate(() => document.getElementById('toast')?.textContent || '');
   yes(u30.ok && u30.sp && u30.sp.lat == null && u30.sp.gp && !q30.some((q) => q.includes('合成神宮')) && t30 === '已加入「合成神宮」',
     'U30 有開 Google 的行程：Google 加入的景點不拿名字去查免費地圖、只存 place ID，畫面只說「已加入『合成神宮』」', J({ ...u30, q30, t30 }));

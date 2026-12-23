@@ -431,6 +431,25 @@ const mate = device('M', { trips: new Map([[TRIP, tripRec(TRIP, { mapsShared: tr
   const nb3 = await m8.client.nearby(TRIP_C, 'parking', 25, 121.5);
   yes(lg.ok === false && lg.reason === 'legs' && nb3.ok === true && m8.client.shared(TRIP_C) === true && m8.client._off.get(TRIP_C) == null,
     'C14b 交通時間每天上限到了：回 legs、這趟沒被標成不能用、nearby 照常送', J({ lg, nb3: nb3.ok, off: m8.client._off.get(TRIP_C) }));
+  // C14c（v1.148.0）：路線圖沿著路的線——旅伴送得出去、收得到；自己那一格滿了回 shapes，不連累這趟的其他查詢
+  const leg = [{ from: 'ChIJshapeSynthA1', to: 'ChIJshapeSynthB1', mode: 'walk' }];
+  upstream = (url, init) => (url.includes(':computeRoutes') ? ok({ routes: [{ polyline: { encodedPolyline: 'walkLine' } }] }) : defaultUpstream(url, init));
+  const s1 = await m8.client.shapes(TRIP_C, leg);
+  preset('mapsshape:' + G + '|' + TRIP_C, 300);
+  const s2 = await m8.client.shapes(TRIP_C, leg), nb4 = await m8.client.nearby(TRIP_C, 'parking', 25, 121.5);
+  upstream = null;
+  yes(s1.ok === true && J(s1.results) === J([{ ...leg[0], segs: [[1, 'walkLine']] }]), 'C14c 路線形狀：送出去的那一段收得到沿著路的線', J(s1));
+  yes(s2.ok === false && s2.reason === 'shapes' && nb4.ok === true && m8.client.shared(TRIP_C) === true && m8.client._off.get(TRIP_C) == null,
+    'C14c 路線形狀每天上限到了：回 shapes、這趟沒被標成不能用、nearby 照常送', J({ s2, nb4: nb4.ok, off: m8.client._off.get(TRIP_C) }));
+  // 還沒更新的 Worker 不認得這個操作（400 op）：當成這次沒拿到，不把整趟標成不能用
+  const older = createMapsClient({
+    fetch: async () => new Response(JSON.stringify({ error: 'bad op', reason: 'op' }), { status: 400 }),
+    config: () => ({ mode: 'cloud', url: 'https://worker.test' }), trip: () => tripRec(TRIP_C, { mapsShared: true }),
+    groupSecret: () => S, secrets: { get: async () => null, set: async () => {} }, patchTrip: async () => {},
+    deviceId: () => 'devSynthOld2', online: () => true, timeout: () => undefined,
+  });
+  const s3 = await older.shapes(TRIP_C, leg);
+  yes(s3.ok === false && s3.reason === 'error' && older.shared(TRIP_C) === true, 'C14c 舊 Worker 不認得這個操作：回 error、這趟沒被標成不能用', J(s3));
   // 還沒更新的 Worker（v1.103 以前）對旅伴的 search 回 403 owner-only：新 App 要照實講、退回免費地圖
   let oldN = 0;
   const old = createMapsClient({

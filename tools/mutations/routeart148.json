@@ -1,0 +1,598 @@
+[
+ {
+  "name": "routeart148 線與天數列的顏色不同組",
+  "why": "（事前寫 2026-12-23，跑之前）地圖上第 7 天的色碼跟 css 的 .om-c7 差一點點。預期只紅 RA01（對比幾乎沒變，RA02 不紅）。",
+  "expect": ["RA01 "],
+  "file": "js/routeart.js",
+  "find": "'#9a5b00', '#4b45b5'];",
+  "replace": "'#9a5b01', '#4b45b5'];",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 第 8 天的顏色太淡",
+  "why": "（事前寫 2026-12-23，跑之前）第 8 天換成淺紫，白字壓上去看不清楚。預期紅 RA02（對比不到 4.5）與 RA01（跟 css 不同組）。",
+  "expect": ["RA01 ", "RA02 "],
+  "file": "js/routeart.js",
+  "find": "'#4b45b5'];",
+  "replace": "'#8b85f5'];",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 第 9 天不從頭循環",
+  "why": "（事前寫 2026-12-23，跑之前）超過 8 天一律用最後一色。預期紅 RA03；RA09「回放找得到」那條用第 9 天驗顏色，也會紅。",
+  "expect": ["RA03 ", "RA09 回放找得到"],
+  "file": "js/routeart.js",
+  "find": "DAY_HEX[(d - 1) % DAY_HEX.length]",
+  "replace": "DAY_HEX[Math.min(d - 1, DAY_HEX.length - 1)]",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 不連號也寫成一段",
+  "why": "（事前寫 2026-12-23，跑之前）1、2、5 寫成「1–5」，使用者以為 3、4 也在這裡。預期只紅 RA04。",
+  "expect": ["RA04 "],
+  "file": "js/routeart.js",
+  "find": "(ns.length > 2 && ns[ns.length - 1] - ns[0] === ns.length - 1 ? ",
+  "replace": "(ns.length > 2 ? ",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 四天就收成一段",
+  "why": "（事前寫 2026-12-23，跑之前）四天以內也把連著的收起來。預期只紅 RA05。",
+  "expect": ["RA05 "],
+  "file": "js/routeart.js",
+  "find": "days.length > 4 ? runs",
+  "replace": "days.length > 3 ? runs",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 兩天也收成一段",
+  "why": "（事前寫 2026-12-23，跑之前）「1–2」比「1 2」還寬，兩天的不該收。預期只紅 RA05。",
+  "expect": ["RA05 "],
+  "file": "js/routeart.js",
+  "find": "(b - a >= 2 ? ",
+  "replace": "(b - a >= 1 ? ",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 直連線彎到右邊",
+  "why": "（事前寫 2026-12-23，跑之前）直連線往行進方向的右邊彎。預期紅 RA06 兩條（兩條都量彎的那一側）。RB02 拿直連線當對照、只要求離路 40px 以上，不紅。",
+  "expect": ["RA06 直連線兩端", "RA06 再遠也只"],
+  "file": "js/routeart.js",
+  "find": "cx = (a[0] + b[0]) / 2 + (dy / L) * q, cy = (a[1] + b[1]) / 2 - (dx / L) * q;",
+  "replace": "cx = (a[0] + b[0]) / 2 - (dy / L) * q, cy = (a[1] + b[1]) / 2 + (dx / L) * q;",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 直連線沒有彎的上限",
+  "why": "（事前寫 2026-12-23，跑之前）跨城市的直連線會彎出一大弧。預期只紅 RA06「再遠也只」。",
+  "expect": ["RA06 再遠也只"],
+  "file": "js/routeart.js",
+  "find": "const q = 2 * Math.min(max, L * bend),",
+  "replace": "const q = 2 * L * bend,",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 沿路的線平移到右邊",
+  "why": "（事前寫 2026-12-23，跑之前）整條線往行進方向的右邊推。預期紅 RA07「整條往左」「同一條路」與 RB16（去程、回程左右對調）；「很尖的彎」只量推多遠，不紅。",
+  "expect": ["RA07 整條往左", "RA07 同一條路", "RB16 "],
+  "file": "js/routeart.js",
+  "find": "N.push([dy / l, -dx / l]);",
+  "replace": "N.push([-dy / l, dx / l]);",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 尖角不限制推多遠",
+  "why": "（事前寫 2026-12-23，跑之前）很尖的彎照比例推，線會甩出一根刺。預期只紅 RA07「很尖的彎」。",
+  "expect": ["RA07 很尖的彎"],
+  "file": "js/routeart.js",
+  "find": "(Math.min(1.5, 2 / l) / l) * d",
+  "replace": "((2 / l) / l) * d",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 折返的地方沒有另外處理",
+  "why": "（事前寫 2026-12-23，跑之前）幾乎折返的地方，前後兩段的方向互相抵消，要照前一段推。拿掉之後推 1.5 倍。預期只紅 RA07「很尖的彎」（間隔 2 那一條量到 6）。",
+  "expect": ["RA07 很尖的彎"],
+  "file": "js/routeart.js",
+  "find": "    if (l < 0.5) return [p[0] + a[0] * d, p[1] + a[1] * d];",
+  "replace": "",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 箭頭從線頭開始排",
+  "why": "（事前寫 2026-12-23，跑之前）第一個箭頭落在起點（會被編號蓋住）。預期紅 RA08「箭頭等距」「轉彎之後」（剛好落在轉角，方向變 45 度）「位置被佔住」。",
+  "expect": ["RA08 箭頭等距", "RA08 轉彎之後", "RA08 位置被佔住"],
+  "file": "js/routeart.js",
+  "find": "((i + phase) / n) * len",
+  "replace": "(i / n) * len",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 箭頭一律朝右",
+  "why": "（事前寫 2026-12-23，跑之前）箭頭不照線的方向。預期紅 RA08「箭頭等距」（往上那條）「轉彎之後」與 RB17。",
+  "expect": ["RA08 箭頭等距", "RA08 轉彎之後", "RB17 "],
+  "file": "js/routeart.js",
+  "find": "out.push([p[0], p[1], Math.atan2(b[1] - a[1], b[0] - a[0])]);",
+  "replace": "out.push([p[0], p[1], 0]);",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 箭頭的位置被佔住就不畫",
+  "why": "（事前寫 2026-12-23，跑之前）不前後挪，直接少一個箭頭。預期只紅 RA08「位置被佔住」；RB17 只要求 4 個以上，第 2 天有 15 個，不紅。",
+  "expect": ["RA08 位置被佔住"],
+  "file": "js/routeart.js",
+  "find": "const SLIDE = [0, 10, -10, 20, -20, 30, -30];",
+  "replace": "const SLIDE = [0];",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 沿線取點只能往前問",
+  "why": "（事前寫 2026-12-23，跑之前）先問遠的、再問近的會拿到轉角那一點。預期只紅 RA08「沿線取點」。",
+  "expect": ["RA08 沿線取點"],
+  "file": "js/routeart.js",
+  "find": "    while (i > 1 && acc[i - 1] > s) i--;",
+  "replace": "",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 夾著沒位置的站當成知道怎麼走",
+  "why": "（事前寫 2026-12-23，跑之前）兩站編號不連續也當成一般的一段，連交通方式都寫上去。預期只紅 RA09「一天的每一段」。",
+  "expect": ["RA09 一天的每一段"],
+  "file": "js/routeart.js",
+  "find": ": b.n - a.n > 1;",
+  "replace": ": false && b.n;",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 最後幾站沒位置照樣連回住宿",
+  "why": "（事前寫 2026-12-23，跑之前）最後一個放得上地圖的站後面還有沒位置的站，連回住宿那一段應該標成不知道。預期只紅 RA09「一天的每一段」。",
+  "expect": ["RA09 一天的每一段"],
+  "file": "js/routeart.js",
+  "find": "b.stay ? a.n < total",
+  "replace": "b.stay ? false && total",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 不知道怎麼走的那段照樣寫交通方式",
+  "why": "（事前寫 2026-12-23，跑之前）中間夾著沒位置的站，卻寫「搭車」。預期只紅 RA09「一天的每一段」。",
+  "expect": ["RA09 一天的每一段"],
+  "file": "js/routeart.js",
+  "find": "const mode = stay || gap ? null :",
+  "replace": "const mode = stay ? null :",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 第一站沒位置照樣從住宿連過去",
+  "why": "（事前寫 2026-12-23，跑之前）住宿到第一個放得上地圖的站之間還有沒位置的站，應該標成不知道。預期只紅 RA09「第一站就是」（它驗第 1 站沒位置那個情況）。",
+  "expect": ["RA09 第一站就是"],
+  "file": "js/routeart.js",
+  "find": "a.stay ? b.n > 1",
+  "replace": "a.stay ? false && b.n",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 第一站就是住宿也多畫一段",
+  "why": "（事前寫 2026-12-23，跑之前）60 公尺內是同一個地方，不該多一段。預期只紅 RA09「第一站就是」。",
+  "expect": ["RA09 第一站就是"],
+  "file": "js/routeart.js",
+  "find": "(origin && !near(origin, first) ? [origin] : [])",
+  "replace": "(origin ? [origin] : [])",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 回放找錯段",
+  "why": "（事前寫 2026-12-23，跑之前）只看終點、不看起點：從沒位置的站走過來時，會去走另一段的線。預期只紅 RA09「回放找得到」。",
+  "expect": ["RA09 回放找得到"],
+  "file": "js/routeart.js",
+  "find": "(a.stay ? g.a.stay : g.from === a.id)",
+  "replace": "(a.stay ? g.a.stay : !!g)",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 不接回今晚的住宿",
+  "why": "（事前寫 2026-12-23，跑之前）一天最後一站之後就沒有線。預期紅 RA09「一天的每一段」「回放找得到」（段數不對）、RB04、RB05（少問一段）、RB13「中間那兩段」（問的次數不對）、RB18、RB19（第 2 天剩 3 段）、RB23「總覽的線」、RB26（第 1 天剩 4 條）。",
+  "expect": ["RA09 一天的每一段", "RA09 回放找得到", "RB04 ", "RB05 ", "RB13 中間那兩段", "RB18 ", "RB19 ", "RB23 總覽的線", "RB26 "],
+  "file": "js/routeart.js",
+  "find": "...(tonight && !near(tonight, last) ? [tonight] : [])",
+  "replace": "",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 同名的旅館當成同一間",
+  "why": "（事前寫 2026-12-23，跑之前）住宿的代號只看名字：不同城市的同名連鎖旅館會併成一點。預期只紅 RA10。",
+  "expect": ["RA10 "],
+  "file": "js/routeart.js",
+  "find": "key: `stay:${lat.toFixed(4)},${lng.toFixed(4)}`",
+  "replace": "key: `stay:${s.name}`",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 擠在一起的寫成一長串",
+  "why": "（事前寫 2026-12-23，跑之前）「2–4」變「2·3·4」。預期紅 RB01 與 RB09「用手指點」（它要求亮著的兩個圖釘是 1 與 2–4）。",
+  "expect": ["RB01 ", "RB09 用手指點"],
+  "file": "js/routeart.js",
+  "find": "t = nums(ns),",
+  "replace": "t = ns.join('·'),",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 拿到路的形狀也畫直連線",
+  "why": "（事前寫 2026-12-23，跑之前）線上標著沿路、其實還是直的。預期紅 RB02、RB03（鐵路剩一條直線）、RB09 兩條與 RB11（點在路上點不到）、RB13「走路那一段」、RB14（游標走直線）、RB16、RB19、RB26（線的條數不對）、RB29（點不到那條路）。〔跑完後的註（事後）：之後加的 RB33、RB34 也紅——線是直的，就沒有「繞到兩站下方」這回事。〕",
+  "expect": ["RB02 ", "RB03 ", "RB09 用手指點", "RB09 牌子在畫面裡", "RB11 ", "RB13 走路那一段", "RB14 ", "RB16 ", "RB19 ", "RB26 ", "RB29 ", "RB33 ", "RB34 "],
+  "file": "js/routeart.js",
+  "find": "const segs = g.segs ? g.segs.map(",
+  "replace": "const segs = false ? g.segs.map(",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 併在同一塊裡的那幾段也畫",
+  "why": "（事前寫 2026-12-23，跑之前）兩頭都在「2–4」裡的線縮在牌子底下，多畫只是髒。預期只紅 RB26（第 1 天的線變 7 條）；不會多問路線服務，因為 bare 另有「畫面上不到 24px 不問」。",
+  "expect": ["RB26 "],
+  "file": "js/routeart.js",
+  "find": "      if (pa && pa === pb && !on && (kind === 'trip' || Math.hypot(a[0] - b[0], a[1] - b[1]) < 26)) continue;",
+  "replace": "",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 看不出形狀的那幾段也去問",
+  "why": "（事前寫 2026-12-23，跑之前）「併在一起的不畫」與「不到 24px 不問」是兩道，單獨拿掉後一道是等價突變（不畫的就不在清單裡），兩道一起拿掉才會白問。預期紅 RB05、RB13「中間那兩段」（還沒放大就問了）、RB26（線變 7 條）。",
+  "expect": ["RB05 ", "RB13 中間那兩段", "RB26 "],
+  "file": "js/routeart.js",
+  "edits": [
+   { "find": "      if (pa && pa === pb && !on && (kind === 'trip' || Math.hypot(a[0] - b[0], a[1] - b[1]) < 26)) continue;", "replace": "" },
+   { "find": "bare(min = 24)", "replace": "bare(min = 0)" }
+  ],
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 用了路線服務不標出處",
+  "why": "（事前寫 2026-12-23，跑之前）FOSSGIS 的使用條件要標出處與「回報錯誤」。預期只紅 RB06。",
+  "expect": ["RB06 "],
+  "file": "js/routeart.js",
+  "find": "    if (used.has('o') && map.credit) map.credit();",
+  "replace": "",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 沒用到路線服務也標出處",
+  "why": "（事前寫 2026-12-23，跑之前）線不是它算的卻寫它的名字。預期只紅 RB28。",
+  "expect": ["RB28 "],
+  "file": "js/routeart.js",
+  "find": "    if (used.has('o') && map.credit) map.credit();",
+  "replace": "    if (map.credit) map.credit();",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 站名壓在自己的編號上",
+  "why": "（事前寫 2026-12-23，跑之前）站名從圖釘正中間開始放。預期只紅 RB07。",
+  "expect": ["RB07 "],
+  "file": "js/routeart.js",
+  "find": "rx = p.w / 2 + gap, ry = p.h / 2 + gap - 1,",
+  "replace": "rx = 0, ry = 0,",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 靠得太近的兩站不推開",
+  "why": "（事前寫 2026-12-23，跑之前）第 2 天的 1 與 3 真正只隔 9px，疊在一起看不到後面那個。預期只紅 RB31。",
+  "expect": ["RB31 "],
+  "file": "js/routeart.js",
+  "find": "        if (l >= need) continue;",
+  "replace": "        if (l >= 0) continue;",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 推開的圖釘沒有指回真正的位置",
+  "why": "（事前寫 2026-12-23，跑之前）編號被推開之後，使用者看不出真正在哪。預期只紅 RB31。",
+  "expect": ["RB31 "],
+  "file": "js/routeart.js",
+  "find": "if (out.some((x) => x.g.segs) && Math.hypot(",
+  "replace": "if (false && Math.hypot(",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 照片拿到了不換上去",
+  "why": "（事前寫 2026-12-23，跑之前）圖釘沿用舊的元素，照片永遠不出現。預期只紅 RB32。",
+  "expect": ["RB32 "],
+  "file": "js/routeart.js",
+  "find": "s.photo = url; drop('pin' + key); again(); },",
+  "replace": "s.photo = url; again(); },",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 只亮一段時別站不退後",
+  "why": "（事前寫 2026-12-23，跑之前）點了一段，不相干的編號照樣一樣亮。預期只紅 RB09「用手指點」。",
+  "expect": ["RB09 用手指點"],
+  "file": "js/routeart.js",
+  "find": "const faded = (solo != null && !soloHas(p)) ||",
+  "replace": "const faded = (false && !soloHas(p)) ||",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 回到整天牌子還留著",
+  "why": "（事前寫 2026-12-23，跑之前）點空白之後，上一段的牌子沒收掉。預期只紅 RB10。",
+  "expect": ["RB10 "],
+  "file": "js/routeart.js",
+  "find": "if (!x || !g.tag || !told) { tag.hidden = true; return; }",
+  "replace": "if (!x || !g.tag || !told) return;",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 點擠在一起的那塊放大不夠",
+  "why": "（事前寫 2026-12-23，跑之前）最多只放大到第 12 級（就是整天那一級），三站散不開。預期紅 RB12、RB13 兩條（中間那兩段沒有線、也沒去問）、RB26（問的次數不到 9 段）。〔跑完後的註（事後）：RB26 沒紅——後面的步驟用按鈕放大時照樣會去問那兩段，次數補滿了 9；RB26 看的是「重開 App 不重問」，不是這一條該守的，從預期拿掉。〕",
+  "expect": ["RB12 ", "RB13 走路那一段", "RB13 中間那兩段"],
+  "file": "js/routeart.js",
+  "find": "max: kind === 'day' ? 16 : 13, nudge });",
+  "replace": "max: kind === 'day' ? 12 : 13, nudge });",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 總覽點合在一起的反而縮小",
+  "why": "（事前寫 2026-12-23，跑之前）總覽最多放大到第 8 級，比整趟還小。預期紅 RB24、RB25。",
+  "expect": ["RB24 ", "RB25 "],
+  "file": "js/routeart.js",
+  "find": "max: kind === 'day' ? 16 : 13, nudge });",
+  "replace": "max: kind === 'day' ? 16 : 8, nudge });",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 點旅館名牌沒反應",
+  "why": "（事前寫 2026-12-23，跑之前）名牌自己不接手指，靠這裡判斷。預期只紅 RB25。",
+  "expect": ["RB25 "],
+  "file": "js/routeart.js",
+  "find": "if (card) { zoomTo(card); return; }",
+  "replace": "if (card) return;",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 回放的游標走直線",
+  "why": "（事前寫 2026-12-23，跑之前）線沿著路，游標卻直直飛過去。預期只紅 RB14。",
+  "expect": ["RB14 "],
+  "file": "js/routeart.js",
+  "find": "else if (x) { const at = along(",
+  "replace": "else if (false) { const at = along(",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 去程回程疊成一條",
+  "why": "（事前寫 2026-12-23，跑之前）不往左平移，同一條路上兩條線完全重疊。預期只紅 RB16（同一個地方一直點仍然會輪流，RB19 不紅）。",
+  "expect": ["RB16 "],
+  "file": "js/routeart.js",
+  "find": "const side = z < 9.5 ? 2.6 : 3.6, out = [];",
+  "replace": "const side = 0, out = [];",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 疊在一起的線只點得到一條",
+  "why": "（事前寫 2026-12-23，跑之前）同一個地方再點還是同一段，永遠換不到另一段。預期只紅 RB19。",
+  "expect": ["RB19 "],
+  "file": "js/routeart.js",
+  "find": "close.find((q) => !tried.has(q))",
+  "replace": "close[0]",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 點空白回不到整天",
+  "why": "（事前寫 2026-12-23，跑之前）點了空白沒反應，那一段一直亮著。預期紅 RB10、RB13「走路那一段」（鐵路那段還亮著，放大之後中間那兩段都是淡的）、RB19（第三下沒有回到整天）。",
+  "expect": ["RB10 ", "RB13 走路那一段", "RB19 "],
+  "file": "js/routeart.js",
+  "find": "else if (solo == null) return;",
+  "replace": "else return;",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 名牌與色塊只寫第一天",
+  "why": "（事前寫 2026-12-23，跑之前）住兩晚只寫第 1 晚、兩天合在一起只寫第 1 天。預期紅 RB22 兩條。",
+  "expect": ["RB22 總覽：旅館", "RB22 同一帶"],
+  "file": "js/routeart.js",
+  "find": "runs = dayRuns(days);",
+  "replace": "runs = dayRuns(days.slice(0, 1));",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 按鈕永遠在右邊",
+  "why": "（事前寫 2026-12-23，跑之前）右上角那一站被放大縮小的按鈕蓋住。預期只紅 RB15。",
+  "expect": ["RB15 "],
+  "file": "js/tilemap.js",
+  "find": "el.classList.toggle('is-ctrl-left', under(false) > under(true));",
+  "replace": "el.classList.toggle('is-ctrl-left', false);",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 按鈕永遠在左邊",
+  "why": "（事前寫 2026-12-23，跑之前）右邊空著也換到左邊。預期只紅 RB08。",
+  "expect": ["RB08 "],
+  "file": "js/tilemap.js",
+  "find": "el.classList.toggle('is-ctrl-left', under(false) > under(true));",
+  "replace": "el.classList.toggle('is-ctrl-left', true);",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 牌子上沒有分鐘數",
+  "why": "（事前寫 2026-12-23，跑之前）行程頁那一段寫了「約 12 分」，牌子上卻沒有。預期只紅 RB09「用手指點」。",
+  "expect": ["RB09 用手指點"],
+  "file": "js/realmap.js",
+  "find": "legTime(spotOf(g.from), spotOf(g.to))].filter(Boolean)",
+  "replace": "''].filter(Boolean)",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 牌子的圖示一律是車",
+  "why": "（事前寫 2026-12-23，跑之前）鐵路那一段掛車子的圖。預期只紅 RB11。",
+  "expect": ["RB11 "],
+  "file": "js/realmap.js",
+  "find": "img: LEG_ART[g.mode], text",
+  "replace": "img: LEG_ART.car, text",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 回放的游標沒有圖示",
+  "why": "（事前寫 2026-12-23，跑之前）選了搭車，移動時游標還是一個點。預期只紅 RB14。",
+  "expect": ["RB14 "],
+  "file": "js/realmap.js",
+  "find": "img: (mode && LEG_ART[mode]) || ''",
+  "replace": "img: ''",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 看著整天也把畫面記死",
+  "why": "（事前寫 2026-12-23，跑之前）旅伴加了一站之後重畫，還停在舊的範圍、新的那站在畫面外。預期只紅 RB30。〔跑完後的註（事後）：之後加的 RB34 也紅——它的兩站是一站一站放進去的，第二站進來重畫時還停在只有一站的範圍（第 15 級），另一站在畫面外、點不到那條路。〕",
+  "expect": ["RB30 ", "RB34 "],
+  "file": "js/realmap.js",
+  "find": "view: view && !map.el.classList.contains('is-home') ? { ...view } : null",
+  "replace": "view: view ? { ...view } : null",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 重畫後跳回整天",
+  "why": "（事前寫 2026-12-23，跑之前）放大看到一半，同步進來重畫就跳走。預期只紅 RB29。",
+  "expect": ["RB29 "],
+  "file": "js/realmap.js",
+  "find": "    if (saved.view) map.setView(saved.view);",
+  "replace": "",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 重畫後那一段不亮了",
+  "why": "（事前寫 2026-12-23，跑之前）位置留著、亮著的那一段沒了。預期只紅 RB29。",
+  "expect": ["RB29 "],
+  "file": "js/realmap.js",
+  "find": "    if (saved.leg && legs.some((g) => g.key === saved.leg)) { legOn = saved.leg; art.solo(legOn); }",
+  "replace": "",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 連住幾晚只記第一晚",
+  "why": "（事前寫 2026-12-23，跑之前）名牌上少了第 2 晚。預期只紅 RB22「總覽：旅館」。",
+  "expect": ["RB22 總覽：旅館"],
+  "file": "js/overmap.js",
+  "find": "if (night && !at.days.includes(night))",
+  "replace": "if (night && !at.days.length)",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 總覽不記今晚住哪",
+  "why": "（事前寫 2026-12-23，跑之前）名牌還在（隔天從那裡出發），但沒寫哪幾晚。預期只紅 RB22「總覽：旅館」。",
+  "expect": ["RB22 總覽：旅館"],
+  "file": "js/overmap.js",
+  "find": "    if (to) keep(to, x.d);",
+  "replace": "",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 總覽的線不接住宿",
+  "why": "（事前寫 2026-12-23，跑之前）總覽只連景點。預期只紅 RB23「總覽的線」（沿路的剩 6 條，剛好還過得了「看過的那幾段」）。",
+  "expect": ["RB23 總覽的線"],
+  "file": "js/overmap.js",
+  "find": "(id) => spots.find((s) => s.id === id), from, to));",
+  "replace": "(id) => spots.find((s) => s.id === id), null, null));",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 總覽沒接沿路的線",
+  "why": "（事前寫 2026-12-23，跑之前）單日沿路、總覽還是直的。預期只紅 RB23「看過的」。〔跑完後的註（事後）：之後加的 RB33 也紅——總覽的線是直的，量不到繞到下面的那一段。〕",
+  "expect": ["RB23 看過的", "RB33 "],
+  "file": "js/overmap.js",
+  "find": "  withRoads(map, art, legs, shapes);",
+  "replace": "  withRoads(map, art, legs, null);",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 住宿那兩段離得遠就直連",
+  "why": "（事前寫 2026-12-23，跑之前）不照那一天最常用的方式。預期紅 RB18、RB20（沒有去問那幾段）與 RB26（問的次數剩 6 段，不到 9）。",
+  "expect": ["RB18 ", "RB20 ", "RB26 "],
+  "file": "js/legshape.js",
+  "find": ": g.stay ? far : null;",
+  "replace": ": g.stay ? null : null;",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 沒選方式的遠距離也猜",
+  "why": "（事前寫 2026-12-23，跑之前）兩個景點之間沒選怎麼去，照整趟最常用的畫＝猜。預期只紅 RB20。",
+  "expect": ["RB20 "],
+  "file": "js/legshape.js",
+  "find": ": g.stay ? far : null;",
+  "replace": ": far;",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 沒選方式的近距離畫成點線",
+  "why": "（事前寫 2026-12-23，跑之前）點線的意思是走路，沒選就不該說是走路。預期紅 RB04、RB13「走路那一段」。",
+  "expect": ["RB04 ", "RB13 走路那一段"],
+  "file": "js/legshape.js",
+  "find": "        if (segs && x.kind === 'walk' && !g.mode) segs[0].walk = false;",
+  "replace": "",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 路的形狀沒存進手機",
+  "why": "（事前寫 2026-12-23，跑之前）關掉 App 就沒了，每次都重問。預期只紅 RB26。〔跑完後的註（事後）：之後加的 RB33 也紅——再打開時線又是後來才到，沒有重新框好。〕",
+  "expect": ["RB26 ", "RB33 "],
+  "file": "js/legshape.js",
+  "find": " store.metaSet(key, v).catch(() => {});",
+  "replace": "",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 手機裡存的讀不出來",
+  "why": "（事前寫 2026-12-23，跑之前）存了但開 App 時沒讀進來。預期只紅 RB26。〔跑完後的註（事後）：之後加的 RB33 也紅，理由跟上一條一樣。〕",
+  "expect": ["RB26 ", "RB33 "],
+  "file": "js/db.js",
+  "find": "  return wrap((await tx('meta')).getAll(IDBKeyRange.bound(prefix, prefix + '\\uffff')));",
+  "replace": "  return prefix ? [] : [];",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 路線服務連不上還一直敲",
+  "why": "（事前寫 2026-12-23，跑之前）第一段失敗就接著試下一段。預期只紅 RB27。",
+  "expect": ["RB27 "],
+  "file": "js/legshape.js",
+  "find": "rest.set('osrm', now() + 60000); drop([x.key, ...queue.map((q) => q.key)]); queue = []; break; }",
+  "replace": "drop([x.key, x.key]); continue; }",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 對路線服務問得太快",
+  "why": "（事前寫 2026-12-23，跑之前）使用條件是一秒最多一次。預期只紅 RB21。",
+  "expect": ["RB21 "],
+  "file": "js/route.js",
+  "find": "lastAt + 1100 - Date.now()",
+  "replace": "lastAt + 100 - Date.now()",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 框整天時不管線有沒有被切掉",
+  "why": "（事前寫 2026-12-23，跑之前）只照圖釘置中來框，路繞到兩站下方的那一段在畫面外。預期紅 RB33（再打開照樣切掉）、RB34（沒有往上挪到底）。",
+  "expect": ["RB33 ", "RB34 "],
+  "file": "js/routeart.js",
+  "find": " + lost * 3 + ",
+  "replace": " + lost * 0 + ",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 為了線把站擠出畫面",
+  "why": "（事前寫 2026-12-23，跑之前）上下怎麼挪都可以，不管圖釘還在不在畫面裡。RB33 那條路挪一點就放得下、圖釘還在；RB34 那條放不下，會一直挪到兩站跑出上緣。預期只紅 RB34。",
+  "expect": ["RB34 "],
+  "file": "js/routeart.js",
+  "find": "for (const dy of range(8 - y0, H - 24 - y1, 8))",
+  "replace": "for (const dy of range(-400, 400, 8))",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 開 App 第一張地圖沒連線一起框",
+  "why": "（事前寫 2026-12-23，跑之前）存著的線讀到了只補上去、不重框：每次打開 App 第一眼看到的總覽，線照樣被切掉。預期只紅 RB33（總覽是重開之後的第一張地圖；第 1 天那張是線讀進來之後才建的，不受影響，但同一條斷言）。",
+  "expect": ["RB33 "],
+  "file": "js/routeart.js",
+  "find": "if (!fill()) return; art.legs(legs); if (map.el.classList.contains('is-home')) map.home(); });",
+  "replace": "if (fill()) art.legs(legs); });",
+  "cmd": "node scripts/routearttest.mjs"
+ },
+ {
+  "name": "routeart148 線從網路拿到時畫面自己動",
+  "why": "（事前寫 2026-12-23，跑之前）看到一半線來了就跳回整天。預期紅 RB12（放大散開之後又縮回去）、RB13「走路那一段」（縮回去就看不到那兩段）、RB33（第一次看時畫面自己動了）。〔跑完後的註（事後）：只紅 RB33。引擎的 home 是回到「最後一次框的那幾點」，點「2–4」之後那就是那三站，所以 RB12、RB13 不會縮回去；expect 改成只寫 RB33。〕",
+  "expect": ["RB33 "],
+  "file": "js/routeart.js",
+  "find": "  const redraw = () => { if (fill()) art.legs(legs); };",
+  "replace": "  const redraw = () => { if (fill()) { art.legs(legs); map.home(); } };",
+  "cmd": "node scripts/routearttest.mjs"
+ }
+]

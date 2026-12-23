@@ -40,7 +40,8 @@ export const LEG_NO_DURATION = ['train', 'bus'];
 export const LEG_ICON = { walk: '🚶', train: '🚆', bus: '🚌', car: '🚘', boat: '⛵', plane: '✈️', other: '' };
 // v1.134.0 行程頁「怎麼去」用的吉祥物圖示（Yolin 2026-12-16：「我希望加入吉祥物，像是行程圖內的小鳳搭飛機那樣露出一顆頭，走可愛路線」；
 // 設計稿他回「圖示很好，開工」）。128×128 去背 PNG，七張合計約 54 KB，列在 sw.js 的 SHELL_ASSETS（legviewtest 驗每一張都在、都載得到）。
-// 只用在行程頁的那顆按鈕與選項格；地圖上的游標照舊用上面的 LEG_ICON（22px 的字，圖縮到那麼小認不出來）。
+// 用在行程頁的那顆按鈕與選項格；v1.148.0 起真實地圖上也用同一套（回放的游標 32px、點一段線時的牌子 30px，js/realmap.js），
+// 上面的 LEG_ICON 只剩播放列的字與載不到地圖時的示意圖（js/daymap.js）在用。
 // 來源：codex 生圖（提示詞與切圖腳本在 .logs/legicons-1216/，不進版控）；船那一格另外重畫過（灰鷹被畫成白頭鷹）。
 export const LEG_ART = Object.freeze({
   walk: './media/legs/walk.png',

@@ -462,5 +462,17 @@
   "autolegtest": {
     "sec": 0.1,
     "at": "2026-12-17"
+  },
+  "railtest": {
+    "sec": 2.1,
+    "at": "2026-12-23"
+  },
+  "legshapetest": {
+    "sec": 2.5,
+    "at": "2026-12-23"
+  },
+  "routearttest": {
+    "sec": 51.4,
+    "at": "2026-12-23"
   }
 }

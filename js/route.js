@@ -120,6 +120,24 @@ export async function cachedMatrix(pts, mode = 'drive') {
   return hit ? { src: hit.src, ...remapSec(canon, pts, hit.canonSec) } : null;
 }
 
+// 兩點之間沿路的線（v1.148.0；js/legshape.js 用，只給沒開 Google 的行程畫在免費地圖上）：跟車程同一台伺服器、同一個每秒 1 次的佇列。
+// 回編碼 polyline；兩點之間沒有路 → ''；連不上、逾時、伺服器忙 → null（下次再試）
+export function roadLine(a, b, mode = 'drive') {
+  return throttled(async () => {
+    const u = `${OSRM}/${mode === 'walk' ? 'routed-foot/route/v1/foot' : 'routed-car/route/v1/driving'}/${a.lng},${a.lat};${b.lng},${b.lat}?overview=full&geometries=polyline`;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 15000);
+    try {
+      const r = await fetch(u, { signal: ctrl.signal });
+      const j = await r.json();
+      if (j.code === 'NoRoute' || j.code === 'NoSegment') return '';
+      const g = j.code === 'Ok' && j.routes && j.routes[0] && j.routes[0].geometry;
+      return typeof g === 'string' ? g : null;
+    } catch { return null; }
+    finally { clearTimeout(timer); }
+  });
+}
+
 // 兩站之間的車程：哪幾種交通方式查路線服務、哪一段能寫、寫幾分。行程分頁（js/views/trip.js 的 fillLegMinutes：
 // 「約 N 分」與推「約幾點到」）和行程海報（js/itinposter/index.js）同一套，不各寫一份。
 //   只有走路、開車查得到（電車、公車、船、飛機沒有班次資料——不拿開車時間冒充）；

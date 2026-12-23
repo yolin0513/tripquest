@@ -29,6 +29,7 @@ import { sayRow, departLine, endLine, weatherLine, WHO_PX } from '../says.js';
 import { dayRealMap } from '../realmap.js';
 import { tripOverviewMap } from '../overmap.js';
 import { isGoogleTrip, googleDayMap, googleOverviewMap } from '../gtrip.js';
+import { legShapes } from '../legshape.js';
 import { LEG_MODES, LEG_LABEL, LEG_ART, LEG_NO_DURATION, legModeOf } from '../legs.js';
 import { buyCounts } from '../buylist.js';
 import { staysOf, stayMapUrl, prevNightOf } from '../stays.js';
@@ -1130,23 +1131,29 @@ function infoCard(tripId) {
 
 // 當日地圖（查看路線；js/realmap.js）：有座標的站才畫得上去，沒座標的在圖下列出來；沒網路退回示意圖（js/daymap.js）。
 // 2026-11-13 從任務頁搬到「行程」分頁。
-// 這一天前一晚住哪（js/stays.js prevNightOf）；行程沒填日期、那一晚沒有住宿 → null
-function originStaysOf(tripId, days) {
-  const out = new Map();
-  for (const d of days) { const st = originStayOf(tripId, d); if (st) out.set(d, st); }
-  return out;
-}
+// 這一天前一晚住哪（js/stays.js prevNightOf）、今晚住哪（跟行程頁「今晚住」那一列同一份 staysOn）；行程沒填日期、那一晚沒有住宿 → null
+const stayOnMap = (st) => (st ? { name: st.name, placeId: st.placeId || '', lat: st.lat, lng: st.lng } : null);
 function originStayOf(tripId, day) {
   const t = store.get(tripId);
-  const st = t ? prevNightOf(staysOf(tripId), dayIso(t, day)) : null;
-  return st ? { name: st.name, placeId: st.placeId || '', lat: st.lat, lng: st.lng } : null;
+  return stayOnMap(t ? prevNightOf(staysOf(tripId), dayIso(t, day)) : null);
 }
+function tonightStayOf(tripId, day) {
+  const t = store.get(tripId);
+  return stayOnMap(t ? staysOn(tripId, dayIso(t, day))[0] : null);
+}
+const staysByDay = (tripId, days, of) => new Map(days.map((d) => [d, of(tripId, d)]).filter(([, st]) => st));
+// 行程頁那一段現在寫的「約 N 分」（存著的、或路線服務補上的，都寫在那顆按鈕裡）：地圖上點那一段時照著寫，兩邊不會不一樣
+const legTimeText = (a, b) => [...document.querySelectorAll('.tl-leg-min')].find((x) => x.dataset.from === a.id && x.dataset.to === b.id)?.textContent || '';
 function dayMap(daySpots, tripId, day) {
   // v1.112：有開 Google 的行程畫在 Google 地圖上（js/gtrip.js）；沒開的照舊
-  const draw = isGoogleTrip(store.get(tripId), store.spotsOf(tripId))
-    ? (sp, tf, o) => googleDayMap(tripId, sp, tf, o) : dayRealMap;
+  const google = isGoogleTrip(store.get(tripId), store.spotsOf(tripId));
+  const draw = google ? (sp, tf, o) => googleDayMap(tripId, sp, tf, o) : dayRealMap;
   return draw(daySpots, (s) => spotTimes(s).startTime || '', {
+    day,
     originStay: originStayOf(tripId, day),   // v1.129.0：路線圖從前一晚的住宿出發（不用自己多排一站）
+    tonightStay: tonightStayOf(tripId, day),   // v1.148.0：最後一站接回今晚的住宿
+    legTime: legTimeText,
+    shapes: legShapes(tripId, google, store.spotsOf(tripId)),   // v1.148.0：線沿著路畫（js/legshape.js）
     playKey: `${tripId}:${day}`,   // 播放中整頁重畫（同步進來）時，新畫出來的播放器接著播
     hasPhoto: (s) => !!latestSpotSub(s),
     // 縮圖優先（同步保證會到的那一份），拿不到再試全圖；都拿不到回空字串 → 圖釘維持圓點
@@ -2477,12 +2484,14 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
     const strip = dayStrip(dayNums, allDays, t, { todayDay, sel, onPick: pickDay, overview: many });
     if (many) {
       planPane.append(strip.el);
+      const google = isGoogleTrip(t, spots);
+      const ovOpts = { onPickDay: pickDay, playKey: `${tripId}:overview`, originStays: staysByDay(tripId, spotDays, originStayOf), tonightStays: staysByDay(tripId, dayNums, tonightStayOf), shapes: legShapes(tripId, google, spots) };
       const ov = h('section', { class: 'daycollapse dc-overview' + (sel === 0 ? ' open' : ''), dataset: { day: '0' } },
         h('div', { class: 'dc-head' }, h('span', { class: 'dc-main' },
           h('span', { class: 'dc-row1' }, h('span', { class: 'dc-daynum' }, '總覽')),
           h('span', { class: 'dc-meta' }, h('span', {}, `全部 ${dayNums.length} 天 · ${spots.length} 個景點`)))),
         h('div', { class: 'dc-body' }, h('div', { class: 'dc-inner' },
-          (isGoogleTrip(t, spots) ? googleOverviewMap(tripId, byDay, spotDays, { onPickDay: pickDay, playKey: `${tripId}:overview`, originStays: originStaysOf(tripId, spotDays) }) : tripOverviewMap(byDay, spotDays, { onPickDay: pickDay, playKey: `${tripId}:overview`, originStays: originStaysOf(tripId, spotDays) })))));
+          google ? googleOverviewMap(tripId, byDay, spotDays, ovOpts) : tripOverviewMap(byDay, spotDays, ovOpts))));
       secs.set(0, ov);
       planPane.append(ov);
     }

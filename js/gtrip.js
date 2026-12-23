@@ -77,7 +77,7 @@ function deferred(build, fallbackItems) {
   return box;
 }
 
-// 前一晚的住宿（v1.129.0）：住宿只存 place ID（Google 的座標照條款不存），座標跟景點走同一條路——每支手機畫圖時取、只存本機 30 天。
+// 前一晚、今晚的住宿（v1.129.0、v1.148.0）：住宿只存 place ID（Google 的座標照條款不存），座標跟景點走同一條路——每支手機畫圖時取、只存本機 30 天。
 // 回「只帶 Google 座標」的副本；住宿上以前存的座標（免費地圖查的）一律不帶上 Google 地圖。
 const stayPid = (st) => (st ? googlePlaceIdOf({ googlePlaceId: st.placeId }) : null);
 function stayWithCoords(st, coords) {
@@ -85,15 +85,14 @@ function stayWithCoords(st, coords) {
   const pid = stayPid(st);
   const c = pid ? coords.get(pid) : null;
   // picked：住宿是從 Google 選的（有地點代號）但這次取不到座標——圖下那句話要跟「根本沒選過」分開寫
-  return c ? { name: st.name, lat: c.lat, lng: c.lng } : { name: st.name, picked: !!pid };
+  return c ? { name: st.name, placeId: pid, lat: c.lat, lng: c.lng } : { name: st.name, picked: !!pid };
 }
 
 export function googleDayMap(tripId, daySpots, timeOf, opts = {}) {
-  const oPid = stayPid(opts.originStay);
-  const pids = [...daySpots.map((s) => googlePlaceIdOf(s)).filter(Boolean), ...(oPid ? [oPid] : [])];
+  const pids = [...new Set([...daySpots.map((s) => googlePlaceIdOf(s)), stayPid(opts.originStay), stayPid(opts.tonightStay)].filter(Boolean))];
   const names = () => daySpots.map((s, i) => `${i + 1}. ${s.name || '（沒有名字）'}`);
   const fb = (reason) => listOnly(names(), reason);
-  const make = (gm, coords) => dayRealMap(withGoogleCoords(daySpots, coords), timeOf, { ...opts, originStay: stayWithCoords(opts.originStay, coords), engine: (o) => googleMap(gm, o) });
+  const make = (gm, coords) => dayRealMap(withGoogleCoords(daySpots, coords), timeOf, { ...opts, originStay: stayWithCoords(opts.originStay, coords), tonightStay: stayWithCoords(opts.tonightStay, coords), engine: (o) => googleMap(gm, o) });
   const now = syncReady(tripId, pids);
   if (now) return make(now.gm, now.coords);
   return deferred(async () => {
@@ -105,16 +104,16 @@ export function googleDayMap(tripId, daySpots, timeOf, opts = {}) {
 
 export function googleOverviewMap(tripId, byDay, dayNums, opts = {}) {
   const all = dayNums.flatMap((d) => byDay.get(d) || []);
-  const oStays = opts.originStays || new Map();
-  const pids = [...new Set([...all.map((s) => googlePlaceIdOf(s)).filter(Boolean), ...[...oStays.values()].map(stayPid).filter(Boolean)])];
-  const remapStays = (coords) => new Map([...oStays].map(([d, st]) => [d, stayWithCoords(st, coords)]));
+  const oStays = opts.originStays || new Map(), tStays = opts.tonightStays || new Map();
+  const pids = [...new Set([...all.map((s) => googlePlaceIdOf(s)), ...[...oStays.values(), ...tStays.values()].map(stayPid)].filter(Boolean))];
+  const remapStays = (stays, coords) => new Map([...stays].map(([d, st]) => [d, stayWithCoords(st, coords)]));
   const remap = (coords) => new Map(dayNums.map((d) => [d, withGoogleCoords(byDay.get(d) || [], coords)]));
-  const make = (gm, coords) => tripOverviewMap(remap(coords), dayNums, { ...opts, originStays: remapStays(coords), noPos: '景點都還沒有位置，畫不出地圖。到旅程設定按「幫景點配 Google 地點」。', engine: (o) => googleMap(gm, o) });
+  const make = (gm, coords) => tripOverviewMap(remap(coords), dayNums, { ...opts, originStays: remapStays(oStays, coords), tonightStays: remapStays(tStays, coords), noPos: '景點都還沒有位置，畫不出地圖。到旅程設定按「幫景點配 Google 地點」。', engine: (o) => googleMap(gm, o) });
   const now = syncReady(tripId, pids);
   if (now) return make(now.gm, now.coords);
   // 退路：照樣列出每一天（點了看那一天），只是不畫地圖；不退回免費地圖
   const fb = (reason) => {
-    const el = tripOverviewMap(remap(new Map()), dayNums, { ...opts, originStays: null });
+    const el = tripOverviewMap(remap(new Map()), dayNums, { ...opts, originStays: null, tonightStays: null });
     const e = el.querySelector('.om-empty');
     if (e) { e.textContent = LIST_ONLY_TEXT[reason] || LIST_ONLY_TEXT.error; e.classList.add('rm-offline'); e.setAttribute('role', 'status'); }
     el.classList.add('is-listonly'); el.dataset.reason = String(reason || 'error');

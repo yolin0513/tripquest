@@ -863,35 +863,78 @@ button.card { appearance: none; font: inherit; }
 .tm-tiles, .tm-over { position: absolute; inset: 0; }
 .tm-tile { position: absolute; left: 0; top: 0; width: 256px; height: 256px; pointer-events: none; -webkit-user-drag: none; }
 .tm-tile[data-state="err"] { visibility: hidden; }
-.tm-over { pointer-events: none; }
+.tm-over { pointer-events: none; isolation: isolate; }  /* isolate：圖釘與字的前後只在這一層裡面比，按鈕（.tm-ctrls）永遠在它們上面 */
 .tm-ctrls { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 6px; }
+.tm.is-ctrl-left .tm-ctrls { right: auto; left: 8px; }   /* 右上角有站、左上角空著：換到左邊（js/tilemap.js 的 fit） */
 .tm-btn { width: 44px; height: 44px; border-radius: 10px; border: 1px solid #c9c9c9; background: #fff; color: #222; font-size: 1.3rem; font-weight: 800; line-height: 1; box-shadow: 0 1px 3px #0003; }
 .tm-attr { position: absolute; right: 0; bottom: 0; padding: 2px 6px; background: #fff; color: #333; font-size: 11px; border-top-left-radius: 6px; }
 .tm-attr a { color: #1a4fb0; }
-.rm-lines { position: absolute; left: 0; top: 0; overflow: visible; }
-.rm-seg { stroke: #c2185b; stroke-width: 3; stroke-dasharray: 7 6; stroke-linecap: round; }
-.rm-seg.is-gap { stroke-width: 2; opacity: .45; }
-.rm-pins { position: absolute; inset: 0; }
-.rm-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; border: 0; background: none; pointer-events: auto; }
-.rm-pin-card { position: absolute; left: -20px; top: -46px; width: 40px; height: 40px; border-radius: 10px; background: #fff; color: #222; border: 2px solid #c2185b;
-  box-shadow: 0 2px 4px #0004; display: grid; place-items: center; overflow: hidden; }
-.rm-pin-big { font-size: 1.15rem; font-weight: 900; color: #222; background: #fff; }
-.rm-pin-photo { width: 100%; height: 100%; object-fit: cover; }
-.rm-pin-n { position: absolute; left: 12px; top: -54px; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 5px; background: #c2185b; color: #fff; font-size: 12px; font-weight: 800; line-height: 20px; text-align: center; display: none; }
-.rm-pin.has-photo .rm-pin-n { display: block; }
-.rm-pin.is-dim { opacity: .45; }
-.rm-pin.is-sel { z-index: 2; }
-.rm-pin.is-sel .rm-pin-card { transform: scale(1.18); transform-origin: 50% 100%; border-width: 3px; }
-.rm-cursor { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; background: var(--primary-text); border: 3px solid #fff; box-shadow: 0 0 0 2px #0005; z-index: 3; }
+/* 能兩指縮放的底圖（Google）在手機上：不放 ＋／－；整天（整趟）都看得到時也不放 ⌂，動過地圖才出現。電腦照舊三顆 */
+@media not all and (hover: hover) and (pointer: fine) {
+  .is-slim .tm-zin, .is-slim .tm-zout, .is-slim.is-home .tm-home { display: none; }
+}
+/* 路線圖的畫法（js/routeart.js；v1.148.0）：粗實線＋白邊＋箭頭、編號、站名。單日與整趟、免費地圖與 Google 底圖同一套。
+   底是地圖自己的淺色，不跟主題走，所以這裡的顏色寫死；--c 是那一天的顏色（DAY_HEX＝下面 .om-c1…om-c8 那一組），白字壓在上面都 ≥ 4.5。
+   .ra 的原點是一個固定的站，平移地圖時整層搬；只有圖釘接手指，線與字不接（點線由引擎的 onTap 判斷，兩指縮放才不會被線擋掉一指） */
+.ra { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
+.ra-lines { position: absolute; left: 0; top: 0; overflow: visible; }
+.ra-pins { position: absolute; left: 0; top: 0; }
+.ra-pin, .ra-name, .ra-card, .ra-tag { position: absolute; left: 0; top: 0; font-family: system-ui, -apple-system, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+.ra-pin { width: 0; height: 0; padding: 0; border: 0; background: none; }
+button.ra-pin { pointer-events: auto; }
+/* 看得到的圓點 30px，按得到的範圍 44px */
+button.ra-pin::before { content: ""; position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%; }
+.ra-pin b { position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border-radius: 50%; background: var(--c, #c2185b); color: #fff; border: 2.5px solid #fff; box-shadow: 0 1px 4px rgba(20, 34, 42, .38);
+  display: grid; place-items: center; font-size: 15px; font-weight: 800; line-height: 1; transition: transform .18s ease, opacity .18s ease; }
+.ra-pin.is-num { z-index: 3; }
+.ra-pin.is-pill { z-index: 4; }
+.ra-pin.is-pill b { left: calc(var(--w) / -2); width: var(--w); height: 32px; top: -16px; border-radius: 16px; white-space: nowrap; }
+.ra-pin.is-pill::before { left: calc(var(--w) / -2 - 4px); width: calc(var(--w) + 8px); border-radius: 22px; }
+.ra-pin.is-stay b { left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 9px; background: #37474f; color: #fff; font-size: 14px; }
+.ra-pin.is-base b { left: -9px; top: -9px; width: 18px; height: 18px; background: #37474f; color: #fff; border-width: 3px; }
+.ra-pin.is-sel { z-index: 6; }
+.ra-pin.is-sel b { transform: scale(1.2); }
+/* 回放停在這一站：編號變大、外面多一圈 */
+.ra-pin.is-now { z-index: 6; }
+.ra-pin.is-now b { transform: scale(1.2); box-shadow: 0 0 0 4px var(--c, #37474f), 0 2px 8px rgba(20, 34, 42, .45); }
+.ra-pin.is-dim { z-index: 1; }
+.ra-pin.is-dim b, .ra-pin.is-dim i { opacity: .5; }
+.ra-pin.is-dim b { transform: scale(.76); }
+/* 整趟：第幾天的色塊（底色寫在元素上，跟下面天數列的圓點同色） */
+.ra i { display: grid; place-items: center; flex: none; min-width: 22px; height: 22px; padding: 0 3px; border-radius: 7px; background: #37474f; color: #fff; font-style: normal; font-size: 13px; font-weight: 800; line-height: 1; }
+.ra u { text-decoration: none; font-weight: 800; font-size: 13px; line-height: 22px; margin: 0 -1px; }
+.ra-pin.is-days { z-index: 3; display: flex; gap: 3px; width: max-content; height: auto; translate: -50% -50%; padding: 3px; border-radius: 10px; background: #fff; color: #37474f; box-shadow: 0 1px 4px rgba(20, 34, 42, .38); }
+.ra-pin.is-days.is-one { padding: 2px; border-radius: 9px; }
+.ra-pin.is-days::before { left: 50%; top: 50%; translate: -50% -50%; }
+.ra-pin.is-days.is-now { z-index: 6; padding: 4px; border-radius: 12px; }
+.ra-pin.is-days.is-now i { min-width: 28px; height: 28px; border-radius: 9px; font-size: 16px; }
+.ra-card { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 4px 8px 5px; border: 0; border-radius: 11px; background: #fff; color: #14222a; box-shadow: 0 1px 5px rgba(20, 34, 42, .34); z-index: 5; text-align: left; }
+.ra-card-n { font-size: 12px; font-weight: 700; line-height: 15px; white-space: nowrap; }
+.ra-card-d { display: flex; gap: 3px; }
+/* 放不下就先不寫；停下來才滑到新的位置，縮放途中不要拖著跑 */
+.ra-name, .ra-card { transition: opacity .18s ease; }
+.ra.is-still .ra-name, .ra.is-still .ra-card { transition: opacity .18s ease, transform .22s ease; }
+.ra-name.is-off, .ra-card.is-off { opacity: 0; visibility: hidden; }
+/* 站名：白色光暈，任何底圖都讀得到。選擇器帶著 .tm：字是疊在地圖的淺色底上，不是頁面的底（palettetest 照這個算對比） */
+.tm .ra-name { z-index: 2; font-size: 14px; font-weight: 800; line-height: 20px; white-space: nowrap; color: #14222a; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff, 1px 1px 2px #fff, -1px -1px 2px #fff; }
+.ra-name.is-soft { font-size: 12px; font-weight: 600; line-height: 17px; }
+/* 拍過照的站：放使用者的照片，編號縮成角上的小牌 */
+.ra-pin.has-photo img { position: absolute; left: -21px; top: -21px; width: 42px; height: 42px; border-radius: 50%; border: 3px solid var(--c, #c2185b); object-fit: cover; box-shadow: 0 1px 4px rgba(20, 34, 42, .38); transition: transform .18s ease; }
+.ra-pin.has-photo b { left: 6px; top: -24px; width: 20px; height: 20px; border-width: 2px; font-size: 12px; }
+.ra-pin.has-photo.is-dim img { transform: scale(.76); opacity: .5; }
+/* 只亮一段時線上的牌子：吉祥物交通圖示＋怎麼去、約幾分 */
+.ra-tag { z-index: 7; display: flex; align-items: center; gap: 4px; height: 36px; padding: 0 12px 0 5px; border-radius: 18px; background: #fff; border: 2px solid var(--c, #c2185b); color: #14222a; font-size: 14px; font-weight: 800; white-space: nowrap; box-shadow: 0 2px 6px rgba(20, 34, 42, .32); }
+.ra-tag[hidden] { display: none; }
+.ra-tag img { width: 30px; height: 30px; object-fit: contain; }
+/* 回放的游標：移動中有選交通方式時換成吉祥物交通圖示（白底圓） */
+.rm-cursor { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; background: var(--primary-text); border: 3px solid #fff; box-shadow: 0 0 0 2px #0005; z-index: 8; }
 .rm-cursor.is-dim { opacity: .4; }
-/* 移動中換成交通圖示：白底圓、圖示 22px（地圖上實際大小），框照舊，跟站的圖釘分得開 */
-/* 白底固定配深色字：原本字色跟著主題走，深色主題是淺字在白底上（對比 1.0）——彩色表情符號看得到，
-   但手機只有單色字型時圖示就跟白底融在一起（palettetest 2026-11-06） */
-.rm-cursor.is-mode { left: -17px; top: -17px; width: 34px; height: 34px; background: #fff; color: #111; border: 3px solid var(--primary-text);
-  font-size: 22px; line-height: 28px; text-align: center; }
+.rm-cursor.is-art { left: -20px; top: -20px; width: 40px; height: 40px; background: #fff; color: #14222a; border: 2.5px solid #37474f; display: grid; place-items: center; }
+.rm-cursor[hidden] { display: none; }
+.rm-cursor.is-art img { width: 32px; height: 32px; object-fit: contain; }
 .rm-strip { display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px 4px; scrollbar-width: thin; }
 .rm-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 12px 4px 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg-elev); color: var(--text); font-size: 0.95rem; font-weight: 700; }
-.rm-chip-n { min-width: 24px; height: 24px; border-radius: 6px; background: #c2185b; color: #fff; display: inline-grid; place-items: center; font-size: 0.85rem; font-weight: 800; padding: 0 4px; }
+.rm-chip-n { min-width: 24px; height: 24px; border-radius: 6px; background: var(--c, #c2185b); color: #fff; display: inline-grid; place-items: center; font-size: 0.85rem; font-weight: 800; padding: 0 4px; }
 .rm-chip.is-all .rm-chip-n { background: #f5c518; color: #2a1a00; }
 .rm-chip.is-missing { border-style: dashed; }
 .rm-chip.is-missing .rm-chip-n { background: var(--bg); color: var(--text); border: 1px dashed var(--muted); }
@@ -901,25 +944,11 @@ button.card { appearance: none; font: inherit; }
 .rm-hint { margin: 4px 2px 0; font-size: 0.85rem; color: var(--muted); }
 .rm-offline { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; background: var(--bg-elev); border: 2px dashed var(--line); font-weight: 700; color: var(--text); }
 .dm-note { margin: 6px 2px 0; font-size: 0.82rem; line-height: 1.5; color: var(--muted); }
-/* 總覽（js/overmap.js）：每一天一個顏色；圖釘是寫著「第幾天」的圓點 */
+/* 總覽（js/overmap.js）：每一天一個顏色；地圖上的線與第幾天的色塊在上面「路線圖的畫法」那一段 */
 .ds-day.ds-all { border-style: dashed; }
-.om-seg { stroke-width: 3; stroke-dasharray: 7 6; stroke-linecap: round; }
-.om-seg.is-gap { stroke-width: 2; opacity: .45; }
-/* 整趟回放（v1.127.0）：播到某一天時，別天的圖釘與線退後、下面那一天的格子標出來 */
-.om-pin.is-dim { opacity: .3; }
-.om-seg.is-dim { opacity: .18; }
+/* 整趟回放（v1.127.0）：播到某一天時，下面那一天的格子標出來 */
 .om-day.is-now { border-color: var(--primary-text); box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 35%, transparent); }
 .om-player { margin-top: 8px; }
-/* 前一晚的住宿（v1.129.0）：不編號的方形「住」，線用點線 */
-.rm-stay, .om-stay { position: absolute; left: 0; top: 0; width: 0; height: 0; }
-.rm-stay-dot, .om-stay-dot { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; border-radius: 7px; border: 2px solid #fff; background: #37474f; color: #fff;
-  font-size: 13px; font-weight: 800; line-height: 22px; text-align: center; box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
-.rm-seg.is-stay { stroke: #37474f; stroke-dasharray: 1 7; }
-.om-seg.is-stay { stroke-dasharray: 1 7; }
-.om-stay.is-dim { opacity: .3; }
-.om-pin { position: absolute; left: 0; top: 0; width: 0; height: 0; padding: 0; border: 0; background: none; pointer-events: auto; }
-.om-pin-dot { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff;
-  box-shadow: 0 1px 3px rgba(0,0,0,.45); display: grid; place-items: center; font-size: 13px; font-weight: 900; }
 .om-days { display: flex; gap: 8px; overflow-x: auto; padding: 10px 2px 4px; scrollbar-width: thin; }
 .om-day { flex: none; display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 8px; align-items: center; min-height: 48px;
   padding: 6px 12px 6px 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg-elev); color: var(--text); text-align: left; }
@@ -927,15 +956,15 @@ button.card { appearance: none; font: inherit; }
 .om-day-t { font-weight: 800; font-size: 0.95rem; }
 .om-day-sub { font-size: 0.8rem; color: var(--muted); }
 .om-day.is-empty { border-style: dashed; }
-/* 每天的顏色（js/overmap.js 的 dayColor）：白字壓在上面都要 ≥ 4.5 */
-.om-pin-dot.om-c1, .om-day-dot.om-c1 { background: #c2185b; color: #fff; } .om-seg.om-c1 { stroke: #c2185b; }
-.om-pin-dot.om-c2, .om-day-dot.om-c2 { background: #1565c0; color: #fff; } .om-seg.om-c2 { stroke: #1565c0; }
-.om-pin-dot.om-c3, .om-day-dot.om-c3 { background: #2e7d32; color: #fff; } .om-seg.om-c3 { stroke: #2e7d32; }
-.om-pin-dot.om-c4, .om-day-dot.om-c4 { background: #bf360c; color: #fff; } .om-seg.om-c4 { stroke: #bf360c; }
-.om-pin-dot.om-c5, .om-day-dot.om-c5 { background: #6a1b9a; color: #fff; } .om-seg.om-c5 { stroke: #6a1b9a; }
-.om-pin-dot.om-c6, .om-day-dot.om-c6 { background: #00838f; color: #fff; } .om-seg.om-c6 { stroke: #00838f; }
-.om-pin-dot.om-c7, .om-day-dot.om-c7 { background: #5d4037; color: #fff; } .om-seg.om-c7 { stroke: #5d4037; }
-.om-pin-dot.om-c8, .om-day-dot.om-c8 { background: #37474f; color: #fff; } .om-seg.om-c8 { stroke: #37474f; }
+/* 每天的顏色（js/overmap.js 的 dayColor）：白字壓在上面都要 ≥ 4.5。地圖上的線與編號用同一組色碼（js/routeart.js 的 DAY_HEX），改一邊要一起改 */
+.om-day-dot.om-c1 { background: #c2185b; color: #fff; }
+.om-day-dot.om-c2 { background: #1565c0; color: #fff; }
+.om-day-dot.om-c3 { background: #2e7d32; color: #fff; }
+.om-day-dot.om-c4 { background: #bf360c; color: #fff; }
+.om-day-dot.om-c5 { background: #6a1b9a; color: #fff; }
+.om-day-dot.om-c6 { background: #00838f; color: #fff; }
+.om-day-dot.om-c7 { background: #9a5b00; color: #fff; }
+.om-day-dot.om-c8 { background: #4b45b5; color: #fff; }
 .om-empty { margin: 0; padding: 10px 12px; border-radius: 10px; border: 2px dashed var(--line); font-weight: 700; color: var(--text); }
 .dm-label { fill: var(--text); font-size: 14px; font-weight: 700; paint-order: stroke; stroke: var(--bg-elev); stroke-width: 4px; stroke-linejoin: round; }
 .dm-missing { margin-top: 8px; padding: 10px 12px; border-radius: 12px; border: 2px dashed var(--line); background: var(--bg-elev); color: var(--text); font-size: 0.9rem; line-height: 1.5; }
