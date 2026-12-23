@@ -198,11 +198,13 @@ function fakeGoogle() {
   class OverlayView {
     setMap(m) { this.m = m; this.onAdd(); setTimeout(() => this.draw(), 0); }
     // m.noProj：地圖還沒準備好、拿不到投影；m.drawnZ：放大縮小的動畫途中，底圖（投影）畫到第幾級（getZoom 已經是終點）——GM24 用
+    // m.snap：圖磚的寬度取整數 px，停在小數層級時畫面真正的比例跟 getZoom() 差一點點（2026-12-23 在真的 Google 底圖上量到，最多約 0.2%）——GM25 用
     getProjection() {
       const m = this.m;
       if (m.noProj) return null;
       return { fromLatLngToContainerPixel: (p) => {
-        const z = m.drawnZ ?? m.z, q = ll(p), { w, h } = m.size(), a = W(q.lat, q.lng, z), c = W(m.c.lat, m.c.lng, z);
+        const z0 = m.drawnZ ?? m.z, lv = Math.floor(z0), z = m.snap ? lv + Math.log2(Math.round(256 * 2 ** (z0 - lv)) / 256) : z0;
+        const q = ll(p), { w, h } = m.size(), a = W(q.lat, q.lng, z), c = W(m.c.lat, m.c.lng, z);
         return { x: a.x - c.x + w / 2, y: a.y - c.y + h / 2 };
       } };
     }
@@ -388,7 +390,7 @@ try {
     const exp = JSON.stringify(s.exportRecords({ all: true }));
     return { keys: all.map((x) => x.key), line: all[0]?.value.s[0][1], inExport: exp.includes(all[0]?.value.s[0][1]) || exp.includes('shape:') };
   });
-  yes(J(kept1.keys) === J([`shape:g1:walk:${PA}>${PB}`]) && kept1.line === ROAD_AB && !kept1.inExport, 'GM18 路的形狀存在這支手機，不在匯出裡（不同步、不進備份）', J(kept1));
+  yes(J(kept1.keys) === J([`shape:g2:walk:${PA}>${PB}`]) && kept1.line === ROAD_AB && !kept1.inExport, 'GM18 路的形狀存在這支手機，不在匯出裡（不同步、不進備份）', J(kept1));
 
   // 重開：座標用本機的，不再取
   const c1 = coordCalls();
@@ -844,6 +846,106 @@ try {
     yes(stuck(glued.rest) && glued.half.said === 1 && Math.abs(glued.half.wide / glued.rest.wide - 2 ** 0.4) < 0.02 && stuck(glued.half) && Math.abs(glued.end.wide / glued.rest.wide - 2) < 0.02 && stuck(glued.end) && stuck(glued.calm),
       'GM24 Google 地圖放大的途中（它說已經到了、底圖還在半路）：編號和沿路的線都貼著底圖，走完、停下來也是', J(glued));
     yes(glued.early.noProj && glued.early.z > 4 && glued.early.same && glued.early.pins === 3 && stuck(glued.rest), 'GM24 地圖還沒準備好（拿不到投影）就放了三站進去、框好整天：照地圖說的那一級排出三個編號，準備好之後就對上', J({ early: glued.early, rest: glued.rest }));
+    // GM25～GM27（v1.148.1；Yolin 2026-12-23 實機：「兩指放大縮小時路線圖會一直晃，手放開後路線圖還會偏離地圖上的道路」）：
+    // 畫面在第 2、3、4 站那裡，第 1 站在約 9,000px 外（第 15 級）；底圖真正的比例跟 getZoom() 差一點點（m.snap）。照 getZoom() 畫的話，差的那一點點乘上 9,000px 就是十幾 px。
+    // 第 2、3 站只隔 12px，編號會互相推開。每一步都改中心與層級、觸發一次重畫，馬上從畫面上讀位置；一步接一步，中間不讓它停下來
+    const pinch = await B.evaluate(async () => {
+      const gm = await window.__TQ_GMAPS_LOADER('synth'), { googleMap } = await import('./js/gmapengine.js'), { routeArt, merc, unmerc, gapTo } = await import('./js/routeart.js');
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms)), r1 = (v) => Math.round(v * 10) / 10, C0 = [43.19, 141.0], K = 256 * 2 ** 15, m0 = merc(...C0);
+      const at = (dx, dy) => { const [lat, lng] = unmerc([m0[0] + dx / K, m0[1] + dy / K]); return { lat, lng }; };       // 離畫面中央幾 px（第 15 級）
+      const pts = [{ lat: 43.06, lng: 141.35 }, at(-60, 20), at(-48, 20), at(90, -50)];
+      const road = Array.from({ length: 41 }, (_, i) => { const t = i / 40, p = at(-48 + 138 * t + Math.sin(t * 9) * 14, 20 - 70 * t + Math.sin(t * 13) * 22); return [p.lat, p.lng]; });
+      const box = document.createElement('div');
+      box.style.cssText = 'position:fixed;left:0;top:0;width:360px;z-index:9999';
+      document.body.append(box);
+      const map = googleMap(gm, { height: 320, slim: true }), m = map.map;
+      box.append(map.el);
+      m.snap = true;
+      const art = routeArt(map, { kind: 'day', height: 320, onStop() {}, onLeg() {} });
+      const leg = (i, segs) => ({ key: `g${i}`, from: `s${i}`, to: `s${i + 1}`, a: pts[i], b: pts[i + 1], d: 1, color: '#1f5fbf', ...(segs ? { segs } : {}) });
+      art.set({ stops: pts.map((p, i) => ({ key: `s${i}`, id: `s${i}`, n: i + 1, d: 1, name: `合成站${i + 1}`, ...p, color: '#1f5fbf' })), legs: [leg(0), leg(1), leg(2, [{ walk: false, g: road }])] });
+      const cam = async (z) => { m.c = { lat: C0[0], lng: C0[1] }; m.z = z; m.fire(); await wait(260); };                     // 停在那一級、等它排好
+      const xy = (el) => { const q = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec(el?.style.transform || ''); return q ? [Number(q[1]), Number(q[2])] : null; };
+      const proj = (lat, lng) => { const q = map.project(lat, lng); return [q.x, q.y]; }, sub = (a, b) => [a[0] - b[0], a[1] - b[1]], far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+      const world = () => (proj(...unmerc([m0[0] + 0.001, m0[1]]))[0] - proj(...C0)[0]) / 0.001;                              // 底圖真正的比例：整個世界現在寬幾 px
+      const back = (p) => { const a = proj(...C0), k = world(); return unmerc([m0[0] + (p[0] - a[0]) / k, m0[1] + (p[1] - a[1]) / k]); };   // 畫面上的一點是哪個經緯度
+      const away = () => far(proj(pts[0].lat, pts[0].lng), proj(...C0));                                                       // 第 1 站離畫面中央多遠
+      const read = () => {
+        const o = xy(map.el.querySelector('.ra')), here = (el) => { const p = xy(el); return p ? [p[0] + o[0], p[1] + o[1]] : null; };
+        const pins = [2, 3, 4].map((n) => here(map.el.querySelector(`.ra-pin[data-n="${n}"]`)));
+        const line = map.el.querySelector('.ra-line path[data-road="1"]'), nums = (s) => (s || '').match(/-?\d+(?:\.\d+)?/g)?.map(Number) || [];
+        const P = nums(line?.getAttribute('d')).reduce((a, v, i, l) => (i % 2 ? [...a, [l[i - 1] + o[0], v + o[1]]] : a), []);
+        // 編號照第 2、3、4 站的順序。第 4 站旁邊沒有別站、不會被推開：它離底圖多遠就是整層差多少（err）；推開多少、箭頭在哪，都扣掉這個再看，一條斷言只管一件事
+        const real = [1, 2, 3].map((i) => proj(pts[i].lat, pts[i].lng)), err = pins[2] ? sub(pins[2], real[2]) : [999, 999];
+        const heads = [...map.el.querySelectorAll('.ra-head path[data-leg="g2"]')].flatMap((e) => e.getAttribute('d').split('Z').filter(Boolean)).map((d) => { const q = nums(d); return sub([q[4] + o[0], q[5] + o[1]], err); });
+        return {
+          gap: Math.hypot(...err), push: [0, 1].map((i) => (pins[i] ? sub(sub(pins[i], real[i]), err) : [999, 999])),
+          line: P.length > 1 ? Math.max(...road.map((q) => gapTo(proj(...q), P))) : 999,                                        // 那條路的每一個點離畫出來的線多遠
+          name: [2, 3, 4].map((n) => { const t = [...map.el.querySelectorAll('.ra-name')].find((e) => e.textContent === `合成站${n}` && !e.classList.contains('is-off')), p = here(t); return p && pins[n - 2] ? sub(p, pins[n - 2]).map(r1).join() : '—'; }),
+          heads, shot: map.el.querySelector('.ra-pin[data-n="4"]')?.classList.contains('has-photo'),
+          trap: away() * Math.abs((256 * 2 ** map.view().z) / world() - 1),                                                     // 這一刻照 getZoom() 畫的話會偏多少（情境成立的證明）
+        };
+      };
+      // 一步：中心往旁邊挪一點、層級到 z。回畫面上的樣子
+      const step = (z, i = 0) => { m.c = { lat: C0[0] + i * 2e-5, lng: C0[1] - i * 3e-5 }; m.z = z; m.fire(); return read(); };
+      const apart = (a, b) => Math.max(...[0, 1].map((j) => far(a.push[j], b.push[j])));  // 第 2、3 站被推開的樣子差多少
+      // 手勢：從 a 級到 b 級，每一步都量，記最差的。jumps＝推開的樣子換了幾次（差 1px 以上才算換）
+      const go = (a, b, n) => {
+        const st = read(), geo = st.heads.map(back), out = { gap: 0, line: 0, trap: 0, push: 0, name: 0, head: 0, jumps: 0 }, worst = (key, v) => { out[key] = Math.max(out[key], v); };
+        let last = st;
+        for (let i = 1; i <= n; i++) {
+          const q = step(a + ((b - a) * i) / n, i);
+          for (const key of ['gap', 'line', 'trap']) worst(key, q[key]);
+          worst('push', apart(q, st));
+          worst('head', q.heads.length === geo.length ? Math.max(0, ...q.heads.map((p, j) => far(p, proj(...geo[j])))) : 999);
+          if (q.name.join('|') !== st.name.join('|')) out.name++;
+          if (apart(q, last) > 1) { out.jumps++; last = q; }
+        }
+        return { ...Object.fromEntries(Object.entries(out).map(([k, v]) => [k, r1(v)])), heads: geo.length, names: st.name };
+      };
+      // 停下來的那一級挑「圖磚寬度剛好差半個 px」的（256 × 2^0.8903 ≈ 474.5、256 × 2^0.0252 ≈ 260.5），照 getZoom() 畫就會停在歪掉的地方
+      await cam(15);
+      const first = Math.round(away()), rest = read();
+      const zin = go(15, 15.8803, 18);
+      m.z = 15.8903;                                                                     // 最後一次通知之後，底圖自己又挪了一點（沒有再通知）
+      await wait(260);
+      const inEnd = read();
+      await cam(15.8903);
+      const zout = go(15.8903, 15.0252, 18); await wait(260); const outEnd = read();
+      // 一口氣縮小超過一級：中途重排一次
+      await cam(15.4); const long = go(15.4, 13.8, 32); await wait(260);
+      // 手指很慢：一步只差 0.001 級，底圖的比例大多沒變、偶爾一次跳 0.2%（圖磚寬度多 1px）。差這麼少也要跟著動
+      await cam(15.9); const slow = go(15.9, 15.93, 30); await wait(260);
+      await cam(19); const close = read();
+      // 兩指按著停一下、還沒放手：不重排；放手之後才重排。途中第 4 站的照片到了，也等到那時候才換上去
+      await cam(15);
+      const finger = (id, x) => new Touch({ identifier: id, target: map.el, clientX: x, clientY: 160 });
+      const touch = (type, touches) => map.el.firstElementChild.dispatchEvent(new TouchEvent(type, { touches, changedTouches: [finger(1, 120)], bubbles: true, cancelable: true }));
+      const before = read();
+      touch('touchstart', [finger(1, 120), finger(2, 240)]);
+      step(15.2, 1); step(15.5, 2);
+      art.photo('s3', 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==');
+      const midway = read();
+      await wait(420);
+      const holding = read();
+      touch('touchend', []);
+      await wait(260);
+      const freed = read();
+      box.remove();
+      const end = (q) => ({ gap: r1(q.gap), line: r1(q.line), trap: r1(q.trap) });
+      return { first, zin, zout, long, slow, ends:[inEnd, outEnd, close].map(end), regroup: [r1(apart(rest, inEnd)), r1(apart(inEnd, outEnd))],
+        hold: { mid: r1(apart(before, midway)), still: r1(apart(before, holding)), after: r1(apart(before, freed)), shots: [midway.shot, holding.shot, freed.shot] } };
+    });
+    const glue = (o) => o.gap <= 1 && o.line <= 1.5, { zin, zout, long, slow, ends, hold } = pinch;
+    yes(pinch.first > 8000 && [zin, zout, slow, ends[0], ends[1]].every((o) => o.trap > 8), 'GM25 前置：第 1 站在畫面外很遠，照 getZoom() 畫的話會偏 8px 以上（放大、縮小、很慢地放大的途中，與兩次停下來的地方都有這種時刻）', J({ first: pinch.first, trap: [zin, zout, slow, ...ends].map((o) => o.trap) }));
+    yes([zin, zout, long, slow].every(glue), `GM25 兩指放大、縮小的每一步，編號和沿路的線都貼著底圖（放大時編號最多差 ${zin.gap}、線 ${zin.line}px；縮小 ${zout.gap}、${zout.line}px；很慢地放大 ${slow.gap}、${slow.line}px）`, J([zin, zout, long, slow]));
+    yes(ends.slice(0, 2).every(glue), `GM25 放手停下來之後，編號和線也貼著底圖（線最多差 ${ends[0].line}、${ends[1].line}px），底圖停下來時自己又挪了一點也一樣`, J(ends));
+    yes(glue(ends[2]), `GM25 放到很大（第 19 級）：線還是貼著路，沒有少掉彎（最多差 ${ends[2].line}px）`, J(ends[2]));
+    yes(zin.push <= 1 && zout.push <= 1 && pinch.regroup.every((v) => v > 2), 'GM26 縮放的途中，靠太近而推開的兩個編號不會自己挪來挪去；停下來才重排一次', J({ zin: zin.push, zout: zout.push, regroup: pinch.regroup }));
+    yes(zin.name === 0 && zout.name === 0 && zin.names.filter((v) => v !== '—').length >= 2, 'GM26 縮放的途中，站名留在編號的同一邊', J([zin.names, zin.name, zout.names, zout.name]));
+    yes(zin.heads >= 1 && zout.heads >= 2 && zin.head <= 2.5 && zout.head <= 2.5, 'GM26 縮放的途中，箭頭留在路上的同一個地方，不沿著線滑', J([zin.heads, zin.head, zout.heads, zout.head]));
+    yes(long.jumps === 1, 'GM26 一口氣縮小超過一級：中途重排一次，不會全部疊成一團', J(long));
+    yes(hold.mid <= 1 && hold.still <= 1 && hold.after > 2 && J(hold.shots) === J([false, false, true]), 'GM27 兩指還按在地圖上、停著不動：不重排；放手之後才重排，途中到的照片也那時候才換上去', J(hold));
     const z2 = await openDay(B, TRIP_SORT, 2);
     const c2z = await chipsOf(2);
     const sp0 = await spread([2, 3, 4]), full0 = await spread([1, 2]);

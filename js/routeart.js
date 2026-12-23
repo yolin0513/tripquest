@@ -53,6 +53,8 @@ export const legBetween = (legs, a, b) => legs.find((g) => g.d === (b.d || g.d) 
 // ---------- 純函式（畫面座標，px） ----------
 // 麥卡托，0–1；乘上 256·2^z 就是那一級的像素
 export const merc = (lat, lng) => { const r = (Math.max(-85, Math.min(85, lat)) * Math.PI) / 180; return [(lng + 180) / 360, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2]; };
+export const unmerc = ([x, y]) => [(Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI, x * 360 - 180];
+const mOf = (s) => s.m || (s.m = s.g.map(([lat, lng]) => merc(lat, lng)));             // 一段沿路的線，經緯度只換算一次
 // 直連：兩站之間一條微彎的線。永遠往行進方向的左邊彎 → 去程和回程自然分開，不會疊成一條
 export function arc(a, b, bend = 0.13, max = 26) {
   const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
@@ -102,7 +104,24 @@ export function along(P) {
   f.len = acc[acc.length - 1];
   return f;
 }
-// 箭頭的位置與方向：沿線等距，方向取前後各 7px。ok(p)：這個位置能不能畫——被編號或站名佔住時，前後挪一點找空的；都沒有就不畫
+// 哪幾段跟別段走同一條路（去程與回程、兩天走同一條公路）：只有這些往旁邊讓一點、並排畫；其他的畫在路的正上方，放大來看才不會歪在路旁邊。
+// 同一條路＝沿線取 32 點，三成以上離別段不到 40 公尺（上下行分開的大馬路也算同一條）。只看真正的位置，放大縮小時不會變來變去
+const LANE = 40, PROBES = 32, SAME = 0.3;
+export function twins(legs) {
+  const around = (P) => { const b = [Infinity, Infinity, -Infinity, -Infinity]; for (const [x, y] of P) { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], y); } return b; };
+  const inside = ([x, y], b, r) => x > b[0] - r && x < b[2] + r && y > b[1] - r && y < b[3] + r;
+  const roads = legs.filter((g) => g.segs).map((g) => {
+    const P = g.segs.flatMap(mOf), at = along(P), bits = [];
+    for (let i = 0; i < P.length - 1; i += 16) { const q = P.slice(i, i + 17); bits.push([q, around(q)]); }                // 一小截一小截先看外框，離得遠的整截跳過
+    return { key: g.key, bits, box: around(P), r: LANE / (40075017 * Math.cos((g.segs[0].g[0][0] * Math.PI) / 180)), probes: Array.from({ length: PROBES }, (_, i) => at(((i + 0.5) / PROBES) * at.len)) };
+  });
+  const out = new Set();
+  for (const a of roads) if (roads.some((b) => b !== a && a.probes.filter((p) => inside(p, b.box, a.r) && b.bits.some(([q, k]) => inside(p, k, a.r) && gapTo(p, q) < a.r)).length >= PROBES * SAME)) out.add(a.key);
+  return out;
+}
+// 線上離起點 s 那麼遠的一個箭頭：[x, y, 方向（取前後各 7px）, 走到整條線的幾成]
+const headAt = (at, s) => { const p = at(s), a = at(Math.max(0, s - 7)), b = at(Math.min(at.len, s + 7)); return [p[0], p[1], Math.atan2(b[1] - a[1], b[0] - a[0]), at.len ? s / at.len : 0]; };
+// 箭頭的位置與方向：沿線等距。ok(p)：這個位置能不能畫——被編號或站名佔住時，前後挪一點找空的；都沒有就不畫
 const SLIDE = [0, 10, -10, 20, -20, 30, -30];
 export function marks(P, every, phase, min, ok = () => true) {
   const at = along(P), len = at.len;
@@ -110,9 +129,7 @@ export function marks(P, every, phase, min, ok = () => true) {
   const n = Math.max(1, Math.round(len / every)), room = len / n / 2, out = [];
   for (let i = 0; i < n; i++) {
     const s0 = n === 1 ? len / 2 : ((i + phase) / n) * len, d = SLIDE.find((q) => Math.abs(q) < room && s0 + q >= 0 && s0 + q <= len && ok(at(s0 + q)));
-    if (d === undefined) continue;
-    const s = s0 + d, p = at(s), a = at(Math.max(0, s - 7)), b = at(Math.min(len, s + 7));
-    out.push([p[0], p[1], Math.atan2(b[1] - a[1], b[0] - a[0])]);
+    if (d !== undefined) out.push(headAt(at, s0 + d));
   }
   return out;
 }
@@ -163,6 +180,7 @@ export function withRoads(map, art, legs, shapes) {
   map.onRender(ask);
 }
 
+const REST = 110, HOLD = 900;             // 地圖停下來多久之後重排（毫秒）；兩指還按在地圖上時久一點，不在手底下重排
 const HIDE = 34;                          // 站名擠到這個程度就先不寫，放大就有
 const NOW = 6;                            // 回放停在這一站時編號變大，四周多佔這麼多
 const TAP = 16;                           // 手指離線多遠以內算點到（px）
@@ -201,7 +219,9 @@ export function routeArt(map, { kind = 'day', height = 340, onStop = () => {}, o
   let solo = null, sel = null, dayOn = 0, cur = null;                      // 只亮哪一段、選中哪一站、只亮哪一天、游標
   let told = false;                                                        // 亮著的那一段要不要掛牌子（使用者點的要；回放走到的不要，游標自己就是那個圖示）
   let L = null;                                                            // 上一次排好的版面（座標以 ref 那一點為原點）
-  let settle = 0;
+  let twin = new Set();                                                    // 跟別段走同一條路的那幾段（並排畫）
+  let settle = 0, zooming = false, fingers = 0;                            // 等著停下來重排；正在縮放的途中；地圖上按著幾指
+  let tagAt = null;                                                        // 牌子掛在線上的哪裡
   const els = new Map();                                                   // 圖釘、站名、線的元素（重排時沿用，不重建）
   const kept = new Map();                                                  // 站名上次放在哪一個位置
   const wide = new Map();
@@ -211,48 +231,73 @@ export function routeArt(map, { kind = 'day', height = 340, onStop = () => {}, o
   const size = () => [map.el.clientWidth || 354, height];
   const M = (p) => p.m || (p.m = merc(p.lat, p.lng));                       // 經緯度只換算一次
   const local = (z) => { const k = 256 * 2 ** z, [ox, oy] = M(ref); return (m) => [(m[0] - ox) * k, (m[1] - oy) * k]; };
-  const refAt = () => { const q = map.project(ref.lat, ref.lng); return [q.x, q.y]; };
-  // 畫面現在是第幾級：照投影量（參考站和它旁邊 1024px 的一點，在畫面上差多遠）。只信引擎說的層級不夠——Google 放大縮小的動畫途中，
-  // getZoom() 可能已經是終點、底圖還在半路，線與編號會先跳過去。差不到 3px，或投影還沒準備好（兩點疊在一起），就用引擎說的
-  const zNow = () => {
-    const z = map.view().z, dg = 1440 / 2 ** z;
-    const k = z < 4 ? 1 : Math.abs(map.project(ref.lat, ref.lng + (ref.lng > 0 ? -dg : dg)).x - refAt()[0]) / 1024;
-    return k > 0 && Math.abs(k - 1) > 0.003 ? z + Math.log2(k) : z;
-  };
+  // 底圖現在的樣子：第幾級（z）、原點（ref 那一站）在畫面上的哪裡（o）。一律照投影量，不用引擎說的層級：
+  // Google 的底圖是一塊一塊圖磚，每塊的寬度取整數 px，停在小數層級時 getZoom() 說的跟畫面上真正的比例最多差 0.2%；從第一站往外推，
+  // 離一萬 px 的地方就偏 20px（v1.148.0 差 0.3% 以內用 getZoom()：兩指縮放時線一直晃、放手後停在路的旁邊；Yolin 2026-12-23 實機、在真的底圖上量到）。
+  // 按了放大的動畫途中，getZoom() 也可能已經是終點、底圖還在半路。
+  // 量法：畫面中央的一點，跟它旁邊 1024px 的一點（往世界中間那一側取，不會跨過換日線），投影各放在哪；原點也從中央往外推，畫面裡的才準
+  const ask = (m) => { const [lat, lng] = unmerc(m), q = map.project(lat, lng); return [q.x, q.y]; };
+  const in01 = (v) => Math.max(0.001, Math.min(0.999, v)), MID = [177, height / 2];           // MID：手機上地圖的中央。只拿來挑要量哪一點，差一點沒關係
+  function frame() {
+    const v = ref && map.view();
+    if (!v) return null;
+    const k0 = 256 * 2 ** v.z, m = M(ref), r = ask(m), c = [0, 1].map((i) => in01(m[i] + (MID[i] - r[i]) / k0));
+    const d = Math.min(0.25, 1024 / k0) * (c[0] > 0.5 ? -1 : 1), a = ask(c), k = (ask([c[0] + d, c[1]])[0] - a[0]) / d;
+    if (!(k > 0)) return { z: v.z, o: r };                                 // 投影還沒準備好（兩點疊在一起）：先照引擎說的
+    const z = Math.log2(k / 256);
+    return { z: Math.abs(z - v.z) < 1e-6 ? v.z : z, o: [a[0] + (m[0] - c[0]) * k, a[1] + (m[1] - c[1]) * k] };
+  }
+  const put0 = (o) => { root.style.transform = `translate(${f1(o[0])}px,${f1(o[1])}px)`; };
 
   function draw(force) {
-    if (!ref || !map.view()) return;
-    const z = zNow(), o = refAt();
-    root.style.transform = `translate(${f1(o[0])}px,${f1(o[1])}px)`;
-    if (!force && L && Math.abs(L.z - z) < 1e-4) { if (Math.hypot(o[0] - L.o[0], o[1] - L.o[1]) > 12) later(); return; }     // 只有平移：整層搬過去就好
-    layout(z, o, !force && !!L);
-    if (!force) later();
+    const f = frame();
+    if (!f) return;
+    const { z, o } = f;
+    put0(o);
+    // 只有平移：整層搬過去就好。「比例沒變」看的是畫面裡差不差得到 0.25px——原點離畫面越遠，一點點比例就差越多
+    if (!force && L && Math.abs(2 ** (z - L.z) - 1) * (Math.hypot(o[0] - MID[0], o[1] - MID[1]) + 300) < 0.25) { if (zooming || Math.hypot(o[0] - L.o[0], o[1] - L.o[1]) > 12) later(); return; }
+    const moving = !!L && (zooming || !force);
+    layout(z, o, moving);
+    if (moving) { zooming = true; later(); }
   }
-  // 停下來之後重排一次：站名的位置要看現在的畫面邊界
-  function later() { clearTimeout(settle); settle = setTimeout(() => { if (root.isConnected && ref && map.view()) layout(zNow(), refAt(), false, true); }, 110); }
+  // 停下來之後重排一次：哪幾站併在一起、推開多少、站名放哪一邊，都照停下來的這一眼
+  function later() {
+    clearTimeout(settle);
+    settle = setTimeout(() => {
+      settle = 0; zooming = false;
+      const f = root.isConnected ? frame() : null;
+      if (f) { put0(f.o); layout(f.z, f.o, false, true); }
+    }, fingers > 1 ? HOLD : REST);
+  }
+  for (const n of ['touchstart', 'touchend', 'touchcancel']) map.el.addEventListener(n, (e) => { fingers = e.touches.length; if (settle) later(); }, { capture: true, passive: true });
 
   // ---- 這一級的版面：圖釘在哪、線怎麼走（跟畫面平移無關） ----
-  function plan(z) {
-    const at = local(z), px = (p) => at(M(p)), pins = kind === 'day' ? dayPins(z, px) : tripPins(z, px);
-    const side = z < 9.5 ? 2.6 : 3.6, out = [];
+  // held：縮放途中，拿上一次排好的那一份——哪幾站併成一塊、推開多少都不變，只跟著底圖走。每一格重新排的話，編號會自己跳來跳去
+  function ride(held, z) {
+    const k = 2 ** (z - held.z);
+    for (const p of held.pins) { const dx = p.x - p.ox, dy = p.y - p.oy; p.ox *= k; p.oy *= k; p.x = p.ox + dx; p.y = p.oy + dy; p.now = false; }
+    return held.pins;
+  }
+  function plan(z, held = null) {
+    const at = local(z), px = (p) => at(M(p)), pins = held ? ride(held, z) : kind === 'day' ? dayPins(z, px) : tripPins(z, px);
+    const zp = held ? held.zp : z, side = zp < 9.5 ? 2.6 : 3.6, out = [];
     const pinOf = new Map(pins.flatMap((p) => p.keys.map((k) => [k, p])));
     for (const g of S.legs) {
       const a = px(g.a), b = px(g.b), pa = pinOf.get(g.from), pb = pinOf.get(g.to), on = solo === g.key;
       if (pa && pa === pb && !on && (kind === 'trip' || Math.hypot(a[0] - b[0], a[1] - b[1]) < 26)) continue;     // 兩頭併在同一個牌子裡：這一段看不出來，不畫
       const off = (solo != null && !on) || !!(dayOn && g.d !== dayOn);
-      const segs = g.segs ? g.segs.map((s) => ({ walk: s.walk, P: shift(shape(s, z).map(at), on ? 0 : side) }))
+      const segs = g.segs ? g.segs.map((s) => ({ walk: s.walk, P: shift(shape(s, z).map(at), on || !twin.has(g.key) ? 0 : side) }))
         : [{ walk: g.walk, P: arc(pa ? [pa.x, pa.y] : a, pb ? [pb.x, pb.y] : b) }];                                // 直連：接到畫面上看得到的那個編號
       out.push({ g, on, off, segs });
     }
     const here = cur && cur.stop != null && !cur.dim ? pins.find((p) => p.keys.includes(cur.stop)) : null;
     if (here) here.now = true;
-    return { z, pins, out, boxes: pins.map((p) => { const w = p.w / 2 + (p.now ? NOW : 0), hh = p.h / 2 + (p.now ? NOW : 0); return [p.x - w, p.y - hh, p.x + w, p.y + hh]; }) };
+    return { z, zp, pins, out, boxes: pins.map((p) => { const w = p.w / 2 + (p.now ? NOW : 0), hh = p.h / 2 + (p.now ? NOW : 0); return [p.x - w, p.y - hh, p.x + w, p.y + hh]; }) };
   }
   // 沿路的線：每一級只留看得出差別的點，算一次就記著
   function shape(s, z) {
-    const q = Math.min(17, Math.ceil(z - 0.01)), box = s.at || (s.at = new Map());
-    if (!s.m) s.m = s.g.map(([lat, lng]) => merc(lat, lng));
-    if (!box.has(q)) box.set(q, slim(s.m, 0.9 / (256 * 2 ** q)));
+    const q = Math.min(20, Math.ceil(z - 0.01)), box = s.at || (s.at = new Map());
+    if (!box.has(q)) box.set(q, slim(mOf(s), 0.9 / (256 * 2 ** q)));
     return box.get(q);
   }
 
@@ -324,10 +369,13 @@ export function routeArt(map, { kind = 'day', height = 340, onStop = () => {}, o
     return { ...v, x: v.x - win.dx / k, y: v.y - win.dy / k };
   }
 
-  // ---- 畫出來。moving：正在縮放的途中（站名只跟著走，不重新找位置）；calm：剛停下來 ----
+  // ---- 畫出來。moving：正在縮放的途中；calm：剛停下來 ----
+  // 途中只有「在地圖上的位置」每一格重算；併成哪幾塊、推開多少、站名在哪一邊、箭頭在線上的哪裡、線多粗，都沿用手指放上去之前的那一份（held）。
+  // 一口氣放大縮小超過一級時中間重排一次，不然縮小時全部疊成一團
   function layout(z, o, moving = false, calm = false) {
-    const [W, H] = size(), view = [-o[0], -o[1], W - o[0], H - o[1]], pl = plan(z), { pins, out, boxes } = pl;
-    const lw0 = z < 9.5 ? 4 : 5.4;
+    const held = moving && Math.abs(z - L.zp) < 1 ? L : null;
+    const [W, H] = size(), view = [-o[0], -o[1], W - o[0], H - o[1]], pl = plan(z, held), { zp, pins, out, boxes } = pl;
+    const lw0 = zp < 9.5 ? 4 : 5.4;
     root.classList.toggle('is-still', calm);
     // 線：淡的在最底、再全部白邊、再顏色，交叉的地方才不會被切斷
     const has = new Set();
@@ -369,41 +417,41 @@ export function routeArt(map, { kind = 'day', height = 340, onStop = () => {}, o
         put('lead', p.key + 'd', `M${f1(p.ox)} ${f1(p.oy)}h.1`, { stroke: c, 'stroke-width': 8 });
       }
     }
-    // 站名與名牌
+    // 站名與名牌。p.spot：離圖釘多遠（沒有位置寫的是 null）；途中沿用，途中才散開的圖釘照上次放的那一邊
     const taken = [];
-    if (moving) {
-      for (const p of pins) {
-        if (!shown(p)) continue;
-        const el = labelEl(p), at = places(p)[kept.has(p.key) ? kept.get(p.key) : -1]; seen.add('txt' + p.key);
-        el.classList.toggle('is-off', !at || !L || !L.pick.get(p.key));
-        if (at) { const b = [p.x + at[0], p.y + at[1]]; el.style.transform = `translate(${f1(b[0])}px,${f1(b[1])}px)`; taken.push([b[0], b[1], b[0] + p.label.w, b[1] + p.label.h]); }
-      }
-    } else {
-      const opts = options(pl);
-      pl.pick = solve(opts, view, busyAt(o), 1.5).pick;
-      for (const { p } of opts) {
-        const el = labelEl(p), c = pl.pick.get(p.key); seen.add('txt' + p.key);
-        el.classList.toggle('is-off', !c);
-        if (!c) continue;
-        kept.set(p.key, c.i); taken.push(c.b);
-        el.style.transform = `translate(${f1(c.b[0])}px,${f1(c.b[1])}px)`;
-      }
+    if (moving) { if (!held) for (const p of pins) if (p.label) p.spot = (L.pick.get(p.key) && places(p)[kept.get(p.key)]) || null; }
+    else {
+      pl.pick = solve(options(pl), view, busyAt(o), 1.5).pick;
+      for (const p of pins) { const c = pl.pick.get(p.key); p.spot = c ? [c.b[0] - p.x, c.b[1] - p.y] : null; if (c) kept.set(p.key, c.i); }
+    }
+    for (const p of pins) {
+      if (!shown(p)) continue;
+      const el = labelEl(p); seen.add('txt' + p.key);
+      el.classList.toggle('is-off', !p.spot);
+      if (!p.spot) continue;
+      const x = p.x + p.spot[0], y = p.y + p.spot[1];
+      taken.push([x, y, x + p.label.w, y + p.label.h]);
+      el.style.transform = `translate(${f1(x)}px,${f1(y)}px)`;
     }
     for (const [k, el] of els) if (el.namespaceURI !== NS && !seen.has(k)) { el.remove(); els.delete(k); }
-    // 箭頭：畫面外、壓到圖釘或字的不畫；中間夾著沒位置的站那一段不畫（不知道怎麼走）
+    // 箭頭：畫面外、壓到圖釘或字的不畫；中間夾著沒位置的站那一段不畫（不知道怎麼走）。途中留在線上同一個地方，不沿著線滑
+    const heads = new Map();
     out.forEach(({ g, on, off, segs }, j) => {
       if (off || g.gap) return;
       segs.forEach((s, i) => {
-        if (s.walk && !on && along(s.P).len < 60) return;
-        const w = Math.max(on ? 8 : z < 9.5 ? 6.2 : 6.8, (on ? 6.6 : lw0) * 1.2);
-        const d = marks(s.P, on ? 120 : 96, j % 2 ? 0.34 : 0.66, s.walk ? 34 : z < 9.5 ? 46 : 30, ([x, y]) => x > view[0] - 60 && x < view[2] + 60 && y > view[1] - 60 && y < view[3] + 60
-          && !boxes.some((b) => x > b[0] - 12 && x < b[2] + 12 && y > b[1] - 12 && y < b[3] + 12) && !taken.some((b) => x > b[0] - 3 && x < b[2] + 3 && y > b[1] - 3 && y < b[3] + 3)).map((m) => arrow(m, w)).join('');
-        if (d) put('head', `${g.key}:${i}`, d, { fill: g.color, stroke: '#fff', 'stroke-width': 2.2, 'paint-order': 'stroke' }, { 'data-leg': g.key });
+        const id = `${g.key}:${i}`, w = Math.max(on ? 8 : zp < 9.5 ? 6.2 : 6.8, (on ? 6.6 : lw0) * 1.2), at = along(s.P);
+        if (!held && s.walk && !on && at.len < 60) return;
+        const list = held ? (held.heads.get(id) || []).map((t) => headAt(at, t * at.len))
+          : marks(s.P, on ? 120 : 96, j % 2 ? 0.34 : 0.66, s.walk ? 34 : zp < 9.5 ? 46 : 30, ([x, y]) => x > view[0] - 60 && x < view[2] + 60 && y > view[1] - 60 && y < view[3] + 60
+            && !boxes.some((b) => x > b[0] - 12 && x < b[2] + 12 && y > b[1] - 12 && y < b[3] + 12) && !taken.some((b) => x > b[0] - 3 && x < b[2] + 3 && y > b[1] - 3 && y < b[3] + 3));
+        if (!list.length) return;
+        heads.set(id, list.map((m) => m[3]));
+        put('head', id, list.map((m) => arrow(m, w)).join(''), { fill: g.color, stroke: '#fff', 'stroke-width': 2.2, 'paint-order': 'stroke' }, { 'data-leg': g.key });
       });
     });
     for (const [k, el] of els) if (el.namespaceURI === NS && !has.has(k)) { el.remove(); els.delete(k); }
-    L = { ...pl, o, view, taken, pick: pl.pick || (L && L.pick) || new Map() };
-    showTag();
+    L = { ...pl, o, view, taken, heads, pick: pl.pick || (L && L.pick) || new Map() };
+    showTag(!!held);
     moveCursor();
   }
 
@@ -413,8 +461,9 @@ export function routeArt(map, { kind = 'day', height = 340, onStop = () => {}, o
   // 去程和回程常走同一條路，手指底下疊著好幾段：先亮最近的那一段，同一個地方再點就換下一段，都亮過了（或點到空白處）回到整天。
   const tried = new Set();
   function tap(x, y) {
-    if (!L) return;
-    const o = refAt(), p = [x - o[0], y - o[1]];
+    const f = L && frame();
+    if (!f) return;
+    const p = [x - f.o[0], y - f.o[1]];
     const card = L.pins.find((q) => { const c = q.label && q.label.card && L.pick.get(q.key); return c && p[0] >= c.b[0] && p[0] <= c.b[2] && p[1] >= c.b[1] && p[1] <= c.b[3]; });
     if (card) { zoomTo(card); return; }
     if (!onLeg) return;
@@ -499,7 +548,8 @@ export function routeArt(map, { kind = 'day', height = 340, onStop = () => {}, o
   const spotsOf = (p) => p.pts.filter((q) => q.id).map((q) => q.id).join(',');
   function pinEl(p) {
     let el = els.get('pin' + p.key);
-    if (el) return el;
+    if (el && el.shot === p.photo) return el;
+    if (el) el.remove();                                                    // 那一站的照片到了：換成照片（編號縮成角上的小牌）
     if (p.type === 'num') {
       el = h('button', { class: 'ra-pin is-num' + (p.photo ? ' has-photo' : ''), type: 'button', style: `--c:${p.color}`, dataset: { spot: p.s.id, n: String(p.s.n) }, 'aria-label': `第 ${p.s.n} 站 ${p.s.name}`, onclick: () => onStop(p.s) },
         p.photo ? h('img', { src: p.photo, alt: '' }) : null, h('b', {}, p.text));
@@ -513,6 +563,7 @@ export function routeArt(map, { kind = 'day', height = 340, onStop = () => {}, o
       const one = p.days.length === 1;
       el = h('button', { class: 'ra-pin is-days' + (one ? ' is-one' : ''), type: 'button', 'aria-label': `第 ${p.days.join('、')} 天`, onclick: () => (one ? onDay(p.days[0]) : zoomTo(p)) }, ...p.runs.flatMap(chip));
     }
+    el.shot = p.photo;
     el.dataset.key = p.key;
     el.dataset.days = p.days.join(',');
     if (p.pts) el.dataset.spots = spotsOf(p);
@@ -532,7 +583,7 @@ export function routeArt(map, { kind = 'day', height = 340, onStop = () => {}, o
   }
 
   // ---- 只亮一段時，線上的牌子：怎麼去、約幾分 ----
-  function showTag() {
+  function showTag(held = false) {
     const x = solo != null && L && L.out.find((q) => q.g.key === solo), g = x && x.g;
     if (!x || !g.tag || !told) { tag.hidden = true; return; }
     if (tag.dataset.leg !== g.key) {
@@ -543,14 +594,16 @@ export function routeArt(map, { kind = 'day', height = 340, onStop = () => {}, o
     tag.hidden = false;
     const at = along(x.segs.flatMap((s) => s.P)), len = at.len, w = tag.offsetWidth || 110, hh = tag.offsetHeight || 34, v = L.view;
     let best = null;
-    for (const t of [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74]) for (const [ox, oy, c] of [[0, 0, 0], [0, -hh / 2 - 9, 3], [0, hh / 2 + 9, 3], [w / 2 + 12, 0, 3], [-w / 2 - 12, 0, 3]]) {
-      const [cx, cy] = at(len * t), b = [cx + ox - w / 2, cy + oy - hh / 2, cx + ox + w / 2, cy + oy + hh / 2];
+    const tries = held && tagAt && tagAt.leg === g.key ? [tagAt] : [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74].flatMap((t) => [[0, 0, 0], [0, -hh / 2 - 9, 3], [0, hh / 2 + 9, 3], [w / 2 + 12, 0, 3], [-w / 2 - 12, 0, 3]].map(([ox, oy, c]) => ({ leg: g.key, t, ox, oy, c })));
+    for (const q of tries) {
+      const { t, ox, oy, c } = q, [cx, cy] = at(len * t), b = [cx + ox - w / 2, cy + oy - hh / 2, cx + ox + w / 2, cy + oy + hh / 2];
       let s = c + Math.abs(t - 0.5) * 6 + (len < w + 30 && !ox && !oy ? 30 : 0);
-      for (const q of L.boxes) if (hit(b, q, 3)) s += 30;
-      for (const q of L.taken) if (hit(b, q, 2)) s += 26;
+      for (const e of L.boxes) if (hit(b, e, 3)) s += 30;
+      for (const e of L.taken) if (hit(b, e, 2)) s += 26;
       if (b[0] < v[0] + 6 || b[1] < v[1] + 6 || b[2] > v[2] - 6 || b[3] > v[3] - 6) s += 50;
-      if (!best || s < best.s) best = { s, b };
+      if (!best || s < best.s) best = { s, b, q };
     }
+    tagAt = best.q;
     tag.style.transform = `translate(${f1(best.b[0])}px,${f1(best.b[1])}px)`;
   }
 
@@ -577,15 +630,14 @@ export function routeArt(map, { kind = 'day', height = 340, onStop = () => {}, o
   }
 
   map.onRender(() => draw(false));
-  const again = () => { if (ref && map.view()) draw(true); };
-  const drop = (k) => { const el = els.get(k); if (el) { el.remove(); els.delete(k); } };
+  const again = () => draw(true);
   return {
     root, cursor, nudge,
-    set(data) { S = { stops: [], stays: [], legs: [], ...data }; ref = S.stops[0] || S.stays[0] || null; for (const el of els.values()) el.remove(); els.clear(); L = null; again(); },
+    set(data) { S = { stops: [], stays: [], legs: [], ...data }; twin = twins(S.legs); ref = S.stops[0] || S.stays[0] || null; for (const el of els.values()) el.remove(); els.clear(); L = null; again(); },
     // 沿路的線到了：只換線，不動鏡頭、不重建圖釘
-    legs(list) { S.legs = list; again(); },
-    // 那一站的照片到了：編號換成照片（編號縮成角上的小牌）
-    photo(key, url) { const s = S.stops.find((q) => q.key === key); if (!s || !url) return; s.photo = url; drop('pin' + key); again(); },
+    legs(list) { S.legs = list; twin = twins(list); again(); },
+    // 那一站的照片到了
+    photo(key, url) { const s = S.stops.find((q) => q.key === key); if (!s || !url) return; s.photo = url; again(); },
     solo(key, withTag = true) {
       told = key != null && withTag;
       if (solo === key) { showTag(); return; }

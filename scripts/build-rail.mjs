@@ -15,7 +15,7 @@ import { encodeLine, thinLine } from '../js/polyline.js';
 
 export const FILES = { section: 'N02-24_RailroadSection.geojson', station: 'N02-24_Station.geojson' };
 export const LEAST = { section: 21000, station: 10000 };    // 2024 年版實際 21,932、10,235 筆
-const TOL = 12;                                             // 去掉點之後，線最多偏離原本這麼多公尺
+const TOL = 3;                                              // 去掉點之後，線最多偏離原本這麼多公尺（v1.148.0 用 12：放大到第 16 級最多差 7px，彎道上看得出離開鐵軌）
 const GAP = 60;                                             // 同一條線的兩個斷頭這麼近就接起來（公尺）
 
 const metres = (a, b) => Math.hypot((a[0] - b[0]) * 110540, (a[1] - b[1]) * 111320 * Math.cos(((a[0] + b[0]) * Math.PI) / 360));
