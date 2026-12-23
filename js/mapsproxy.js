@@ -225,7 +225,7 @@ export function createMapsClient(deps) {
       return r.ok ? { ok: true, ...r.j } : { ok: false, reason: r.reason || (r.status ? 'error' : 'offline') };
     },
 
-    // 查詢。回 { ok:true, results, src:'google' } 或 { ok:false, reason }，reason ∈ off | closed | expired | quota | google-quota | minute | coords | legs | mate | search-share | offline | error | owner-only
+    // 查詢。回 { ok:true, results, src:'google' } 或 { ok:false, reason }，reason ∈ off | closed | expired | quota | google-quota | minute | coords | legs | shapes | mate | search-share | offline | error | owner-only
     async query(tripId, op, args, { timeoutMs = 10000 } = {}) {
       if (!api.shared(tripId)) return { ok: false, reason: off.get(tripId) || 'off' };   // 1. 零請求
       // recommend（v1.108）跟 search 同一組額度（旅伴 20 次、這趟八成都是兩者合計）：今天已知會被擋就兩種都不送
@@ -296,6 +296,8 @@ export function createMapsClient(deps) {
     coords(tripId, ids) { return api.query(tripId, 'coords', { ids }); },
     // v1.113 交通時間（Yolin 12-11 C5）：一段＝前一站、這一站的 Google place ID；depart＝當天預定出發的 ISO 時刻（沒有就不帶）
     legs(tripId, from, to, depart) { return api.query(tripId, 'legs', depart ? { from, to, depart } : { from, to }); },
+    // v1.148.0 路線圖沿著路的線：list＝[{ from, to（Google place ID）, mode: 'walk'｜'drive'｜'rail' }]，一次最多 10 段；怎麼存、存多久見 js/legshape.js
+    shapes(tripId, list) { return api.query(tripId, 'shapes', { legs: list }, { timeoutMs: 20000 }); },
 
     // 4. 清除順序。what：'maps'（只清 Google 金鑰）或 'all'（整筆，例如 Claude 卡的清除、刪行程）。
     // 回 { ok:true } 或 { ok:false, serverLeft:true, message }——後者本機什麼都沒動。
@@ -326,6 +328,8 @@ export function createMapsClient(deps) {
     if (r.status === 429 && r.reason === 'legs') return 'legs';
     // v1.135.0：座標也有自己的一格（Worker 的 mapscoord），滿了只影響還沒取過座標的地圖
     if (r.status === 429 && r.reason === 'coords') return 'coords';
+    // v1.148.0：路線形狀也自成一格，滿了只是那幾段畫直連線
+    if (r.status === 429 && r.reason === 'shapes') return 'shapes';
     // 每分鐘那兩層：等一下就好，不記
     if (r.status === 429 && (r.reason === 'minute' || r.reason === 'jskey')) return 'minute';
     if (r.status === 429 && r.reason === 'google-quota') { off.set(tripId, 'google-quota'); return 'google-quota'; }
@@ -374,12 +378,17 @@ function enableErr(r) {
 }
 
 // ---------- 正式 App 用的那一份 ----------
+// 整個 App 只有一份。記的是 Promise，不是做好的那一份（v1.148.0）：行程頁每一天的地圖同時來要，等到做好才記的話
+// 每張地圖各做一份、各自去拿一次畫地圖的金鑰——11 天的行程打開一次就 12 個請求，而那個端點整組家人每分鐘只給 30 個
 let _live = null;
-export async function live() {
-  if (_live) return _live;
+export function live() {
+  if (!_live) { _live = makeLive(); _live.catch(() => { _live = null; }); }
+  return _live;
+}
+async function makeLive() {
   const [store, sync, aikeys, ids] = await Promise.all([
     import('./store.js'), import('./sync.js'), import('./aikeys.js'), import('./ids.js')]);
-  _live = createMapsClient({
+  return createMapsClient({
     fetch: (u, i) => fetch(u, i),
     config: () => sync.getConfig(),
     trip: (id) => store.get(id),
@@ -392,5 +401,4 @@ export async function live() {
     flush: async () => (await import('./outbox.js')).drain({ force: true }),
     sleep: (ms) => new Promise((res) => setTimeout(res, ms)),
   });
-  return _live;
 }

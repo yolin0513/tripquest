@@ -1,0 +1,686 @@
+[
+ {
+  "name": "rail148 釜山、首爾算日本",
+  "why": "（事前寫 2026-12-23，跑之前）日本的範圍不切掉朝鮮半島那一角。預期只紅 RP11 不算的那一條。",
+  "expect": ["RP11 台北、首爾、釜山、上海不算"],
+  "file": "js/railpath.js",
+  "find": "p.lng < 146 && !(p.lat > 34 && p.lng < 129.7);",
+  "replace": "p.lng < 146;",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 沖繩不算日本",
+  "why": "（事前寫 2026-12-23，跑之前）範圍的南邊切太高。預期只紅 RP11 算的那一條。",
+  "expect": ["RP11 東京、札幌、那霸、博多算日本"],
+  "file": "js/railpath.js",
+  "find": "p.lat > 24 && p.lat < 45.7",
+  "replace": "p.lat > 30 && p.lat < 45.7",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 新幹線不比在來線快",
+  "why": "（事前寫 2026-12-23，跑之前）新幹線每公里比 JR 在來線還貴，再加搭上去的 40 分。預期紅 RP05 兩條（造的路網、並行的兩條）、RP18（直通的那一組不搭了）、東京 → 京都（變成在來線 510 公里上下）、博多 → 長崎（武雄温泉那條要搭西九州新幹線，變成輸給舊線）；博多 → 鹿兒島中央的在來線中間是第三部門，還是輸給新幹線，不紅。",
+  "expect": ["RP05 夠遠：走新幹線", "RP05 同樣兩站", "RP18 ", "RD02 東京 → 京都", "RD04 博多 → 長崎"],
+  "file": "js/railpath.js",
+  "find": "const PACE = [0.6, 1, 1.1, 1.4, 2.5, 4, 1.5];",
+  "replace": "const PACE = [1.1, 1, 1.1, 1.4, 2.5, 4, 1.5];",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 路面電車跟 JR 一樣快",
+  "why": "（事前寫 2026-12-23，跑之前）每公里 2.5 改成 1。預期只紅 RP13（公營那一組輸給路面電車）。",
+  "expect": ["RP13 "],
+  "file": "js/railpath.js",
+  "find": "const PACE = [0.6, 1, 1.1, 1.4, 2.5, 4, 1.5];",
+  "replace": "const PACE = [0.6, 1, 1.1, 1.4, 1, 4, 1.5];",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 JR 地方線跟幹線一樣快",
+  "why": "（事前寫 2026-12-23，跑之前）每公里 1.5 改成 1，只比里程。預期紅 RP17，和真資料裡抄近路走地方線的四條：函館 → 札幌（倶知安）、名古屋 → 高山（太多線）、岡山 → 出雲市（吉備線）、博多 → 長崎（肥前鹿島）。〔跑完後的註（事後）：名古屋 → 伊勢市也紅，改走參宮線那條 JR，117 公里；事前算成還是近鐵快。〕",
+  "expect": ["RP17 ", "RD04 函館 → 札幌", "RD04 名古屋 → 高山", "RD04 岡山 → 出雲市", "RD04 博多 → 長崎", "RD04 名古屋 → 伊勢市"],
+  "file": "js/railpath.js",
+  "find": "const PACE = [0.6, 1, 1.1, 1.4, 2.5, 4, 1.5];",
+  "replace": "const PACE = [0.6, 1, 1.1, 1.4, 2.5, 4, 1];",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 短程也搭新幹線",
+  "why": "（事前寫 2026-12-23，跑之前）搭上新幹線不算等車的 40 分。預期紅 RP05 同樣兩站（85 公里也搭新幹線）、RP18（在東京轉車變成划算）、RD03（大阪 → 京都從新大阪搭）。大阪 → 京都兩條路的公里數幾乎一樣，RD02 那一條看不出來，不紅；新宿 → 松本繞長野還是輸四分鐘左右（算出來的），不紅。",
+  "expect": ["RP05 同樣兩站", "RP18 ", "RD03 "],
+  "file": "js/railpath.js",
+  "find": "(l % 10 ? 0 : 40)",
+  "replace": "(l % 10 ? 0 : 0)",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 從新幹線車站出發就不算等車",
+  "why": "（事前寫 2026-12-23，跑之前）只在換過去的時候算那 40 分。預期紅 RP05 同樣兩站、RP18（往西那一段變成免費上車，轉往北就划算）。真資料那幾條的起點，不是附近沒有新幹線就是本來就搭它，不紅。",
+  "expect": ["RP05 同樣兩站", "RP18 "],
+  "file": "js/railpath.js",
+  "find": "(d / 1000) * WALK + board(net.line[n]), -1, -1)",
+  "replace": "(d / 1000) * WALK, -1, -1)",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 換到別家的線不算時間",
+  "why": "（事前寫 2026-12-23，跑之前）一般換線的 6 分拿掉。預期紅 RP14（為了省一兩分鐘去換地下鐵）、東京 → 新宿（改搭丸ノ内線，7.9 公里）。〔跑完後的註（事後）：第一次東京 → 新宿沒紅——中間換來換去變成 8.8 公里，那一條當時容許差 1.5 公里；測試改成容許 8%（0.8 公里）才分得出來。另外紅 RP05 夠遠、RP18（先走到旁邊的在來線月台再免費換過去，比直接走去新幹線月台少走幾十公尺）、名古屋 → 犬山（換來換去，不經過岩倉）；測試改嚴之後東京 → 上野也紅（4.1 公里）。〕",
+  "expect": ["RP14 ", "RD02 東京 → 新宿", "RD02 東京 → 上野", "RP05 夠遠：走新幹線", "RP18 ", "RD04 名古屋 → 犬山"],
+  "file": "js/railpath.js",
+  "find": "? 20 : 6) + board(b)",
+  "replace": "? 20 : 0) + board(b)",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 同一家換線也算 6 分",
+  "why": "（事前寫 2026-12-23，跑之前）直通不當一回事。預期只紅 RP14（該換的沒換）。",
+  "expect": ["RP14 "],
+  "file": "js/railpath.js",
+  "find": "firm(a) === firm(b) ? 2 :",
+  "replace": "firm(a) === firm(b) ? 6 :",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 地下鐵之間也算同一家",
+  "why": "（事前寫 2026-12-23，跑之前）沒有寫公司的（地下鐵、公營、纜車）互換也當直通。預期只紅 RP14（地下鐵換地下鐵那一組）。",
+  "expect": ["RP14 "],
+  "file": "js/railpath.js",
+  "find": "firm(a) && firm(a) === firm(b)",
+  "replace": "firm(a) >= 0 && firm(a) === firm(b)",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 JR 跟私鐵之間照一般的換車算",
+  "why": "（事前寫 2026-12-23，跑之前）20 分改成 6 分。預期紅 RP16、名古屋 → 高山（先搭名鐵到新鵜沼）。東京 → 日光在栗橋換東武還是輸兩三分鐘（算出來的），不紅。〔跑完後的註（事後）：東京 → 日光也紅，換東武，137 公里；事前算錯了。〕",
+  "expect": ["RP16 ", "RD04 名古屋 → 高山", "RD04 東京 → 日光"],
+  "file": "js/railpath.js",
+  "find": "? 20 : 6) + board(b)",
+  "replace": "? 6 : 6) + board(b)",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 私鐵換 JR 不多算",
+  "why": "（事前寫 2026-12-23，跑之前）只有 JR 換私鐵那個方向算 20 分。預期紅 RP16、名古屋 → 高山（名鐵換 JR 正是這個方向）。",
+  "expect": ["RP16 ", "RD04 名古屋 → 高山"],
+  "file": "js/railpath.js",
+  "find": "((isJR(a) && b % 10 === 2) || (a % 10 === 2 && isJR(b)) ? 20",
+  "replace": "((isJR(a) && b % 10 === 2) ? 20",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 JR 換私鐵不多算",
+  "why": "（事前寫 2026-12-23，跑之前）只有私鐵換 JR 那個方向算 20 分。預期只紅 RP16（後半段換私鐵的那一組）。〔跑完後的註（事後）：東京 → 日光也紅，半路換東武正是這個方向，137 公里。〕",
+  "expect": ["RP16 ", "RD04 東京 → 日光"],
+  "file": "js/railpath.js",
+  "find": "((isJR(a) && b % 10 === 2) || (a % 10 === 2 && isJR(b)) ? 20",
+  "replace": "((a % 10 === 2 && isJR(b)) ? 20",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 JR 跟地下鐵之間也多算",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RP16（地下鐵那一組該換的沒換）。",
+  "expect": ["RP16 "],
+  "file": "js/railpath.js",
+  "find": "(isJR(a) && b % 10 === 2) || (a % 10 === 2 && isJR(b)) ? 20",
+  "replace": "(isJR(a) && b % 10 > 1) || (a % 10 > 1 && isJR(b)) ? 20",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 走得到的車站不能換車",
+  "why": "（事前寫 2026-12-23，跑之前）只有站名一樣才能換。預期只紅 RP06。",
+  "expect": ["RP06 "],
+  "file": "js/railpath.js",
+  "find": "const HOP = 350;",
+  "replace": "const HOP = 50;",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 同一個車站不能換線",
+  "why": "（事前寫 2026-12-23，跑之前）分岔點也是靠這一句接的。預期紅 RP04（南 → 乙要在丙站換）、RP09 直線 9 公里（同一條路反過來走）、RP14、RP16、RP18（該換的換不了）、RB20 半路分出去、RB20 月台頭尾相接；真資料裡要換線的全部：新千歲機場 → Tomamu、洞爺 → 札幌、東京 → 新宿（只剩丸ノ内線）、RD04 十三條。〔跑完後的註（事後）：兩條沒紅，都是正當的路——新千歲機場 → Tomamu 走 2.6 公里到南千歳上車，98 公里還在容許的 8% 裡；東京 → 日光在宇都宮借道 350 公尺內的輕軌站「宇都宮駅東口」走過去換車。從 expect 拿掉。〕",
+  "expect": ["RP04 ", "RP09 直線 9 公里", "RP14 ", "RP16 ", "RP18 ", "RB20 從別條線的半路分出去", "RB20 兩條線的月台頭尾相接", "RD02 洞爺 → 札幌", "RD02 東京 → 新宿", "RD04 函館 → 札幌", "RD04 札幌 → 網走", "RD04 名古屋 → 高山", "RD04 新宿 → 松本", "RD04 名古屋 → 長野", "RD04 岡山 → 出雲市", "RD04 博多 → 長崎", "RD04 名古屋 → 伊勢市", "RD04 難波 → 關西機場", "RD04 名古屋 → 犬山", "RD04 別府 → 由布院", "RD04 梅田 → 箕面萱野"],
+  "file": "js/railpath.js",
+  "find": "for (const m of net.stops.get(g)) if (m !== n) go(",
+  "replace": "for (const m of net.stops.get(g)) if (m < 0) go(",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 分岔點可以上下車",
+  "why": "（事前寫 2026-12-23，跑之前）分岔點也放進「附近的車站」。預期紅 RB20 分岔點不是車站、RB20 也不能在分岔點下車（從旁邊的車站走過去就接上了）。",
+  "expect": ["RB20 分岔點不是車站", "RB20 也不能在分岔點下車"],
+  "file": "js/railpath.js",
+  "find": "    if (g < 0) return;\n",
+  "replace": "",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 從分岔點走去旁邊的車站",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RB20 也不能在分岔點下車（一 → 五走得到了）。",
+  "expect": ["RB20 也不能在分岔點下車"],
+  "file": "js/railpath.js",
+  "find": "if (g > 0) for (const",
+  "replace": "if (g) for (const",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 繞多遠都畫",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RP09 繞得太離譜。",
+  "expect": ["RP09 繞得太離譜"],
+  "file": "js/railpath.js",
+  "find": "len <= 4.5 * far + 3000",
+  "replace": "len <= 99 * far + 3000",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 上限退回直線的 3.5 倍",
+  "why": "（事前寫 2026-12-23，跑之前）預期紅 RP09 繞得太離譜（15 公里那條也不畫了）、別府 → 由布院（先到大分再折回來，53 公里，上限變成 51）。",
+  "expect": ["RP09 繞得太離譜", "RD04 別府 → 由布院"],
+  "file": "js/railpath.js",
+  "find": "len <= 4.5 * far + 3000",
+  "replace": "len <= 3.5 * far + 3000",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 沒搭到車也畫",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RP07 同一個車站的那一條。",
+  "expect": ["RP07 兩點都是同一個車站"],
+  "file": "js/railpath.js",
+  "find": "return len && len <= 4.5",
+  "replace": "return len >= 0 && len <= 4.5",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 八公里外的車站也算附近",
+  "why": "（事前寫 2026-12-23，跑之前）預期紅 RP07 起點附近沒有車站、RP08、RP10、RP12 沒有路可沿（起點離車站 5.5 公里的那一段變成有路）、RB20 分岔點不是車站與 RB20 也不能在分岔點下車（七公里外的別站變成「附近」，找得到一條要走很遠的路）。〔跑完後的註（事後）：第一次 RP08 沒紅——當時的起點自己就在終點八公里內，變成「同一站進出」，照樣不畫；換成從丁站出發的長程才驗得到。〕",
+  "expect": ["RP07 起點附近沒有車站", "RP08 ", "RP10 ", "RP12 沒有路可沿", "RB20 分岔點不是車站", "RB20 也不能在分岔點下車"],
+  "file": "js/railpath.js",
+  "find": "Math.max(2500, Math.min(6000, far * 0.1))",
+  "replace": "Math.max(8000, Math.min(6000, far * 0.1))",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 路程再長也只找兩公里半內的車站",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RP10。",
+  "expect": ["RP10 "],
+  "file": "js/railpath.js",
+  "find": "Math.max(2500, Math.min(6000, far * 0.1))",
+  "replace": "Math.max(2500, Math.min(2500, far * 0.1))",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 路程越長越遠的車站都算附近",
+  "why": "（事前寫 2026-12-23，跑之前）六公里的上限拿掉。預期只紅 RP08（路程 106 公里，變成 10 公里內都算）。",
+  "expect": ["RP08 "],
+  "file": "js/railpath.js",
+  "find": "Math.max(2500, Math.min(6000, far * 0.1))",
+  "replace": "Math.max(2500, Math.min(60000, far * 0.1))",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 走去下一站再上車",
+  "why": "（事前寫 2026-12-23，跑之前）走路幾乎不算時間，會走到比較近終點的那一站去搭、提早一站下車。預期紅 RP15；真資料裡車站密的短程（札幌 → 小樽、東京 → 新宿、東京 → 上野、大阪 → 京都），和終點前一站在六公里內的那幾條（終點差太遠或里程少太多）。東京 → 日光、別府 → 由布院差一點點，事前說不準。〔跑完後的註（事後）：東京 → 日光紅（走 4 公里去搭東武，128 公里）；別府 → 由布院沒紅。〕",
+  "expect": ["RP15 ", "RD04 東京 → 日光", "RD02 札幌 → 小樽", "RD02 東京 → 新宿", "RD02 東京 → 上野", "RD02 大阪 → 京都", "RD04 函館 → 札幌", "RD04 名古屋 → 高山", "RD04 新宿 → 松本", "RD04 名古屋 → 長野", "RD04 岡山 → 出雲市", "RD04 名古屋 → 伊勢市", "RD04 難波 → 關西機場", "RD04 名古屋 → 犬山", "RD04 梅田 → 箕面萱野"],
+  "file": "js/railpath.js",
+  "find": "const WALK = 13;",
+  "replace": "const WALK = 0.1;",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 倒著走的那一段沒有倒過來",
+  "why": "（事前寫 2026-12-23，跑之前）兩站之間的點順序顛倒，線會來回跳。預期紅 RP03 兩條、RP09 直線 9 公里（照編號的方向走）；真資料裡走的方向跟編號一樣的那幾條公里數會爆，哪幾條事前說不準，跑完再補。〔跑完後的註（事後）：真資料紅十條，都是公里數變長；expect 裡 RD 開頭的十條是照這次的結果補的，只能當下一次的基準。〕",
+  "expect": ["RP03 兩站沿著彎彎的鐵軌走", "RP03 反方向是同一條線倒過來", "RP09 直線 9 公里", "RD02 札幌 → 小樽", "RD02 旭川 → 札幌", "RD02 東京 → 新宿", "RD02 東京 → 上野", "RD02 東京 → 京都", "RD04 名古屋 → 高山", "RD04 東京 → 日光", "RD04 新宿 → 松本", "RD04 岡山 → 出雲市", "RD04 難波 → 關西機場"],
+  "file": "js/railpath.js",
+  "find": "p === n ? line : line.reverse()",
+  "replace": "p === n ? line : line.slice()",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 每找一條路就重載一次資料",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RP12 載到之後只載一次。",
+  "expect": ["RP12 載到之後只載一次"],
+  "file": "js/railpath.js",
+  "find": "if (!net) { try { await load(); }",
+  "replace": "if (net !== 0) { try { await load(); }",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 同時要兩條就載兩次",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RP12 載到之後只載一次。",
+  "expect": ["RP12 載到之後只載一次"],
+  "file": "js/railpath.js",
+  "find": "const load = () => loading || (loading = fetch(",
+  "replace": "const load = () => null || (loading = fetch(",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 載不到當成沒有路",
+  "why": "（事前寫 2026-12-23，跑之前）沒網路時被記成「這一段沒有鐵路」，一週內都不再試。預期只紅 RP12 載不到。",
+  "expect": ["RP12 鐵路資料載不到"],
+  "file": "js/railpath.js",
+  "find": "catch { return null; }",
+  "replace": "catch { return []; }",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 沒有路當成載不到",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RP12 沒有路可沿。",
+  "expect": ["RP12 沒有路可沿"],
+  "file": "js/railpath.js",
+  "find": "return p ? [[0, encodeLine(p)]] : [];",
+  "replace": "return p ? [[0, encodeLine(p)]] : null;",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 省略點不看差多遠",
+  "why": "（事前寫 2026-12-23，跑之前）兩點之間全拿掉，彎的變直的。預期紅 RP02 兩條、RB04 去掉點之後、RB02（那一條順便數點數）、RP04 與 RP09 直線 9 公里（乙線的彎不見了，33 公里變成 24）。",
+  "expect": ["RP02 去掉的點離線都在", "RP02 直線中間的點拿掉", "RB04 去掉點之後", "RB02 ", "RP04 ", "RP09 直線 9 公里"],
+  "file": "js/polyline.js",
+  "find": "if (far > tol * tol) {",
+  "replace": "if (far > 1e12) {",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 兩條線在交叉的那一點接起來",
+  "why": "（事前寫 2026-12-23，跑之前）整理資料時端點不分是哪一條線。預期紅 RB01 沒有多出來的節點、RB05、RB06（節點與段數都變了）、RP04（在橋上換車）、RP09 直線 9 公里（變成 14 公里就到）、RB20 半路分出去（接是接上了，但不是分岔點）。",
+  "expect": ["RB01 兩個車站之間的小段", "RB05 ", "RB06 ", "RP04 ", "RP09 直線 9 公里", "RB20 從別條線的半路分出去"],
+  "file": "scripts/build-rail.mjs",
+  "find": "const k = `${line}|${spot(at)}`;",
+  "replace": "const k = `${spot(at)}`;",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 從線的中間接出去的地方不切開",
+  "why": "（事前寫 2026-12-23，跑之前）石北線、日豊線會從那裡斷掉。預期只紅 RB10。",
+  "expect": ["RB10 "],
+  "file": "scripts/build-rail.mjs",
+  "find": "if (!tips.has(`${line}|${spot(pts[i])}`)) continue;",
+  "replace": "if (i) continue;",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 半路分出去的線不接",
+  "why": "（事前寫 2026-12-23，跑之前）名鐵犬山線會跟名古屋本線斷開。預期只紅 RB20 半路分出去。",
+  "expect": ["RB20 從別條線的半路分出去"],
+  "file": "scripts/build-rail.mjs",
+  "find": "if (list.length > 1 && list.some(stub))",
+  "replace": "if (list.length > 99 && list.some(stub))",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 月台的盡頭也算分岔點",
+  "why": "（事前寫 2026-12-23，跑之前）檔案會多存七百個用不到的點。預期只紅 RB20 月台頭尾相接。",
+  "expect": ["RB20 兩條線的月台頭尾相接"],
+  "file": "scripts/build-rail.mjs",
+  "find": "return node[i].next.size === 1 && !node[e.a === i ? e.b : e.a].group; };",
+  "replace": "return node[i].next.size === 1 && !!e; };",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 機廠線留著",
+  "why": "（事前寫 2026-12-23，跑之前）最後一站之後的線不拿掉。預期紅 RB01 沒有多出來的節點、RB02、RB05、RB06、RB20 月台頭尾相接（月台外側的盡頭留著，節點變多）。",
+  "expect": ["RB01 兩個車站之間的小段", "RB02 ", "RB05 ", "RB06 ", "RB20 兩條線的月台頭尾相接"],
+  "file": "scripts/build-rail.mjs",
+  "find": "if (node[n].group || node[n].next.size !== 1) continue;",
+  "replace": "if (node[n].group || node[n].next.size !== 99) continue;",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 兩站之間的小段不接成一條",
+  "why": "（事前寫 2026-12-23，跑之前）預期紅 RB01 沒有多出來的節點、RB04 兩條（兩站之間找不到一段）、RB05、RB06、RB20 月台頭尾相接（節點變多）。",
+  "expect": ["RB01 兩個車站之間的小段", "RB04 去掉點之後", "RB04 長度照去掉點之前的算", "RB05 ", "RB06 ", "RB20 兩條線的月台頭尾相接"],
+  "file": "scripts/build-rail.mjs",
+  "find": "if (n.group || n.next.size !== 2) return;",
+  "replace": "if (n.group || n.next.size !== 99) return;",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 車站放在月台的一頭",
+  "why": "（事前寫 2026-12-23，跑之前）預期紅 RB03、RP03 兩站沿著（起點差 91 公尺）、RP06（終點、換車的站都差）。",
+  "expect": ["RB03 ", "RP03 兩站沿著彎彎的鐵軌走", "RP06 "],
+  "file": "scripts/build-rail.mjs",
+  "find": "const half = lengthOf(s.pts) / 2;",
+  "replace": "const half = lengthOf(s.pts) * 0;",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 重複的一筆算兩次",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RB05。",
+  "expect": ["RB05 "],
+  "file": "scripts/build-rail.mjs",
+  "find": "    done.add(id);\n",
+  "replace": "    if (st) done.add(id);\n",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 車站檔方向相反就對不到",
+  "why": "（事前寫 2026-12-23，跑之前）預期紅 RB03（乙站的方向是反的，退成接在端點，差 91 公尺）、RB04 長度（那一段短了 91 公尺）、RB05（方向相反的重複一筆認不出來）。",
+  "expect": ["RB03 ", "RB04 長度照去掉點之前的算", "RB05 "],
+  "file": "scripts/build-rail.mjs",
+  "find": "s[0] < r[0] ? s.join(' ') : r.join(' ')",
+  "replace": "s[0] < r[0] ? s.join(' ') : s.join(' ')",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 對不到的車站不管多遠都接",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RB09（差 1.1 公里的也接上）。",
+  "expect": ["RB09 "],
+  "file": "scripts/build-rail.mjs",
+  "find": "if (d < 300 && (!best || d < best.d))",
+  "replace": "if (d < 3e6 && (!best || d < best.d))",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 對不到的車站直接丟掉",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RB09（差 11 公尺的也不接）。",
+  "expect": ["RB09 "],
+  "file": "scripts/build-rail.mjs",
+  "find": "if (d < 300 && (!best || d < best.d))",
+  "replace": "if (d < 3 && (!best || d < best.d))",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 斷頭隔很遠也接",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RB06（300 公尺也接）。",
+  "expect": ["RB06 "],
+  "file": "scripts/build-rail.mjs",
+  "find": "const GAP = 60;",
+  "replace": "const GAP = 600;",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 斷頭都不接",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RB06（40 公尺也不接）。",
+  "expect": ["RB06 "],
+  "file": "scripts/build-rail.mjs",
+  "find": "const GAP = 60;",
+  "replace": "const GAP = 6;",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 點拿掉太多",
+  "why": "（事前寫 2026-12-23，跑之前）容許從 12 公尺放到 60 公尺。預期只紅 RB04 去掉點之後。",
+  "expect": ["RB04 去掉點之後"],
+  "file": "scripts/build-rail.mjs",
+  "find": "const TOL = 12;",
+  "replace": "const TOL = 60;",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 長度用直線算",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RB04 長度。",
+  "expect": ["RB04 長度照去掉點之前的算"],
+  "file": "scripts/build-rail.mjs",
+  "find": "Math.round(lengthOf(pts) / 10)",
+  "replace": "Math.round(lengthOf([pts[0], pts[pts.length - 1]]) / 10)",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 新幹線認成在來線",
+  "why": "（事前寫 2026-12-23，跑之前）預期紅 RB08 路線種類、RB21（往西往北的都變成 JR 在來線）。造的那張路網裡新幹線比較直、比較短，照樣會選它，RP05 不紅。",
+  "expect": ["RB08 路線種類", "RB21 "],
+  "file": "scripts/build-rail.mjs",
+  "find": "if (who === 1) return 0;",
+  "replace": "if (who === 1) return 1;",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 不認得有一截寫成軌道的線",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RB08 兩截算同一種。",
+  "expect": ["RB08 有一截寫成軌道"],
+  "file": "scripts/build-rail.mjs",
+  "find": " && !RAIL.includes(name)) return 4;",
+  "replace": " && RAIL.length) return 4;",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 地方線那張表不看",
+  "why": "（事前寫 2026-12-23，跑之前）預期紅 RB19 地方線跟幹線、RB22（四條都在，卻因為沒有一條被認成地方線而停下）。",
+  "expect": ["RB19 JR 的地方線", "RB22 "],
+  "file": "scripts/build-rail.mjs",
+  "find": "return slow.has(name) || (",
+  "replace": "return false || (",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 只有一截慢的線整條當幹線",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RB19 只有一截慢的。",
+  "expect": ["RB19 只有一截慢的四條線"],
+  "file": "scripts/build-rail.mjs",
+  "find": "pts.length && pts.every(SLOW_PART[name])) ? 6 : 1;",
+  "replace": "pts.length > 1e6) ? 6 : 1;",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 跨過分界的那一截也算慢",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RB19 只有一截慢的（跨過去的那一格）。",
+  "expect": ["RB19 只有一截慢的四條線"],
+  "file": "scripts/build-rail.mjs",
+  "find": "pts.every(SLOW_PART[name])",
+  "replace": "pts.some(SLOW_PART[name])",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 沒給位置的也算慢",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RB19 只有一截慢的（沒給位置的那一格）。",
+  "expect": ["RB19 只有一截慢的四條線"],
+  "file": "scripts/build-rail.mjs",
+  "find": "SLOW_PART[name] && pts.length && ",
+  "replace": "SLOW_PART[name] && pts && ",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 表裡的線名對不到也照做",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RB22。",
+  "expect": ["RB22 "],
+  "file": "scripts/build-rail.mjs",
+  "find": "if (lost.length) throw",
+  "replace": "if (lost.length > 99) throw",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 軌道那張表對不到不管",
+  "why": "（事前寫 2026-12-23，跑之前）只查地方線那張。預期只紅 RB22（福武線那一組）。",
+  "expect": ["RB22 "],
+  "file": "scripts/build-rail.mjs",
+  "find": ", ...RAIL].filter(",
+  "replace": ", ...[]].filter(",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 往西往北的新幹線算同一家",
+  "why": "（事前寫 2026-12-23，跑之前）名古屋→長野會變成繞東京。預期只紅 RB21。",
+  "expect": ["RB21 "],
+  "file": "scripts/build-rail.mjs",
+  "find": "['北', 2]",
+  "replace": "['北', 1]",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 JR 照公司分開",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RB21。",
+  "expect": ["RB21 "],
+  "file": "scripts/build-rail.mjs",
+  "find": ": cls === 1 || cls === 6 ? 'JR' :",
+  "replace": ": cls === 99 ? 'JR' :",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 私鐵全部算同一家",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RB21。",
+  "expect": ["RB21 "],
+  "file": "scripts/build-rail.mjs",
+  "find": "? '' : p.N02_004;",
+  "replace": "? '' : '私';",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 第三部門不分公司",
+  "why": "（事前寫 2026-12-23，跑之前）福井→三国港會改走福武線。預期只紅 RB21。",
+  "expect": ["RB21 "],
+  "file": "scripts/build-rail.mjs",
+  "find": "(cls === 3 && p.N02_002 !== '5')",
+  "replace": "(cls === 3)",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 公營地下鐵照公司算直通",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RB21。",
+  "expect": ["RB21 "],
+  "file": "scripts/build-rail.mjs",
+  "find": "(cls === 3 && p.N02_002 !== '5')",
+  "replace": "(cls === 99)",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 找不到檔案照樣往下做",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RB12（停是停了，講的原因變成「解析不了」）。",
+  "expect": ["RB12 "],
+  "file": "scripts/build-rail.mjs",
+  "find": "    if (!existsSync(f)) stop(`找不到 ${name}`);\n",
+  "replace": "",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 壞掉的檔案當成空的",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RB13（講的原因變成「只有 0 筆」）。",
+  "expect": ["RB13 "],
+  "file": "scripts/build-rail.mjs",
+  "find": "catch (e) { stop(`${name} 解析不了：${e.message}`); }",
+  "replace": "catch { src[k] = []; }",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 沒有 features 不講清楚",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RB14（變成丟例外停下，沒講是哪個檔）。",
+  "expect": ["RB14 "],
+  "file": "scripts/build-rail.mjs",
+  "find": "    if (!Array.isArray(src[k])) stop(`${name} 沒有 features`);\n",
+  "replace": "",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 筆數不夠照樣做",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RB15（停下的原因變成別的）。",
+  "expect": ["RB15 "],
+  "file": "scripts/build-rail.mjs",
+  "find": "if (src[k].length < LEAST[k]) stop(",
+  "replace": "if (src[k].length < 0) stop(",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 格式不對的一筆照收",
+  "why": "（事前寫 2026-12-23，跑之前）預期紅 RB07 路線檔有一筆格式不對、RB16。",
+  "expect": ["RB07 路線檔有一筆格式不對", "RB16 "],
+  "file": "scripts/build-rail.mjs",
+  "find": "throw new Error(`${what}第 ${i + 1} 筆的格式不對`);",
+  "replace": "return { line: 0, cls: 0, p: {}, pts: [[0, 0], [0, 0]] };",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 車站的路線不在路線檔裡也照收",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RB07 車站的路線不在路線檔裡。",
+  "expect": ["RB07 車站的路線不在路線檔裡"],
+  "file": "scripts/build-rail.mjs",
+  "find": "if (!add) throw new Error(",
+  "replace": "if (add === 0) throw new Error(",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 比上一次少很多照樣寫",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RB17。",
+  "expect": ["RB17 "],
+  "file": "scripts/build-rail.mjs",
+  "find": "old.edge.length * 0.95",
+  "replace": "old.edge.length * 0.05",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 寫了暫存檔沒換上去",
+  "why": "（事前寫 2026-12-23，跑之前）預期只紅 RB18。",
+  "expect": ["RB18 "],
+  "file": "scripts/build-rail.mjs",
+  "find": "  await rename(OUT + '.tmp', OUT);\n",
+  "replace": "",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 解編碼時負的差值少算一格",
+  "why": "（事前寫 2026-12-23，跑之前）往回走的每一點都差一公尺，累積起來。預期紅 RP01 兩條、RP12 載到之後只載一次；RB04 去掉點之後、RP03 沿著鐵軌走（容許 13.5 公尺）事前說不準。〔跑完後的註（事後）：RB04、RP03 沒紅；RP06 與真資料 21 條紅——車站的位置也是同一種編碼、一站接一站算下去，後面的站越差越遠（好幾公里），事前沒想到。RP06、RD02、RD03、RD04 是照這次的結果補的。〕",
+  "expect": ["RP01 編碼格式", "RP01 從前一點算起", "RP12 載到之後只載一次", "RP06 ", "RD02 札幌 → 小樽", "RD02 旭川 → 札幌", "RD02 新千歲機場 → Tomamu", "RD02 洞爺 → 札幌", "RD02 東京 → 新宿", "RD02 東京 → 上野", "RD02 大阪 → 京都", "RD03 ", "RD04 函館 → 札幌", "RD04 札幌 → 網走", "RD04 名古屋 → 高山", "RD04 東京 → 日光", "RD04 新宿 → 松本", "RD04 名古屋 → 長野", "RD04 岡山 → 出雲市", "RD04 博多 → 長崎", "RD04 名古屋 → 伊勢市", "RD04 難波 → 關西機場", "RD04 名古屋 → 犬山", "RD04 別府 → 由布院", "RD04 梅田 → 箕面萱野"],
+  "file": "js/polyline.js",
+  "find": "return r & 1 ? ~(r >> 1) : r >> 1;",
+  "replace": "return r & 1 ? -(r >> 1) : r >> 1;",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 編碼時忘了從前一點算起",
+  "why": "（事前寫 2026-12-23，跑之前）整理資料時每一段都從前一個車站算起；忘了的話，解回來的形狀全跑掉。預期紅 RP01 從前一點算起、RB02、RB04 去掉點之後、RP03 沿著鐵軌走、RP04、RP09 直線 9 公里。真資料那份檔是先建好的，不受影響。",
+  "expect": ["RP01 從前一點算起", "RB02 ", "RB04 去掉點之後", "RP03 兩站沿著彎彎的鐵軌走", "RP04 ", "RP09 直線 9 公里"],
+  "file": "js/polyline.js",
+  "find": "let out = '', la = Math.round(from[0] * 1e5), ln = Math.round(from[1] * 1e5);",
+  "replace": "let out = '', la = 0, ln = 0;",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 每條線的車站各算各的群",
+  "why": "（事前寫 2026-12-23，跑之前）同一個車站的兩條線分成兩個群。預期只紅 RB01 車站群的數目（換車還有「走得到的車站」那一條路，其他的照過）。",
+  "expect": ["RB01 車站 10 個"],
+  "file": "scripts/build-rail.mjs",
+  "find": "const k = p.N02_005g || p.N02_005c || p.N02_005;",
+  "replace": "const k = p.N02_003 + (p.N02_005g || p.N02_005c || p.N02_005);",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 札幌的地下鐵不算地下鐵",
+  "why": "（事前寫 2026-12-23，跑之前）資料裡寫成導軌。預期只紅 RB08 地下鐵那一條。",
+  "expect": ["RB08 地下鐵在資料裡"],
+  "file": "scripts/build-rail.mjs",
+  "find": ": kind === 16 && who === 3) return 3;",
+  "replace": ": false) return 3;",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 大阪的地下鐵不算地下鐵",
+  "why": "（事前寫 2026-12-23，跑之前）資料裡寫成軌道。預期只紅 RB08 地下鐵那一條。",
+  "expect": ["RB08 地下鐵在資料裡"],
+  "file": "scripts/build-rail.mjs",
+  "find": "? kind === 12 || kind === 21 :",
+  "replace": "? kind === 12 :",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 東京的地下鐵算民營",
+  "why": "（事前寫 2026-12-23，跑之前）資料裡寫成民營。預期只紅 RB08 地下鐵那一條。",
+  "expect": ["RB08 地下鐵在資料裡"],
+  "file": "scripts/build-rail.mjs",
+  "find": "? kind === 12 || kind === 21 :",
+  "replace": "? kind === 21 :",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 新交通系統算成地下鐵",
+  "why": "（事前寫 2026-12-23，跑之前）跟札幌的地下鐵同一種寫法，差在誰經營。預期只紅 RB08 地下鐵那一條。",
+  "expect": ["RB08 地下鐵在資料裡"],
+  "file": "scripts/build-rail.mjs",
+  "find": ": kind === 16 && who === 3) return 3;",
+  "replace": ": kind === 16) return 3;",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 沒給資料夾時不說用法",
+  "why": "（事前寫 2026-12-23，跑之前）變成去找一個叫 undefined 的資料夾。預期只紅 RB11（照樣停下，但講錯原因）。",
+  "expect": ["RB11 "],
+  "file": "scripts/build-rail.mjs",
+  "find": "  if (!dir) stop('用法：node scripts/build-rail.mjs <放 N02-24 兩個 GeoJSON 的資料夾>');\n",
+  "replace": "",
+  "cmd": "node scripts/railtest.mjs"
+ },
+ {
+  "name": "rail148 資料檔裡的車站不見了",
+  "why": "（事前寫 2026-12-23，跑之前）收進版控的那份檔壞掉。預期紅 RD01 與真資料每一條（RD02 九條、RD03、RD04 十三條）。",
+  "expect": ["RD01 ", "RD02 札幌 → 小樽", "RD02 旭川 → 札幌", "RD02 新千歲機場 → Tomamu", "RD02 洞爺 → 札幌", "RD02 東京 → 新宿", "RD02 東京 → 上野", "RD02 東京 → 京都", "RD02 大阪 → 京都", "RD02 博多 → 鹿兒島中央", "RD03 ", "RD04 函館 → 札幌", "RD04 札幌 → 網走", "RD04 名古屋 → 高山", "RD04 東京 → 日光", "RD04 新宿 → 松本", "RD04 名古屋 → 長野", "RD04 岡山 → 出雲市", "RD04 博多 → 長崎", "RD04 名古屋 → 伊勢市", "RD04 難波 → 關西機場", "RD04 名古屋 → 犬山", "RD04 別府 → 由布院", "RD04 梅田 → 箕面萱野"],
+  "file": "data/rail/jp.json",
+  "find": "\"group\":[",
+  "replace": "\"group\":[],\"gone\":[",
+  "cmd": "node scripts/railtest.mjs"
+ }
+]

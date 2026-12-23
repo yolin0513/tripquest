@@ -221,6 +221,10 @@ export default async function settings({ drawPage, setTop }) {
       h('p', { class: 'sm' }, 'TripQuest 旅圖任務'),
       // v1.92.0（Yolin 2026-11-16）：插圖是 ChatGPT 生的，照實寫；示意圖的出處（維基）也留著。2026-12-11 合成一行
       h('p', { class: 'form-hint' }, '示意圖來自 zh.wikipedia.org；部分插圖以 ChatGPT 生成。'),
+      // v1.148.0：日本鐵軌的形狀（data/rail/jp.json）。使用條件要標來源與網址，並寫明是整理過的（https://nlftp.mlit.go.jp/ksj/other/agreement.html）
+      h('p', { class: 'form-hint' }, '路線圖的日本鐵路由「',
+        h('a', { href: 'https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2024.html', target: '_blank', rel: 'noopener' }, '国土数値情報（鉄道データ）'),
+        '」（国土交通省）加工製成。'),
     ),
 
     h('div', { class: 'danger-zone' },

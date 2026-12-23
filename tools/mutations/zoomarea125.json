@@ -21,19 +21,19 @@
   },
   {
     "name": "zoomarea125 整天路線用引擎的回家",
-    "why": "（事前寫 2026-12-15，跑之前）點「整天路線」改回 map.home()（引擎的回家已被上一次 fit 改成那一區）。預期只紅 GZ03（停在那一區）。GZ04 走的是地圖上的回家鈕（onHome），不紅。〔v1.126.0 註：放大鈕拿掉後，GZ03 改成「回放放大著的時候暫停、點整天路線」，要驗的事不變；原本第 3 條「點分區不縮放地圖」隨按鈕一起刪掉，回放放大由 playzoom126 那份守。預期沒改。〕",
+    "why": "（事前寫 2026-12-15，跑之前）點「整天路線」改回 map.home()（引擎的回家已被上一次 fit 改成那一區）。預期只紅 GZ03（停在那一區）。GZ04 走的是地圖上的回家鈕（onHome），不紅。〔v1.126.0 註：放大鈕拿掉後，GZ03 改成「回放放大著的時候暫停、點整天路線」，要驗的事不變；原本第 3 條「點分區不縮放地圖」隨按鈕一起刪掉，回放放大由 playzoom126 那份守。預期沒改。〕（2026-12-23 v1.148.0 錨點搬家：「框回全部」收成 all()，改壞的事不變。）",
     "expect": ["GZ03 "],
     "file": "js/realmap.js",
-    "find": "    if (n === 0) { if (fromUser) map.fit(allPts); }",
+    "find": "    if (n === 0) { if (fromUser) all(); }",
     "replace": "    if (n === 0) { if (fromUser) map.home(); }",
     "cmd": "node scripts/gmaptest.mjs"
   },
   {
     "name": "zoomarea125 回家鈕不重新框全部",
-    "why": "（事前寫 2026-12-15，跑之前）地圖上的回家鈕只做引擎的 home()（回到那一區）。預期只紅 GZ04。",
+    "why": "（事前寫 2026-12-15，跑之前）地圖上的回家鈕只做引擎的 home()（回到那一區）。預期只紅 GZ04。（2026-12-23 v1.148.0 錨點搬家：「框回全部」收成 all()，改壞的事不變。）",
     "expect": ["GZ04 "],
     "file": "js/realmap.js",
-    "find": "onHome: () => { map.fit(allPts); playZone = null; select(0, false); } });",
+    "find": "onHome: () => { all(); playZone = null; select(0, false); } });",
     "replace": "onHome: () => { playZone = null; select(0, false); } });",
     "cmd": "node scripts/gmaptest.mjs"
   },

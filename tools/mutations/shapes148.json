@@ -1,0 +1,200 @@
+[
+  {
+    "name": "shapes148 只要粗的線",
+    "why": "（事前寫 2026-12-23，跑之前）粗的線放大之後轉角會切過房子。預期只紅「起訖用 place ID、三種方式對得上、要細的線」。",
+    "expect": ["M35 起訖用 place ID"],
+    "file": "workers/maps-upstream.mjs",
+    "find": "polylineQuality: 'HIGH_QUALITY'",
+    "replace": "polylineQuality: 'OVERVIEW'",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "shapes148 鐵路也只要整條線",
+    "why": "（事前寫 2026-12-23，跑之前）鐵路少要每一步的方式，走去車站那段就分不出來。預期只紅 FieldMask 那一條（假上游不看 FieldMask，回來的內容不變）。",
+    "expect": ["M35 FieldMask"],
+    "file": "workers/maps-upstream.mjs",
+    "find": "key, fieldMask: mode === 'rail' ? F_SHAPE_RAIL : F_SHAPE, method: 'POST',",
+    "replace": "key, fieldMask: F_SHAPE, method: 'POST',",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "shapes148 走路標成搭車",
+    "why": "（事前寫 2026-12-23，跑之前）走路段會畫成實線、不是圓點。預期只紅「走路標 1」。",
+    "expect": ["M35 走路標 1"],
+    "file": "workers/maps-upstream.mjs",
+    "find": "segs = [[mode === 'walk' ? 1 : 0, p]];",
+    "replace": "segs = [[0, p]];",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "shapes148 全程走路的鐵路照樣算有路",
+    "why": "（事前寫 2026-12-23，跑之前）那裡沒有鐵路時 Google 會回一整段走路，畫出來就變成走路去。預期只紅「Google 說沒有路、鐵路卻全程走路」。",
+    "expect": ["M35 Google 說沒有路"],
+    "file": "workers/maps-upstream.mjs",
+    "find": "      if (!segs.some(([walk]) => !walk)) segs = [];        // 只有走路的「鐵路」＝那裡沒有鐵路\n",
+    "replace": "",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "shapes148 這次連不上記成沒有路",
+    "why": "（事前寫 2026-12-23，跑之前）回空的會被手機記 7 天「沒有路」。預期只紅「Google 說沒有路…只有這次連不上的那一段回 null」。",
+    "expect": ["M35 Google 說沒有路"],
+    "file": "workers/maps-upstream.mjs",
+    "find": "    let segs = r.ok ? [] : null;",
+    "replace": "    let segs = [];",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "shapes148 鐵路用現在的時刻問",
+    "why": "（事前寫 2026-12-23，跑之前）半夜看地圖會問成沒有車。預期只紅「鐵路帶白天的出發時刻」。",
+    "expect": ["M35 鐵路帶白天的出發時刻"],
+    "file": "workers/maps-upstream.mjs",
+    "find": " d.setUTCHours(d.getUTCHours() >= 8 ? 32 : 8, 0, 0, 0);",
+    "replace": "",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "shapes148 快到八點時問已經過去的時刻",
+    "why": "（事前寫 2026-12-23，跑之前）7 點半問、加一小時後是 8 點半，要跳到隔天。預期只紅「鐵路帶白天的出發時刻」。",
+    "expect": ["M35 鐵路帶白天的出發時刻"],
+    "file": "workers/maps-upstream.mjs",
+    "find": "d.getUTCHours() >= 8 ? 32 : 8",
+    "replace": "d.getUTCHours() > 8 ? 32 : 8",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "shapes148 鐵路不限有軌道的",
+    "why": "（事前寫 2026-12-23，跑之前）不限的話 Google 會拿公車路線當鐵路。預期只紅「鐵路帶白天的出發時刻、只准有軌道的」。",
+    "expect": ["M35 鐵路帶白天的出發時刻"],
+    "file": "workers/maps-upstream.mjs",
+    "find": ", transitPreferences: { allowedTravelModes: ['TRAIN', 'SUBWAY', 'LIGHT_RAIL', 'RAIL'] }",
+    "replace": "",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "shapes148 金鑰沒開路線功能當成單段失敗",
+    "why": "（事前寫 2026-12-23，跑之前）三種「整個停」各自一條。預期只紅「這把金鑰沒開路線功能」。",
+    "expect": ["M35 其中一段說這把金鑰沒開路線功能"],
+    "file": "workers/maps-upstream.mjs",
+    "find": "got.find((r) => !r.ok && (r.reason === 'invalid' || r.reason === 'denied' || r.reason === 'quota'))",
+    "replace": "got.find((r) => !r.ok && (r.reason === 'invalid' || r.reason === 'quota'))",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "shapes148 金鑰無效當成單段失敗",
+    "why": "（事前寫 2026-12-23，跑之前）三種「整個停」各自一條。預期只紅「金鑰無效」。",
+    "expect": ["M35 其中一段說金鑰無效"],
+    "file": "workers/maps-upstream.mjs",
+    "find": "got.find((r) => !r.ok && (r.reason === 'invalid' || r.reason === 'denied' || r.reason === 'quota'))",
+    "replace": "got.find((r) => !r.ok && (r.reason === 'denied' || r.reason === 'quota'))",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "shapes148 Google 額度用完當成單段失敗",
+    "why": "（事前寫 2026-12-23，跑之前）三種「整個停」各自一條。預期只紅「Google 額度用完」。",
+    "expect": ["M35 其中一段說 Google 額度用完"],
+    "file": "workers/maps-upstream.mjs",
+    "find": "got.find((r) => !r.ok && (r.reason === 'invalid' || r.reason === 'denied' || r.reason === 'quota'))",
+    "replace": "got.find((r) => !r.ok && (r.reason === 'invalid' || r.reason === 'denied'))",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "shapes148 一次收二十段",
+    "why": "（事前寫 2026-12-23，跑之前）預期只紅「一次最多 10 段」。",
+    "expect": ["M35 一次最多 10 段"],
+    "file": "workers/worker.mjs",
+    "find": "maxShapes: 10,",
+    "replace": "maxShapes: 20,",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "shapes148 額度到了回錯原因",
+    "why": "（事前寫 2026-12-23，跑之前）回成 day 的話，手機會把整趟標成今天不能用。預期只紅「這趟每天 300 段到了」。",
+    "expect": ["M35 這趟每天 300 段到了"],
+    "file": "workers/worker.mjs",
+    "find": "mapsshape: 'shapes' };",
+    "replace": "mapsshape: 'day' };",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "shapes148 記到自動查交通時間那一格",
+    "why": "（事前寫 2026-12-23，跑之前）兩種查詢共用一格，看幾次地圖就把自動帶時間的額度吃光。預期紅「自己一格」與「每天 300 段到了」（預填的是形狀那一格）。",
+    "expect": ["M35 路線形狀自己一格", "M35 這趟每天 300 段到了"],
+    "file": "workers/worker.mjs",
+    "find": "const lh = await mapsBump(env, 'mapsshape', tk, ca.units, LIMITS.mapsshape.limit);",
+    "replace": "const lh = await mapsBump(env, 'mapslegs', tk, ca.units, LIMITS.mapsshape.limit);",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "shapes148 不管幾段都只記一次",
+    "why": "（事前寫 2026-12-23，跑之前）預期紅「自己一格（一段算一次）」與「每天 300 段到了」（295 加 1 沒有滿）。",
+    "expect": ["M35 路線形狀自己一格", "M35 這趟每天 300 段到了"],
+    "file": "workers/worker.mjs",
+    "find": "    return { args: { legs }, units: legs.length };",
+    "replace": "    return { args: { legs }, units: 1 };",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "shapes148 每天上限寫成三千",
+    "why": "（事前寫 2026-12-23，跑之前）預期只紅「這趟每天 300 段到了」。",
+    "expect": ["M35 這趟每天 300 段到了"],
+    "file": "workers/worker.mjs",
+    "find": "  mapsshape: { limit: 300, period: 86400 },",
+    "replace": "  mapsshape: { limit: 3000, period: 86400 },",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "shapes148 一段都不剩也照送",
+    "why": "（事前寫 2026-12-23，跑之前）預期只紅「沒有一段是好的」。",
+    "expect": ["M35 沒有一段是好的"],
+    "file": "workers/worker.mjs",
+    "find": "    if (!legs.length) return { error: 'legs' };\n",
+    "replace": "",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "shapes148 起訖一樣也送",
+    "why": "（事前寫 2026-12-23，跑之前）多送出一段，後面每一筆都錯位。預期紅跟那六段對位的八條，以及「沒有一段是好的」（那一筆就是起訖一樣）。",
+    "expect": ["M35 旅伴也能取路線形狀", "M35 起訖用 place ID", "M35 FieldMask", "M35 回來的每一筆", "M35 走路標 1", "M35 Google 說沒有路", "M35 路線形狀自己一格", "M35 鐵路帶白天的出發時刻", "M35 沒有一段是好的"],
+    "file": "workers/worker.mjs",
+    "find": "ok(x.from) && ok(x.to) && x.from !== x.to && SHAPE_MODES.has(x.mode)",
+    "replace": "ok(x.from) && ok(x.to) && SHAPE_MODES.has(x.mode)",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "shapes148 不認得的方式也送",
+    "why": "（事前寫 2026-12-23，跑之前）多送出的那一段排在第 4，前三段照舊，所以「走路標 1」不紅。預期紅其餘七條。",
+    "expect": ["M35 旅伴也能取路線形狀", "M35 起訖用 place ID", "M35 FieldMask", "M35 回來的每一筆", "M35 Google 說沒有路", "M35 路線形狀自己一格", "M35 鐵路帶白天的出發時刻"],
+    "file": "workers/worker.mjs",
+    "find": "x.from !== x.to && SHAPE_MODES.has(x.mode)).map((x)",
+    "replace": "x.from !== x.to).map((x)",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "shapes148 起點的 ID 不檢查",
+    "why": "（事前寫 2026-12-23，跑之前）多送出的那一段排在第 3。預期紅跟那六段對位的八條。",
+    "expect": ["M35 旅伴也能取路線形狀", "M35 起訖用 place ID", "M35 FieldMask", "M35 回來的每一筆", "M35 走路標 1", "M35 Google 說沒有路", "M35 路線形狀自己一格", "M35 鐵路帶白天的出發時刻"],
+    "file": "workers/worker.mjs",
+    "find": ".filter((x) => x && ok(x.from) && ok(x.to) && x.from !== x.to",
+    "replace": ".filter((x) => x && ok(x.to) && x.from !== x.to",
+    "cmd": "node scripts/mapsworkertest.mjs"
+  },
+  {
+    "name": "shapes148 手機不認得形狀額度滿了",
+    "why": "（事前寫 2026-12-23，跑之前）會掉進「整趟今天用完」，連找附近都停。預期只紅 C14c「每天上限到了」。",
+    "expect": ["C14c 路線形狀每天上限到了"],
+    "file": "js/mapsproxy.js",
+    "find": "    if (r.status === 429 && r.reason === 'shapes') return 'shapes';\n",
+    "replace": "",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  },
+  {
+    "name": "shapes148 手機少送一段",
+    "why": "（事前寫 2026-12-23，跑之前）只有一段時就變成空的（400）。預期紅 C14c「送出去的那一段」與「每天上限到了」（400 排在額度前面）。",
+    "expect": ["C14c 路線形狀：送出去", "C14c 路線形狀每天上限到了"],
+    "file": "js/mapsproxy.js",
+    "find": "api.query(tripId, 'shapes', { legs: list }, { timeoutMs: 20000 })",
+    "replace": "api.query(tripId, 'shapes', { legs: list.slice(1) }, { timeoutMs: 20000 })",
+    "cmd": "node scripts/mapsclienttest.mjs"
+  }
+]

@@ -129,6 +129,13 @@ export async function metaGet(key) {
 export async function metaSet(key, value) {
   return wrap((await tx('meta', 'readwrite')).put({ key, value }));
 }
+export async function metaDelete(key) {
+  return wrap((await tx('meta', 'readwrite')).delete(key));
+}
+// 某個前綴開頭的全部讀出來：[{ key, value }]（路線形狀 'shape:'，js/legshape.js 一次讀進記憶體、順便刪過期的）
+export async function metaAll(prefix) {
+  return wrap((await tx('meta')).getAll(IDBKeyRange.bound(prefix, prefix + '\uffff')));
+}
 // 刪掉某個前綴開頭的所有鍵（例：舊版留在手機裡的大眾運輸暫存 'transit:'）
 export async function metaDeletePrefix(prefix) {
   return wrap((await tx('meta', 'readwrite')).delete(IDBKeyRange.bound(prefix, prefix + '\uffff')));

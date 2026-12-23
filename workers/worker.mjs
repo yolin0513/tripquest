@@ -87,6 +87,9 @@ const LIMITS = {
   // v1.113 交通時間（legs，每段 3 次上游）：另外計數、不吃 mapsdev／mapsday——每段只查一次、存約值（Yolin 12-11 C5），
   // 一趟 25 站約 70 次；跟搜尋共用每天 100 會把搜尋擠掉（投票 Q5 指出）。這趟每天 300 次上游＝100 段，裝置不另設（同一趟的上限就是天花板）。
   mapslegs: { limit: 300, period: 86400 },
+  // v1.148.0 路線圖沿著路畫的線（shapes，每段 1 次上游＝Compute Routes Essentials）：同樣自成一格。形狀只存在各自的手機、30 天，
+  // 一趟 40 段、六支手機各看一遍約 240 次；滿了的那幾段照舊畫直連線。
+  mapsshape: { limit: 300, period: 86400 },
 };
 
 async function limited(env, kind, who) {
@@ -679,7 +682,7 @@ const MAPS = {
   // 每月只有前 1,000 次免費；200 次／天 × 30 天會超過。要多由開行程者自己調高。
   capMin: 10, capMax: 1000, capDefault: 300,   // 2026-12-10 Yolin 選乙：30 → 100；2026-12-17 Yolin「請提高」：100 → 300（已存在的列不改，開行程者可在設定頁自己調）
   maxRows: 20,                     // 每個群組最多 20 列（防亂灌）
-  maxNames: 20, maxIds: 20, maxNearby: 5, minRadius: 100, maxRadius: 5000, defRadius: 1500,
+  maxNames: 20, maxIds: 20, maxShapes: 10, maxNearby: 5, minRadius: 100, maxRadius: 5000, defRadius: 1500,
   maxBody: 8192,
 };
 const DAY_MS = 86400000;
@@ -716,8 +719,9 @@ const MAPS_429 = {
   mapsjsput: () => '設定地圖金鑰太頻繁（每分鐘最多 3 次），等一下再試。',
   mapscoord: (n) => `這趟今天取地點座標的次數到了（每天 ${n} 次，台灣時間早上 8 點歸零）。`,
   mapslegs: (n) => `這趟今天自動查交通時間的次數到了（每天 ${n / 3} 段，台灣時間早上 8 點歸零）。`,
+  mapsshape: (n) => `這趟今天取路線形狀的次數到了（每天 ${n} 段，台灣時間早上 8 點歸零）。`,
 };
-const MAPS_429_REASON = { mapsput: 'put', mapsmin: 'minute', mapsdev: 'device', mapsday: 'day', mapsmate: 'mate', mapssearch: 'search-share', mapsjsk: 'jskey', mapsjsput: 'put', mapslegs: 'legs', mapscoord: 'coords' };
+const MAPS_429_REASON = { mapsput: 'put', mapsmin: 'minute', mapsdev: 'device', mapsday: 'day', mapsmate: 'mate', mapssearch: 'search-share', mapsjsk: 'jskey', mapsjsput: 'put', mapslegs: 'legs', mapscoord: 'coords', mapsshape: 'shapes' };
 // search 能用到這趟每天上限的幾成（Yolin 2026-12-10 §13-2：留給 SOS 找附近）。無條件捨去：cap 10 → 8、cap 100 → 80。
 const searchShare = (cap) => Math.floor(Number(cap) * 0.8);
 
@@ -829,6 +833,7 @@ const PLACE_ID_RE = /^[A-Za-z0-9_-]{10,300}$/;
 // v1.104（Yolin 2026-12-10：旅伴也能自由用 Google 找景點）：search 開給旅伴，另有旅伴每人每天 20 次（mapsmate）；
 // resolve（一次 20 個名稱＝20 次計費）、status 照舊只給開行程者（SPEC_簡化排行程 §0-2）。
 const OWNER_OPS = new Set(['resolve', 'status']);
+const SHAPE_MODES = new Set(['walk', 'drive', 'rail']);
 
 // 參數夾限。回 { args, units } 或 { error }。units＝這次會對上游發幾個計費請求（每日計數照它加）。
 function clampArgs(op, a) {
@@ -864,6 +869,14 @@ function clampArgs(op, a) {
     const t = typeof a.depart === 'string' ? Date.parse(a.depart) : NaN;
     if (Number.isFinite(t) && t > Date.now() && t < Date.now() + 100 * 86400000) o.depart = new Date(t).toISOString();
     return { args: o, units: 3 };
+  }
+  if (op === 'shapes') {
+    // v1.148.0：每段＝兩個 place ID＋怎麼去（走路／開車／鐵路）；一次最多 MAPS.maxShapes 段。壞的那幾筆略過，不影響其他段
+    const ok = (s) => typeof s === 'string' && PLACE_ID_RE.test(s);
+    const legs = (Array.isArray(a.legs) ? a.legs : []).slice(0, MAPS.maxShapes)
+      .filter((x) => x && ok(x.from) && ok(x.to) && x.from !== x.to && SHAPE_MODES.has(x.mode)).map((x) => ({ from: x.from, to: x.to, mode: x.mode }));
+    if (!legs.length) return { error: 'legs' };
+    return { args: { legs }, units: legs.length };
   }
   if (op === 'search') {
     const q = typeof a.q === 'string' ? a.q.trim().slice(0, 80) : '';
@@ -1071,7 +1084,7 @@ async function handleMaps(request, env, url, path, groupId) {
     const body = await readMapsBody(request);
     if (!body) return mapsJson({ error: 'bad body' }, 400);
     const op = body.op;
-    if (op !== 'resolve' && op !== 'status' && op !== 'nearby' && op !== 'search' && op !== 'recommend' && op !== 'coords' && op !== 'legs') return mapsJson({ error: 'bad op', reason: 'op' }, 400);
+    if (op !== 'resolve' && op !== 'status' && op !== 'nearby' && op !== 'search' && op !== 'recommend' && op !== 'coords' && op !== 'legs' && op !== 'shapes') return mapsJson({ error: 'bad op', reason: 'op' }, 400);
     const dev = typeof body.deviceId === 'string' ? body.deviceId : '';
     if (!/^[A-Za-z0-9_-]{8,64}$/.test(dev)) return mapsJson({ error: 'bad device id', reason: 'device-format' }, 400);
     const ca = clampArgs(op, body.args);
@@ -1111,6 +1124,9 @@ async function handleMaps(request, env, url, path, groupId) {
       // 座標也自成一格（見 LIMITS.mapscoord）：配地點把額度用完，路線圖照樣畫得出來
       const lc = await mapsBump(env, 'mapscoord', tk, ca.units, LIMITS.mapscoord.limit);
       if (lc) return lc;
+    } else if (op === 'shapes') {
+      const lh = await mapsBump(env, 'mapsshape', tk, ca.units, LIMITS.mapsshape.limit);
+      if (lh) return lh;
     } else {
       // 開行程者不算每裝置這一層（管理碼對得上才算；沒帶的照旅伴算）
       if (!isOwner) {

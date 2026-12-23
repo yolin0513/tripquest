@@ -1,5 +1,5 @@
 // 交通方式的畫面測試（npm run legviewtest；在 test:chain 裡）。
-// 涵蓋的程式：js/legs.js js/daymap.js js/realmap.js js/views/trip.js js/views/plan.js css/style.css
+// 涵蓋的程式：js/legs.js js/daymap.js js/realmap.js js/routeart.js js/views/trip.js js/views/plan.js css/style.css
 // 從一次性的 _legshots（被 .gitignore 擋）搬進來：2026-11-05 Dispatch——今天做的畫面只被不會自動跑的腳本驗過，
 // 明天任何改動弄壞它都不會有東西紅。截圖與「實際大小輪廓」那段留在一次性腳本，這支只放斷言。
 // 驗什麼：時間軸兩站之間的設定列（不預選、真實點擊設定、存 legFrom＋_f.leg）、播放游標依段換圖示
@@ -19,7 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import puppeteer from 'puppeteer';
 import { blankTextScan } from './blanktext.mjs';
-const { LEG_ICON, LEG_ART, LEG_MODES } = await import(new URL('../js/legs.js', import.meta.url));
+const { LEG_ART, LEG_MODES } = await import(new URL('../js/legs.js', import.meta.url));
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -494,7 +494,9 @@ try {
   yes(L.length === 4 && itinB?.mode === 'train' && itinB.text.includes('鐵路') && itinE?.mode === 'bus',
     `重開行程分頁，設好的「怎麼去」還在：4 段、甲→乙 鐵路、丁→戊 公車（${L.map((x) => x.mode || '－').join('、')}）`);
 
-  // 三、播放（×4）：移動中的游標——甲→乙 是電車圖示、乙→丁（中間夾著沒座標的丙）是圓點、丁→戊 是公車；到站一律圓點
+  // 三、播放（×4）：移動中的游標——甲→乙 是電車圖示、乙→丁（中間夾著沒座標的丙）是圓點、丁→戊 是公車。
+  // v1.148.0 起地圖上的游標跟行程頁的按鈕用同一套吉祥物圖示（LEG_ART；原本是 22px 的表情符號）；
+  // 到站時游標收起來、那一站的編號變大（不蓋住編號）；輪到沒座標的丙時，圓點淡淡地留在上一站。
   await page.evaluate((dc) => { const el = document.querySelector(`${dc} .daymap`); window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 120, behavior: 'instant' }); }, DC);
   await sleep(400);
   await page.click(`${DC} .dm-speed`); await page.click(`${DC} .dm-speed`);
@@ -503,8 +505,10 @@ try {
   for (let k = 0; k < 500; k++) {
     const x = await page.evaluate((dc) => {
       const b = document.querySelector(`${dc} .dm-player`);
-      const c = document.querySelector(`${dc} .rm-cursor`);
-      return { phase: b.dataset.phase, step: b.dataset.step, pm: b.dataset.mode || '', cm: c.dataset.mode || '', ic: c.textContent, isMode: c.classList.contains('is-mode') };
+      const c = document.querySelector(`${dc} .rm-cursor`), i = c.querySelector('img');
+      return { phase: b.dataset.phase, step: b.dataset.step, pm: b.dataset.mode || '', src: i ? i.getAttribute('src') : '', w: i ? i.naturalWidth : 0,
+        art: c.classList.contains('is-art'), dim: c.classList.contains('is-dim'), hid: c.hidden,
+        now: [...document.querySelectorAll(`${dc} .ra-pin.is-now`)].map((p) => p.dataset.spots).join('；') };
     }, DC);
     log.push(x);
     if (x.phase === 'done') break;
@@ -512,11 +516,13 @@ try {
   }
   const mv = (n) => log.filter((x) => x.phase === 'move' && x.step === String(n));
   yes(log.at(-1).phase === 'done', `前置：播得完（記了 ${log.length} 筆）`);
-  yes(mv(2).length > 0 && mv(2).every((x) => x.cm === 'train' && x.ic === LEG_ICON.train && x.isMode), `往乙移動中：游標是電車圖示（${mv(2).length} 筆）`, JSON.stringify(mv(2).slice(0, 2)));
-  yes(mv(4).length > 0 && mv(4).every((x) => x.cm === '' && x.ic === '' && !x.isMode), `往丁移動中（中間夾著沒座標的丙）：游標是圓點（${mv(4).length} 筆）`, JSON.stringify(mv(4).slice(0, 2)));
-  yes(mv(5).length > 0 && mv(5).every((x) => x.cm === 'bus' && x.ic === LEG_ICON.bus), `往戊移動中：游標是公車圖示（${mv(5).length} 筆）`);
-  const atStop = log.filter((x) => x.phase === 'stop' || x.phase === 'missing');
-  yes(atStop.length > 0 && atStop.every((x) => x.cm === '' && !x.isMode), `到站時一律圓點（${atStop.length} 筆）`);
+  yes(mv(2).length > 0 && mv(2).every((x) => x.pm === 'train' && x.src === LEG_ART.train && x.art && !x.hid) && mv(2).at(-1).w > 0, `往乙移動中：游標是鐵路那張吉祥物圖示，圖載得到（${mv(2).length} 筆）`, JSON.stringify(mv(2).slice(0, 2)));
+  yes(mv(4).length > 0 && mv(4).every((x) => x.pm === '' && x.src === '' && !x.art && !x.hid), `往丁移動中（中間夾著沒座標的丙）：游標是圓點（${mv(4).length} 筆）`, JSON.stringify(mv(4).slice(0, 2)));
+  yes(mv(5).length > 0 && mv(5).every((x) => x.pm === 'bus' && x.src === LEG_ART.bus && x.art && !x.hid), `往戊移動中：游標是公車那張（${mv(5).length} 筆）`, JSON.stringify(mv(5).slice(0, 2)));
+  const at4 = [[1, A], [2, B], [4, D], [5, E]].map(([n, id]) => [log.filter((x) => x.phase === 'stop' && x.step === String(n)), id]);
+  yes(at4.every(([xs, id]) => xs.length > 0 && xs.every((x) => x.hid && x.now === id)), `到站時游標收起來、變大的正好是那一站（${at4.map(([xs]) => xs.length).join('、')} 筆）`, JSON.stringify(at4.map(([xs, id]) => [id, xs[0]])));
+  const miss = log.filter((x) => x.phase === 'missing');
+  yes(miss.length > 0 && miss.every((x) => x.step === '3' && !x.hid && x.dim && !x.art && x.now === ''), `輪到沒座標的丙：圓點變淡留在上一站、沒有哪一站變大（${miss.length} 筆）`, JSON.stringify(miss.slice(0, 2)));
 
   // 四、重排（真實路徑：調整每天的行程 → 乙「往後移」）：甲 丙 乙 丁 戊
   await page.goto(`${ORIGIN}/#/trip/${tid}/plan`, { waitUntil: 'networkidle0' });

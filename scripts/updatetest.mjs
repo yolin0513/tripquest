@@ -83,7 +83,11 @@ try {
     await s.put({ id: uuid(), type: 'quest', tripId: tid, spotId: sid, title: '更新前的任務', kind: 'thing', order: 0 });
     await db.outboxPut({ id: 'push:' + gid, op: 'push', groupId: gid, tries: 0, nextAt: 0 });
     await db.putBlob({ hash: 'testhash', blob: new Blob(['x'.repeat(2000)]), bytes: 2000, kind: 'photo' });
-    return { tid, gid, records: s.exportRecords().length };
+    // 路線圖存在手機裡的沿路形狀（v1.148.0，js/legshape.js）：一條存了 31 天、一條存了 1 天
+    const line = [[0, '_p~iF~ps|U_ulLnnqC']], DAY = 86400000;
+    await db.metaSet('shape:g1:drive:synthOldA>synthOldB', { t: Date.now() - 31 * DAY, s: line });
+    await db.metaSet('shape:g1:drive:synthNewA>synthNewB', { t: Date.now() - DAY, s: line });
+    return { tid, gid, records: s.exportRecords().length, shapes: (await db.metaAll('shape:')).length };
   });
   ok(`塞入資料：${seeded.records} 筆記錄 + 1 筆待上傳 + 1 個 blob`);
 
@@ -156,6 +160,16 @@ try {
   else fail('待上傳佇列不見了：' + after.outbox);
   if (after.blob) ok('照片 blob 還在');
   else fail('照片 blob 不見了');
+
+  // ---------- 存滿 30 天的路線形狀：打開 App 就刪掉，不用等使用者打開那趟的地圖（Google 條款；v1.148.0） ----------
+  let shapes = null;
+  for (let i = 0; i < 25; i++) {                          // 首頁畫好、閒下來才刪（js/app.js），等它
+    shapes = await page.evaluate(async () => (await (await import('./js/db.js')).metaAll('shape:')).map((x) => x.key));
+    if (shapes.length < 2) break;
+    await sleep(200);
+  }
+  if (seeded.shapes === 2 && shapes.length === 1 && shapes[0].includes('synthNew')) ok('打開 App：存滿 30 天的路線形狀自動刪掉，還沒滿的留著');
+  else fail('路線形狀沒有照 30 天清掉：' + JSON.stringify({ before: seeded.shapes, left: shapes }));
 
   // ---------- 剛打開、還沒動作 → 完全無感自動更新 ----------
   VERSION = 'C';

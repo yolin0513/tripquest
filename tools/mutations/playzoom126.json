@@ -10,20 +10,20 @@
   },
   {
     "name": "playzoom126 走完不回到整天",
-    "why": "（事前寫 2026-12-15，跑之前）走完時不 fit 全部。預期只紅 GZ07（停在那一區）。GZ04 之後重播：第 1 站在區外，playView 會自己縮回整天再放大，不紅。",
+    "why": "（事前寫 2026-12-15，跑之前）走完時不 fit 全部。預期只紅 GZ07（停在那一區）。GZ04 之後重播：第 1 站在區外，playView 會自己縮回整天再放大，不紅。（2026-12-23 v1.148.0 錨點搬家：「框回全部」收成 all()，改壞的事不變。）",
     "expect": ["GZ07 "],
     "file": "js/realmap.js",
-    "find": "if (playZone !== null && playZone >= 0) map.fit(allPts); playZone = null;",
-    "replace": "playZone = null;",
+    "find": "if (playZone !== null && playZone >= 0) all(); playZone = null; }",
+    "replace": "playZone = null; }",
     "cmd": "node scripts/gmaptest.mjs"
   },
   {
     "name": "playzoom126 區內移動當成離開那一區",
-    "why": "（事前寫 2026-12-15，跑之前）移動時一律算整天。預期紅 GZ09（區內 2→3 移動時縮回整天）與 GZ10（繼續播 3→4 的移動也是整天）；GZ06（停在第 2 站）照樣放大、不紅。",
-    "expect": ["GZ09 ", "GZ10 "],
+    "why": "（事前寫 2026-12-15，跑之前）移動時一律算整天。預期紅 GZ09（區內 2→3 移動時縮回整天）與 GZ10（繼續播 3→4 的移動也是整天）；GZ06（停在第 2 站）照樣放大、不紅。（2026-12-23 v1.148.0 錨點搬家：between 拆成好幾行，改壞的事不變。）〔跑完後的註（事後，2026-12-23）：GH07 也紅，同一件事——移動時縮回整天，剛停到第 2 站那一刻還沒放大完。〕",
+    "expect": ["GZ09 ", "GZ10 ", "GH07 換住宿那天"],
     "file": "js/realmap.js",
-    "find": "between: (a, b, t, mode) => { playView([a.n, b.n]);",
-    "replace": "between: (a, b, t, mode) => { playView([-1]);",
+    "find": "      playView([a.n, b.n]);",
+    "replace": "      playView([-1]);",
     "cmd": "node scripts/gmaptest.mjs"
   },
   {

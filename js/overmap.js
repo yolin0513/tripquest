@@ -1,20 +1,19 @@
 // 總覽地圖：整趟行程的所有天畫在同一張真實地圖上（2026-11-05，Yolin 選 A：「總覽／每一天」分開看）。
-// 每一天一個顏色；同一天的站用直線虛線連起來（不是真的路線），**天與天之間不連線**——
-// 我們不知道晚上住哪、隔天從哪出發，連起來就是猜。
-// v1.129.0（Yolin 2026-12-15「路線圖自動從前一晚住宿出發」）：**知道前一晚住哪、而且那一間有位置時**，那一天從住宿畫一條點線到當天第一站，
-// 回放也從住宿出發——這是使用者填的住宿，不是猜。不知道（沒填住宿、住宿沒位置）的那幾天照舊不連。圖釘只寫「第幾天」（數字），站名在地圖下的天數列裡。
-// 點天數列的一天 → 切到那一天（跟日期列點那天一樣）；點圖釘 → 也切到那一天。
+// 每一天一個顏色的粗線；同一帶的站合成一塊寫第幾天，有住宿的那一帶是一張白色名牌（哪幾晚住那裡）。畫法在 js/routeart.js（v1.148.0）。
+// **天與天之間只有知道住哪才接得起來**：前一晚的住宿 → 當天第一站、當天最後一站 → 今晚的住宿（使用者填的住宿，不是猜；v1.129.0、v1.148.0）。
+// 不知道（沒填住宿、住宿沒位置）的那幾天不連——隔天從哪出發我們不知道，連起來就是猜。
+// 點天數列的一天 → 切到那一天（跟日期列點那天一樣）；點地圖上只有一天的色塊 → 也切到那一天；合在一起的（好幾天、名牌）→ 放大。
 // 沒網路、圖磚全部載不到 → 不畫示意圖（整趟的範圍可能跨城市，示意圖讀不出來），改成寫明＋照樣列出天數。
 import { h } from './ui.js';
 import { tileMap } from './tilemap.js';
 import { hasPos, dayAreas, dayPlayer } from './daymap.js';
+import { routeArt, withRoads, dayLegs, legBetween, stayPt, near, dayHex, DAY_HEX } from './routeart.js';
 
-const NS = 'http://www.w3.org/2000/svg';
-const svg = (tag, attrs = {}) => { const el = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v)); return el; };
-// 每天的顏色：用 class om-c1…om-c8（色碼寫在 css/style.css，palettetest 才算得到白字的對比）；
+// 每天的顏色：天數列用 class om-c1…om-c8（色碼寫在 css/style.css，palettetest 才算得到白字的對比）；地圖上用 routeart.js 的 DAY_HEX（同一組）。
 // 相鄰兩天色相差得開；超過 8 天循環。
-export const DAY_COLOR_N = 8;
+export const DAY_COLOR_N = DAY_HEX.length;
 export const dayColor = (d) => 'om-c' + (((d - 1) % DAY_COLOR_N) + 1);
+const H = 372, PAD = [11, 22];            // 地圖高；整趟看得到時四周留的白（左右、上下）
 
 // byDay：Map(第幾天 → 當天依序的景點)；dayNums：要列的天（已排序）
 export function overviewModel(byDay, dayNums) {
@@ -26,8 +25,8 @@ export function overviewModel(byDay, dayNums) {
   return { days, any: days.some((x) => x.placed.length > 0) };
 }
 
-// originStays：Map(第幾天 → 前一晚住的那一間 { name, lat?, lng? })；沒有位置的不畫
-export function tripOverviewMap(byDay, dayNums, { onPickDay = () => {}, label = (d) => `第 ${d} 天`, engine = null, playKey = '', originStays = null, noPos = '景點都還沒有位置，畫不出地圖。到景點裡補上位置。' } = {}) {
+// originStays／tonightStays：Map(第幾天 → 前一晚／今晚住的那一間 { name, lat?, lng? })；沒有位置的不畫。shapes：沿路的線（js/legshape.js）
+export function tripOverviewMap(byDay, dayNums, { onPickDay = () => {}, label = (d) => `第 ${d} 天`, engine = null, playKey = '', originStays = null, tonightStays = null, shapes = null, noPos = '景點都還沒有位置，畫不出地圖。到景點裡補上位置。' } = {}) {
   const m = overviewModel(byDay, dayNums);
   const wrap = h('div', { class: 'daymap is-real is-overview' });
   const list = h('div', { class: 'om-days', role: 'group', 'aria-label': '選一天看那一天的地圖' },
@@ -39,56 +38,35 @@ export function tripOverviewMap(byDay, dayNums, { onPickDay = () => {}, label = 
     wrap.append(h('p', { class: 'om-empty' }, noPos), list);
     return wrap;
   }
-  // 「整趟」一律明講框進全部的站：引擎的 fit 會把「回家」改成最後一次 fit 的那幾點，回放放大過某一天之後 home() 會停在那一天
+
+  // 站、住宿（同一間住好幾晚只有一點，記著是哪幾晚）、每一段
+  const stops = [], legs = [], stays = new Map();
   const origins = new Map();                              // 第幾天 → 出發點（那一天至少有一站放得上地圖才算）
-  for (const x of m.days) {
-    const st = originStays && originStays.get(x.d);
-    if (st && hasPos(st) && x.placed.length) origins.set(x.d, { stay: true, d: x.d, name: st.name || '住宿', lat: Number(st.lat), lng: Number(st.lng) });
-  }
-  wrap.dataset.origins = [...origins.keys()].join(',');
-  const allPts = [...m.days.flatMap((x) => x.placed.map((p) => ({ lat: p.lat, lng: p.lng }))), ...[...origins.values()].map((o) => ({ lat: o.lat, lng: o.lng }))];
-  const map = (engine || tileMap)({ height: 300, onHome: () => { map.fit(allPts); viewKey = null; } });   // engine：有開 Google 的行程由 js/gtrip.js 給（v1.112）
-  const lines = svg('svg', { class: 'rm-lines', 'aria-hidden': 'true' });
-  const pinLayer = h('div', { class: 'rm-pins' });
-  const cursor = h('div', { class: 'rm-cursor', 'aria-hidden': 'true' });
-  cursor.hidden = true;
-  map.over.append(lines, pinLayer, cursor);
-  const pins = [], segs = [];
-  for (const x of m.days) {
-    const o = origins.get(x.d);
-    if (o) {
-      const el = h('div', { class: 'om-stay', role: 'img', dataset: { day: String(x.d) }, 'aria-label': `${label(x.d)}從前一晚的住宿 ${o.name} 出發` }, h('span', { class: 'om-stay-dot' }, '住'));
-      pinLayer.append(el);
-      pins.push({ p: o, el, d: x.d });
-      const ln = svg('line', { class: 'om-seg is-stay ' + x.color, 'data-day': x.d, 'data-from': 'stay' });
-      lines.append(ln);
-      segs.push({ a: o, b: x.placed[0], ln, d: x.d });
-    }
-    x.placed.forEach((p, i) => {
-      const el = h('button', { class: 'om-pin', type: 'button', dataset: { day: String(x.d), spot: p.id },
-        'aria-label': `${label(x.d)}第 ${p.n} 站 ${p.name}，點了看這一天`, onclick: () => onPickDay(x.d) },
-        h('span', { class: 'om-pin-dot ' + x.color }, String(x.d)));
-      pinLayer.append(el);
-      pins.push({ p, el, d: x.d });
-      if (i > 0) {
-        const a = x.placed[i - 1];
-        const ln = svg('line', { class: 'om-seg ' + x.color + (p.n - a.n > 1 ? ' is-gap' : ''), 'data-day': x.d });
-        lines.append(ln);
-        segs.push({ a, b: p, ln, d: x.d });
-      }
-    });
-  }
-  let cur = null;                                         // 回放游標的經緯度
-  const draw = () => {
-    lines.setAttribute('width', map.el.clientWidth || 340); lines.setAttribute('height', 300);
-    for (const { p, el } of pins) { const q = map.project(p.lat, p.lng); el.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px)`; }
-    for (const { a, b, ln } of segs) {
-      const qa = map.project(a.lat, a.lng), qb = map.project(b.lat, b.lng);
-      ln.setAttribute('x1', qa.x.toFixed(1)); ln.setAttribute('y1', qa.y.toFixed(1)); ln.setAttribute('x2', qb.x.toFixed(1)); ln.setAttribute('y2', qb.y.toFixed(1));
-    }
-    if (cur) { const q = map.project(cur.lat, cur.lng); cursor.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px)`; }
+  const keep = (s, night) => {
+    if (!stays.has(s.key)) stays.set(s.key, { ...s, days: [] });
+    const at = stays.get(s.key);
+    if (night && !at.days.includes(night)) at.days.push(night);
   };
-  map.onRender(draw);
+  for (const x of m.days) {
+    const from = stayPt(originStays && originStays.get(x.d)), to = stayPt(tonightStays && tonightStays.get(x.d));
+    if (to) keep(to, x.d);
+    if (!x.placed.length) continue;
+    if (from) { keep(from, 0); origins.set(x.d, { ...from, d: x.d }); }
+    const spots = byDay.get(x.d) || [];
+    for (const p of x.placed) stops.push({ key: p.id, id: p.id, n: p.n, d: x.d, name: p.name, lat: p.lat, lng: p.lng, color: dayHex(x.d) });
+    legs.push(...dayLegs(x.d, x.placed, x.total, (id) => spots.find((s) => s.id === id), from, to));
+  }
+  // 沒有景點的那幾天不在 dayNums 裡，但那幾晚住哪照樣寫在名牌上（不然連住五晚會少寫中間那一晚）
+  for (const [d, s] of tonightStays || []) { const to = dayNums.includes(d) ? null : stayPt(s); if (to) keep(to, d); }
+  wrap.dataset.origins = [...origins.keys()].join(',');
+
+  // 「整趟」一律明講框進全部的點：引擎的 fit 會把「回家」改成最後一次 fit 的那幾點，回放放大過某一天之後 home() 會停在那一天
+  const allPts = [...stops, ...stays.values()].map((p) => ({ lat: p.lat, lng: p.lng }));
+  const map = (engine || tileMap)({ height: H, slim: true, onHome: () => { all(); viewKey = null; } });   // engine：有開 Google 的行程由 js/gtrip.js 給（v1.112）
+  const all = () => map.fit(allPts, { pad: PAD, nudge: art.nudge, home: true });
+  const art = routeArt(map, { kind: 'trip', height: H, onDay: onPickDay });
+  withRoads(map, art, legs, shapes);
+  art.set({ stops, stays: [...stays.values()], legs });
 
   // 整趟回放（v1.127.0；Yolin 2026-12-15「路線圖總覽不能也做播放嗎？」選方案 1）：從第一天第一站一路播到最後一天。
   // · 播到哪一天，地圖就放大到那一天的範圍；那一天裡有擠在一起的幾站（daymap.js 的 dayAreas）時再放大到那一區——跟當日地圖的回放同一套。
@@ -105,8 +83,7 @@ export function tripOverviewMap(byDay, dayNums, { onPickDay = () => {}, label = 
   let viewKey = null;                                     // 目前回放把地圖框在哪：「第幾天:第幾區（-1＝那一整天）」；null＝沒在跟
   const markDay = (d) => {
     wrap.dataset.playday = d ? String(d) : '';
-    for (const pn of pins) pn.el.classList.toggle('is-dim', !!d && pn.d !== d);
-    for (const sg of segs) sg.ln.classList.toggle('is-dim', !!d && sg.d !== d);
+    art.day(d || 0);                                      // 別天的線與色塊退後
     for (const b of list.children) b.classList.toggle('is-now', !!d && b.dataset.day === String(d));
   };
   const playView = (d, dns) => {
@@ -134,33 +111,39 @@ export function tripOverviewMap(byDay, dayNums, { onPickDay = () => {}, label = 
     map.fit([{ lat: o.lat, lng: o.lng }, ...day.placed.map((p) => ({ lat: p.lat, lng: p.lng }))]);
   };
   const player = dayPlayer({ placed: steps.filter((s) => s.ok), missing: steps.filter((s) => !s.ok), segs: [] }, {
-    show: (p, dim) => { playView(p.d, [p.dn]); cur = { lat: p.lat, lng: p.lng }; cursor.hidden = false; cursor.classList.toggle('is-dim', !!dim); draw(); },
-    between: (a, b, t) => { if (a.stay) playFrom(a); else playView(a.d, [a.dn, b.dn]); cur = { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t }; cursor.hidden = false; cursor.classList.remove('is-dim'); draw(); },
+    show: (p, dim) => { playView(p.d, [p.dn]); art.at({ a: p, stop: p.id, dim: !!dim }); },
+    between: (a, b, t) => {
+      if (a.stay) playFrom(a); else playView(a.d, [a.dn, b.dn]);
+      const g = legBetween(legs, a, b);
+      art.at({ leg: g ? g.key : null, a, b, t });
+    },
     onStep: (s) => {
       if (s) { if (!s.pin) markDay(s.d); return; }
-      cur = null; cursor.hidden = true; markDay(0);
-      if (viewKey !== null) map.fit(allPts);              // 走完、或拖回最前面：回到整趟
+      art.at(null); markDay(0);
+      if (viewKey !== null) all();                        // 走完、或拖回最前面：回到整趟
       viewKey = null;
     },
     skipMove: (from, s) => from.d !== s.d,
     // 換到新的一天（或整趟的第一站）：知道前一晚住哪就從住宿出發；不知道就照上面那條不畫移動
-    originOf: (s, last) => ((!last || last.d !== s.d) ? (origins.get(s.d) || null) : null),
+    originOf: (s, last) => {
+      const o = (!last || last.d !== s.d) ? origins.get(s.d) : null;
+      return o && !near(o, s) ? o : null;
+    },
     label: (s) => `${label(s.d)}・${s.dn}. ${s.name}`,
     moveLabel: (s) => `${label(s.d)}・往第 ${s.dn} 站`,
     doneText: '整趟走完了',
   }, map.el, playKey);
   player.classList.add('om-player');
 
-  const hint = h('p', { class: 'rm-hint' }, '一天一色，圖釘數字是第幾天。');
-  wrap.append(map.el, player, list, hint);         // 地圖底下那句直線說明 2026-12-11 10:01 Yolin 點名刪掉
+  wrap.append(map.el, player, list);               // 地圖底下那句直線說明 2026-12-11 10:01 Yolin 點名刪掉
   let fell = false;
   map.onStatus(({ failed, total }) => {
     if (fell || !total || failed < total) return;
     fell = true;
     player.remove();                                // 地圖畫不出來，回放也沒有東西可看
-    if (engine) { map.el.replaceWith(h('p', { class: 'rm-offline', role: 'status' }, 'Google 地圖暫時載入不了，先看下面每一天有幾站。')); hint.remove(); return; }
+    if (engine) { map.el.replaceWith(h('p', { class: 'rm-offline', role: 'status' }, 'Google 地圖暫時載入不了，先看下面每一天有幾站。')); return; }
     map.el.replaceWith(h('p', { class: 'rm-offline', role: 'status' }, '目前沒有網路，總覽地圖要有網路才畫得出來。點下面的一天，可以看那一天的示意圖。'));
   });
-  map.fit(allPts);
+  all();
   return wrap;
 }

@@ -28,20 +28,20 @@
   },
   {
     "name": "overplay127 走完不回到整趟",
-    "why": "（事前寫 2026-12-15，跑之前）走完時不 fit 全部，地圖停在最後一天（第 3 天只有一站，放得很大）。預期只紅 GO06。GO09 重播時會自己重新框，不紅。",
+    "why": "（事前寫 2026-12-15，跑之前）走完時不 fit 全部，地圖停在最後一天（第 3 天只有一站，放得很大）。預期只紅 GO06。GO09 重播時會自己重新框，不紅。（2026-12-23 v1.148.0 錨點搬家：「框回全部」收成 all()，改壞的事不變。）",
     "expect": ["GO06 "],
     "file": "js/overmap.js",
-    "find": "      if (viewKey !== null) map.fit(allPts);              // 走完、或拖回最前面：回到整趟",
+    "find": "      if (viewKey !== null) all();                        // 走完、或拖回最前面：回到整趟",
     "replace": "",
     "cmd": "node scripts/gmaptest.mjs"
   },
   {
     "name": "overplay127 回家鈕用引擎的回家",
-    "why": "（事前寫 2026-12-15，跑之前）總覽不給 onHome，回家鈕回到引擎記的最後一次 fit（那一區）。預期只紅 GO09。",
+    "why": "（事前寫 2026-12-15，跑之前）總覽不給 onHome，回家鈕回到引擎記的最後一次 fit（那一區）。預期只紅 GO09。（2026-12-23 v1.148.0 錨點搬家：地圖高度改用常數 H、多了 slim，改壞的事不變。）",
     "expect": ["GO09 "],
     "file": "js/overmap.js",
-    "find": "({ height: 300, onHome: () => { map.fit(allPts); viewKey = null; } });",
-    "replace": "({ height: 300 });",
+    "find": "({ height: H, slim: true, onHome: () => { all(); viewKey = null; } });",
+    "replace": "({ height: H, slim: true });",
     "cmd": "node scripts/gmaptest.mjs"
   },
   {
