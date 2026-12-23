@@ -87,7 +87,7 @@ const gleg = (n, a, b, mode) => leg(a, b, { key: 'g' + n, mode, sa: pin(n * 2, a
 const N = (k) => north(TOKYO, 3000 * k);
 
 {
-  const c = rig(), t = c.sh.forTrip('T1', false), g = leg(N(0), N(1), { mode: 'car' }), key = `shape:o1:drive:${at5(N(0))}>${at5(N(1))}`;
+  const c = rig(), t = c.sh.forTrip('T1', false), g = leg(N(0), N(1), { mode: 'car' }), key = `shape:o2:drive:${at5(N(0))}>${at5(N(1))}`;
   let ready = 0;
   const before = t.get(g);
   await t.load([g], () => { ready++; }); await c.idle();
@@ -109,7 +109,7 @@ const N = (k) => north(TOKYO, 3000 * k);
   const [f1, t1, f2, t2] = [g.sa, g.sb, w.sa, w.sb].map((s) => s.googlePlaceId);
   yes(c.road.length === 0 && c.rail.length === 0 && c.maps.length === 1 && c.maps[0].tid === 'T2' && J(c.maps[0].list) === J([{ from: f1, to: t1, mode: 'drive' }, { from: f2, to: t2, mode: 'walk' }]),
     'SH11 有開 Google 的行程：向 Google 要（只送地點代號與走法），一段都沒有送去免費的路線服務', J({ road: c.road, maps: c.maps }));
-  yes(J([...c.m.keys()].sort()) === J([`shape:g1:drive:${f1}>${t1}`, `shape:g1:walk:${f2}>${t2}`].sort()) && ![...c.m.keys()].some((k) => k.includes(at5(N(0)))), 'SH11 存的鍵是地點代號，不含 Google 給的座標', J([...c.m.keys()]));
+  yes(J([...c.m.keys()].sort()) === J([`shape:g2:drive:${f1}>${t1}`, `shape:g2:walk:${f2}>${t2}`].sort()) && ![...c.m.keys()].some((k) => k.includes(at5(N(0)))), 'SH11 存的鍵是地點代號，不含 Google 給的座標', J([...c.m.keys()]));
   yes(t.get(g)[0].walk === false && t.get(w)[0].walk === false && t.srcOf(g) === 'g', 'SH12 沒選怎麼去的近距離：沿走路的路，但畫實線、不說是走路');
   const feet = gleg(3, N(3), north(N(3), 900), 'walk');
   await t.load([feet], () => {}); await c.idle();
@@ -131,8 +131,8 @@ const N = (k) => north(TOKYO, 3000 * k);
 }
 {
   // 存著的：30 天到期；查過沒有路的 7 天；壞掉的丟掉
-  const a = `shape:o1:drive:${at5(N(0))}>${at5(N(1))}`, b = `shape:o1:drive:${at5(N(1))}>${at5(N(2))}`, x = `shape:o1:drive:${at5(N(2))}>${at5(N(3))}`, e = `shape:o1:drive:${at5(N(3))}>${at5(N(4))}`, line = [[0, straight(N(0), N(1))]];
-  const init = { [a]: { t: T0 - TTL + MIN, s: line }, [b]: { t: T0 - TTL - 1, s: line }, [x]: { t: T0 - 6 * DAY, s: [] }, [e]: { t: T0 - 8 * DAY, s: [] }, 'shape:o1:drive:壞掉的': { s: '不是陣列' }, 'shape:o1:drive:未來': { t: T0 + DAY, s: line }, 'theme': 'dark' };
+  const a = `shape:o2:drive:${at5(N(0))}>${at5(N(1))}`, b = `shape:o2:drive:${at5(N(1))}>${at5(N(2))}`, x = `shape:o2:drive:${at5(N(2))}>${at5(N(3))}`, e = `shape:o2:drive:${at5(N(3))}>${at5(N(4))}`, line = [[0, straight(N(0), N(1))]];
+  const init = { [a]: { t: T0 - TTL + MIN, s: line }, [b]: { t: T0 - TTL - 1, s: line }, [x]: { t: T0 - 6 * DAY, s: [] }, [e]: { t: T0 - 8 * DAY, s: [] }, 'shape:o2:drive:壞掉的': { s: '不是陣列' }, 'shape:o2:drive:未來': { t: T0 + DAY, s: line }, 'theme': 'dark' };
   const c = rig({ init }), t = c.sh.forTrip('T6', false);
   await c.sh.boot();
   yes(TTL === 30 * DAY && J([...c.m.keys()].sort()) === J([a, x, 'theme'].sort()), 'SH15 開 App 時把過期的真的刪掉：線 30 天、查過沒有路的 7 天、壞掉的；別的設定不動', J([...c.m.keys()]));
@@ -141,6 +141,28 @@ const N = (k) => north(TOKYO, 3000 * k);
   c.t += 2 * MIN;
   const late = t.get(L(0)); await c.idle();
   yes(late === undefined && !c.m.has(a), 'SH15 App 一直開著、放到過期：那一刻起不再用，手機裡那份也刪掉');
+}
+{
+  // v1.148.0 存的線比較粗（鍵裡寫 1）：開 App 時刪掉，畫到時重拿一條細的。沒過期也一樣，不然放大之後線會離開路，要等滿 30 天才會好
+  const at = `drive:${at5(N(0))}>${at5(N(1))}`, line = [[0, straight(N(0), N(1))]], g = leg(N(0), N(1), { mode: 'car' });
+  const c = rig({ init: { [`shape:o1:${at}`]: { t: T0 - DAY, s: line }, [`shape:r1:${at}`]: { t: T0 - DAY, s: line } } }), t = c.sh.forTrip('T6b', false), had = c.m.size;
+  await c.sh.boot();
+  const left = c.m.size, now = t.get(g);
+  await t.load([g], () => {}); await c.idle();
+  yes(had === 2 && left === 0 && now === undefined && c.road.length === 1 && J([...c.m.keys()]) === J([`shape:o2:${at}`]) && t.get(g), 'SH25 上一版存的線（比較粗）：打開 App 就刪掉，畫到那一段時重拿一次', J({ had, left, road: c.road, keys: [...c.m.keys()] }));
+}
+{
+  // 彎彎的路，每 10 公尺一點：存起來時拿掉的點離留下來的線不到 3 公尺（容許 2 公尺，加上存到小數第 5 位的零頭）
+  const a = N(0), b = N(1), raw = Array.from({ length: 301 }, (_, i) => [a.lat + ((b.lat - a.lat) * i) / 300, a.lng + Math.sin(i / 7) * 3e-4]);
+  const c = rig({ road: () => encodeLine(raw) }), t = c.sh.forTrip('T6c', false);
+  await t.load([leg(a, b, { mode: 'car' })], () => {}); await c.idle();
+  const kept = decodeLine([...c.m.values()][0].s[0][1]), k = Math.cos((a.lat * Math.PI) / 180), xy = ([la, ln]) => [ln * 111320 * k, la * 110540];
+  const off = (p) => Math.min(...kept.slice(1).map((q, i) => {
+    const [x, y] = xy(p), [x1, y1] = xy(kept[i]), [x2, y2] = xy(q), dx = x2 - x1, dy = y2 - y1, u = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(x - x1 - u * dx, y - y1 - u * dy);
+  }));
+  const far = Math.max(...raw.map(off));
+  yes(far <= 3 && kept.length > 20 && kept.length < raw.length / 2, 'SH26 線存起來時拿掉多餘的點，拿掉之後離原本的路不到 3 公尺', J({ far: +far.toFixed(1), kept: kept.length, raw: raw.length }));
 }
 {
   // 總覽與單日同時要同一段：只問一次、兩張都通知

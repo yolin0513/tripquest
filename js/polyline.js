@@ -36,8 +36,8 @@ export function slim(P, tol = 1.1) {
   }
   return P.filter((_, i) => keep[i]);
 }
-// 經緯度版：差不到 tol 公尺的點拿掉
-export function thinLine(pts, tol = 5) {
+// 經緯度版：差不到 tol 公尺的點拿掉。2 公尺＝放大到第 17 級差約 2px（v1.148.0 用 5 公尺，放大後看得出離開路面）
+export function thinLine(pts, tol = 2) {
   if (pts.length < 3) return pts;
   const k = Math.cos((pts[0][0] * Math.PI) / 180);
   return slim(pts.map(([lat, lng]) => { const q = [lng * 111320 * k, lat * 110540]; q.at = [lat, lng]; return q; }), tol).map((q) => q.at);

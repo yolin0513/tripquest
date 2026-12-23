@@ -86,7 +86,7 @@ yes(near(35, 139.161).some((x) => x.d < 3), 'RB03 車站取月台正中間（車
 {
   const raw = [...curve([35, 139.002], [35, 139.16], 0.03)], jrAt = (lng) => (near(35, lng).find((x) => x.cls === 1) || {}).n, a = jrAt(139.001), b = jrAt(139.161);
   const e = net.edge.find((q) => (q[1] === a && q[2] === b) || (q[1] === b && q[2] === a)), full = e ? [net.at[e[1]], ...decodeLine(e[4], net.at[e[1]]), net.at[e[2]]] : [];
-  yes(full.length > 2 && full.length < 30 && raw.every((q) => off(q, full) <= 13.5), `RB04 去掉點之後，線離原本不超過 12 公尺（剩 ${full.length} 點，最遠 ${Math.max(...raw.map((q) => off(q, full))).toFixed(1)} 公尺）`);
+  yes(full.length > 2 && full.length < raw.length + 2 && raw.every((q) => off(q, full) <= 3.5), `RB04 去掉點之後，線離原本不超過 3 公尺（${raw.length + 2} 點剩 ${full.length} 點，最遠 ${Math.max(...raw.map((q) => off(q, full))).toFixed(1)} 公尺）`);
   yes(e && Math.abs(e[3] * 10 - km([[35, 139.001], ...raw, [35, 139.161]]) * 1000) <= 10, 'RB04 長度照去掉點之前的算', e ? `${e[3] * 10}` : '兩站之間沒有接成一段');
 }
 {

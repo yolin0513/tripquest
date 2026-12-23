@@ -1,0 +1,156 @@
+[
+  {
+    "name": "pinch1481 差 0.3% 以內就信 getZoom",
+    "why": "（事前寫 2026-12-23，跑之前）就是 v1.148.0 的寫法、Yolin 實機看到的那個錯：底圖的比例跟 getZoom() 差一點點，照 getZoom() 從很遠的第一站往外推，縮放途中兩種比例跳來跳去（晃），放手停在錯的那一種（偏）。預期紅 GM25 的「每一步」與「放手停下來」。",
+    "expect": ["GM25 兩指放大、縮小的每一步", "GM25 放手停下來之後"],
+    "file": "js/routeart.js",
+    "find": "    return { z: Math.abs(z - v.z) < 1e-6 ? v.z : z, o: [a[0] + (m[0] - c[0]) * k, a[1] + (m[1] - c[1]) * k] };",
+    "replace": "    return Math.abs(2 ** (z - v.z) - 1) < 0.003 ? { z: v.z, o: r } : { z, o: [a[0] + (m[0] - c[0]) * k, a[1] + (m[1] - c[1]) * k] };",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "pinch1481 停下來時不再量一次底圖",
+    "why": "（事前寫 2026-12-23，跑之前）最後一次通知之後底圖自己又挪了一點，整層停在挪之前的地方。預期只紅 GM25 放手停下來之後。",
+    "expect": ["GM25 放手停下來之後"],
+    "file": "js/routeart.js",
+    "find": "      if (f) { put0(f.o); layout(f.z, f.o, false, true); }",
+    "replace": "      if (f) layout(f.z, f.o, false, true);",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "pinch1481 差得很少就當成只有平移",
+    "why": "（事前寫 2026-12-23，跑之前）比例差 0.3% 以內就只搬整層、不重算：很慢地縮放時，底圖每次只跳 0.2%，線要等累積夠了才一次補上去。預期只紅 GM25 兩指放大、縮小的每一步（很慢的那一種）。",
+    "expect": ["GM25 兩指放大、縮小的每一步"],
+    "file": "js/routeart.js",
+    "find": " * (Math.hypot(o[0] - MID[0], o[1] - MID[1]) + 300) < 0.25)",
+    "replace": " < 0.003)",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "pinch1481 線最細只到第 17 級",
+    "why": "（事前寫 2026-12-23，跑之前）放到第 19 級時還用第 17 級省略過的線，少掉的彎放大了 4 倍。預期只紅 GM25 放到很大。",
+    "expect": ["GM25 放到很大"],
+    "file": "js/routeart.js",
+    "find": "const q = Math.min(20, Math.ceil(z - 0.01))",
+    "replace": "const q = Math.min(17, Math.ceil(z - 0.01))",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "pinch1481 縮放的每一格都重新排版",
+    "why": "（事前寫 2026-12-23，跑之前）v1.148.0 就是這樣：靠太近的編號每一格重新推開、箭頭每一格重新選地方。站名沿用上次那一邊，不會紅。預期紅 GM26 的編號、箭頭、一口氣三條與 GM27。",
+    "expect": ["GM26 縮放的途中，靠太近而推開", "GM26 縮放的途中，箭頭", "GM26 一口氣縮小超過一級", "GM27 兩指還按在地圖上"],
+    "file": "js/routeart.js",
+    "find": "    const held = moving && Math.abs(z - L.zp) < 1 ? L : null;",
+    "replace": "    const held = null;",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "pinch1481 一口氣縮再多也不重排",
+    "why": "（事前寫 2026-12-23，跑之前）縮小超過一級還沿用手指放上去之前的排法，編號全部疊成一團。預期只紅 GM26 一口氣。〔跑完後的註（事後）：另外紅 9 條——地圖自己放大、縮小超過一級的地方（回放放大到那一區、按回到整天或整趟、地圖剛準備好）靠的是同一句；那幾條一停下來就量（在停下來重排的 0.11 秒之前），編號還疊著。都是這一句該管的，補進預期。〕",
+    "expect": ["GM26 一口氣縮小超過一級", "GM24 地圖還沒準備好", "GZ06 ", "GF01 ", "GZ10 ", "GZ04 放大著的時候按地圖上的", "GO02 ", "GO10 ", "GO04 ", "GO09 "],
+    "file": "js/routeart.js",
+    "find": "moving && Math.abs(z - L.zp) < 1 ? L : null;",
+    "replace": "moving ? L : null;",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "pinch1481 途中站名重新挑位置",
+    "why": "（事前寫 2026-12-23，跑之前）縮放的每一格都替站名重新挑一邊。預期只紅 GM26 站名。",
+    "expect": ["GM26 縮放的途中，站名"],
+    "file": "js/routeart.js",
+    "find": "    if (moving) { if (!held) for (const p of pins)",
+    "replace": "    if (moving && !held) { for (const p of pins)",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "pinch1481 手指還在也照一般的時間重排",
+    "why": "（事前寫 2026-12-23，跑之前）兩指停著不動 0.11 秒就重排，編號在手底下自己跳。預期只紅 GM27。",
+    "expect": ["GM27 兩指還按在地圖上"],
+    "file": "js/routeart.js",
+    "find": "    }, fingers > 1 ? HOLD : REST);",
+    "replace": "    }, REST);",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "pinch1481 途中有東西要重畫就整個重排",
+    "why": "（事前寫 2026-12-23，跑之前）縮放的途中照片剛好到了，那一格就整個重排。預期只紅 GM27（途中到的照片）。",
+    "expect": ["GM27 兩指還按在地圖上"],
+    "file": "js/routeart.js",
+    "find": "    const moving = !!L && (zooming || !force);",
+    "replace": "    const moving = !!L && !force;",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "pinch1481 每一段都往旁邊讓",
+    "why": "（事前寫 2026-12-23，跑之前）v1.148.0 的畫法：沒有別段走同一條路也往左讓 3.6px，放大來看線在路的旁邊。預期只紅 RB35。",
+    "expect": ["RB35 "],
+    "file": "js/routeart.js",
+    "find": "on || !twin.has(g.key) ? 0 : side)",
+    "replace": "on ? 0 : side)",
+    "cmd": "node scripts/routearttest.mjs"
+  },
+  {
+    "name": "pinch1481 沿路的線晚到時不重算哪幾段並排",
+    "why": "（事前寫 2026-12-23，跑之前）第一次打開時線是幾秒後才拿到的。不重算的話，去程回程疊成一條。預期只紅 RB16。",
+    "expect": ["RB16 "],
+    "file": "js/routeart.js",
+    "find": "    legs(list) { S.legs = list; twin = twins(list); again(); },",
+    "replace": "    legs(list) { S.legs = list; again(); },",
+    "cmd": "node scripts/routearttest.mjs"
+  },
+  {
+    "name": "pinch1481 隔 8 公尺以上就當成兩條路",
+    "why": "（事前寫 2026-12-23，跑之前）上下行隔 15 公尺的大馬路，去程回程疊在一起看不出是兩條。預期只紅 RA11。",
+    "expect": ["RA11 "],
+    "file": "js/routeart.js",
+    "find": "const LANE = 40,",
+    "replace": "const LANE = 8,",
+    "cmd": "node scripts/routearttest.mjs"
+  },
+  {
+    "name": "pinch1481 碰到一小截就並排",
+    "why": "（事前寫 2026-12-23，跑之前）只有一小截跟別段一樣，整段就往旁邊讓。預期只紅 RA11。",
+    "expect": ["RA11 "],
+    "file": "js/routeart.js",
+    "find": "SAME = 0.3;",
+    "replace": "SAME = 0.05;",
+    "cmd": "node scripts/routearttest.mjs"
+  },
+  {
+    "name": "pinch1481 地圖座標換回經緯度差一點點",
+    "why": "（事前寫 2026-12-23，跑之前）圓周率只取到小數第 7 位，換回來差幾十公分。預期只紅 RA12。",
+    "expect": ["RA12 "],
+    "file": "js/routeart.js",
+    "find": "Math.sinh(Math.PI * (1 - 2 * y))",
+    "replace": "Math.sinh(3.1415923 * (1 - 2 * y))",
+    "cmd": "node scripts/routearttest.mjs"
+  },
+  {
+    "name": "pinch1481 線存得跟上一版一樣粗",
+    "why": "（事前寫 2026-12-23，跑之前）去點的容許從 2 公尺放回 v1.148.0 的 5 公尺，放大之後看得出線離開路面。預期只紅 SH26。",
+    "expect": ["SH26 "],
+    "file": "js/polyline.js",
+    "find": "export function thinLine(pts, tol = 2) {",
+    "replace": "export function thinLine(pts, tol = 5) {",
+    "cmd": "node scripts/legshapetest.mjs"
+  },
+  {
+    "name": "pinch1481 上一版存的線照用",
+    "why": "（事前寫 2026-12-23，跑之前）比較粗的舊線要等滿 30 天才會換掉。預期只紅 SH25。",
+    "expect": ["SH25 "],
+    "file": "js/legshape.js",
+    "find": "if (fresh(value) && key[PFX.length + 1] === REV) mem.set(key, value);",
+    "replace": "if (fresh(value)) mem.set(key, value);",
+    "cmd": "node scripts/legshapetest.mjs"
+  },
+  {
+    "name": "pinch1481 打開 App 不清上一版存的線",
+    "why": "（事前寫 2026-12-23，跑之前）同一個改法，從真的打開 App 那條路看。預期只紅「路線形狀沒有照規則清掉」。",
+    "expect": ["路線形狀沒有照規則清掉"],
+    "file": "js/legshape.js",
+    "find": "if (fresh(value) && key[PFX.length + 1] === REV) mem.set(key, value); else",
+    "replace": "if (fresh(value)) mem.set(key, value); else",
+    "cmd": "node scripts/updatetest.mjs",
+    "done": "更新流程測試結束"
+  }
+]

@@ -13,7 +13,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import puppeteer from 'puppeteer';
-import { DAY_HEX, dayHex, stayPt, near, dayLegs, legBetween, arc, gapTo, shift, along, marks, nums, dayRuns } from '../js/routeart.js';
+import { DAY_HEX, dayHex, stayPt, near, dayLegs, legBetween, arc, gapTo, shift, along, marks, nums, dayRuns, merc, unmerc, twins } from '../js/routeart.js';
 import { encodeLine } from '../js/polyline.js';
 import { buildNet } from './build-rail.mjs';
 
@@ -69,6 +69,16 @@ const n1 = (v) => Math.round(v * 10) / 10;
   yes(near(by, placed[0]) && g2.length === 2 && g2[0].from === 'a' && g3[0].stay && g3[0].gap && dayLegs(1, [], 3, of, hotel, hotel).length === 0, 'RA09 第一站就是住的那一間（60 公尺內）不多畫一段；第 1 站沒位置時「住宿→第 2 站」也算不知道怎麼走；整天沒位置就什麼都不畫', J([g2.length, g3[0]]));
   const s1 = stayPt({ name: '同名', lat: 35, lng: 139 }), s2 = stayPt({ name: '同名', lat: 35.01, lng: 139 });
   yes(stayPt(null) === null && stayPt({ name: '沒位置' }) === null && s1 && s2 && s1.key !== s2.key && s1.key === stayPt({ name: '別名', lat: 35, lng: 139 }).key && stayPt({ lat: 35, lng: 139 }).name === '住宿', 'RA10 住宿：沒有位置就不畫；同名、不同地方的是兩間');
+}
+{
+  // 哪幾段跟別段走同一條路（並排畫）。甲往北 2.2 公里；乙是回程，隔 15 公尺（上下行分開的大馬路）；丙前半跟著甲、後半往東轉；
+  // 不算的：丁橫著穿過去、戊只有最後一成跟甲重疊、己是 60 公尺外平行的另一條路、庚還沒拿到路的形狀
+  const e = (m) => 141 + m / (111320 * Math.cos((43 * Math.PI) / 180)), leg = (key, ...g) => ({ key, segs: g.length ? [{ walk: false, g }] : null });
+  const got = twins([leg('甲', [43, 141], [43.02, 141]), leg('乙', [43.02, e(15)], [43, e(15)]), leg('丙', [43, 141], [43.012, 141], [43.012, e(1340)]), leg('丁', [43.01, e(-800)], [43.01, e(800)]),
+    leg('戊', [43.02, 141], [43.018, 141], [43.018, e(2450)]), leg('己', [43, e(60)], [43.02, e(60)]), leg('庚')]);
+  yes(J([...got].sort()) === J(['甲', '乙', '丙'].sort()), 'RA11 跟別段走同一條路的才並排：回程（上下行隔 15 公尺也算）、一半以上重疊的算；穿過去的、只碰到一小截的、旁邊平行的另一條路不算', J([...got]));
+  const back = [[43.06, 141.35], [-33.9, 18.4], [0, -179.9]].map(([lat, lng]) => { const q = unmerc(merc(lat, lng)); return Math.hypot(q[0] - lat, q[1] - lng); });
+  yes(back.every((v) => v < 1e-9), 'RA12 經緯度換成地圖座標再換回來，是同一個地方', J(back));
 }
 
 // ==================== 後半：開真的 App ====================
@@ -232,6 +242,7 @@ try {
     `RB01 擠在一起的第 2、3、4 站合成一塊寫「2–4」，另外兩站照樣各一個編號（z ${r.z}）`, J(r.pins.map((p) => [p.cls, p.t])));
   const car = legOf(r, sid('甲'), sid('乙')), corner = [miss(r, car, K.甲.lat, MAIN), miss(r, car, K.乙.lat, MAIN)], straight = [{ pts: arc(spotAt(r, K.甲.lat, K.甲.lng), spotAt(r, K.乙.lat, K.乙.lng)) }], far = miss(r, straight, 35.03, MAIN);
   yes(car.length === 1 && car[0].road && !car[0].dots && corner.every((d) => d < NEAR) && far > 40, `RB02 搭車那一段沿著路畫：經過路的兩個轉角（離 ${corner.map(n1).join('、')}px；直連線離那條路 ${n1(far)}px）`, J({ corner, far, n: car.length }));
+  yes(corner.every((d) => d < 2), `RB35 沒有別段走同一條路：線畫在路的正上方，不往旁邊讓（離路的轉角 ${corner.map(n1).join('、')}px），放大來看才不會歪在路旁邊`, J(corner));
   const rail = legOf(r, sid('丁'), sid('戊')), bend = miss(r, rail.filter((l) => !l.dots), ...BEND);
   yes(rail.length === 3 && rail.every((l) => l.road) && J(rail.map((l) => l.dots)) === J([true, false, true]) && bend < NEAR, `RB03 鐵路那一段沿著鐵軌畫（離鐵軌的彎 ${n1(bend)}px），站到車站之間是點線`, J(rail.map((l) => [l.dots, l.pts.length])));
   const home1 = legOf(r, sid('戊'), STAY);

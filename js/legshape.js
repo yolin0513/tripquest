@@ -26,7 +26,7 @@ export const NEAR_WALK = 1500;                              // 沒選怎麼去�
 const REACH = { walk: 20e3, drive: 600e3 };                 // 直線比這還遠的不查：沒有人會那樣走
 const BATCH = 10;                                           // 對 worker.mjs 的 MAPS.maxShapes
 const REST = 10 * 60000;                                    // 這條路暫時不通（伺服器忙、還沒更新）：十分鐘內不再試
-const PFX = 'shape:';
+const PFX = 'shape:', REV = '2';                            // REV：線存得多細改過就加一——舊的打開 App 時刪掉、畫到時重拿（1：v1.148.0，最多差 5 公尺；鐵路 12 公尺）
 const KIND = { walk: 'walk', car: 'drive', bus: 'drive', train: 'rail' };
 
 // ---------- 純函式 ----------
@@ -72,10 +72,10 @@ export function createShapes({ store, road, rail, maps, now = () => Date.now(), 
   const fresh = (v) => !!v && Array.isArray(v.s) && Number.isFinite(v.t) && v.t <= now() && now() - v.t < (v.s.length ? TTL : NONE_TTL);
   const resting = (k) => (rest.get(k) || 0) > now();
 
-  // 手機裡存的一次讀進來，過期的（與壞掉的）刪掉。開 App 閒下來時也跑一次（js/app.js），所以沒再打開地圖的行程照樣到期就刪
+  // 手機裡存的一次讀進來，過期的（與壞掉的、存得比較粗的舊版）刪掉。開 App 閒下來時也跑一次（js/app.js），所以沒再打開地圖的行程照樣到期就刪
   const boot = () => booted || (booted = (async () => {
     try {
-      for (const { key, value } of await store.metaAll(PFX)) if (fresh(value)) mem.set(key, value); else await store.metaDelete(key);
+      for (const { key, value } of await store.metaAll(PFX)) if (fresh(value) && key[PFX.length + 1] === REV) mem.set(key, value); else await store.metaDelete(key);
     } catch { /* 讀不到就當沒有，要用時再拿 */ }
   })());
   const peek = (key) => {
@@ -144,7 +144,7 @@ export function createShapes({ store, road, rail, maps, now = () => Date.now(), 
       const src = kind === 'rail' && inJapan(g.a) && inJapan(g.b) ? 'r' : google ? 'g' : 'o';
       if (kind === 'rail' && src === 'o') return null;
       const ids = google ? [googlePlaceIdOf(g.sa), googlePlaceIdOf(g.sb)] : [spotKey(g.a), spotKey(g.b)];
-      return ids[0] && ids[1] && ids[0] !== ids[1] ? { g, kind, src, ids, key: `${PFX}${src}1:${kind}:${ids[0]}>${ids[1]}` } : null;
+      return ids[0] && ids[1] && ids[0] !== ids[1] ? { g, kind, src, ids, key: `${PFX}${src}${REV}:${kind}:${ids[0]}>${ids[1]}` } : null;
     }
     return {
       boot,

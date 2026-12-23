@@ -145,17 +145,17 @@
  },
  {
   "name": "legshape148 手機裡存的不讀進來",
-  "why": "（事前寫 2026-12-23，跑之前）只刪過期的、沒過期的不放進記憶體。預期紅 SH10 第四條（重開 App 又問）、SH15 第二條（沒過期的當沒拿過）、第三條（不在記憶體裡就不會去刪手機那份）。",
-  "expect": ["SH10 重開 App", "SH15 沒過期的", "SH15 App 一直開著"],
+  "why": "（事前寫 2026-12-23，跑之前）只刪過期的、沒過期的不放進記憶體。預期紅 SH10 第四條（重開 App 又問）、SH15 第二條（沒過期的當沒拿過）、第三條（不在記憶體裡就不會去刪手機那份）。〔2026-12-23 v1.148.1：程式改寫，find 換成新的原文，要弄壞的事不變；多了 SH25，改壞後上一版存的線沒刪，也會紅。〕",
+  "expect": ["SH10 重開 App", "SH15 沒過期的", "SH15 App 一直開著", "SH25 上一版存的線"],
   "file": "js/legshape.js",
-  "find": "if (fresh(value)) mem.set(key, value); else await store.metaDelete(key);",
+  "find": "if (fresh(value) && key[PFX.length + 1] === REV) mem.set(key, value); else await store.metaDelete(key);",
   "replace": "if (!fresh(value)) await store.metaDelete(key);",
   "cmd": "node scripts/legshapetest.mjs"
  },
  {
   "name": "legshape148 過期的留在手機裡",
-  "why": "（事前寫 2026-12-23，跑之前）過期的只是不用、不刪。預期只紅 SH15 第一條。",
-  "expect": ["SH15 開 App 時"],
+  "why": "（事前寫 2026-12-23，跑之前）過期的只是不用、不刪。預期只紅 SH15 第一條。〔2026-12-23 v1.148.1：多了 SH25（上一版存的線也在同一處刪），改壞後它也會紅，預期補上。〕",
+  "expect": ["SH15 開 App 時", "SH25 上一版存的線"],
   "file": "js/legshape.js",
   "find": " else await store.metaDelete(key);",
   "replace": "",
@@ -163,11 +163,11 @@
  },
  {
   "name": "legshape148 Google 的座標當鍵",
-  "why": "（事前寫 2026-12-23，跑之前）鍵一律用座標。預期只紅 SH11 第二條（有開 Google 的行程，鍵裡出現 Google 給的座標）。〔跑完後的註（事後）：SH14 第二條也紅——鍵不分有沒有開 Google，沒開的那趟就撿到有開的那趟存下來的鐵路，沒有自己去問，App 內建鐵路資料只被問 1 次。預期補上這一條，標事後。〕",
+  "why": "（事前寫 2026-12-23，跑之前）鍵一律用座標。預期只紅 SH11 第二條（有開 Google 的行程，鍵裡出現 Google 給的座標）。〔跑完後的註（事後）：SH14 第二條也紅——鍵不分有沒有開 Google，沒開的那趟就撿到有開的那趟存下來的鐵路，沒有自己去問，App 內建鐵路資料只被問 1 次。預期補上這一條，標事後。〕〔2026-12-23 v1.148.1：程式改寫，find 換成新的原文，要弄壞的事不變。〕",
   "expect": ["SH11 存的鍵", "SH14 沒開 Google"],
   "file": "js/legshape.js",
-  "find": "key: `${PFX}${src}1:${kind}:${ids[0]}>${ids[1]}`",
-  "replace": "key: `${PFX}${src}1:${kind}:${spotKey(g.a)}>${spotKey(g.b)}`",
+  "find": "key: `${PFX}${src}${REV}:${kind}:${ids[0]}>${ids[1]}`",
+  "replace": "key: `${PFX}${src}${REV}:${kind}:${spotKey(g.a)}>${spotKey(g.b)}`",
   "cmd": "node scripts/legshapetest.mjs"
  },
  {

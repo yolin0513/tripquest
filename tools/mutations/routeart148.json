@@ -109,11 +109,11 @@
  },
  {
   "name": "routeart148 箭頭一律朝右",
-  "why": "（事前寫 2026-12-23，跑之前）箭頭不照線的方向。預期紅 RA08「箭頭等距」（往上那條）「轉彎之後」與 RB17。",
+  "why": "（事前寫 2026-12-23，跑之前）箭頭不照線的方向。預期紅 RA08「箭頭等距」（往上那條）「轉彎之後」與 RB17。〔2026-12-23 v1.148.1：程式改寫，find 換成新的原文，要弄壞的事不變。〕",
   "expect": ["RA08 箭頭等距", "RA08 轉彎之後", "RB17 "],
   "file": "js/routeart.js",
-  "find": "out.push([p[0], p[1], Math.atan2(b[1] - a[1], b[0] - a[0])]);",
-  "replace": "out.push([p[0], p[1], 0]);",
+  "find": "Math.atan2(b[1] - a[1], b[0] - a[0]), at.len ? s / at.len : 0]",
+  "replace": "0, at.len ? s / at.len : 0]",
   "cmd": "node scripts/routearttest.mjs"
  },
  {
@@ -291,11 +291,11 @@
  },
  {
   "name": "routeart148 照片拿到了不換上去",
-  "why": "（事前寫 2026-12-23，跑之前）圖釘沿用舊的元素，照片永遠不出現。預期只紅 RB32。",
+  "why": "（事前寫 2026-12-23，跑之前）圖釘沿用舊的元素，照片永遠不出現。預期只紅 RB32。〔2026-12-23 v1.148.1：程式改寫，find 換成新的原文，要弄壞的事不變。〕",
   "expect": ["RB32 "],
   "file": "js/routeart.js",
-  "find": "s.photo = url; drop('pin' + key); again(); },",
-  "replace": "s.photo = url; again(); },",
+  "find": "    if (el && el.shot === p.photo) return el;",
+  "replace": "    if (el) return el;",
   "cmd": "node scripts/routearttest.mjs"
  },
  {
@@ -354,11 +354,11 @@
  },
  {
   "name": "routeart148 去程回程疊成一條",
-  "why": "（事前寫 2026-12-23，跑之前）不往左平移，同一條路上兩條線完全重疊。預期只紅 RB16（同一個地方一直點仍然會輪流，RB19 不紅）。",
+  "why": "（事前寫 2026-12-23，跑之前）不往左平移，同一條路上兩條線完全重疊。預期只紅 RB16（同一個地方一直點仍然會輪流，RB19 不紅）。〔2026-12-23 v1.148.1：程式改寫，find 換成新的原文，要弄壞的事不變。〕",
   "expect": ["RB16 "],
   "file": "js/routeart.js",
-  "find": "const side = z < 9.5 ? 2.6 : 3.6, out = [];",
-  "replace": "const side = 0, out = [];",
+  "find": "side = zp < 9.5 ? 2.6 : 3.6, out = [];",
+  "replace": "side = 0, out = [];",
   "cmd": "node scripts/routearttest.mjs"
  },
  {

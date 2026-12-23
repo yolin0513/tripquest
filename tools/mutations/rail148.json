@@ -397,11 +397,11 @@
  },
  {
   "name": "rail148 點拿掉太多",
-  "why": "（事前寫 2026-12-23，跑之前）容許從 12 公尺放到 60 公尺。預期只紅 RB04 去掉點之後。",
+  "why": "（事前寫 2026-12-23，跑之前）容許從 12 公尺放到 60 公尺。預期只紅 RB04 去掉點之後。〔2026-12-23 v1.148.1：精細度改成 3 公尺，這條改成放回 v1.148.0 的 12 公尺，預期不變。〕",
   "expect": ["RB04 去掉點之後"],
   "file": "scripts/build-rail.mjs",
-  "find": "const TOL = 12;",
-  "replace": "const TOL = 60;",
+  "find": "const TOL = 3;",
+  "replace": "const TOL = 12;",
   "cmd": "node scripts/railtest.mjs"
  },
  {

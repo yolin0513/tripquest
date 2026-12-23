@@ -200,8 +200,8 @@
   },
   {
     "name": "roadmap148 打開 App 不清滿 30 天的形狀",
-    "why": "（事前寫 2026-12-23，跑之前）沒打開那趟的地圖就一直留著（Google 條款只准 30 天）。預期只紅「路線形狀沒有照 30 天清掉」。",
-    "expect": ["路線形狀沒有照 30 天清掉"],
+    "why": "（事前寫 2026-12-23，跑之前）沒打開那趟的地圖就一直留著（Google 條款只准 30 天）。預期只紅「路線形狀沒有照 30 天清掉」。〔2026-12-23 v1.148.1：那條斷言多管了上一版存的線，訊息改成「沒有照規則清掉」，預期跟著換。〕",
+    "expect": ["路線形狀沒有照規則清掉"],
     "file": "js/app.js",
     "find": " import('./legshape.js').then((m) => m.purgeShapes()).catch(() => {});",
     "replace": "",
@@ -210,20 +210,20 @@
   },
   {
     "name": "roadmap148 Google 縮放途中只信 getZoom",
-    "why": "（事前寫 2026-12-23，跑之前）getZoom() 已經是終點、底圖還在半路時，線與編號先跳到終點那一級。預期只紅 GM24 縮放途中那一條。",
-    "expect": ["GM24 Google 地圖放大的途中"],
+    "why": "（事前寫 2026-12-23，跑之前）getZoom() 已經是終點、底圖還在半路時，線與編號先跳到終點那一級。預期只紅 GM24 縮放途中那一條。〔2026-12-23 v1.148.1：程式改寫，find 換成新的原文，要弄壞的事不變；多了 GM25（底圖的比例跟 getZoom() 差一點點），預期補上它的「每一步」與「放手停下來」兩條（跑之前寫）。〕",
+    "expect": ["GM24 Google 地圖放大的途中", "GM25 兩指放大、縮小的每一步", "GM25 放手停下來之後"],
     "file": "js/routeart.js",
-    "find": "    return k > 0 && Math.abs(k - 1) > 0.003 ? z + Math.log2(k) : z;",
-    "replace": "    return z;",
+    "find": "    if (!(k > 0)) return { z: v.z, o: r };",
+    "replace": "    if (k !== null) return { z: v.z, o: r };",
     "cmd": "node scripts/gmaptest.mjs"
   },
   {
     "name": "roadmap148 投影還沒準備好也照量到的算",
-    "why": "（事前寫 2026-12-23，跑之前）拿不到投影時兩點疊在一起、量到 0，層級變成負無限大，三站擠成一塊。預期只紅 GM24 地圖還沒準備好那一條。",
+    "why": "（事前寫 2026-12-23，跑之前）拿不到投影時兩點疊在一起、量到 0，層級變成負無限大，三站擠成一塊。預期只紅 GM24 地圖還沒準備好那一條。〔2026-12-23 v1.148.1：程式改寫，find 換成新的原文，要弄壞的事不變。〕",
     "expect": ["GM24 地圖還沒準備好"],
     "file": "js/routeart.js",
-    "find": "    return k > 0 && Math.abs(k - 1) > 0.003 ? z + Math.log2(k) : z;",
-    "replace": "    return Math.abs(k - 1) > 0.003 ? z + Math.log2(k) : z;",
+    "find": "    if (!(k > 0)) return { z: v.z, o: r };",
+    "replace": "    if (k === null) return { z: v.z, o: r };",
     "cmd": "node scripts/gmaptest.mjs"
   }
 ]
