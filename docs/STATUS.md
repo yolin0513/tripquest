@@ -805,7 +805,7 @@
     - **以前卡在某支手機裡的，部署之後會補上來**，可能是幾週前改的停留、順序、手動貼的位置、住宿名稱（別人後來自己改過同一欄的不受影響）。開 App 只往回拉 300 號，更早卡住的要那支手機改任何東西、或按「設定 → 和旅伴同步 → 🔄 立即同步一次」才會補。
     - **測試（實測；不是全套，動 `workers/` 時挑選器會放大成全套、照 12-17 的決定只跑有關的）**：
       - 新測試 `syncworkertest` 24 項（真的手機同步程式對真的 `worker.mjs`；進鏈，鏈長 126）。改之前的 Worker：當時的 10 項裡 7 項紅，`workertest` 新加的兩條也紅（跑在真的 workerd＋D1 上）；改之後全部綠。
-      - 其他動到的：workertest 32 項、mergetest 59、likesynctest 29、synctest（只看結束碼 0）、livesynctest 6、mapsworkertest 179、mapsclienttest 88、affectedtest 136；秒級的 mutlint、mutexpecttest、mutcmdtest、gatelint、zhtest、secret-leak-test、audittest 都過。
+      - 其他動到的：workertest 32 項、mergetest 59、likesynctest 29、synctest（只看結束碼 0）、livesynctest 6、mapsworkertest 179、mapsclienttest 88、affectedtest 136、predicttest 36（它測的是已經 commit 的那一份，新測試檔還沒 commit 時會紅；commit 之後重跑才綠）；秒級的 mutlint、mutexpecttest、mutcmdtest、gatelint、zhtest、secret-leak-test、audittest 都過。
       - 新突變 `tools/mutations/samever1224.json` 22 條，一條一條跑，紅的都剛好是事前寫的那幾項。跟這次有關的舊突變 9 條也重跑過（`mut_records` 4 條、`stay1224` 3 條、`mut_v176` 2 條），都紅在該紅的地方。
       - 伺服器多花的時間（這台電腦、Node；一批 80 筆）：都沒變 0.16 → 0.92 ms（剛啟動的第一批 0.64 → 2.07 ms）；80 筆都要補 12.3 ms，跟本來就有的「80 筆都改過」（8.9 ms）同一個量級。免費方案的上限是一次請求 10 ms。
       - 隨機跑（四支手機、時鐘有快有慢、混著舊版 App、偶爾兩支同時推；三個種子各 120 輪、共 7,927 次修改）：0 處跟「最後改的那一次」不一樣，每次同步最多 2 輪就停，最後大家重開 App 一筆都不再寫。對照：同一支對改之前的 Worker 跑 40 輪，就有 464 處不一樣。
@@ -816,7 +816,7 @@
     - **沒驗**：真的 Cloudflare 上的 CPU 時間（後台看得到）、真手機、正式資料裡卡了多少筆（沒有查正式 D1）。
     - **部署紀錄（實測，2026-12-24 17:41）**：從推送資料夾 `9336d3d` 部署 Worker：Version ID `45eb246d-4c25-4b8f-85e5-5c0d6aceb537`（前一版 `a4b2df6a-260c-43a1-946d-8fe156666808`，v1.150.0 那次的）。跟前一版只差 `workers/worker.mjs`、`workers/plan.mjs`。`/health` 回 `ok:true`、不存在的群組照樣回 404、流量 100% 在新版。沒有在正式站寫任何測試資料。網頁沒有動，線上還是 `tripquest-v1.150.0`。
     - **🔴 還沒推上 GitHub**（要先問 Yolin；跟下一版一起推）：GitHub 的 main 還是 `eaf7fdb`。**要再部署 Worker，一律從本機的 main**——從 GitHub 上那一份部署，會把這個修正退掉。
-    - **要退**：先問 Yolin，再在 `workers/` 跑 `npx wrangler rollback a4b2df6a-260c-43a1-946d-8fe156666808`。模擬過：已經補上的都還在、不會來回互寫，只是洞又回來。不能退到更早的 `bd7300ca…`（不認得 `legback`）。
+    - **要退**：先問 Yolin，再在 `workers/` 跑 `npx wrangler rollback a4b2df6a-260c-43a1-946d-8fe156666808`。投票的代理模擬過（退回舊的那一份之後，三支手機各重開四次）：已經補上的都還在、不會來回互寫（寫 0 筆），只是洞又回來。不能退到更早的 `bd7300ca…`（不認得 `legback`）。
   - **提案（沒做）**：過午夜（0～4 點）「今晚住」仍跳到隔天那間——要改「一天幾點換日」，牽動整個 App 的「今天」，等 Yolin 決定。刪掉的照片在伺服器上那一份還留著（要改 Worker）。歇業檢查一次只查 20 站，要不要分批查完（會多用 Google 次數）。匯出備份檔裡帶著同步祕鑰，傳給別人等於給了加入權，要不要在匯出時提醒。分帳台幣算到分。Google 地圖只先載看得到的那一天。
   - 違規紀錄：一次空 heredoc、一次對 scratchpad 的腳本用 `sed -i`；凌晨趕進度時有約十次用 heredoc 的 python 小補丁改測試與突變檔（該用 Write／Edit）。
 - **v1.137.0（12-17 14:25 Yolin：「再將目前各頁面截給Codex看，讓他檢視目前的介面有沒有可以優化的，以及適當的再加入吉祥物融入，有適合加入的地方就讓他自己生成新圖片加入」；分支 `mascot-1217`，接在 `eaf6fa8`（v1.136.0）之後；本機 commit、沒推）**
