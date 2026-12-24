@@ -1,0 +1,173 @@
+[
+ {
+  "name": "okstay1224 收回來的時候不留自己按過的",
+  "why": "（事前寫：2026-12-25，跑之前）v1.150.0 以前就是這樣。開 App 往回多拉、旅伴改同一站都會洗掉記號（SW25、SW27）；記號沒有留住，就不會跟著下一次修改送上去，SW26 的情境不成立、也要紅。",
+  "expect": ["SW25 按過", "SW26 留著那個記號", "SW27 按過之後"],
+  "file": "js/store.js",
+  "find": "cur._ok ? { ...rec, _ok: { ...rec._ok, ...cur._ok } } : rec",
+  "replace": "rec",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "okstay1224 收回來的時候不留自己按過的（畫面）",
+  "why": "（事前寫：2026-12-25，跑之前）同一處改壞，從真的畫面看：關掉重開，那一天的提醒又出現。",
+  "expect": ["按過「這樣沒關係」→ 同步收回"],
+  "file": "js/store.js",
+  "find": "cur._ok ? { ...rec, _ok: { ...rec._ok, ...cur._ok } } : rec",
+  "replace": "rec",
+  "cmd": "node scripts/checktest.mjs"
+ },
+ {
+  "name": "okstay1224 同一種提醒以伺服器那份的記號為準",
+  "why": "（事前寫：2026-12-25，跑之前）時間改過、又按了一次：伺服器與旅伴那份帶著的是上一次的，蓋回來就又跑出來。只有 SW27（重開三次、旅伴又改別的）看得到。",
+  "expect": ["SW27 按過之後"],
+  "file": "js/store.js",
+  "find": "{ ...rec._ok, ...cur._ok }",
+  "replace": "{ ...cur._ok, ...rec._ok }",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "okstay1224 只差記號也當成伺服器少了東西",
+  "why": "（事前寫：2026-12-25，跑之前）伺服器帶著上一次的記號時，每次開 App 都整趟再送一次、伺服器一筆都不寫。",
+  "expect": ["SW26 留著那個記號"],
+  "file": "js/store.js",
+  "find": " && noMarks(rec) !== noMarks(inc)) {",
+  "replace": ") {",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "okstay1224 只差改的時間就不補推",
+  "why": "（事前寫：2026-12-25，跑之前）_f 也是底線開頭，但它不是記號：一起濾掉的話，手機上比較晚的時間永遠送不上去。SW07 的情境靠這種補推成立，會紅。",
+  "expect": ["SW07 只補了時間戳"],
+  "file": "js/store.js",
+  "find": "k[0] !== '_' || k === '_f'",
+  "replace": "k[0] !== '_'",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "okstay1224 住宿的名稱那一組改回只有名稱",
+  "why": "（事前寫：2026-12-25，跑之前）v1.150.0 以前就是這樣：代號跟著整筆較新的那份走。兩個人都換了飯店（SW30）是晚改的整筆贏，照樣綠；其他幾項是存檔那一頭在守，也綠。",
+  "expect": ["SW29 一個人換了飯店", "SW31 名字一樣"],
+  "file": "js/merge.js",
+  "find": "name: ['name', 'placeId', 'lat', 'lng'],",
+  "replace": "name: ['name'],",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "okstay1224 拿掉同分時有代號的贏",
+  "why": "（事前寫：2026-12-25，跑之前）還沒更新 App 的旅伴替自己打的住宿補上代號時不推那一組的時間，只比字串會輸給沒有代號的那份（null 的 n 大於引號）。",
+  "expect": ["SW34 還沒更新"],
+  "file": "js/merge.js",
+  "find": "  if (g === 'name' && fields.includes('placeId') && inc.name === cur.name && !inc.placeId !== !cur.placeId) return inc.placeId ? inc : cur;\n",
+  "replace": "",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "okstay1224 拿掉同分時有代號的贏（純函式）",
+  "why": "（事前寫：2026-12-25，跑之前）同一處改壞，mergetest 的隨機三方合併：結果照樣收斂，但留下來的不一定有代號。",
+  "expect": ["【住宿·同分】時間一樣"],
+  "file": "js/merge.js",
+  "find": "  if (g === 'name' && fields.includes('placeId') && inc.name === cur.name && !inc.placeId !== !cur.placeId) return inc.placeId ? inc : cur;\n",
+  "replace": "",
+  "cmd": "node scripts/mergetest.mjs"
+ },
+ {
+  "name": "okstay1224 同分時改看整筆誰比較新",
+  "why": "（事前寫：2026-12-25，跑之前）看起來比較合理，但合併過的那一份整筆時間是別人的，三個人合的順序不同就會得到不同答案（三位評審都實測過）。隨機那一條要紅；只有一邊有代號時也不再保證留住，兩條都紅。（第一次跑隨機那一條沒紅：題目裡整筆的時間永遠跟著名稱走，造不出「有人晚點只改備註」；補上之後兩條都紅。）",
+  "expect": ["【住宿·收斂】隨機 4000 組", "【住宿·同分】時間一樣"],
+  "file": "js/merge.js",
+  "find": "  if (g === 'name' && fields.includes('placeId') && inc.name === cur.name && !inc.placeId !== !cur.placeId) return inc.placeId ? inc : cur;\n",
+  "replace": "  if (g === 'name' && fields.includes('placeId')) return recWins(inc, cur) ? inc : cur;\n",
+  "cmd": "node scripts/mergetest.mjs"
+ },
+ {
+  "name": "okstay1224 換成另一間，上一間的座標留著",
+  "why": "（事前寫：2026-12-25，跑之前）新的名稱與代號配舊的座標，而且現在會跟著一起贏、送給全家。",
+  "expect": ["SW32 換成另一間"],
+  "file": "js/stays.js",
+  "find": "lat: same ? existing.lat : null, lng: same ? existing.lng : null,",
+  "replace": "lat: existing.lat, lng: existing.lng,",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "okstay1224 同一間也把座標清掉",
+  "why": "（事前寫：2026-12-25，跑之前）只改備註、重選同一間，座標不該不見。",
+  "expect": ["SW32 換成另一間"],
+  "file": "js/stays.js",
+  "find": "lat: same ? existing.lat : null, lng: same ? existing.lng : null,",
+  "replace": "lat: null, lng: null,",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "okstay1224 自己打名字時不送空的代號",
+  "why": "（事前寫：2026-12-25，跑之前）舊的代號留著（SW32 的自己打那一種），表單開著時旅伴選的代號也會配到我打的名字（SW33）。",
+  "expect": ["SW32 換成另一間", "SW33 表單開著"],
+  "file": "js/stays.js",
+  "find": "{ placeId: '', lat: same",
+  "replace": "{ lat: same",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "okstay1224 四欄拆開，各比各的",
+  "why": "（事前寫：2026-12-25，跑之前）我打開表單時就沒有代號、存的時候也沒有，拆開比就是「沒變、不送」，旅伴剛選的代號會配到我打的名字。",
+  "expect": ["SW33 表單開著"],
+  "file": "js/stays.js",
+  "find": "[['name', 'placeId', 'lat', 'lng'], ['checkIn', 'checkOut'], ['address'], ['note']]",
+  "replace": "[['name'], ['placeId'], ['lat', 'lng'], ['checkIn', 'checkOut'], ['address'], ['note']]",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "okstay1224 車程差一分鐘也算變了",
+  "why": "（事前寫：2026-12-25，跑之前）v1.150.0 以前就是這樣：行程沒改、車程重查差一分鐘，按過的又跑出來。",
+  "expect": ["SW28 按過「這樣沒關係」，"],
+  "file": "js/plancheck.js",
+  "find": "const SLACK = { late: [3, 10], overnight: [1, 29] };",
+  "replace": "const SLACK = {};",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "okstay1224 趕不上多放一分鐘",
+  "why": "（事前寫：2026-12-25，跑之前）界線要在 10 分：多 11 分要再出現。",
+  "expect": ["SW28 按過「這樣沒關係」，"],
+  "file": "js/plancheck.js",
+  "find": "late: [3, 10]",
+  "replace": "late: [3, 11]",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "okstay1224 排到隔天多放一分鐘",
+  "why": "（事前寫：2026-12-25，跑之前）某一站多待一格（30 分）是使用者自己改的，要再出現。",
+  "expect": ["SW28 按過「這樣沒關係」，"],
+  "file": "js/plancheck.js",
+  "find": "overnight: [1, 29]",
+  "replace": "overnight: [1, 30]",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "okstay1224 變好很多也再說一次",
+  "why": "（事前寫：2026-12-25，跑之前）晚 45 分都說沒關係了，變成晚 25 分不用再問。",
+  "expect": ["SW28 按過「這樣沒關係」，"],
+  "file": "js/plancheck.js",
+  "find": "b[i] - a[i] <= most",
+  "replace": "Math.abs(b[i] - a[i]) <= most",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "okstay1224 不管這一站改訂幾點",
+  "why": "（事前寫：2026-12-25，跑之前）自己把這一站的時間改早一分鐘，也是改了行程，要再出現。",
+  "expect": ["SW28 按過「這樣沒關係」，"],
+  "file": "js/plancheck.js",
+  "find": "b.every((x, k) => k === i || x === a[k])",
+  "replace": "true",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "okstay1224 順序顛倒也放寬",
+  "why": "（事前寫：2026-12-25，跑之前）那兩個時間都是使用者自己填的，沒有車程；午餐從 13:00 改到 13:20 就要再出現。",
+  "expect": ["SW27 按過之後"],
+  "file": "js/plancheck.js",
+  "find": "const SLACK = { late: [3, 10],",
+  "replace": "const SLACK = { order: [1, 30], late: [3, 10],",
+  "cmd": "node scripts/syncworkertest.mjs"
+ }
+]

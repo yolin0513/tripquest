@@ -141,6 +141,30 @@ console.log('— merge.js 純函式 —');
   // 不然這條斷言會在「產生器壞掉」時空轉通過（這一套裡最常見的假綠燈）。
   yes(shapes.full > 100 && shapes.none > 100 && shapes.partial > 100,
     `三種 _f 形狀都有進到母體（不是空轉通過）`, J(shapes));
+
+  // 住宿的名稱那一組（v1.151.0：名稱＋地點代號＋座標）。舊版 App 換代號不推這一組的時間，所以「時間一樣、內容不一樣」在這一組不是巧合，是常態。
+  // 三份、六種順序、兩種括號都要一樣；兩份同分、名稱一樣、只有一邊有代號時，留下來的一定是有代號的那份。沒有這一欄跟 null 當成一樣（伺服器也是，見 workers/plan.mjs）
+  {
+    const one = (a) => a[Math.floor(Math.random() * a.length)], flat = (r) => Cur.stable(Object.fromEntries(Object.entries(r).filter(([, v]) => v !== null)));
+    const mk = (d) => {
+      // 備註可以改得比名稱晚：整筆的時間跟著備註走，這一組的時間不動（「看整筆誰比較新」在這種情況下不收斂，題目裡一定要有）
+      const t = one([1000, 1100]), n = one([1000, 1100, 1200]), r = { id: 'h', type: 'stay', tripId: 't', name: one(['甲', '甲乙']), note: one(['', 'n']), updatedAt: Math.max(t, n) + one([0, 50]), deviceId: d, _f: { name: t, dates: 1000, addr: 1000, note: n } };
+      const pid = one([undefined, '', null, 'A', 'B']), at = one([undefined, null, 1]);
+      if (pid !== undefined) r.placeId = pid;
+      if (at !== undefined) { r.lat = at; r.lng = at; }
+      return r;
+    };
+    let why = '', tied = 0, kept = 0;
+    for (let i = 0; i < 4000 && !why; i++) {
+      const s = ['a', 'b', 'c'].map(mk), [p, q] = s;
+      const outs = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]].flatMap(([x, y, z]) => [
+        mergeRecord(mergeRecord(s[x], s[y]).rec, s[z]).rec, mergeRecord(s[x], mergeRecord(s[y], s[z]).rec).rec]).map(flat);
+      if (new Set(outs).size !== 1) why = J(s).slice(0, 500);
+      if (p._f.name === q._f.name && p.name === q.name && !p.placeId !== !q.placeId) { tied++; if (mergeRecord(p, q).rec.placeId && mergeRecord(q, p).rec.placeId) kept++; }
+    }
+    yes(!why, '【住宿·收斂】隨機 4000 組住宿的三方合併，六種順序、兩種括號結果都一樣', why);
+    yes(tied > 200 && kept === tied, `【住宿·同分】時間一樣、名稱一樣、只有一邊有地點代號 → 留有代號的那份（${tied} 組裡 ${kept} 組，要全部而且多於 200）`);
+  }
 }
 
 // ================= 混版（v1.73.2）=================

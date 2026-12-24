@@ -571,6 +571,8 @@ export function groupForHash(hash) {
   const group = trip && state.byId.get(trip.groupId);
   return group && group.syncSecret ? group : null;
 }
+// 底線開頭的是每支手機自己的記號（「這樣沒關係」的 _ok、補圖的 _enriched／_enrichV／_noHero），不是內容；只有 _f 是合併要用的時間
+const noMarks = (r) => stable(Object.fromEntries(Object.entries(r).filter(([k]) => k[0] !== '_' || k === '_f')));
 export async function importRecords(incoming, { merge = true } = {}) {
   const heal = new Set();                       // 本機持有伺服器沒有的欄位 → 之後再 push 一次
   for (const inc of incoming) {
@@ -583,9 +585,11 @@ export async function importRecords(incoming, { merge = true } = {}) {
     if (APPEND_ONLY.has(inc.type)) continue;    // append-only：已存在就跳過
     // 欄位級合併（merge.js；追蹤型別逐組 LWW，其餘整筆 LWW）
     const { rec, changed } = mergeRecord(cur, inc);
-    if (changed) state.byId.set(inc.id, rec);
-    // stable()：鍵序不同不算不同，不然每次 pull 都白推一次整包（v1.64 健檢）
-    if (stable(rec) !== stable(inc)) { const gid = groupIdOfRecord(rec); if (gid) heal.add(gid); }
+    // 「這樣沒關係」（_ok）按在哪支手機就記在哪支：伺服器上那份沒有它，或只有比較舊的一次。所以不管誰的版本較新，自己按過的一種一種留著
+    // （同一種以自己的為準）。v1.151.0 以前，開 App 往回多拉的那一段、旅伴改同一站，都會把它洗掉，提醒自己又跑出來。
+    if (changed) state.byId.set(inc.id, cur._ok ? { ...rec, _ok: { ...rec._ok, ...cur._ok } } : rec);
+    // stable()：鍵序不同不算不同，不然每次 pull 都白推一次整包（v1.64 健檢）。只差記號也不算：那不是要給別人的內容，雲端的伺服器也不會為它寫，推了是白推
+    if (stable(rec) !== stable(inc) && noMarks(rec) !== noMarks(inc)) { const gid = groupIdOfRecord(rec); if (gid) heal.add(gid); }
   }
   await db.putRecords([...state.byId.values()]);
   emit();

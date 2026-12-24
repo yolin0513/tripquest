@@ -1,7 +1,8 @@
 // 住宿清單（2026-11-05 投票：docs/VOTE_2026-11-05_航班待買住宿.md；Yolin 同日四題都 OK）。
 //
 // 型別 `stay`，一間一筆，掛 tripId。進 merge.js 的 TRACKED（2:1）：name／dates／addr／note 四組——
-// 一人改名稱、一人改日期，兩邊都留下；入住與退房同一組，不合出半套日期。
+// 一人改名稱、一人改日期，兩邊都留下；入住與退房同一組，不合出半套日期；
+// 名稱與地點代號、座標也同一組（v1.151.0），不合出「新飯店的名字配舊飯店的地圖」。
 //
 // 規矩（三票一致）：
 //   · 存**實際日期**（YYYY-MM-DD），不存「第幾晚」：行程整段往後挪，飯店不會跟著偷偷搬到沒訂過的晚上。
@@ -81,14 +82,15 @@ export async function saveStay(tripId, v, existing = null) {
     checkIn: normDate(v.checkIn), checkOut: normDate(v.checkOut),
     address: String(v.address || '').trim(), note: String(v.note || '').trim(),
   };
-  // Google 找到的才有 placeId（Places 的 ID 可以存）；手動打的不寫這個欄位，舊資料不動
+  // Google 找到的才有 placeId（Places 的 ID 可以存）；座標只有 v1.103.6～v1.106 存過（兩個都要是數字）。新加的一間沒有就不寫這幾欄
   if (v.placeId) rec.placeId = String(v.placeId);
-  // 座標只有 Google 選的那一筆查得到才寫（兩個都要是數字）；手動打的不寫，舊資料不動
   if (Number.isFinite(v.lat) && Number.isFinite(v.lng)) { rec.lat = v.lat; rec.lng = v.lng; }
-  // 改過名稱（表單把 placeId 清空了）：之前 Google 給的 placeId 與座標不再是這一間，一起清掉
-  if (existing && existing.placeId && !v.placeId) { rec.placeId = ''; rec.lat = null; rec.lng = null; }
-  if (existing) return store.patch(existing.id, onlyChanged(existing, rec, [['name', 'placeId', 'lat', 'lng'], ['checkIn', 'checkOut'], ['address'], ['note']]));
-  return store.put({ type: 'stay', tripId, ...rec });
+  if (!existing) return store.put({ type: 'stay', tripId, ...rec });
+  // 修改：名稱、代號、座標講的是同一間，四個一起送。換了一間（名稱或代號不一樣）→ 這次沒有的就是空的：上一間的代號與座標不留，
+  // 打開表單這段時間旅伴替上一間選好的地點也不會配到這一間的名字。還是同一間 → 座標照舊
+  const same = rec.name === existing.name && (rec.placeId || '') === (existing.placeId || '');
+  const full = { placeId: '', lat: same ? existing.lat : null, lng: same ? existing.lng : null, ...rec };
+  return store.patch(existing.id, onlyChanged(existing, full, [['name', 'placeId', 'lat', 'lng'], ['checkIn', 'checkOut'], ['address'], ['note']]));
 }
 
 // 只送跟打開表單時不一樣的那幾組（2026-12-18；航班也用）。整份送出的話，我只改備註，

@@ -31,9 +31,18 @@ export function issueSig(it) {
   return [it.kind, it.at ?? '', it.prevAt ?? '', it.amount ?? ''].join(':');
 }
 
+// 但「趕不上」「排到隔天」的數字裡有查來的車程：重查一次差個一兩分鐘、離線時先用直線估，行程一個字都沒改，按過的提醒就自己又跑出來。
+// 所以這兩種放寬（v1.151.0；docs/VOTE_20261224_提醒與住宿地圖.md）：[簽章第幾格, 最多再糟幾分鐘]。
+//   · 趕不上：再晚 10 分以內（滿 20 分才報，取一半）。排到隔天：再晚 29 分以內（停留的選單一格 30 分，多待一格就會再提醒）。
+//   · 變好的不用再說。一律跟按下去那一次的數字比，不會一次幾分鐘慢慢爬上去。
+//   · 其他的數字（這一站訂幾點）照舊要一模一樣；「順序顛倒」「時段重疊」全是使用者自己填的，沒有車程，一分都不放寬。
+const SLACK = { late: [3, 10], overnight: [1, 29] };
 function isOk(spot, it) {
-  const ok = spot && spot._ok;
-  return !!(ok && ok[it.kind] === issueSig(it));
+  const was = spot?._ok?.[it.kind], now = issueSig(it), [i, most] = SLACK[it.kind] || [];
+  if (was === now) return true;
+  if (!i || typeof was !== 'string') return false;
+  const a = was.split(':'), b = now.split(':');
+  return b[i] - a[i] <= most && b.every((x, k) => k === i || x === a[k]);
 }
 
 // spots：這一天依 order 排好的景點；chain：chainTimes 的輸出；conflicts：timeConflicts 的輸出

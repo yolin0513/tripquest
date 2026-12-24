@@ -117,8 +117,8 @@
       "R01 住宿只改備註"
     ],
     "file": "js/stays.js",
-    "find": "  if (existing && existing.placeId && !v.placeId) { rec.placeId = ''; rec.lat = null; rec.lng = null; }\n",
-    "replace": "  if (existing && existing.placeId && !v.placeId && false) { rec.placeId = ''; rec.lat = null; rec.lng = null; }\n",
+    "find": "{ placeId: '', lat: same ? existing.lat : null, lng: same ? existing.lng : null, ...rec }",
+    "replace": "{ ...rec }",
     "cmd": "node scripts/pickertest.mjs"
   }
 ]

@@ -18,11 +18,15 @@ import { DatabaseSync } from 'node:sqlite';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { TRACKED, stable } from '../js/merge.js';
+import { dayIssues, issueSig } from '../js/plancheck.js';
+import { chainTimes, timeConflicts } from '../js/route.js';
+import { stayMapUrl } from '../js/stays.js';
 import worker from '../workers/worker.mjs';
 
 const STORE = new URL('../js/store.js', import.meta.url).href;
 const OUTBOX = new URL('../js/outbox.js', import.meta.url).href;
 const SYNC = new URL('../js/sync.js', import.meta.url).href;
+const STAYS = new URL('../js/stays.js', import.meta.url).href;
 const SCHEMA = readFileSync(new URL('../workers/schema.sql', import.meta.url), 'utf8');
 
 let pass = 0;
@@ -52,6 +56,9 @@ export const outboxDelete = async (id) => { disk.outbox.delete(id); };
 `;
 const JS = STORE.slice(0, STORE.lastIndexOf('/') + 1);             // App 程式的資料夾。不寫成資料夾的路徑：挑測試的程式會當成「這支涵蓋整個資料夾」，新的檔沒人測也不會放大成全套
 const opened = globalThis.__phones = new Map();
+// 還沒更新的手機（p.old）：v1.150.0 以前，住宿的名稱那一組只有名稱，地點代號跟座標跟著整筆走。
+// 這一行哪天改寫法、換不掉，拿到的就是新的 App——SW34、SW35 會先確認「換了代號、那一組的時間沒動」，不成立就紅
+const older = (src) => src.replace("name: ['name', 'placeId', 'lat', 'lng'],", "name: ['name'],");
 registerHooks({
   resolve(spec, ctx, next) {
     const r = next(spec, ctx), who = ctx.parentURL && new URL(ctx.parentURL).searchParams.get('phone');
@@ -61,7 +68,8 @@ registerHooks({
     const u = new URL(url), who = u.searchParams.get('phone');
     if (!who) return next(url, ctx);
     u.search = '';
-    const source = u.href === JS + 'db.js' ? DB : readFileSync(fileURLToPath(u), 'utf8');
+    let source = u.href === JS + 'db.js' ? DB : readFileSync(fileURLToPath(u), 'utf8');
+    if (opened.get(who).old && u.href === JS + 'merge.js') source = older(source);
     return { format: 'module', shortCircuit: true, source: `const { localStorage, fetch, setTimeout, clearTimeout, disk } = globalThis.__phones.get('${who}');\n${source}` };
   },
 });
@@ -106,7 +114,7 @@ async function world(names, records) {
     // 開 App：全新的模組、同一份儲存
     p.open = async () => {
       const key = `${wid}-${name}-${++p.opens}`;
-      opened.set(key, { disk: p.disk,
+      opened.set(key, { disk: p.disk, old: p.old,
         localStorage: { getItem: (k) => (p.ls.has(k) ? p.ls.get(k) : null), setItem: (k, v) => p.ls.set(k, String(v)), removeItem: (k) => p.ls.delete(k) },
         fetch: async (u, o) => {
           if (p.noPull && /\/pull\?/.test(u)) return new Response('', { status: 503 });
@@ -120,6 +128,7 @@ async function world(names, records) {
       p.store = await import(`${STORE}?phone=${key}`);
       p.outbox = await import(`${OUTBOX}?phone=${key}`);
       p.sync = await import(`${SYNC}?phone=${key}`);
+      p.stays = await import(`${STAYS}?phone=${key}`);
       await p.store.init();
     };
     // 同步一輪：先收再推
@@ -513,6 +522,147 @@ const spot = (id, more = {}) => ({ id, type: 'spot', name: '原本的名字', da
   const bad = ids.filter((id, i) => [w.row(id), w.a.get(id), w.b.get(id)].some((r) => r.day !== 2 || r.order !== 89 - i || r.heroHash !== `h-${id}`));
   yes(wrote.length === 90 && new Set(wrote).size === 90 && bad.length === 0,
     `SW24 沒網路時重排整趟 90 站、旅伴的手機在背景補圖先上傳 → 新的順序跟補的圖都在（不對的 ${bad.length} 站；寫了 ${wrote.length} 筆，每站剛好一次）`, bad.slice(0, 5).join('、'));
+}
+
+// ================= SW25–SW27 行程檢查按過「這樣沒關係」=================
+// 記號只在按的那支手機上（js/views/plan.js 的 dismiss：寫 _ok、帶當下的數字）。用真的行程檢查看提醒還在不在，不是只看那個欄位。
+// 情境：午餐訂 13:00，卻排在 15:00 的老街後面 → 一條「順序顛倒」。
+{
+  const alerts = (p) => { const s = p.store.spotsOf('T'); return dayIssues(s, [], timeConflicts(s)); };
+  const show = (p) => alerts(p).map((x) => `${x.id}:${x.kind}`).join('、') || '沒有';
+  const fine = async (p) => { for (const it of alerts(p)) await p.edit(it.id, { _ok: { ...(p.get(it.id)._ok || {}), [it.kind]: issueSig(it) } }); };
+  const day = (at = 780) => world(['a', 'b'], [spot('S1', { name: '老街', startMin: 900 }), spot('S2', { name: '午餐', order: 1, startMin: at }), spot('S3', { order: 2 })]);
+  const reopen = async (w, n) => {                                                                // 甲關掉重開 n 次，每次都連著網路同步完
+    const seen = [], rounds = [];
+    const wrote = await w.writes(async () => { for (let i = 0; i < n; i++) { await w.a.open(); rounds.push(await w.a.online()); seen.push(show(w.a)); } });
+    return { seen, gone: seen.every((v) => v === '沒有'), quiet: wrote.length === 0 && rounds.every((r) => r === 1), cost: `寫 ${wrote.length} 筆、各 ${rounds.join('、')} 輪` };
+  };
+  const w0 = await day(), before = show(w0.a);
+  await fine(w0.a);
+  const after = show(w0.a), r0 = await reopen(w0, 2);
+  await w0.b.open(); await w0.b.online();
+  yes(before === 'S2:order' && after === '沒有' && r0.gone && show(w0.b) === 'S2:order',
+    `SW25 按過「這樣沒關係」→ 關掉重開 App、同步過也不會再跑出來；沒按過的那支手機照樣看得到（按之前 ${before}、按完 ${after}、重開兩次 ${r0.seen.join('、')}、旅伴 ${show(w0.b)}）`);
+
+  // 時間改過、又按一次：伺服器上帶著的是上一次的記號（記號不會自己觸發同步，跟著下一次真的修改一起送上去）。
+  // 新的數字比較大、比較小都要查：兩份只差記號的時候，合併是比字串大小決定留哪一份
+  const twice = [];
+  for (const [from, to] of [[780, 800], [800, 780]]) {
+    const w = await day(from), up = () => w.row('S2')._ok?.order === `order:${from}:900:`;       // up：伺服器上帶著的是第一次的
+    await fine(w.a);
+    await w.b.edit('S2', { name: '午餐（改名）' }); await w.b.online(); await w.a.online(); const renamed = show(w.a);                  // 旅伴改了同一站別的東西
+    await w.b.edit('S2', { heroHash: 'h', _enriched: true, _enrichV: 9 }); await w.b.online(); await w.a.online(); const drawn = show(w.a); // 旅伴的手機在背景補圖
+    await w.a.edit('S2', { stayMin: 60 }); await w.a.online(); await w.a.open(); await w.a.online(); const mine = show(w.a);          // 自己改了同一站別的東西
+    await w.b.online(); await w.b.edit('S2', { startMin: to }); await w.b.online(); await w.a.online(); const moved = show(w.a);      // 時間真的改了 → 數字對不上，要再出現
+    const set = up();
+    await fine(w.a);
+    const re = await reopen(w, 3);
+    await w.b.edit('S2', { emoji: '🍜' }); await w.b.online(); await w.a.online(); const carried = show(w.a);                         // 旅伴改別的，他那一份帶著我上一次的記號
+    twice.push({ set: set && up(), renamed, drawn, mine, moved, re, carried });
+  }
+  yes(r0.quiet && twice.every((x) => x.set && x.re.quiet),
+    `SW26 留著那個記號 → 不會每次開 App 都把整趟再送一次（伺服器上沒有記號：${r0.cost}；是上一次的記號：${twice.map((x) => x.re.cost).join('；')}。要都是寫 0 筆、1 輪）`, `情境成立：${twice.map((x) => x.set)}`);
+  yes(twice.every((x) => x.set && [x.renamed, x.drawn, x.mine, x.carried].every((v) => v === '沒有') && x.re.gone && x.moved === 'S2:order'),
+    `SW27 按過之後，旅伴或自己改了同一站別的東西、背景補圖，都不會讓它跑回來；時間真的改了才會，再按一次就又不見（${twice.map((x) => `旅伴改名 ${x.renamed}、補圖 ${x.drawn}、自己改停留 ${x.mine}、改時間 ${x.moved}、再按一次重開 ${x.re.seen.join('、')}、旅伴又改別的 ${x.carried}`).join('；')}）`, `情境成立：${twice.map((x) => x.set)}`);
+}
+
+// ================= SW28 行程一個字都沒改，只是車程重查 =================
+// 車程是查來的：快取過期重查差個幾分鐘、沒網路時先用直線估，按「這樣沒關係」時記下的數字就對不上了。用真的推算（chainTimes）跟真的檢查（dayIssues）。
+// A 站 09:00 停 60 分、B 站訂 10:20：車程 45 分 → 晚 25 分。A 站 22:00 停 60 分、B 站沒填幾點：車程 60 分 → 01:00 結束，排到隔天。
+{
+  const at = { lat: 25, lng: 121.5 };
+  const alert = ({ travel, ok, start = 540, stay = 60, fixed }) => {
+    const s = [{ id: 'A', name: 'A 站', ...at, startMin: start, stayMin: stay }, { id: 'B', name: 'B 站', ...at, stayMin: 60, ...(fixed ? { startMin: fixed } : {}), ...(ok ? { _ok: ok } : {}) }];
+    return dayIssues(s, chainTimes(s, { src: 'osrm', sec: [[0, travel * 60], [travel * 60, 0]] }, 'drive'), timeConflicts(s));
+  };
+  // 按下「這樣沒關係」的那一刻 → 之後的樣子：'安靜' 或 又出現的那一條
+  const later = (pressed, now) => {
+    const was = alert(pressed);
+    if (was.length !== 1) return `情境不成立：按之前有 ${was.length} 條`;
+    const got = alert({ ...now, ok: { [was[0].kind]: issueSig(was[0]) } });
+    return got.length ? got.map((x) => x.kind).join('、') : '安靜';
+  };
+  const L = { travel: 45, fixed: 620 }, N = { travel: 60, start: 1320 };
+  const late = { 多1分: later(L, { ...L, travel: 46 }), 多10分: later(L, { ...L, travel: 55 }), 少4分: later(L, { ...L, travel: 41 }), 少20分: later({ ...L, travel: 65 }, L) };
+  const night = { 直線估換成查到的: later({ ...N, travel: 60 }, { ...N, travel: 53 }), 多29分: later(N, { ...N, travel: 89 }) };
+  const lateBad = { 多11分: later(L, { ...L, travel: 56 }), 這一站改訂早1分: later(L, { ...L, fixed: 619 }), 前一站多待15分: later(L, { ...L, stay: 75 }) };
+  const nightBad = { 前一站多待30分: later(N, { ...N, stay: 90 }) };
+  // 一次幾分鐘慢慢加：每次都跟按下去那一次比，不是跟上一次比
+  const creep = [48, 51, 54, 57].map((t) => later(L, { ...L, travel: t }));
+  const say = (o) => Object.entries(o).map(([k, v]) => `${k} ${v}`).join('、');
+  yes([...Object.values(late), ...Object.values(night)].every((v) => v === '安靜') && Object.values(lateBad).every((v) => v === 'late') && Object.values(nightBad).every((v) => v === 'overnight') && J(creep) === J(['安靜', '安靜', '安靜', 'late']),
+    `SW28 按過「這樣沒關係」，行程沒改、只是車程重查差一點 → 不再跳出來；真的更趕、或自己改了時間 → 要再出現（趕不上：${say(late)}；排到隔天：${say(night)}；要出現的：${say(lateBad)}、排到隔天${say(nightBad)}；慢慢加 ${creep.join('、')}）`);
+}
+
+// ================= SW29–SW35 住宿：名稱跟地圖連結要是同一間 =================
+// 走真的存檔（js/stays.js 的 saveStay），看的是真的地圖連結（stayMapUrl）指到哪一間。甲先改（沒網路），乙晚一點改同一間、先上傳。
+{
+  const old = { id: 'H', type: 'stay', name: '舊飯店', placeId: 'ChIJ_old', address: '舊地址', note: '', checkIn: '2031-05-01', checkOut: '2031-05-02' };
+  const google = (name, pid) => ({ name, placeId: pid, address: `${name}的地址`, lat: null, lng: null });                          // 表單「用 Google 找」填的
+  const typed = (name) => ({ name, placeId: '', lat: null, lng: null });                                                          // 自己打名字：表單把地點代號清空
+  const save = async (p, ch, form = p.get('H')) => { tick(); await p.stays.saveStay('T', { ...form, ...ch }, form); await settleTasks(); };     // form：打開表單那一刻看到的
+  const link = (s) => { const u = new URL(stayMapUrl(s, 'search')).searchParams; return `${s.name}／${u.get('query_place_id') || '沒有代號'}／${s.note || '沒備註'}`; };
+  const all = (w) => [w.row('H'), w.a.get('H'), w.b.get('H')].map(link);
+  const run = async (hotel, first, second, up = ['b', 'a', 'b']) => {
+    const w = await world(['a', 'b'], [{ ...old, ...hotel }]);
+    await save(w.a, first); await save(w.b, second);
+    for (const p of up) await w[p].online();
+    const rounds = [];
+    const more = await w.writes(async () => { for (const p of [w.a, w.b]) { await p.open(); rounds.push(await p.online()); } });
+    return { got: all(w), quiet: more.length === 0 && rounds.every((n) => n <= 2) };
+  };
+  const same = (r, v) => r.quiet && r.got.every((x) => x === v);
+  const A = google('新飯店', 'ChIJ_new');
+  const r1 = await run({}, A, { note: '三點前入住' }), r2 = await run({}, { note: '三點前入住' }, A);
+  yes(same(r1, '新飯店／ChIJ_new／三點前入住') && same(r2, '新飯店／ChIJ_new／三點前入住'),
+    `SW29 一個人換了飯店、另一個人改備註，誰先誰後都一樣 → 名稱、地圖連結、備註都對（伺服器、甲、乙：${r1.got.join(' ')}；反過來：${r2.got.join(' ')}）`, `有沒有一直來回寫：${r1.quiet} ${r2.quiet}`);
+  const r3 = await run({ placeId: undefined }, A, typed('自己打的旅館')), r4 = await run({}, typed('自己打的旅館'), A);
+  yes(same(r3, '自己打的旅館／沒有代號／沒備註') && same(r4, '新飯店／ChIJ_new／沒備註'),
+    `SW30 兩個人都換了飯店 → 晚改的那一間整組贏，不會變成這一間的名字配那一間的地圖（${r3.got.join(' ')}；${r4.got.join(' ')}）`);
+  const r5 = await run({}, google('舊飯店', 'ChIJ_branch'), { note: '三點前入住' });
+  yes(same(r5, '舊飯店／ChIJ_branch／三點前入住'), `SW31 名字一樣、只是重新選對地點，另一個人晚一點改備註 → 選對的地點留著（${r5.got.join(' ')}）`);
+
+  // 座標只有很早的版本存過（v1.103.6～v1.106）。留著上一間的，免費地圖「從住宿出發」那一段就會從上一間畫起
+  const pos = async (ch) => { const w = await world(['a', 'b'], [{ ...old, lat: 43.1, lng: 141.3 }]); await save(w.a, ch); await w.a.online(); await w.b.online(); return pick(w.b.get('H'), ['placeId', 'lat', 'lng']); };
+  const moved = [await pos(A), await pos(google('舊飯店', 'ChIJ_branch')), await pos(typed('自己打的旅館'))];
+  const kept = [await pos({ note: '三點前入住' }), await pos(google('舊飯店', 'ChIJ_old'))];
+  yes(J(moved) === J(['["ChIJ_new",null,null]', '["ChIJ_branch",null,null]', '["",null,null]']) && kept.every((v) => v === '["ChIJ_old",43.1,141.3]'),
+    `SW32 換成另一間 → 上一間的座標一起清掉；只改備註、重選同一間 → 留著（用 Google 換一間 ${moved[0]}、同名的另一間 ${moved[1]}、自己打 ${moved[2]}；改備註 ${kept[0]}、重選同一間 ${kept[1]}）`);
+
+  // 甲打開表單之後，乙才替原本那一間選好地點、同步過來
+  const late = async (ch) => {
+    const w = await world(['a', 'b'], [{ ...old, placeId: undefined }]), form = w.a.get('H');
+    await save(w.b, google('舊飯店', 'ChIJ_old')); await w.b.online(); await w.a.online();
+    const set = !form.placeId && w.a.get('H').placeId === 'ChIJ_old';
+    await save(w.a, ch, form); await w.a.online(); await w.b.online();
+    return { set, got: all(w) };
+  };
+  const l1 = await late(typed('自己打的旅館')), l2 = await late({ note: '三點前入住' });
+  yes(l1.set && l2.set && l1.got.every((v) => v === '自己打的旅館／沒有代號／沒備註') && l2.got.every((v) => v === '舊飯店／ChIJ_old／三點前入住'),
+    `SW33 表單開著的時候旅伴替原本那一間選好地點 → 我改成別間：不會配到他選的那個；我只改備註：他選的留著（${l1.got.join(' ')}；${l2.got.join(' ')}）`, `情境成立：${l1.set} ${l2.set}`);
+
+  // 乙還沒更新 App（v1.150.0 以前）：他補上或換掉地點代號時，名稱沒變、名稱那一組的時間就不會動，新的伺服器只看得到「時間一樣、代號不一樣」
+  const stale = async (hotel, pid) => {
+    const w = await world(['a', 'b'], [{ ...old, ...hotel }]);
+    w.b.old = true; await w.b.open();
+    await w.b.edit('H', { name: '舊飯店', placeId: pid });                                         // 舊版存檔送的就是這兩欄
+    const set = w.b.get('H')._f.name < now && w.b.get('H').updatedAt === now;
+    for (const p of [w.b, w.a, w.b]) await p.online();
+    const mixed = all(w), rounds = [];
+    const more = await w.writes(async () => { for (const p of [w.a, w.b]) { await p.open(); rounds.push(await p.online()); } });
+    w.b.old = false; await w.b.open(); await w.b.online();                                         // 更新了，再選一次
+    await save(w.b, google('舊飯店', pid));
+    for (const p of [w.b, w.a, w.b]) await p.online();
+    for (const p of [w.a, w.b]) { await p.open(); await p.online(); }
+    return { set, mixed, quiet: more.length === 0 && rounds.every((n) => n <= 2), after: all(w) };
+  };
+  const s1 = await stale({ placeId: '' }, 'ChIJ_old'), s0 = await stale({ placeId: undefined }, 'ChIJ_old');
+  yes([s0, s1].every((s) => s.set && s.quiet && [...s.mixed, ...s.after].every((v) => v === '舊飯店／ChIJ_old／沒備註')),
+    `SW34 還沒更新 App 的旅伴替自己打的住宿選好地點 → 留得住（${s1.mixed.join(' ')}；${s0.mixed.join(' ')}）`, J([s0, s1]));
+  // 換成同名的另一間就沒辦法了：兩邊都有代號、時間一樣，看不出誰比較晚，只能挑固定的一個。大家看到的要一樣、不來回寫；更新之後再選一次就是對的
+  const t1 = await stale({}, 'ChIJ_aaa'), t2 = await stale({}, 'ChIJ_zzz');
+  yes([[t1, 'ChIJ_aaa'], [t2, 'ChIJ_zzz']].every(([s, pid]) => s.set && s.quiet && new Set(s.mixed).size === 1 && s.after.every((v) => v === `舊飯店／${pid}／沒備註`)),
+    `SW35 還沒更新 App 的旅伴改選同名的另一間 → 三邊看到同一間、不來回寫；他更新之後再選一次就對了（${t1.mixed.join(' ')} 變成 ${t1.after.join(' ')}；${t2.mixed.join(' ')} 變成 ${t2.after.join(' ')}）`, J([t1, t2]));
 }
 
 console.log(`\n${pass} 項通過` + (process.exitCode ? '，有失敗' : ''));

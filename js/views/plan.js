@@ -830,8 +830,9 @@ export default async function plan(tripId, { drawPage, setTop, query = {}, fresh
       await paint();
     };
 
-    // 「這樣沒關係」：只寫本機旗標。`_` 開頭的欄位不觸發同步（store.patch 的既有規則），
-    // 所以這是免費的、不碰合併、不影響旅伴。帶簽章 —— 使用者之後改了時間，問題會重新出現。
+    // 「這樣沒關係」：只寫本機旗標。`_` 開頭的欄位不觸發同步（store.patch 的既有規則），旅伴照樣看得到這一條；
+    // 要等自己之後又改了同一站，才會跟著那次修改一起送過去。收到同步的資料時會留著（store.js 的 importRecords）。
+    // 帶簽章 —— 使用者之後改了時間，問題會重新出現。
     const dismiss = async (it) => {
       const sp = store.get(it.id);
       if (sp) await store.patch(sp.id, { _ok: { ...(sp._ok || {}), [it.kind]: issueSig(it) } });

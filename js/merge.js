@@ -96,7 +96,11 @@ export const TRACKED = {
     done: ['done', 'doneBy'],
   },
   stay: {
-    name: ['name'],
+    // 名稱、Google 的地點代號、座標講的是同一間：一起寫、一起贏（v1.151.0；docs/VOTE_20261224_提醒與住宿地圖.md）。
+    // 以前只有名稱，代號與座標跟著整筆走——一人換飯店、一人晚點改備註，會合出「新飯店的名字配舊飯店的地圖」。
+    // 這是併進「每一筆本來就有時間」的一組；另開一組才會踩到 effTs 上面那段的不安全。舊版 App 改代號時不推這一組的時間，見 pickGroup。
+    // ⚠ Worker 先部署。
+    name: ['name', 'placeId', 'lat', 'lng'],
     dates: ['checkIn', 'checkOut'],   // 同一組：不合出「A 的入住配 B 的退房」
     addr: ['address'],
     note: ['note'],
@@ -189,6 +193,9 @@ function pickGroup(g, fields, inc, cur) {
   if (!fi && !anyI && anyC) return cur;
   if (!fc && !anyC && anyI) return inc;
   if (ti !== tc) return ti > tc ? inc : cur;
+  // 住宿的名稱那一組同分、名稱也一樣、只有一邊有地點代號 → 有代號的贏。v1.150.0 以前補上代號不會推這一組的時間，
+  // 照下面比字串會輸給沒有代號的那份，剛選好的地點就不見了。仍是一把固定的順序（名稱 → 有沒有代號 → 其餘的值），怎麼合都一樣。
+  if (g === 'name' && fields.includes('placeId') && inc.name === cur.name && !inc.placeId !== !cur.placeId) return inc.placeId ? inc : cur;
   // 同分：直接比值本身（不比 deviceId —— 合併結果的 deviceId 是整筆勝方的，跟這組的值
   // 沒有對應，拿它決勝會讓三方合併依順序得到不同答案）。純函式、與歷史無關 → 必收斂。
   const vi = stable(fields.map((k) => inc[k])), vc = stable(fields.map((k) => cur[k]));

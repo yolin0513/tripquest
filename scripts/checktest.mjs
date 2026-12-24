@@ -236,6 +236,24 @@ try {
   const back = await page.evaluate(() => document.querySelectorAll('.chk-item:not(.done)').length);
   yes(back === 1, '之後又改了時間 → 同一類問題重新出現（「這樣沒關係」不是永久消音）');
 
+  // 再按一次，然後收到伺服器上那一份（一份沒有記號、一份帶著上一次的），關掉重開（v1.151.0）。
+  // 以前開 App 往回多拉的那一段會把記號洗掉，按過的提醒自己又跑出來。真的手機＋真的伺服器在 syncworkertest 的 SW25～SW28，這裡看的是畫面
+  const washed = await page.evaluate(async (o) => {
+    const s = await import('./js/store.js');
+    const old = s.getRaw(o.after)._ok.overlap;                       // 上一次按的（下一站還訂 14:00 的時候）
+    [...document.querySelectorAll('.chk-item .btn')].find((b) => b.textContent.includes('這樣沒關係')).click();
+    await new Promise((r) => setTimeout(r, 800));
+    const { _ok, ...server } = s.getRaw(o.after);
+    for (const inc of [server, { ...server, _ok: { overlap: old } }]) await s.importRecords([structuredClone(inc)], { merge: true });
+    return { old, mine: _ok.overlap };
+  }, ids);
+  await page.goto('about:blank');
+  await page.goto(`http://localhost:${WEB}/#/trip/${ids.tid}/plan`, { waitUntil: 'networkidle0' });
+  await page.waitForSelector('.plan-list .plan-src-note', { timeout: 20000 });      // 每一天都檢查完才會有這一行
+  const again = await page.evaluate(() => !!document.querySelector('.pd-check[data-day="1"]'));
+  yes(washed.old !== washed.mine && !again, '按過「這樣沒關係」→ 同步收回伺服器上那一份、關掉重開 App，那一天都不會再跳提醒', JSON.stringify({ ...washed, again }));
+  await page.evaluate(async (o) => { await (await import('./js/store.js')).patch(o.after, { startMin: 14 * 60 }); }, ids);      // 改回 14:00：數字跟按下去那次不一樣，提醒回來，後面「旅伴同時在改」要用
+
   // ---------- 連續套用兩條：已解決的都要留在畫面上，而且各自復原 ----------
   console.log('\n— 連續套用兩條 —');
   await page.evaluate(() => document.querySelector('.modal-actions .btn')?.click());
