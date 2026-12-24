@@ -1,5 +1,5 @@
 // 讚的同步（npm run likesynctest；v1.76.0，2026-11-10 投票 (c)）。資料全是合成的。
-// 涵蓋的程式：js/likes.js js/store.js js/merge.js server/index.mjs workers/worker.mjs
+// 涵蓋的程式：js/likes.js js/store.js js/merge.js server/index.mjs workers/plan.mjs workers/worker.mjs
 //
 // 第一段（純函式，不開瀏覽器）：
 //   按表情的三種結果（Yolin 2026-11-10 第 3 題：按另一個表情是換表情、按同一個是收回）；
@@ -23,6 +23,7 @@ import path from 'node:path';
 import puppeteer from 'puppeteer';
 import { likeId, nextEmoji, likeSummary, LIKE_TYPE } from '../js/likes.js';
 import * as Cur from '../js/merge.js';
+import { planPush } from '../workers/plan.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 let pass = 0, failN = 0;
@@ -57,8 +58,11 @@ yes(Object.keys(Cur.TRACKED).length > 0 && !(LIKE_TYPE in Cur.TRACKED), `merge.j
   const src = await readFile(path.join(ROOT, 'server/index.mjs'), 'utf8');
   const line = src.split('\n').find((l) => /^const APPEND_ONLY = new Set\(/.test(l)) || '';
   yes(line.includes("'reaction'") && !/'like'|"like"/.test(line), `server/index.mjs 自己那份 APPEND_ONLY 不含 like（前置：抓到那一行、含 reaction）`, line);
+  // Worker：要不要寫由 workers/plan.mjs 判斷，直接問它；worker.mjs 用的要真的是那一支
   const wk = await readFile(path.join(ROOT, 'workers/worker.mjs'), 'utf8');
-  yes(/import \{[^}]*APPEND_ONLY[^}]*\} from '\.\.\/js\/merge\.js'/.test(wk), 'workers/worker.mjs 的 APPEND_ONLY 是從 merge.js 匯入的（上面那條就涵蓋 Worker）');
+  const taken = (type) => planPush({ id: 'x', type, emoji: null, updatedAt: 2000, deviceId: 'b' }, { updated_at: 1000, device_id: 'a', json: null }) !== null;
+  yes(/^import \{ planPush \} from '\.\/plan\.mjs';$/m.test(wk) && taken(LIKE_TYPE) && !taken('reaction'),
+    'Worker：伺服器上已經有的 like，較新的那筆照收（收回／換表情傳得出去）；對照：reaction 已經有了就不動', J([taken(LIKE_TYPE), taken('reaction')]));
 }
 
 console.log('\n— 混搭：現役 Worker（7162ada 的 merge.js）與目前的 merge.js 對 like 的判讀相同 —');

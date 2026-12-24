@@ -17,8 +17,8 @@
 // 安全模型：群組由 groupId + 128-bit 祕鑰識別。第一次 push 建立群組並綁定祕鑰；
 // 之後所有請求的祕鑰必須相符。每個群組的資料互相隔離。
 //
-// 合併規則：submission / reaction / comment / memberClaim 只新增（already-exists 就跳過）；
-// 其餘中繼資料用「後寫入者勝（updatedAt，deviceId 決勝）＋ 墓碑」。
+// 合併規則（要不要寫在 plan.mjs，怎麼合在 ../js/merge.js，跟手機同一份）：submission / reaction / comment / memberClaim 只新增
+// （already-exists 就跳過）；景點、行程、任務、待買、住宿、航班逐組欄位各自較晚的贏；其餘整筆「後寫入者勝（updatedAt，deviceId 決勝）＋ 墓碑」。
 
 // 這個 Worker 主要做同步（/health /push /pull /blob）。
 // AI（Anthropic）不經 Worker —— 每個行程由建立者在 App 內輸入自己的金鑰，瀏覽器直連供應商。
@@ -38,7 +38,8 @@
 //                                                                 resolve／status／search 要管理碼
 // 都只收 Bearer 祕鑰、先驗群組、**不建立群組**、驗證通過後才寫計數；計數出錯一律擋下。
 
-import { mergeRecord, sanitizeF, APPEND_ONLY, TRACKED } from '../js/merge.js';
+import { TRACKED } from '../js/merge.js';
+import { planPush } from './plan.mjs';
 import { UPSTREAM, NEARBY_TYPES, RECOMMEND_TYPES } from './maps-upstream.mjs';
 // 需要讀 json 才能逐欄合併的型別——從 merge.js 生成，不要手抄一份（會漂移；
 // 而且所有本機測試都跑 LAN server，只有正式 Worker 會用到這份清單，漂了測不出來）
@@ -329,28 +330,7 @@ async function handlePush(request, env, groupId, secret) {
     return existing;
   };
 
-  // 決定每筆要寫什麼：回 { rec, mergedBack } 或 null（不用寫）
-  const plan = (rec, cur) => {
-    if (!rec || !rec.id || typeof rec !== 'object') return null;
-    sanitizeF(rec);
-    if (!cur) return { rec, mergedBack: false };
-    if (APPEND_ONLY.has(rec.type)) return null;                       // 已存在，不動
-    // 快速路徑：同一版本（同 updatedAt+deviceId）→ 不 parse、不寫
-    if ((rec.updatedAt || 0) === (cur.updated_at || 0) && String(rec.deviceId || '') === String(cur.device_id || '')) return null;
-    if (cur.json) {
-      let curRec = null;
-      try { curRec = JSON.parse(cur.json); } catch { curRec = null; }
-      if (curRec) {
-        const { rec: merged, changed } = mergeRecord(curRec, rec);
-        if (!changed) return null;                                     // 合併結果＝現存 → 不寫、不佔 seq
-        return { rec: merged, mergedBack: JSON.stringify(merged) !== JSON.stringify(rec) };
-      }
-    }
-    const incWins = (rec.updatedAt || 0) > (cur.updated_at || 0) ||
-      ((rec.updatedAt || 0) === (cur.updated_at || 0) && String(rec.deviceId) > String(cur.device_id));
-    return incWins ? { rec, mergedBack: false } : null;
-  };
-
+  // 每一筆要不要寫、寫成什麼：plan.mjs 的 planPush。
   // 樂觀鎖：寫入以「讀到時的 seq」為條件；沒寫進去的（有人搶先寫）重讀重合併，最多再試 2 輪。
   let pending = records;
   let wrote = 0;
@@ -361,7 +341,7 @@ async function handlePush(request, env, groupId, secret) {
     const todo = [];
     for (const rec of pending) {
       const cur = existing.get(rec && rec.id);
-      const p = plan(rec, cur);
+      const p = planPush(rec, cur);
       if (p) todo.push({ rec: p.rec, prevSeq: cur ? cur.seq : null, mergedBack: p.mergedBack });
     }
     if (!todo.length) break;

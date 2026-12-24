@@ -204,8 +204,12 @@
     "at": "2026-12-17"
   },
   "workertest": {
-    "sec": 50.8,
-    "at": "2026-12-17"
+    "sec": 99,
+    "at": "2026-12-24"
+  },
+  "syncworkertest": {
+    "sec": 10.5,
+    "at": "2026-12-24"
   },
   "mapsworkertest": {
     "sec": 0.3,

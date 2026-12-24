@@ -12,13 +12,29 @@ import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { rm, readFile, writeFile } from 'node:fs/promises';
 import puppeteer from 'puppeteer';
+import * as Cur from '../js/merge.js';
 import { mergeRecord, seedF, groupChanged, sanitizeF, TRACKED } from '../js/merge.js';
+import { planPush } from '../workers/plan.mjs';
 
 let pass = 0;
 const ok = (m) => { pass++; console.log('✓ ' + m); };
 const fail = (m, x) => { console.error('✗ ' + m + (x ? '\n   ' + x : '')); process.exitCode = 1; };
 const yes = (c, m, x) => (c ? ok(m) : fail(m, x));
 const J = (x) => JSON.stringify(x);
+const clone = (r) => JSON.parse(J(r));
+
+// 同步伺服器（Worker）上的一筆：要不要寫、寫成什麼，用的就是 Worker 那一支（workers/plan.mjs）。
+// M＝伺服器上的合併規則，換成舊的一份就是「還沒重新部署的伺服器」。push 回 true＝有寫進去。
+// 2026-12-24 以前這支測試照抄了三份伺服器，兩份漏抄「同一版就跳過」，所以看不到那裡掉資料的洞。
+const workerRow = (M = Cur, row = null) => ({
+  deploy(next) { M = next; },
+  push(r) {
+    const p = planPush(clone(r), row && { updated_at: row.updatedAt, device_id: row.deviceId, json: M.TRACKED[row.type] ? J(row) : null }, M);
+    if (p) row = clone(p.rec);
+    return !!p;
+  },
+  get row() { return row && clone(row); },
+});
 
 // ================= 純函式 =================
 console.log('— merge.js 純函式 —');
@@ -135,8 +151,7 @@ console.log('— merge.js 純函式 —');
 // 於是舊值取得一個全新的時間戳。
 //
 // 這裡不 mock 合併邏輯：讀真的 js/merge.js，只把 TRACKED 裡的 dayStarts 那一行
-// 用字串手術刪掉，做出一份「v1.68 客戶端」。伺服器端照抄 workers/worker.mjs
-// 的 plan()（sanitizeF → mergeRecord → 只有 changed 才寫）。
+// 用字串手術刪掉，做出一份「v1.68 客戶端」。伺服器端用 Worker 真的那一支判斷（上面的 workerRow）。
 {
   console.log('\n— 混版（舊版客戶端不認識新欄位組）—');
   const SRC = await readFile(new URL('../js/merge.js', import.meta.url), 'utf8');
@@ -148,20 +163,9 @@ console.log('— merge.js 純函式 —');
   await rm(tmp, { force: true });
 
   const stampG = (r, g, t) => ({ ...r, updatedAt: t, _f: { ...(r._f || {}), [g]: t } });
-  const clone = (r) => JSON.parse(JSON.stringify(r));
-  // 伺服器：照抄 worker.mjs plan() 的合併語意
   const mkServer = () => {
-    let row = null;
-    return {
-      push(rec0) {
-        const rec = sanitizeF(clone(rec0));
-        if (!row) { row = rec; return; }
-        const { rec: merged, changed } = mergeRecord(row, rec);
-        if (changed) row = merged;
-      },
-      pull() { return row && clone(row); },
-      get startMin() { return row && row.dayStarts && row.dayStarts[1]; },
-    };
+    const s = workerRow();
+    return { push: s.push, pull: () => s.row, get startMin() { const r = s.row; return r && r.dayStarts && r.dayStarts[1]; } };
   };
 
   // 情境一：A 設 07:00 之後，B 只改行程名（完全沒碰出發時刻）
@@ -218,38 +222,23 @@ console.log('— merge.js 純函式 —');
     'sanitizeF：擋掉遠在未來的時間戳（否則任何人都能把一個欄位組永久凍結）', J(frozen._f));
 }
 
-// ================= 回住宿怎麼去 legback（v1.150.0）：新舊版混用、為什麼 Worker 一定要先部署 =================
+// ================= 回住宿怎麼去 legback（v1.150.0）：新舊版混用、為什麼 Worker 要先部署 =================
 //
 // 三票都寫「Worker 先部署」（docs/VOTE_20261224_住宿兩段怎麼去.md）。依據在這裡跑出來，不靠讀程式推：
-//   舊伺服器：旅伴還沒收到這一筆、晚一點改了同一站的別的欄位 → 伺服器整筆照他那份走，選好的回程掉了；**事後補部署也救不回來**——
-//     選的那支手機收到改名、合併之後，手上那一筆的時間與裝置已經跟伺服器同一版，再推只會被跳過。
+//   舊伺服器：旅伴還沒收到這一筆、晚一點改了同一站的別的欄位 → 伺服器整筆照他那份走，選好的回程掉了，只剩選的那支手機看得到。
 //   新伺服器：旅伴用舊版 App 也一樣留得住。
-// 伺服器照抄 workers/worker.mjs 的 plan()：清洗 → 同一版（updatedAt、deviceId 都一樣）就跳過 → 合併、有變才寫。
+//   順序弄反、事後才補部署：選的那支手機再同步一次就補回來。（2026-12-24 以前救不回來：他手上那一筆已經跟伺服器同一版，再推只會被跳過；
+//     現在同一版也看內容，docs/VOTE_20261224_同一版也要看內容.md。）但在那之前旅伴看不到，所以順序照樣是 Worker 先。
 {
   console.log('\n— 回住宿那一組（legback）：新舊版混用 —');
   const SRC = await readFile(new URL('../js/merge.js', import.meta.url), 'utf8');
   const tmp = new URL('./_legback_old.mjs', import.meta.url);
   await writeFile(tmp, SRC.replace(/\n {4}legback: \[[^\]]*\],/g, ''), 'utf8');
-  const Old = await import(tmp.href), New = { mergeRecord, sanitizeF, seedF };
+  const Old = await import(tmp.href), New = Cur;
   await rm(tmp, { force: true });
   const gs = (T) => Object.keys(T.spot).join();
   yes(!Old.TRACKED.spot.legback && gs(TRACKED) === `${gs(Old.TRACKED)},legback`, 'LB0 前置：舊版副本只少 legback 這一組', J([gs(Old.TRACKED), gs(TRACKED)]));
 
-  const clone = (r) => JSON.parse(J(r));
-  const server = (M) => {
-    let row = null;
-    return {
-      deploy(next) { M = next; },
-      push(r0) {
-        const rec = M.sanitizeF(clone(r0));
-        if (row && rec.updatedAt === row.updatedAt && rec.deviceId === row.deviceId) return false;
-        const { rec: merged, changed } = M.mergeRecord(row, rec);
-        if (changed) row = merged;
-        return changed;
-      },
-      get row() { return clone(row); },
-    };
-  };
   // 手機照 js/store.js：改了哪一組就蓋哪一組的章；收進來就合併
   const phone = (M, id, rec) => ({
     rec,
@@ -259,7 +248,7 @@ console.log('— merge.js 純函式 —');
   // A 選好回住宿怎麼去、推上去；B 還沒收到，晚一點改了同一站的名字、推上去；A 再收、再推
   const run = (S, B) => {
     const base = { id: 'x', type: 'spot', tripId: 't', name: '某站', day: 1, order: 0, updatedAt: 1000, deviceId: 'z' };
-    const sv = server(S);
+    const sv = workerRow(S);
     sv.push({ ...base, _f: Old.seedF(base, 1000) });                 // 這一站是以前就有的（舊版寫的，沒有這一組）
     const a = phone(New, 'a', sv.row), b = phone(B, 'b', sv.row);
     a.edit('legback', { backTo: 'st1@x', backMode: 'bus', backMin: 20 }, 2000); sv.push(a.rec);
@@ -267,7 +256,7 @@ console.log('— merge.js 純函式 —');
     b.edit('name', { name: '改名' }, 3000); sv.push(b.rec);
     a.pull(sv);
     const again = sv.push(a.rec);
-    return { sv, a, had, again, name: sv.row.name, back: sv.row.backMode || null, min: sv.row.backMin ?? null, mine: a.rec.backMode, myName: a.rec.name };
+    return { sv, a, b, had, again, name: sv.row.name, back: sv.row.backMode || null, min: sv.row.backMin ?? null, mine: a.rec.backMode, myName: a.rec.name };
   };
   const nn = run(New, New), no = run(New, Old), on = run(Old, New), oo = run(Old, Old);
   const brief = (r) => J([r.had, r.name, r.back, r.min, r.mine, r.again]);
@@ -275,9 +264,14 @@ console.log('— merge.js 純函式 —');
     'LB1 新伺服器：旅伴晚一點改同一站的名字（他用新版或舊版 App 都一樣）→ 選好的回住宿與改名都留下', `${brief(nn)}｜${brief(no)}`);
   yes([on, oo].every((r) => r.had === 'bus' && r.name === '改名' && r.back === null && r.mine === 'bus' && r.again === false),
     'LB2 舊伺服器：同樣的操作，伺服器上選好的回住宿掉了（只剩選的那支手機看得到）——所以 Worker 要先部署', `${brief(on)}｜${brief(oo)}`);
+  const lost = !on.sv.row.backMode;
   on.sv.deploy(New);
   on.a.pull(on.sv);
-  yes(on.sv.push(on.a.rec) === false && !on.sv.row.backMode, 'LB3 先推了網頁才補部署 Worker：已經掉的救不回來（同一版，伺服器跳過）', J(on.sv.row));
+  const wrote = on.sv.push(on.a.rec);
+  on.b.pull(on.sv);
+  const all = [on.sv.row, on.a.rec, on.b.rec].map((r) => J([r.name, r.backMode ?? null, r.backMin ?? null]));
+  yes(lost && wrote && all.every((v) => v === '["改名","bus",20]') && on.sv.push(on.a.rec) === false,
+    'LB3 先推了網頁才補部署 Worker：掉了的那一段，選的那支手機再同步一次就補回來、旅伴也看得到，之後不再寫', `補部署之前真的掉了：${lost}；伺服器、選的人、旅伴：${all.join(' ')}`);
 }
 
 // ================= 三樣新紀錄：待買 buy、住宿 stay、航班 flight（2026-11-06）=================
@@ -338,28 +332,26 @@ console.log('— merge.js 純函式 —');
       `【新紀錄·部署順序】${type}：舊版伺服器刪掉 _f（所以 Worker 要先部署）、新版留著每一組`, J([o._f, n._f]));
   }
 
-  // 四、既有型別：欄位組逐型別相同；照抄 worker.mjs plan() 的伺服器，舊版、新版對「推回同一份」都不寫
+  // 四、既有型別：欄位組逐型別相同；舊版、新版的伺服器對「推回同一份」都不寫。兩種伺服器都看：Worker 先判斷再合併，LAN 版（server/index.mjs）每一筆都合併、有變才寫
   const existing = Object.keys(Old.TRACKED);
   yes(existing.length >= 3 && existing.every((t) => J(Old.TRACKED[t]) === J(TRACKED[t])),
     `【新紀錄·既有型別】${existing.length} 個既有型別的欄位組，舊版與新版逐一相同`, J(existing));
-  const plan = (M, row, inc) => { const rec = M.sanitizeF(JSON.parse(J(inc))); return row ? M.mergeRecord(row, rec).changed : true; };
+  const wrote = (inc, s) => [Old, Cur].flatMap((M) => {
+    const row = M.sanitizeF(clone(s));                         // 伺服器上已有這一筆
+    return [workerRow(M, row).push(inc(row)), M.mergeRecord(row, M.sanitizeF(clone(inc(row)))).changed];
+  }).map(Number);
   const samples = [
     { id: 'e1', type: 'trip', title: '宜蘭', startDate: '2024-03-10', endDate: '2024-03-11', updatedAt: 1000, deviceId: 'a', _f: seedF({ type: 'trip' }, 1000) },
     { id: 'e2', type: 'spot', tripId: 'e1', name: '車站', day: 1, order: 0, updatedAt: 1000, deviceId: 'a', _f: seedF({ type: 'spot' }, 1000) },
     { id: 'e3', type: 'expense', tripId: 'e1', amount: 100, day: 1, updatedAt: 1000, deviceId: 'a' },
   ];
   for (const s of samples) {
-    const writes = [Old, { sanitizeF, mergeRecord }].map((M) => {
-      const row = M.sanitizeF(JSON.parse(J(s)));               // 伺服器上已有這一筆
-      const healed = mergeRecord(JSON.parse(J(row)), JSON.parse(J(row))).rec;   // 新版客戶端 pull 回來合併
-      return plan(M, row, healed) ? 1 : 0;
-    });
-    yes(writes[0] === 0 && writes[1] === 0, `【新紀錄·既有型別】${s.type}：新版客戶端推回同一份，舊版／新版伺服器寫入次數都是 0（${writes.join('／')}）`);
+    const n = wrote((row) => mergeRecord(clone(row), clone(row)).rec, s);     // 新版客戶端 pull 回來合併、原樣推回去
+    yes(J(n) === '[0,0,0,0]', `【新紀錄·既有型別】${s.type}：新版客戶端推回同一份，舊版／新版的 Worker 與 LAN 版都不寫（${n.join('／')}）`);
   }
-  // 對照組：值真的改了，兩版伺服器都要寫（不然上面的 0 可能只是 plan 永遠回 false）
-  const chg = { ...samples[0], title: '宜蘭三日', updatedAt: 2000, _f: { ...samples[0]._f, title: 2000 } };
-  const w = [Old, { sanitizeF, mergeRecord }].map((M) => (plan(M, M.sanitizeF(JSON.parse(J(samples[0]))), chg) ? 1 : 0));
-  yes(w[0] === 1 && w[1] === 1, `【新紀錄·既有型別·對照】真的改了行程名，兩版伺服器都寫（${w.join('／')}）`);
+  // 對照組：值真的改了，都要寫（不然上面的 0 可能只是永遠不寫）
+  const w = wrote(() => ({ ...samples[0], title: '宜蘭三日', updatedAt: 2000, _f: { ...samples[0]._f, title: 2000 } }), samples[0]);
+  yes(J(w) === '[1,1,1,1]', `【新紀錄·既有型別·對照】真的改了行程名，都寫（${w.join('／')}）`);
 }
 
 // ================= 兩台裝置 =================

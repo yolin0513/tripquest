@@ -14,7 +14,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { rm } from 'node:fs/promises';
 import path from 'node:path';
-import { mergeRecord, stable } from '../js/merge.js';
+import { mergeRecord, stable, TRACKED } from '../js/merge.js';
 
 const WDIR = fileURLToPath(new URL('../workers', import.meta.url));
 // 隨機埠：固定埠碰到上一次殘留的 workerd 就起不來（實際踩過）。
@@ -180,6 +180,29 @@ try {
     const end = await onD1(), back = (x) => JSON.stringify([x.name, x.backTo, x.backMode, x.backMin, x._f.legback === tK + 1000]);
     yes(both._f.legback === undefined && back(picked) === '["最後一站","st1@x","bus",20,true]' && r.ok && back(end) === '["改名","st1@x","bus",20,true]',
       `【回住宿】選好的回住宿存進 D1；另一支手機還沒收到、晚一點改名 → 兩邊都在（${back(picked)} → ${back(end)}）`);
+  }
+
+  // ---------- 同一版也要看內容（2026-12-24）走真的 Worker ----------
+  // 甲沒網路時填停留、乙晚一點改同一站的名字先上傳、甲連上線先收再推：甲推上來的那一筆時間與裝置跟 D1 裡的一樣，內容多了停留。
+  // 兩支手機真的同步程式在 syncworkertest（伺服器那一半跑在 Node）；這裡驗部署上去的這一份跑在 workerd＋D1 也一樣。
+  {
+    const auth = { headers: { authorization: 'Bearer ' + secret } };
+    const pull = async () => { const p = await (await fetch(`${B}/pull?g=${gid}&since=0`, auth)).json(); return { seq: p.seq, m: (p.records || []).find((x) => x.id === 'M1') }; };
+    const send = async (rec) => (await (await push(gid, secret, [rec])).json()).wrote;
+    const tM = Date.now() - 40_000, f = Object.fromEntries(Object.keys(TRACKED.spot).map((g) => [g, tM]));
+    await send({ id: 'M1', type: 'spot', tripId: 'r1', name: '某站', day: 1, order: 4, updatedAt: tM, deviceId: 'dA', _f: f });
+    const base = (await pull()).m;
+    const a = { ...base, stayMin: 45, updatedAt: tM + 1000, deviceId: 'dA', _f: { ...f, time: tM + 1000 } };
+    const b = { ...base, name: '改名', updatedAt: tM + 2000, deviceId: 'dB', _f: { ...f, name: tM + 2000 } };
+    await send(b);
+    const p0 = await pull(), { rec: mine } = mergeRecord(a, structuredClone(p0.m));       // 甲收下來合併的那一筆
+    const sameVersion = mine.updatedAt === p0.m.updatedAt && mine.deviceId === p0.m.deviceId && mine.stayMin === 45 && p0.m.stayMin === undefined;
+    const w1 = await send(mine), p1 = await pull();
+    yes(sameVersion && w1 === 1 && p1.m.name === '改名' && p1.m.stayMin === 45 && p1.m.updatedAt === b.updatedAt && p1.m.deviceId === 'dB' && p1.seq > p0.seq,
+      `【同一版】先改的人沒網路、晚改的人先上傳 → D1 裡兩個人改的都在（wrote=${w1}、名字「${p1.m.name}」、停留 ${p1.m.stayMin ?? '沒有'}、seq ${p0.seq} → ${p1.seq}）`, JSON.stringify([mine, p1.m]));
+    const w2 = await send(b), p2 = await pull();                    // 乙還沒收到補好的那一份，又把自己手上的推了一次（同一版、沒有停留）
+    yes(w2 === 0 && p2.m.stayMin === 45 && p2.seq === p1.seq,
+      `【同一版】手上還沒有停留的那支手機再推一次 → 不寫、停留還在（wrote=${w2}、停留 ${p2.m.stayMin ?? '沒有'}、seq ${p1.seq} → ${p2.seq}）`);
   }
 
   // ---------- 三樣新紀錄 buy／stay／flight（2026-11-06）走真的 Worker ----------

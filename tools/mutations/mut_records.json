@@ -69,10 +69,11 @@
   },
   {
     "name": "Worker：舊的那份也寫進去",
-    "why": "plan 不看 changed。預期只紅 workertest 的【新紀錄】stay「舊的那份推上去會輸」。事前我以為既有的「只補了時間戳的推回 wrote=0」也會紅——實測沒紅：那一份跟伺服器同一個 updatedAt＋deviceId，先被 plan 的快速路徑擋掉，走不到 changed。",
-    "file": "workers/worker.mjs",
-    "find": "        if (!changed) return null;                                     // 合併結果＝現存 → 不寫、不佔 seq",
-    "replace": "        if (false) return null;                                     // 合併結果＝現存 → 不寫、不佔 seq",
+    "why": "planPush 不看 changed。預期只紅 workertest 的【新紀錄】stay「舊的那份推上去會輸」。事前我以為既有的「只補了時間戳的推回 wrote=0」也會紅——實測沒紅：那一份跟伺服器同一個 updatedAt＋deviceId，先被同一版那一步擋掉，走不到 changed。（2026-12-24 判斷搬到 workers/plan.mjs，錨點跟著改；預期不變）",
+    "expect": ["【新紀錄】stay：舊的那份推上去會輸"],
+    "file": "workers/plan.mjs",
+    "find": "    if (!(sameVersion ? hasNews(merged, cur, M) : changed)) return null;",
+    "replace": "    if (sameVersion && !hasNews(merged, cur, M)) return null;",
     "cmd": "node scripts/workertest.mjs"
   },
   {
@@ -85,7 +86,7 @@
   },
   {
     "name": "合併：整筆語意不比內容、一模一樣時算推上來的贏（兩道一起拿掉）",
-    "why": "沒追蹤的型別（expense）推回一模一樣的一份也算 changed。預期紅 mergetest 的【新紀錄·既有型別】expense「寫入次數都是 0」。兩道互為備援：recWins 在完全相同時回 false（現存的贏）、changed 又比一次內容——2026-11-06 只拿掉 changed 那一道時沒紅（等價突變，§5.12），所以這條兩道一起拿掉。",
+    "why": "沒追蹤的型別（expense）推回一模一樣的一份也算 changed。預期紅 mergetest 的【新紀錄·既有型別】expense「都不寫」（紅在 LAN 版那兩格：LAN 版每一筆都合併、有變才寫；Worker 對沒追蹤的型別不讀內容，同一版直接跳過）。兩道互為備援：recWins 在完全相同時回 false（現存的贏）、changed 又比一次內容——2026-11-06 只拿掉 changed 那一道時沒紅（等價突變，§5.12），所以這條兩道一起拿掉。2026-12-24 重跑時「(h) 沒改動再 push 一次」也紅，同一個原因（它走的是 LAN 版；這一句是事後記的）。",
     "file": "js/merge.js",
     "edits": [
       { "find": "    return { rec: win, changed: win === inc && stable(inc) !== stable(cur) };", "replace": "    return { rec: win, changed: win === inc };" },

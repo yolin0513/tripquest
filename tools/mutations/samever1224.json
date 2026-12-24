@@ -1,0 +1,202 @@
+[
+ {
+  "name": "samever1224 改回：同一版就整筆跳過",
+  "why": "（事前寫：2026-12-24，跑之前）這就是 v1.56 起的樣子。先改的人沒網路時改的那一欄，會補的情境全部要紅；本來就不寫的（SW03、SW06、SW07、SW19、SW23）照樣綠。",
+  "expect": ["SW01 先改的人沒網路", "SW02 兩支手機最後", "SW04 每一種紀錄", "SW05 兩個人同時補", "SW08 同一版、手上那份", "SW09 以前卡在", "SW10 隨機", "SW11 最後改的人", "SW12 補上去的", "SW13 沒有這一欄", "SW14 送來的沒有", "SW15 同一版、一邊刪掉", "SW16 同一個編號", "SW17 舊版 App", "SW18 時間一樣", "SW20 連續三輪", "SW21 以前卡住", "SW22 手動貼的位置", "SW24 沒網路時重排"],
+  "file": "workers/plan.mjs",
+  "find": "if (sameVersion && !hasNews(rec, cur, M)) return null;",
+  "replace": "if (sameVersion) return null;",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "samever1224 只比值、不看誰改得比較晚",
+  "why": "（事前寫：2026-12-24，跑之前）值剛好跟伺服器一樣、但比較晚改的那個時間沒留下來，之後會被別人較早的修改翻掉。固定情境是 SW11，隨機那一節每次同步之後都查，也要抓到。",
+  "expect": ["SW10 隨機", "SW11 最後改的人"],
+  "file": "workers/plan.mjs",
+  "find": "a._f[g] > M.effTs(cur, g) || fields.some(",
+  "replace": "fields.some(",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "samever1224 只比時間、不看值",
+  "why": "（事前寫：2026-12-24，跑之前）較早手動貼的位置在手機上合併後，時間等於伺服器的，只比時間永遠補不上去（SW22）；時間一樣、值不一樣的也會變成誰先送算誰的（SW18）。",
+  "expect": ["SW18 時間一樣", "SW22 手動貼的位置"],
+  "file": "workers/plan.mjs",
+  "find": "a._f[g] > M.effTs(cur, g) || fields.some((k) => !same(a[k], cur[k], M))",
+  "replace": "a._f[g] > M.effTs(cur, g)",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "samever1224 補上去的時候把整筆當成剛剛改的",
+  "why": "（事前寫：2026-12-24，跑之前）推高整筆的時間：別人在那之前、沒網路時刪掉的那一站會回來、換的表情符號變回舊的（SW12，隨機那一節也查表情符號，SW10）。SW08 的情境要兩邊同一版才成立，也會紅。",
+  "expect": ["SW08 同一版、手上那份", "SW10 隨機", "SW12 補上去的"],
+  "file": "workers/plan.mjs",
+  "find": "    return { rec: merged, mergedBack:",
+  "replace": "    if (sameVersion) merged.updatedAt = Date.now();\n    return { rec: merged, mergedBack:",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "samever1224 伺服器上那一份是刪除記號也去合併",
+  "why": "（事前寫：2026-12-24，跑之前）刪掉的那一站會被同一版、沒刪的那一份救活。",
+  "expect": ["SW15 同一版、一邊刪掉"],
+  "file": "workers/plan.mjs",
+  "find": "!cur.deleted && !a.deleted &&",
+  "replace": "!a.deleted &&",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "samever1224 送來的那一份是刪除記號也去合併",
+  "why": "（事前寫：2026-12-24，跑之前）好好的那一站會被同一版的刪除記號蓋掉。",
+  "expect": ["SW15 同一版、一邊刪掉"],
+  "file": "workers/plan.mjs",
+  "find": "!cur.deleted && !a.deleted &&",
+  "replace": "!cur.deleted &&",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "samever1224 種類不一樣也去合併",
+  "why": "（事前寫：2026-12-24，跑之前）同一個編號、送來的是別種紀錄，會照送來的種類合併寫進去。",
+  "expect": ["SW16 同一個編號"],
+  "file": "workers/plan.mjs",
+  "find": "cur && cur.type === a.type &&",
+  "replace": "cur &&",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "samever1224 沒有時間戳的也去合併",
+  "why": "（事前寫：2026-12-24，跑之前）說不出誰比較晚，會拿整筆的時間頂替、把對的蓋掉。",
+  "expect": ["SW14 送來的沒有"],
+  "file": "workers/plan.mjs",
+  "find": "if (!groups || !a._f || !Object.keys(a._f).length) return false;",
+  "replace": "if (!groups) return false;\n  a = { ...a, _f: a._f || {} };",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "samever1224 時間戳全部被丟掉的也去合併",
+  "why": "（事前寫：2026-12-24，跑之前）只擋「整個沒有」、沒擋「有這個物件但裡面是空的」：時鐘快 26 小時以上的手機，時間戳會被伺服器全部丟掉，留下空的物件。",
+  "expect": ["SW14 送來的沒有"],
+  "file": "workers/plan.mjs",
+  "find": "if (!groups || !a._f || !Object.keys(a._f).length) return false;",
+  "replace": "if (!groups || !a._f) return false;",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "samever1224 沒有這一欄跟空的當成不一樣",
+  "why": "（事前寫：2026-12-24，跑之前）兩份輪流送，每送一次就寫一次、停不下來。",
+  "expect": ["SW13 沒有這一欄"],
+  "file": "workers/plan.mjs",
+  "find": "M.stable(a ?? null) === M.stable(b ?? null)",
+  "replace": "M.stable(a) === M.stable(b)",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "samever1224 合併完不再比一次",
+  "why": "（事前寫：2026-12-24，跑之前）送來的跟伺服器不一樣、但伺服器那份才是對的：合併結果就是現存的，不再比一次會每送一次就白寫一次。時鐘快兩天的那支手機每開一次 App 都會白寫（SW23）。",
+  "expect": ["SW08 同一版、手上那份", "SW17 舊版 App", "SW18 時間一樣", "SW23 時鐘快兩天"],
+  "file": "workers/plan.mjs",
+  "find": "if (!(sameVersion ? hasNews(merged, cur, M) : changed)) return null;",
+  "replace": "if (!sameVersion && !changed) return null;",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "samever1224 現存的沒有時間戳就當成 0",
+  "why": "（事前寫：2026-12-24，跑之前）很舊的紀錄整筆沒有時間戳，手機補齊之後每一組都「比 0 晚」，整批重寫一次。",
+  "expect": ["SW19 很舊"],
+  "file": "workers/plan.mjs",
+  "find": "a._f[g] > M.effTs(cur, g)",
+  "replace": "a._f[g] > ((cur._f || {})[g] || 0)",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "samever1224 整筆比，不只看追蹤的欄位",
+  "why": "（事前寫：2026-12-24，SW06 改強之後、重跑之前）空的欄位、很舊的紀錄補齊的時間戳、手機自己的記號換了號碼，都會被當成新東西而白寫。更早那一次事前還寫了 SW07 會紅，跑了沒紅，是預期寫錯：補 0 的時間戳在收下時就被 sanitizeF 丟掉，兩邊本來就一樣。SW06 那時也沒紅：伺服器上沒有記號的話，合併會留下沒有記號的那一份——所以補了一站「伺服器上本來就帶著舊記號」的。",
+  "expect": ["SW06 只差手機自己的記號", "SW13 沒有這一欄", "SW19 很舊"],
+  "file": "workers/plan.mjs",
+  "find": "return Object.entries(groups).some(([g, fields]) => a._f[g] > M.effTs(cur, g) || fields.some((k) => !same(a[k], cur[k], M)));",
+  "replace": "return M.stable(a) !== M.stable(cur);",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "samever1224 同一版也一律合併",
+  "why": "（事前寫：2026-12-24，跑之前）最直覺的改法：同一版不特別處理，合併結果有變就寫。手機自己的記號、補 0 的時間戳、空的欄位、很舊的紀錄都會白寫；沒有時間戳的、刪除記號、種類不同的會改壞對的。",
+  "expect": ["SW06 只差手機自己的記號", "SW07 只補了時間戳", "SW13 沒有這一欄", "SW14 送來的沒有", "SW15 同一版、一邊刪掉", "SW16 同一個編號", "SW19 很舊"],
+  "file": "workers/plan.mjs",
+  "edits": [
+   { "find": "  if (sameVersion && !hasNews(rec, cur, M)) return null;\n", "replace": "" },
+   { "find": "if (!(sameVersion ? hasNews(merged, cur, M) : changed)) return null;", "replace": "if (!changed) return null;" }
+  ],
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "samever1224 同一版、內容不一樣就直接收送來的",
+  "why": "（事前寫：2026-12-24，跑之前）另一種直覺的改法。手上比較舊的人推上來就蓋掉補好的，手機自己的記號也會寫進伺服器。SW07 不紅：補 0 的時間戳在收下時就被丟掉，兩邊本來就一樣。",
+  "expect": ["SW05 兩個人同時補", "SW06 只差手機自己的記號", "SW08 同一版、手上那份", "SW10 隨機", "SW13 沒有這一欄", "SW14 送來的沒有", "SW15 同一版、一邊刪掉", "SW16 同一個編號", "SW17 舊版 App", "SW18 時間一樣", "SW19 很舊", "SW23 時鐘快兩天"],
+  "file": "workers/plan.mjs",
+  "find": "if (sameVersion && !hasNews(rec, cur, M)) return null;",
+  "replace": "if (sameVersion) return cur && M.stable(rec) !== M.stable(cur) ? { rec, mergedBack: false } : null;",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "samever1224 補上去之後沒有回給那支手機",
+  "why": "（事前寫：2026-12-24，跑之前）伺服器合出來的比那支手機手上的多，要一起回給它；不回的話要等下一輪收才看得到。",
+  "expect": ["SW05 兩個人同時補"],
+  "file": "workers/plan.mjs",
+  "find": "mergedBack: JSON.stringify(merged) !== JSON.stringify(rec) };",
+  "replace": "mergedBack: !sameVersion && JSON.stringify(merged) !== JSON.stringify(rec) };",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "samever1224 不合併，直接用送來的那一份",
+  "why": "（事前寫：2026-12-24，跑之前）手上那份比較舊的人推上來，會把剛補好的蓋掉（SW08）；兩個人同時補，後寫的把先寫的蓋掉（SW05）；時間戳不能信的那一欄也照收（SW23）。",
+  "expect": ["SW05 兩個人同時補", "SW08 同一版、手上那份", "SW10 隨機", "SW17 舊版 App", "SW18 時間一樣", "SW23 時鐘快兩天"],
+  "file": "workers/plan.mjs",
+  "find": "const { rec: merged, changed } = M.mergeRecord(cur, rec);",
+  "replace": "const { rec: merged, changed } = sameVersion ? { rec, changed: true } : M.mergeRecord(cur, rec);",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "samever1224 被搶先的不再試",
+  "why": "（事前寫：2026-12-24，跑之前）讀完還沒寫就被別人搶先：不重讀重合併，這一次就沒寫進去（SW05，只同步一輪就查，不等手機下一輪自己補）；SW20 要剛好被搶三次才算情境成立，也會紅。",
+  "expect": ["SW05 兩個人同時補", "SW20 連續三輪"],
+  "file": "workers/worker.mjs",
+  "find": "      else retry.push(t.rec);                                          // 被搶先寫了 → 下一輪重讀重合併",
+  "replace": "",
+  "cmd": "node scripts/syncworkertest.mjs"
+ },
+ {
+  "name": "samever1224 mergetest：改回同一版就整筆跳過",
+  "why": "（事前寫：2026-12-24，跑之前）先推了網頁、事後才補部署 Worker 的話，掉了的那一段補不回來。其他幾條送來的都不是同一版，照樣綠。",
+  "expect": ["LB3 先推了網頁"],
+  "file": "workers/plan.mjs",
+  "find": "if (sameVersion && !hasNews(rec, cur, M)) return null;",
+  "replace": "if (sameVersion) return null;",
+  "cmd": "node scripts/mergetest.mjs"
+ },
+ {
+  "name": "samever1224 真的 Worker：改回同一版就整筆跳過",
+  "why": "（事前寫：2026-12-24，跑之前）跑在 workerd＋D1 上的那一份也一樣掉。第二條也紅：停留從來沒有進去過。",
+  "expect": ["【同一版】先改的人沒網路", "【同一版】手上還沒有停留"],
+  "file": "workers/plan.mjs",
+  "find": "if (sameVersion && !hasNews(rec, cur, M)) return null;",
+  "replace": "if (sameVersion) return null;",
+  "cmd": "node scripts/workertest.mjs"
+ },
+ {
+  "name": "samever1224 讚：Worker 把 like 當成只增不刪",
+  "why": "（事前寫：2026-12-24，跑之前）只在 Worker 這一邊寫死、merge.js 沒動：收回讚、換表情傳不出去。以前只查 worker.mjs 有沒有匯入 APPEND_ONLY，這樣改抓不到。",
+  "expect": ["Worker：伺服器上已經有的 like"],
+  "file": "workers/plan.mjs",
+  "find": "if (M.APPEND_ONLY.has(rec.type)) return null;",
+  "replace": "if (M.APPEND_ONLY.has(rec.type) || rec.type === 'like') return null;",
+  "cmd": "node scripts/likesynctest.mjs"
+ },
+ {
+  "name": "samever1224 讚：Worker 不擋只增不刪的型別",
+  "why": "（事前寫：2026-12-24，跑之前）同一條的對照那一半：已經有的 reaction 也收，那一條就紅。",
+  "expect": ["Worker：伺服器上已經有的 like"],
+  "file": "workers/plan.mjs",
+  "find": "  if (M.APPEND_ONLY.has(rec.type)) return null;                       // 已存在，不動\n",
+  "replace": "",
+  "cmd": "node scripts/likesynctest.mjs"
+ }
+]
