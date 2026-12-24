@@ -42,7 +42,7 @@
     "expect": [
       "C17 "
     ],
-    "file": "js/views/trip.js",
+    "file": "js/here.js",
     "find": "v.day === todayIso() ? staysOf(tripId).find(",
     "replace": "v.day === todayIso() ? tonightStays(tripId).find(",
     "cmd": "node scripts/hometest.mjs"

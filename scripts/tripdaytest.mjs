@@ -3,7 +3,7 @@
 // 涵蓋的程式：js/tripday.js
 //
 // 情境一律自己造（固定的「現在」傳進去），不靠今天剛好是哪一天（共用慣例 §5.8）。
-// 畫面上的入口（行程頁、首頁卡片）由 itinviewtest 驗。
+// 畫面上的入口（行程頁、首頁卡片）由 itinviewtest 驗；G（出發前「還缺什麼」）的入口由 hometest 的 N13～N15 驗。
 import * as TD from '../js/tripday.js';
 const { tripPhase, countdownText, defaultDay } = TD;
 // 還沒寫好的函式先當成「永遠回錯的答案」，讓那幾條紅、而不是整支崩潰（崩潰的 1 和斷言失敗的 1 分不開）
@@ -60,6 +60,15 @@ yes(defaultDay({ dayNums: [1, 2, 4], todayDay: 3, focusDay: null }) === 1, 'D6 �
 yes(defaultDay({ dayNums: [1, 2], todayDay: 2, focusDay: 5 }) === 2, 'D7 現在這一站的天不在日期列上 → 照今天');
 yes(defaultDay({ dayNums: [], todayDay: 2, focusDay: null }) === null, 'D8 沒有任何一天 → null（不回 undefined 冒充一天）');
 
+// ---- 上次看哪一天：旅程進行中只認今天記的（2026-12-24；以前行程分頁沒有期限，隔天打開還停在昨天那一天）----
+const pickText = TD.dayPickText || (() => '（沒有這個函式）'), pickOf = TD.dayPickOf || (() => '（沒有這個函式）');
+const pickIn = (raw, during, iso = '2030-05-11') => pickOf(raw, { during, iso });
+yes(pickIn(pickText(3, '2030-05-11'), true) === 3 && pickIn(pickText(0, '2030-05-11'), true) === 0, 'K1 旅程中、今天看過第 3 天（或總覽）→ 再打開還是那一格');
+yes(pickIn(pickText(3, '2030-05-10'), true) === null, 'K2 旅程中、昨天看的第 3 天 → 不沿用（回到今天）');
+yes(pickIn(pickText(5, '2030-05-10'), false) === 5, 'K3 不在旅程中（出發前排行程、結束後）→ 昨天看的第 5 天照樣沿用');
+yes(pickIn('3', true) === null && pickIn('3', false) === 3, 'K4 以前存的只有天數：旅程中當成過期、其餘照用');
+yes([null, '', 'abc', '3x|2030-05-11', '|2030-05-11'].every((x) => pickIn(x, false) === null), 'K5 沒記過、讀不懂 → null');
+
 // ---- 日期列與當日標題卡的「週幾」：只在有出發日時寫，算不出來就空白（不猜）----
 yes(weekdayLabel('2030-05-10', 1) === '週五', `W1 2030-05-10 第 1 天 → 週五（實得 ${weekdayLabel('2030-05-10', 1)}）`);
 yes(weekdayLabel('2030-05-30', 3) === '週六', `W2 跨月：5/30 出發的第 3 天是 6/1 → 週六（實得 ${weekdayLabel('2030-05-30', 3)}）`);
@@ -72,6 +81,17 @@ yes(dayRoute([{ name: '甲' }, { name: '乙' }, { name: '丙' }]) === '甲 → �
 yes(dayRoute([{ name: '甲' }]) === '甲', 'R2 一站 → 只寫「甲」，不寫「甲 → 甲」');
 yes(dayRoute([{ name: '  ' }, { name: '乙' }, { name: '' }]) === '乙', 'R3 沒名字的站跳過 → 「乙」');
 yes(dayRoute([]) === '' && dayRoute(null) === '', 'R4 沒有景點 → 空字串');
+
+// ---- 出發前主頁「還缺什麼」（2026-12-24）：哪幾天沒排景點、哪幾晚沒填住宿 ----
+const planGaps = TD.planGaps || (() => ({ missing: true })), gapText = TD.gapText || (() => '（沒有這個函式）');
+const G = (o) => planGaps({ span: 4, spotDays: new Set([1, 3]), stayNights: new Set([1]), anyStay: true, ...o });
+yes(same(G({}), { days: [2, 4], nights: [2, 3], noStay: false }), `G1 四天、第 1 與 3 天有站、只填第 1 晚 → 缺第 2、4 天的站、第 2、3 晚的住宿；最後一天不用住（${JSON.stringify(G({}))}）`);
+yes(same(G({ stayNights: new Set(), flyNights: new Set([1]) }).nights, [2, 3]), 'G2 那一晚在飛機上（隔天才抵達）→ 不算沒填住宿');
+yes(same(G({ stayNights: new Set(), anyStay: false }), { days: [2, 4], nights: [], noStay: true }), 'G3 一間都沒填 → 只講「還沒填住宿」，不逐晚列');
+yes(same(G({ span: 0 }), { days: [], nights: [], noStay: false }), 'G4 沒設日期、算不出有幾天 → 什麼都不講（不猜）');
+yes(same(planGaps({ span: 1, spotDays: new Set([1]), stayNights: new Set(), anyStay: false }), { days: [], nights: [], noStay: false }), 'G5 當天來回 → 不用住，不講還沒填住宿');
+yes(gapText([2, 3, 4], '天', '沒排景點') === '第 2、3、4 天還沒排景點' && gapText([2, 3, 4, 6], '晚', '沒填住宿') === '還有 4 晚沒填住宿',
+  `G6 三個以內列出來、四個起只寫幾個（「${gapText([2, 3, 4], '天', '沒排景點')}」「${gapText([2, 3, 4, 6], '晚', '沒填住宿')}」）`);
 
 // ---- 時間軸三態：只有「進行中、看的是今天、今天有現在這一站」才分已到／現在／未到 ----
 const L = ['a', 'b', 'c', 'd'];

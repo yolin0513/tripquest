@@ -18,6 +18,8 @@
 //   B3 v1.86.0 起任務頁沒有「同行夥伴」那一列（前置：這趟有兩位旅伴、那一天的時間軸在）；旅伴在旅程設定的旅伴名單最上面看得到（v1.87.0 從主頁搬過去）
 //   B4 進行中、看今天：現在這一站之後的換虛線框、字淡一點但對比照樣 ≥ 4.5
 //   B5 看的不是今天、還沒出發：什麼都不淡化
+//   B6 每一天最下面「＋ 加景點到第 N 天」帶對天數，找景點頁的「完成」回到原來那一天（2026-12-24）
+//   S7 任務頁「全部展開／全部收合」是同一顆，字跟著現在的樣子換（2026-12-24）
 //   G1 紙飛機（原創圖形，js/glyphs.js）停在選中那天的正上方、不蓋到那格的字；點別天就跟過去
 //   G2 頁首標題左邊看得到背包，標題字照樣看得到
 // 入口：首頁點旅程卡進行程頁；日期列用滑鼠點。情境（日期、時間）一律自己造，不靠今天是哪天。
@@ -206,10 +208,10 @@ try {
   // D1（v1.86.0）：任務頁沒有天的標題卡——先確認那一天真的畫出來了（有站、日期列在），再數標題卡
   const noHead = await page.evaluate(() => ({
     items: document.querySelectorAll('.daycollapse.open .tl-item').length, strip: !!document.querySelector('#view .daystrip'),
-    head: document.querySelectorAll('#view .dc-head').length, route: document.querySelectorAll('#view .dc-route').length,
+    head: document.querySelectorAll('#view .dc-head').length,
   }));
-  yes(noHead.items > 0 && noHead.strip && noHead.head === 0 && noHead.route === 0,
-    `D1 任務頁沒有天的標題卡（那一天 ${noHead.items} 站、日期列 ${noHead.strip}；標題卡 ${noHead.head} 個、路線 ${noHead.route} 個）`);
+  yes(noHead.items > 0 && noHead.strip && noHead.head === 0,
+    `D1 任務頁沒有天的標題（那一天 ${noHead.items} 站、日期列 ${noHead.strip}；標題 ${noHead.head} 個）`);
 
   // ---- 第 1 批：B1–B5（今天是「進行中」的第 2 天；現在這一站＝今天第一個沒拍完的「乙一」）----
   const WK = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
@@ -287,10 +289,19 @@ try {
   // v1.86.0 任務頁拿掉天的標題卡與同行夥伴之後，第 1 天兩站收著時整頁只比畫面高一點點，捲不到日期列會黏住的位置
   // （第一次跑撞到：只捲得動 27px，日期列還在原位，驗不到黏不黏）。先按「全部展開」（使用者的路）把頁面拉長，
   // 再用前置確認真的捲過了日期列原本的位置——沒捲過，「黏在標題列下面」跟「本來就在那裡」分不出來。
-  const expandBtn = (await page.evaluateHandle(() => [...document.querySelectorAll('.day-tools .day-tool-btn')].find((b) => b.textContent === '全部展開') || null)).asElement();
+  const expandBtn = (await page.evaluateHandle(() => [...document.querySelectorAll('.task-prog .day-tool-btn')].find((b) => b.textContent === '全部展開') || null)).asElement();
   const ex = await userClick(page, expandBtn, '全部展開');
   yes(ex.ok, `S1 前置：點得到「全部展開」（${ex.why}）`);
   await sleep(400);
+  // S7 兩顆合成一顆（2026-12-24）：全開了就變成「全部收合」，自己收起其中一站又變回「全部展開」
+  const foldText = () => page.evaluate(() => document.querySelector('.task-prog .day-tool-btn')?.textContent || '');
+  const fAll = await foldText();
+  const oneShut = await userClick(page, await page.$('.daycollapse.open .qcollapse.open .qc-toggle'), '第一站的標題');
+  await sleep(300);
+  const fOne = await foldText();
+  yes(oneShut.ok && fAll === '全部收合' && fOne === '全部展開', `S7 展開／收合是同一顆：全開了寫「全部收合」、自己收起一站又寫「全部展開」（實得「${fAll}」→「${fOne}」；${oneShut.why}）`);
+  await userClick(page, await page.$('.daycollapse.open .qcollapse:not(.open) .qc-toggle'), '第一站的標題（展開回去）');
+  await sleep(300);
   await page.evaluate(() => window.scrollTo(0, 0));
   await sleep(200);
   const natural = await page.evaluate(() => Math.round(document.querySelector('.daystrip').getBoundingClientRect().top + window.scrollY - document.getElementById('topbar').offsetHeight));
@@ -318,8 +329,25 @@ try {
     return hd ? { tag: hd.tagName, hasChev: !!hd.querySelector('.dc-chev') } : null;
   });
   yes(!!head && head.tag !== 'BUTTON' && !head.hasChev, `S5 行程分頁天的標題不是按鈕、沒有展開箭頭（${JSON.stringify(head)}）`);
-  v = await seen(page, '.itin-page .itin-day.open .dc-route');
-  yes(v.ok && v.text === '乙一 → 乙二', `B2 行程分頁今天（第 2 天）的標題看得到「乙一 → 乙二」（${v.why}；字「${v.text}」）`);
+  // 2026-12-24：天的標題壓成一行字「第 2 天・今天・M/D 週X・2 個景點」（站名就在下面的時間軸，不再寫「第一站 → 最後一站」）
+  const md2 = `${dayOf(0).getMonth() + 1}/${dayOf(0).getDate()} ${WK[dayOf(0).getDay()]}`;
+  v = await seen(page, '.itin-page .itin-day.open .dc-head');
+  const h2h = await page.evaluate(() => Math.round(document.querySelector('.itin-page .itin-day.open .dc-head').getBoundingClientRect().height));
+  yes(v.ok && v.text.includes('第 2 天') && v.text.includes('今天') && v.text.includes(md2) && v.text.includes('2 個景點') && h2h <= 48,
+    `B2 行程分頁今天（第 2 天）的標題是一行字：第幾天、今天、日期星期、幾個景點（${v.why}；字「${v.text}」、高 ${h2h}px）`);
+  // B6 每一天最下面直接加景點（2026-12-24）：帶對天數；找景點頁右上角「完成」回到原來那一天（以前一律跳去調整行程）
+  const addBtn = await page.$('.itin-page .itin-day.open .itin-add');
+  const addText = addBtn ? await addBtn.evaluate((b) => b.textContent.trim()) : '';
+  const ka = await userClick(page, addBtn, '「＋ 加景點到第 2 天」');
+  await page.waitForFunction(() => location.hash.includes('/findspot') && document.querySelector('.fs-bar'), { timeout: 8000 }).catch(() => {});
+  await sleep(300);
+  const atFind = await page.evaluate(() => ({ at: location.hash.replace(/^#\/trip\/[^/]+/, ''), done: document.getElementById('topActionBtn').textContent.trim() }));
+  const okd = await userClick(page, await page.$('#topActionBtn'), '右上角「完成」');
+  await page.waitForSelector('.itin-page .itin-day.open', { timeout: 8000 }).catch(() => {});
+  await sleep(500);
+  const backAt = await page.evaluate(() => ({ at: location.hash.replace(/^#\/trip\/[^/]+/, ''), day: document.querySelector('.itin-page .itin-day.open')?.dataset.day || '' }));
+  yes(ka.ok && okd.ok && addText === '＋ 加景點到第 2 天' && atFind.at === '/findspot?day=2' && atFind.done.includes('完成') && backAt.at === '/itinerary' && backAt.day === '2',
+    `B6 每一天最下面的「＋ 加景點到第 N 天」帶對天數，找景點頁右上角「完成」回到原來那一天（「${addText}」→ ${atFind.at} → ${backAt.at} 第 ${backAt.day} 天；${ka.why}；${okd.why}）`);
 
   // ---- S3 一天 ----
   yes(await openFromHome(page, '一天') && await toTasks(page), 'S3 從首頁點「一天」、按「任務」進任務頁');

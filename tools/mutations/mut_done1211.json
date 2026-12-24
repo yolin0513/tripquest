@@ -67,8 +67,8 @@
     "why": "（事前寫：2026-12-11，跑之前）精靈「完成，去看行程」不再呼叫 toastDone。預期紅 DM07（沒有星星、沒有字）、DM08（沒有「新旅程設定好了」）。",
     "expect": ["DM07 ", "DM08 "],
     "file": "js/views/findspot.js",
-    "find": "        if (setup) toastDone('新旅程設定好了', store.spotsOf(tripId).length ? 'wizard' : '');",
-    "replace": "        if (setup) void 0;",
+    "find": "    toastDone('新旅程設定好了', store.spotsOf(tripId).length ? 'wizard' : '');",
+    "replace": "    void 0;",
     "cmd": "node scripts/donemomenttest.mjs"
   },
   {
@@ -99,21 +99,12 @@
     "cmd": "node scripts/donemomenttest.mjs"
   },
   {
-    "name": "done1211 收合：旅途中旅途資訊照舊攤開",
-    "why": "（事前寫：2026-12-11，跑之前）midTrip 永遠 false。旅途中沒有那一列、旅途資訊卡攤開。預期紅 DF01、DF06（找不到那一列）。",
-    "expect": ["DF01 ", "DF06 "],
+    "name": "done1211 收合：旅途中那四顆又收進一列",
+    "why": "（事前寫：2026-12-24，跑之前；原本那條是「旅途中照舊攤開」，2026-12-24 起上面改成一排四顆、不收）旅途中又收成一列「旅途資訊」，要先點開才看得到。預期紅 DF01（多一個要點開的）、DF07（出發前跟旅途中不在同一個位置）；DF06 不紅（收起來更矮，第一站照樣看得到）。",
+    "expect": ["DF01 ", "DF07 "],
     "file": "js/views/trip.js",
-    "find": "    const midTrip = !ended && dayForToday(t) > 0;",
-    "replace": "    const midTrip = false;",
-    "cmd": "node scripts/donemomenttest.mjs"
-  },
-  {
-    "name": "done1211 收合：旅途資訊打開沒記住",
-    "why": "（事前寫：2026-12-11，跑之前）infoFold 不寫 localStorage。DF06 重開回到收著 → 紅。預期紅 DF06。",
-    "expect": ["DF06 "],
-    "file": "js/views/trip.js",
-    "find": "  det.addEventListener('toggle', () => { try { localStorage.setItem(FOLD_INFO_KEY, det.open ? '1' : '0'); } catch { /* noop */ } });",
-    "replace": "  // (mut) 不記",
+    "find": "    planPane.append(itinQuick(tripId, spots.length ? toPlan : null));\n",
+    "replace": "    const four = itinQuick(tripId, spots.length ? toPlan : null);\n    planPane.append(!ended && dayForToday(t) > 0 ? h('details', { class: 'info-fold' }, h('summary', {}, '旅途資訊'), four) : four);\n",
     "cmd": "node scripts/donemomenttest.mjs"
   }
 ]

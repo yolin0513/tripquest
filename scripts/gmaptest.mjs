@@ -239,7 +239,7 @@ const browser = await puppeteer.launch({ headless: 'new', args: ['--no-sandbox']
 async function phone(who, { owner = false } = {}) {
   const ctx = await browser.createBrowserContext();
   const page = await ctx.newPage();
-  await page.setViewport({ width: 390, height: 844 });
+  await page.setViewport({ width: 390, height: 844, hasTouch: true });   // 觸控：不然電腦有接滑鼠時吃到的是「有滑鼠」那一組樣式（2026-12-24 GM22、GM23 因此紅）
   await page.evaluateOnNewDocument(fakeGoogle);
   await page.evaluateOnNewDocument(mapReaders);
   await page.evaluateOnNewDocument(() => { window.__TQ_TILE_URL = location.origin + '/__no_tiles__/{z}/{x}/{y}.png'; });
@@ -449,6 +449,9 @@ try {
   const roadFree = blocked.filter(isRoad).length;                  // 免費行程自己要的不算；之後開的又都是有開 Google 的行程（GM19 在最後驗）
 
   // 沒開共用、但有 Google 地點的行程：不退回免費地圖，只列站名
+  // 先離開那趟免費行程再重新載入：行程頁上方壓扁之後（2026-12-24）地圖一進頁面就在畫面裡，留在那一頁重載，數到的會是它的圖磚
+  await B.evaluate(() => { location.hash = '#/'; });
+  await sleep(300);
   await B.reload({ waitUntil: 'networkidle0' });
   const dp = await openDay(B, TRIP_PID, 1);
   const t2 = await tiles(B);

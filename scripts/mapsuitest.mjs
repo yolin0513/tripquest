@@ -437,6 +437,7 @@ try {
   await go(B, 'home');
   await B.evaluate(async (t) => { await (await import('./js/store.js')).put({ id: 'spotU05c', type: 'spot', tripId: t, name: '合成谷歌站', day: 1, order: 9, googlePlaceId: 'ChIJuiNbSpot001' }); }, TRIP);
   await go(B, 'nearby');
+  await B.evaluate(() => [...document.querySelectorAll('.nl-cat')].find((x) => x.textContent.includes('停車場'))?.click());   // 2026-12-24 起記得上次看的是廁所（U05b），先換回停車場
   await B.waitForSelector('.nl-proxy', { timeout: 15000 }).catch(() => {});
   const opt = await B.evaluate(() => [...document.querySelectorAll('.nl-center option')].map((o) => o.textContent));
   const ov0 = overHits, co0 = mapsReqs.filter((r) => r.who === 'B' && r.op === 'coords').length;

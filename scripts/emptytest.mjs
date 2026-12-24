@@ -83,15 +83,15 @@ try {
   yes(await clickText('去旅程設定加旅伴'), '分帳沒有旅伴時有「去旅程設定加旅伴」');
   yes((await hash()) === `#/trip/${ids.tid}/settings`, '「去旅程設定加旅伴」→ 旅程設定頁');
 
-  // ---------- 行程安排頁：「完成，回旅程」 ----------
+  // ---------- 行程安排頁：頁首右上「完成」（2026-12-24 從頁尾的「完成，回旅程」搬上來，回的是行程分頁） ----------
   await viaAnotherTab(`#/trip/${ids.tid}/expenses`, `#/trip/${ids.tid}/plan`);
   const planClicked = await page.evaluate(() => {
-    const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('完成，回旅程'));
-    if (!b) return false; b.click(); return true;
+    const b = document.getElementById('topActionBtn');
+    if (!b || b.hidden || !b.textContent.includes('完成')) return false; b.click(); return true;
   });
   await sleep(800);
-  yes(planClicked, '行程安排頁有「完成，回旅程」');
-  yes((await hash()) === `#/trip/${ids.tid}`, '「完成，回旅程」→ 真的回旅程頁（不是回上一頁的分帳）');
+  yes(planClicked, '行程安排頁右上有「完成」');
+  yes((await hash()) === `#/trip/${ids.tid}/itinerary`, '「完成」→ 真的回行程分頁（不是回上一頁的分帳）');
 
   // ---------- 首頁：沒有旅程 ----------
   await page.evaluate(async () => {

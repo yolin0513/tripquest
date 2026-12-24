@@ -16,7 +16,7 @@
 import * as store from '../store.js';
 import { h, busyIco, toast, toastDone, modal, hintMore, mountPose } from '../ui.js';
 import { iconText } from '../uiicons.js';
-import { navigate } from '../router.js';
+import { navigate, back } from '../router.js';
 import { geocodeSearch, geoTypeLabel, cityOfAddr, placeMatches } from '../geocode.js';
 import { searchPlaces, generateForTrip, placeHierarchy, placesOfCity, loadPlaceLookup } from '../quests/generate.js';
 import { haversine, fmtDist } from '../geo.js';
@@ -28,7 +28,6 @@ import { isGoogleTrip } from '../gtrip.js';
 export default async function findspot(tripId, query = {}, { drawPage, setTop }) {
   const t = store.get(tripId);
   if (!t) { navigate('/', { replace: true }); return; }
-  setTop({ title: query && query.setup ? '設定新旅程' : '搜尋景點' });   // 精靈中三步同一個頁首（js/wizard.js）
 
   let day = Math.max(1, parseInt(query.day, 10) || 1);
   // 「幫我規劃」建立的行程可以沒有日期 —— new Date('') 是 Invalid Date，
@@ -91,6 +90,18 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
   const hint = h('p', { class: 'form-hint fs-hint' });
   const setup = !!(query && query.setup);
   const wiz = setup ? await import('../wizard.js') : null;
+  // 完成放右上角、一直按得到（2026-12-24；以前在整串景點清單最底下）。從哪裡來回哪裡：調整行程、行程分頁的那一天都會開這一頁。
+  // 精靈的最後一步：完成＝結束精靈、進「行程」分頁
+  const done = () => {
+    if (!setup) { back(`/trip/${tripId}/plan`); return; }
+    navigate(`/trip/${tripId}/itinerary`, { replace: true });
+    // 2026-12-11 (A) 完成時刻：設定精靈走完 → 星星（提示跨頁還在，扣在提示上緣）
+    // 一個景點都沒加就走完：行程分頁會放「＋ 去安排景點」上的地圖那張，這裡只給字（一個畫面一張）。
+    // 這一道與 js/ui.js toastDone 裡「頁面上已經有別張新姿勢就不掛」互為備援（行程分頁先畫好時兩道都擋），
+    // 單獨移除不保證任何測試紅（看行程分頁畫得快不快）；移除前要確認另一道仍在。兩道在不同檔，突變執行器一條只改一個檔，沒有合起來的突變（STATUS 寫明）
+    toastDone('新旅程設定好了', store.spotsOf(tripId).length ? 'wizard' : '');
+  };
+  setTop({ title: setup ? '設定新旅程' : '搜尋景點', action: { icon: '✓', label: setup ? '完成，去看行程' : '完成', short: '完成', onClick: done } });   // 精靈中三步同一個頁首（js/wizard.js）
   drawPage(h('div', { class: 'page compact' },
     wiz ? wiz.wizardBar(3) : null,
     h('div', { class: 'fs-bar' }, input, searchBtn),
@@ -98,18 +109,7 @@ export default async function findspot(tripId, query = {}, { drawPage, setTop })
     results,
     addedLine,
     manualToggle,
-    h('button', {
-      class: 'btn btn-soft btn-block', style: 'margin-top:12px',
-      // 精靈的最後一步：完成＝結束精靈、進「行程」分頁
-      onclick: () => {
-        navigate(setup ? `/trip/${tripId}/itinerary` : `/trip/${tripId}/plan`, setup ? { replace: true } : undefined);
-        // 2026-12-11 (A) 完成時刻：設定精靈走完 → 星星（提示跨頁還在，扣在提示上緣）
-        // 一個景點都沒加就走完：行程分頁會放「＋ 去安排景點」上的地圖那張，這裡只給字（一個畫面一張）。
-        // 這一道與 js/ui.js toastDone 裡「頁面上已經有別張新姿勢就不掛」互為備援（行程分頁先畫好時兩道都擋），
-        // 單獨移除不保證任何測試紅（看行程分頁畫得快不快）；移除前要確認另一道仍在。兩道在不同檔，突變執行器一條只改一個檔，沒有合起來的突變（STATUS 寫明）
-        if (setup) toastDone('新旅程設定好了', store.spotsOf(tripId).length ? 'wizard' : '');
-      },
-    }, setup ? '✔ 完成，去看行程' : '✔ 完成'),
+    setup ? h('button', { class: 'btn btn-soft btn-block', style: 'margin-top:12px', onclick: done }, '✔ 完成，去看行程') : null,
   ));
   input.focus();
 

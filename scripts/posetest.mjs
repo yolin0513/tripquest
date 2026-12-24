@@ -37,7 +37,7 @@
 //     PS23 點「回顧」：熊出來、冒一下（seg-pop），鷹藏起來
 //     PS24 再點一次「回顧」（已經選中）：不再冒
 //   任務頁進度條的山雀頭像
-//     PS25 前置：進度 ≥ 0.5，頭像那一層的框照算會超出畫面（不裁的話整頁會橫向捲動——C 場 layouttest 抓到的那種）
+//     PS25 前置：進度 ≥ 0.5，軌道滿版（只有一站的旅程）時頭像那一層的框照算會超出畫面（不裁的話整頁會橫向捲動——C 場 layouttest 抓到的那種）
 //     PS26 頭像的中心落在進度的位置（軌道左右各縮 13px 之後照比例）
 //     PS27 整頁沒有橫向捲動
 //     PS28 完成一個任務、慶祝畫面按「繼續下一個」：頭像從舊的進度滑到新的進度（tp-slide，起點終點照兩次的進度）
@@ -47,7 +47,7 @@
 //     PS31 首頁已經有旅程（打開 App）：「＋ 建立新旅程」上鬍鬍從行李箱探頭（suitcase）、跳上來
 //     PS32 還沒排景點的行程分頁：「＋ 去安排景點」上鬍鬍抱地圖（map）、這次開 App 第一次進來跳上來
 //     PS33 切到主頁再回行程分頁：地圖照樣在、不跳（sessionStorage 記著這次 App 已經跳過）
-//     PS34 有景點的行程分頁：「📅 調整每天的行程」上沒有地圖（前置：那顆按鈕在、字對）
+//     PS34 有景點的行程分頁：「調整行程」上沒有地圖（前置：那顆按鈕在、字對）
 //     PS35 旅程設定：「🔗 把任務分享給旅伴」上鬍鬍掛相機揮手（share）、第一次進來揮手（揮手＋揮動線）
 //     PS36 重新打開 App（同一個分頁、重新整理）再進旅程設定：鬍鬍照樣在、不動
 //     PS37 和紙主題：「回任務清單」上鬍鬍的手伸過按鈕內圈的白色虛線（前置），圖疊在虛線上面——按鈕的 ::after 跟圖是兄弟，
@@ -183,7 +183,8 @@ async function tab(page, label, mark, text = null) {
 
 // 量一張新姿勢：宿主（選擇器＋可選的字）底下直接掛的那一張探頭圖
 //   rimGap：邊線（圖底往上 --pk-sink）離宿主外框上緣幾 px（CSS 把邊線放在內距上緣往上 2px＝2px 邊框的外緣）
-//   clear：圖頂離上面那一塊（宿主前面最近一個看得到的兄弟，沒有就是父元素內距上緣）的底幾 px——負的＝蓋到上面的字
+//   clear：圖頂離上面那一塊（宿主前面、左右跟圖有重疊的兄弟裡底最低的一個，沒有就是父元素內距上緣）的底幾 px——負的＝蓋到上面的字。
+//     2026-12-24 改：下一站卡上面是「第 N 天」那一行字，阿灰站在它右邊、同一個高度（那一行收成跟字一樣寬），左右沒有重疊就不算蓋到
 //   parts：cheer() 包出來的零件（每一個 class 有沒有出現）；hopRun：跳上來那一層身上的動畫段數；names：整張圖上在跑的動畫名字
 const PARTS = ['pk-hop', 'pk-grip', 'pk-wave', 'pk-wave-r', 'pk-wave-lines', 'pk-coin', 'pk-flap', 'pk-sway', 'pk-scan', 'pk-nod', 'pk-shine'];
 const poseOn = (page, hostSel, text = null) => page.evaluate((hs, text, PARTS) => {
@@ -195,8 +196,11 @@ const poseOn = (page, hostSel, text = null) => page.evaluate((hs, text, PARTS) =
   if (!el) return { host: true, found: false, hostCls };
   const r = el.getBoundingClientRect(), b = host.getBoundingClientRect();
   const sink = parseFloat(el.style.getPropertyValue('--pk-sink'));
-  let prev = host.previousElementSibling;
-  while (prev && prev.getBoundingClientRect().height === 0) prev = prev.previousElementSibling;
+  let prev = null;
+  for (let e = host.previousElementSibling; e; e = e.previousElementSibling) {
+    const q = e.getBoundingClientRect();
+    if (q.height > 0 && Math.min(q.right, r.right) - Math.max(q.left, r.left) > 0 && (!prev || q.bottom > prev.getBoundingClientRect().bottom)) prev = e;
+  }
   const par = host.parentElement;
   const above = prev ? prev.getBoundingClientRect().bottom : par.getBoundingClientRect().top + parseFloat(getComputedStyle(par).paddingTop);
   const vb = el.viewBox && el.viewBox.baseVal;
@@ -490,8 +494,8 @@ try {
       const e = document.querySelector('.itin-edit');
       return { edit: !!e, txt: e ? e.textContent.trim() : '', maps: document.querySelectorAll('svg.gl-peek[data-peek="map"]').length };
     }) : null;
-    yes(!!M34 && M34.edit && M34.txt.includes('調整每天的行程') && M34.maps === 0,
-      `PS34 有景點的行程分頁：「📅 調整每天的行程」上沒有地圖（前置：按鈕在 ${M34 ? M34.edit : false}、字「${M34 ? M34.txt : ''}」；整頁地圖 ${M34 ? M34.maps : '?'} 張）`);
+    yes(!!M34 && M34.edit && M34.txt === '調整行程' && M34.maps === 0,
+      `PS34 有景點的行程分頁：「調整行程」上沒有地圖（前置：按鈕在 ${M34 ? M34.edit : false}、字「${M34 ? M34.txt : ''}」；整頁地圖 ${M34 ? M34.maps : '?'} 張）`);
     const seg = () => page.evaluate(() => [...document.querySelectorAll('.itin-seg button')].map((b) => {
       const hd = b.querySelector('.seg-head');
       return { t: b.textContent.trim(), on: b.classList.contains('on'), vis: !!hd && getComputedStyle(hd).display !== 'none' && hd.getBoundingClientRect().width > 0,
@@ -556,12 +560,18 @@ try {
       };
     });
     let B = ok ? await bar() : { found: false };
-    yes(ok && B.found && B.ratio >= 0.5 && B.ratio < 1 && B.runRight > B.vw,
-      `PS25 前置：進度 ≥ 0.5（${B.title || '沒有進度那一行'}），頭像那一層的框照算超出畫面（框右緣 ${B.runRight}、畫面寬 ${B.vw}）——不裁的話整頁會橫向捲動`);
+    // 2026-12-24 起兩站以上的旅程，那一行右邊有「全部展開」，軌道短了一截、框不會超出畫面；只有一站的旅程沒有那顆、軌道照舊拉到滿版。
+    // 這裡把那顆藏起來造同一個情境，量完放回去
+    const fold = (off) => page.evaluate((o) => { const b = document.querySelector('.task-prog > .day-tool-btn'); if (b) b.style.display = o ? 'none' : ''; return !!b; }, off);
+    const hadFold = ok && await fold(true);
+    const W = ok ? await bar() : { found: false };
+    if (ok) await fold(false);
+    yes(ok && hadFold && B.found && B.ratio >= 0.5 && B.ratio < 1 && W.runRight > W.vw,
+      `PS25 前置：進度 ≥ 0.5（${B.title || '沒有進度那一行'}）；軌道滿版時頭像那一層的框照算超出畫面（框右緣 ${W.runRight}、畫面寬 ${W.vw}）——不裁的話整頁會橫向捲動`);
     const wantX = B.found && B.ratio != null ? 13 + B.ratio * (B.barW - 26) : null;
     yes(B.found && wantX != null && Math.abs(B.avX - wantX) <= 1.5 && Math.abs(B.avY) <= 1.5,
       `PS26 頭像的中心落在進度的位置：離軌道左端 ${B.avX}px（應為 13 + ${B.ratio != null ? B.ratio.toFixed(3) : '?'} ×（${B.barW} − 26）＝ ${wantX != null ? wantX.toFixed(2) : '?'}）、上下差 ${B.avY}px`);
-    yes(B.found && B.docW <= B.cliW, `PS27 任務頁沒有橫向捲動（整頁內容寬 ${B.docW}、畫面寬 ${B.cliW}）`);
+    yes(B.found && B.docW <= B.cliW && W.docW <= W.cliW, `PS27 任務頁沒有橫向捲動（整頁內容寬 ${B.docW}、軌道滿版時 ${W.docW}、畫面寬 ${B.cliW}）`);
     const fromPct = B.found ? `${(B.ratio * 100).toFixed(2)}%` : null;
     const celeb = ok && await completeOne(page, prog.day2);
     const fin = celeb && await finishCelebrations(page, '繼續下一個');

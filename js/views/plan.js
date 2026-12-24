@@ -1,18 +1,24 @@
 // 總行程編輯 —— 綜觀整趟行程，用拖拉或大按鈕調整「哪天去哪個景點」與當天先後順序。
 //
-// 兩種操作並存（長輩不必只靠拖拉）：
+// 三種操作並存（不必只靠拖拉）：
 //   1. 按住 ☰ 拖曳 —— 可跨天、可換順序
-//   2. 每個景點的 ▲ ▼（同一天內移動）—— 給不想拖曳的人的替代路徑
+//   2. 每個景點的 ▲ ▼（同一天內移動）
+//   3. 點那一站 —— 改幾點到、停留多久、搬到別天、刪除、改任務（js/stopsheet.js，2026-12-24）
+// 上面黏著一排日期（js/daystrip.js）：點哪天就到哪天，不用一路滑下去。
 // 調整只改 spot 的 day / order，任務與照片掛在 spotId 上，進度完全跟著走。
 
 import { spotTimes, dayStartOf, DAY_START_DEFAULT } from '../spottime.js';
 import { travelMatrix, estimateSec, chainTimes, timeConflicts, suggestOrder, longHaul, fmtMin, fmtRange, fmtDur } from '../route.js';
-import { googlePlaceIdOf } from '../maps.js';
+import { googlePlaceIdOf, mapsSearchUrl } from '../maps.js';
+import { dayPickOf, dayPickText } from '../tripday.js';
+import { dayForToday, todayIso } from '../here.js';
+import { dayStrip } from '../daystrip.js';
+import { openStop } from '../stopsheet.js';
 import { loadThemes } from '../theme.js';
 import * as store from '../store.js';
-import { h, busyIco, mount, toast, promptDialog, formDialog, confirmDialog, modal, nth, chunk } from '../ui.js';
+import { h, busyIco, mount, toast, promptDialog, formDialog, confirmDialog, modal, nth, chunk, smoothScrollTo } from '../ui.js';
 import { iconText } from '../uiicons.js';
-import { navigate, refreshPage } from '../router.js';
+import { navigate, refreshPage, navRestoredScroll, takeScroll } from '../router.js';
 import { uuid } from '../ids.js';
 import { toISO, parseISO } from '../daterange.js';
 import { generateForTrip, loadPlaceLookup, placeLookupSync } from '../quests/generate.js';
@@ -67,10 +73,14 @@ const tKey = (tripId, day) => `${tripId}:${day}`;
 // 這一天的檢查結果（跟 TRANSIT 一樣：推導值，只放記憶體）。
 const ISSUES = new Map();
 
-export default async function plan(tripId, { drawPage, setTop, query = {} }) {
+// 離開這一頁時畫面上第一列是誰、在哪個高度（tripId → { key, top }）：從「更多設定」、找景點回來就停在那裡
+const SEEN = new Map();
+
+export default async function plan(tripId, { drawPage, setTop, query = {}, fresh = false }) {
   const t = store.get(tripId);
   if (!t) { navigate('/', { replace: true }); return; }
-  setTop({ title: '調整行程' });
+  // 完成在右上角、一直看得到（以前在頁面最底下，10 天的行程要滑到底才按得到）
+  setTop({ title: '調整行程', action: { icon: '✓', label: '完成，回行程', short: '完成', onClick: () => navigate(`/trip/${tripId}/itinerary`) } });
   // 每一站名字前面的符號／圖示從景點庫重算（v1.94.0，js/placeicon.js）：先載好再畫；載不到就是 📍，不露出存著的、可能是照名字猜的符號
   await loadThemes().catch(() => {});
   await loadPlaceLookup().catch(() => {});
@@ -172,14 +182,15 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
       + `。${u0.n.photos ? `移除的景點有 ${u0.n.photos} 張照片，都還在「照片」。` : ''}一天內都可以復原。`),
     h('div', { class: 'chk-btns' }, h('button', { class: 'btn btn-ghost sm-btn', type: 'button', onclick: undoNow }, '復原'))) : null;
 
-  drawPage(h('div', { class: 'page' },
-    h('p', { class: 'plan-tip' }, '按住 ☰ 拖曳換順序。'),
+  const page = h('div', { class: 'page plan-page' },
+    h('p', { class: 'plan-tip' }, '點一站改時間、換天；按住 ☰ 拖曳換順序。'),
     redone,
     recSlot,
     // v1.102 的「📖 從景點清單挑」（views/pickspot.js）在 v1.103 拿掉：景點庫的清單併進找景點頁還沒打字時（SPEC_簡化排行程 §3.3）
     geoBtn,
     list,
-  ));
+  );
+  drawPage(page);
 
   // ---------- 日期同步 ----------
   function pushDates() {
@@ -191,11 +202,92 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
     if (end !== now.endDate) store.patch(tripId, { endDate: end });
   }
 
+  // ---------- 現在看的是第幾天 ----------
+  // 進來停在哪天：網址指定的（主頁「第 5 天還沒排」、行程分頁的「調整行程」）> 行程分頁剛剛看的那一天 > 今天 > 第 1 天。
+  // 換到哪天就記著（跟行程分頁同一格），回到行程分頁看到的就是剛剛在排的那一天。
+  // again：回到看過的這一頁（從「更多設定」、找景點回來）或這一頁重畫自己——網址上指定的那一天已經用過了，照剛剛看到的那一天。
+  const dayKey = 'tripquest.itinDay.' + tripId;
+  const today = dayForToday(t), again = !fresh || navRestoredScroll();
+  const remember = (d) => { try { localStorage.setItem(dayKey, dayPickText(d, todayIso())); } catch { /* 存不了就算了 */ } };
+  const asked = again ? 0 : parseInt(query.day, 10) || 0;
+  let cur = asked;
+  try { if (!(cur > 0)) cur = dayPickOf(localStorage.getItem(dayKey), { during: today > 0, iso: todayIso() }); } catch { /* 讀不到就照今天 */ }
+  if (!(cur > 0)) cur = Math.max(1, today);
+  cur = Math.min(cur, totalDays());
+  if (asked > 0) remember(cur);                    // 沒捲動就按「完成」也要回到這一天
+
+  let strip = null, stripSig = '';
+  function drawStrip(days, byDay) {
+    const sig = days < 2 ? '' : Array.from({ length: days }, (_, i) => (byDay.get(i + 1) || [])[0]?.id || '-').join() + (store.get(tripId) || t).startDate;
+    if (sig === stripSig) return;                  // 沒有天數變動就不重畫：不然每改一筆，那一排都會捲一下
+    stripSig = sig;
+    const old = strip;
+    strip = sig ? dayStrip(Array.from({ length: days }, (_, i) => i + 1), byDay, store.get(tripId) || t, { todayDay: today, sel: cur, onPick: goDay, planning: true }) : null;
+    if (strip) page.prepend(strip.el);
+    if (old) { if (strip) strip.track.scrollLeft = old.track.scrollLeft; old.el.remove(); }
+  }
+  const lineY = () => (document.getElementById('topbar')?.offsetHeight || 0) + (strip ? strip.el.offsetHeight : 0);   // 上面黏著的兩條佔到哪裡
+  function pick(d) {
+    if (d === cur) return;
+    cur = d;
+    if (strip) strip.select(d);
+    remember(d);
+  }
+  let jumping = 0;                                 // 點日期捲過去的途中，不要一路把經過的每一天都標一次
+  function goDay(d, smooth = true) {
+    const el = () => list.querySelector(`.plan-divider[data-day="${d}"]`);
+    const y = () => (el() ? Math.max(0, window.scrollY + el().getBoundingClientRect().top - lineY() - 6) : window.scrollY);
+    if (!el()) return;
+    pick(d);
+    if (smooth) { jumping = performance.now() + 450; smoothScrollTo(y); return; }
+    window.scrollTo(0, y());
+    hold('d' + d);
+  }
+  // 捲動時日期列跟著標：看畫面上緣是哪一天。捲到最後那一段，標準線慢慢移到畫面下緣——最後幾天短、捲不到最上面，也標得到。
+  function markDay() {
+    if (!strip || performance.now() < jumping) return;
+    const top = lineY(), room = document.documentElement.scrollHeight - window.innerHeight, see = window.innerHeight - top;
+    const tail = Math.min(see, room), k = tail > 0 ? Math.max(0, 1 - (room - window.scrollY) / tail) : 0;
+    const line = top + 24 + k * (see - 24);
+    let d = 1;
+    for (const e of list.querySelectorAll('.plan-divider')) if (e.getBoundingClientRect().top <= line) d = +e.dataset.day;
+    pick(d);
+  }
+
+  // ---------- 畫面不要跳 ----------
+  // 每改一筆整張清單重畫，「移動約 N 分」「約幾點到」又晚一點才補上去，上面每一列都會長高——使用者正在看的那一列要停在原位。
+  // 平常看著畫面上第一列；按 ▲ ▼ 時看著按的那一顆，手指不用移開就能連按（以前按兩下會換回來）。在最上面時不管，讓它自然往下長。
+  // 瀏覽器自己也有一套（iPhone 沒有），兩套一起會互相搶：樣式裡把它關掉（.plan-page 的 overflow-anchor），全部由這裡管。
+  let pin = null, ownY = -1;                       // pin：看著哪一列（sel：那一列裡的哪一顆）、它該在哪個高度；ownY：最後一次由這裡放的位置（分得出是不是使用者捲的）
+  const rowsNow = () => { let day = 0; return [...list.querySelectorAll('.plan-divider, .plan-row')].map((el) => { if (el.dataset.day) day = +el.dataset.day; return { el, day, key: el.dataset.id || 'd' + day }; }); };
+  function topRow(key = '') {
+    const y = lineY(), row = window.scrollY > 2 && rowsNow().find((r) => (key ? r.key === key : r.el.getBoundingClientRect().bottom > y));
+    return row ? { key: row.key, top: row.el.getBoundingClientRect().top } : null;
+  }
+  function hold(key) { ownY = window.scrollY; pin = topRow(key); }
+  function settle() {
+    const row = pin && rowsNow().find((r) => r.key === pin.key);
+    if (!row) return;
+    const off = (pin.sel ? row.el.querySelector(pin.sel) : row.el).getBoundingClientRect().top - pin.top;
+    if (Math.abs(off) >= 1) { window.scrollBy(0, off); ownY = window.scrollY; }
+  }
+  new ResizeObserver(settle).observe(page);
+  const onScroll = () => {
+    if (!page.isConnected) { window.removeEventListener('scroll', onScroll); return; }
+    if (Math.abs(window.scrollY - ownY) > 2) { hold(); markDay(); }   // 自己補的位置：看到的東西沒變，選到的天也不變
+    SEEN.set(tripId, topRow());
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+
   // ---------- 重繪 ----------
-  function draw() {
+  function draw(at = null) {                       // at：▲ ▼ 按的那一顆（按之前的高度），畫完要停在那裡
     const spots = store.spotsOf(tripId);
     const days = totalDays();
+    const line = lineY(), y0 = window.scrollY;
+    const was = y0 > 2 && !at ? rowsNow().map((r) => ({ key: r.key, day: r.day, r: r.el.getBoundingClientRect() })) : [];
     list.replaceChildren();
+    cur = Math.min(cur, days);
+    drawStrip(days, new Map(Array.from({ length: days }, (_, i) => [i + 1, spots.filter((s) => (s.day || 1) === i + 1)])));
 
     if (!spots.length) {
       // 同一個動作不要在同一頁出現兩次：加景點／搜尋的入口就在下面第 1 天那一組，
@@ -231,7 +323,15 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
       }, `🔍 搜尋景點加入${nth(d, '天')}`));
     }
 
-    annotateTravel().catch(() => {});
+    // 停在原位的是哪一列：按 ▲ ▼ 的那一列；否則畫面上第一個「重畫之後還在同一天」的（剛搬去別天的不算，不然畫面會跟著它跑走）；
+    // 往下都沒有了（在最底下減一天）就看上面最近的那一站
+    const now = new Map(rowsNow().map((r) => [r.key, r.day])), same = (w) => now.get(w.key) === w.day;
+    const keep = was.find((w) => w.r.bottom > line && same(w)) || was.reverse().find(same);
+    if (at) pin = at;
+    else if (was.length) pin = keep ? { key: keep.key, top: keep.r.top } : null;
+
+    // 補完再對一次：交通時間有快取時，拆掉重畫又補回來是同一刻的事，清單前後一樣高，ResizeObserver 不會叫
+    annotateTravel().catch(() => {}).then(settle);
 
     // 天數控制一列（文字等長：加一天／減一天）；匯出獨立一列滿版。
     // 「開車/步行」切換已移除 —— 混合交通（大眾運輸為主）下兩個選項都是假精度，
@@ -243,10 +343,8 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
     list.append(h('button', { class: 'btn btn-soft btn-block', style: 'margin-top:8px', onclick: exportText }, ...iconText('share', '匯出成文字')));
     list.append(h('button', { class: 'btn btn-soft btn-block plan-reimport', style: 'margin-top:8px', onclick: reimport },
       ...iconText('calendar', spots.length ? '重新匯入行程表' : '匯入行程表')));
-    list.append(h('button', {
-      class: 'btn btn-primary btn-block btn-big', style: 'margin-top:18px',
-      onclick: () => navigate(`/trip/${tripId}`),      // 同上：寫「回旅程」就要真的回旅程頁
-    }, '完成，回旅程'));
+    if (y0 > 2) { window.scrollTo(0, y0); ownY = window.scrollY; }   // 剛才清空的那一刻頁面很短，瀏覽器會把捲動位置夾到最上面
+    settle();
   }
 
   function rowEl(s, day, idx, dayLen) {
@@ -254,56 +352,24 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
     const timeTxt = [tm.startTime, tm.endTime].filter(Boolean).join('–');
     const up = h('button', {
       class: 'plan-arrow', 'aria-label': '往前移', disabled: idx === 0,
-      onclick: () => nudge(s, -1),
+      onclick: (e) => press(s, -1, e),
     }, '▲');
     const down = h('button', {
       class: 'plan-arrow', 'aria-label': '往後移', disabled: idx === dayLen - 1,
-      onclick: () => nudge(s, 1),
+      onclick: (e) => press(s, 1, e),
     }, '▼');
 
     const box = h('div', { class: 'plan-quests', hidden: true });
-    // 兩顆等寬、圖示在前、數字用固定寬度的小標籤 —— 不然「改任務（3）」跟
-    // 「景點設定」長度不一樣，一排看起來歪歪的
-    const count = h('span', { class: 'plan-mini-n' });
-    const toggle = h('button', {
-      class: 'plan-mini', onclick: () => { box.hidden = !box.hidden; label(); },
-    });
-    const label = () => {
-      const n = store.questsOf(s.id).length;
-      toggle.replaceChildren(
-        h('span', { class: 'plan-mini-ic' }, box.hidden ? '✏️' : '▾'),
-        h('span', { class: 'plan-mini-t' }, box.hidden ? '任務' : '收起'),
-        count,
-      );
-      count.textContent = String(n);
-    };
-    fillQuestBox(box, s, label);
-    label();
-
-    // 📌 上移到名稱同一列（名稱左、釘住右）—— 動作列剩兩顆同列，整張卡壓扁，
-    // 一個畫面能看到更多景點（實機回報卡太高）
-    const pinBtn = h('button', {
-      class: 'plan-mini plan-pin compact' + (s.pinned ? ' on' : ''),
-      title: '釘住（排順序時不移動）', 'aria-label': s.pinned ? '取消釘住' : '釘住',
-      onclick: async () => { await store.patch(s.id, { pinned: !s.pinned }); draw(); },
-    }, '📌');
 
     return h('div', { class: 'plan-row', dataset: { id: s.id } },
       h('div', { class: 'plan-row-top' },
-        h('button', { class: 'plan-handle', 'aria-label': '拖曳排序' }, '☰'),
-        h('div', { class: 'plan-main' },
+        h('button', { class: 'plan-handle', type: 'button', 'aria-label': '拖曳排序' }, '☰'),
+        h('button', { class: 'plan-main', type: 'button', 'aria-haspopup': 'dialog', onclick: () => openRow(s.id) },
           h('div', { class: 'plan-name-row' },
             h('div', { class: 'plan-name' }, spotMark(s, placeLookupSync()), ' ', s.name),
-            pinBtn),
+            s.pinned ? h('span', { class: 'plan-pinned', role: 'img', 'aria-label': '已釘住' }, '📌') : null),
           timeTxt ? h('div', { class: 'plan-time' }, `🕘 ${timeTxt}`) : null,
           h('div', { class: 'plan-eta', hidden: true }),
-          h('div', { class: 'plan-row-actions' },
-            toggle,
-            h('button', { class: 'plan-mini', onclick: () => navigate(`/trip/${tripId}/spot/${s.id}`) },
-              h('span', { class: 'plan-mini-ic' }, '⚙️'),
-              h('span', { class: 'plan-mini-t' }, '設定'),
-              h('span', { class: 'plan-mini-n', hidden: true })),
-          ),
         ),
         h('div', { class: 'plan-updown' }, up, down),
       ),
@@ -311,12 +377,35 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
     );
   }
 
+  // 點那一站：改時間、搬到別天、刪除那張面板；這一頁自己的三顆是看地圖、任務、釘住
+  function openRow(id) {
+    const s = store.get(id);
+    if (!s) return;
+    const n = store.questsOf(id).length, map = mapsSearchUrl(s);
+    openStop(tripId, id, [
+      map && { icon: 'map', label: '看地圖', href: map },
+      { icon: 'camera', label: n ? `任務・${n}` : '任務', onclick: () => openQuests(id) },
+      { icon: '📌', label: s.pinned ? '已釘住' : '釘住', on: !!s.pinned, onclick: async () => {
+        await store.patch(id, { pinned: !s.pinned });
+        toast(s.pinned ? '不釘了，排順序時會一起排' : '釘住了，排順序時不會動它');
+      } },
+    ].filter(Boolean));
+  }
+  function openQuests(id) {
+    const box = list.querySelector(`.plan-row[data-id="${CSS.escape(id)}"] .plan-quests`);
+    if (!box) return;
+    fillQuestBox(box, store.get(id));
+    box.hidden = false;
+    box.scrollIntoView({ block: 'nearest', behavior: document.documentElement.classList.contains('reduce-motion') ? 'auto' : 'smooth' });
+  }
+
   // 任務層級的編輯 / 刪除 / 新增 —— 景點頁把這些拿掉了（長輩會誤按），全部集中到這裡。
   // 只重繪這一塊，不整頁重畫，不然每改一筆展開的任務清單就收起來了。
-  function fillQuestBox(box, s, onCountChange) {
-    const redraw = () => { fillQuestBox(box, s, onCountChange); onCountChange(); };
+  function fillQuestBox(box, s) {
+    const redraw = () => fillQuestBox(box, s);
     const qs = store.questsOf(s.id);
     mount(box,
+      h('div', { class: 'pq-head' }, h('b', {}, `拍照任務（${qs.length}）`), h('button', { class: 'tag-btn', onclick: () => { box.hidden = true; } }, '收起')),
       ...(qs.length ? qs.map((q) => {
         const n = store.submissionsOf(q.id).length;
         return h('div', { class: 'pq-row' },
@@ -349,7 +438,17 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
   }
 
   // ---------- 大按鈕操作 ----------
-  async function nudge(s, dir) {
+  // 同一個地方連按＝同一站一直往前（往後）。頁面頂端捲不動、那一站停不在手指底下時，第二下會按到換過來的那一站，等於換回去。
+  let last = null;
+  function press(s, dir, e) {
+    const now = performance.now();
+    const again = last && last.dir === dir && now - last.at < 900 && Math.abs(e.clientX - last.x) < 24 && Math.abs(e.clientY - last.y) < 24;
+    const it = (again && store.get(last.id)) || s;
+    last = { id: it.id, dir, at: now, x: e.clientX, y: e.clientY };
+    const sel = `[aria-label="${dir < 0 ? '往前移' : '往後移'}"]`;
+    return nudge(it, dir, { key: it.id, sel, top: e.currentTarget.getBoundingClientRect().top });
+  }
+  async function nudge(s, dir, at) {
     const inDay = store.spotsOf(tripId).filter((x) => (x.day || 1) === (s.day || 1));
     const i = inDay.findIndex((x) => x.id === s.id);
     const j = i + dir;
@@ -360,16 +459,14 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
     const seq = inDay.slice();
     [seq[i], seq[j]] = [seq[j], seq[i]];
     await renumberSeq(seq);
-    draw();
+    draw(at);
   }
 
   // 依給定的順序把整天編成 0..n-1，只改號碼不同的；回傳改了哪些（id → 改前的 order），給復原用
   async function renumberSeq(seq) {
-    const before = new Map();
-    for (let k = 0; k < seq.length; k++) {
-      if (seq[k].order !== k) { before.set(seq[k].id, { order: seq[k].order }); await store.patch(seq[k].id, { order: k }); }
-    }
-    return before;
+    const moved = seq.map((s, k) => [s, k]).filter(([s, k]) => s.order !== k);
+    if (moved.length) await store.writeAll([], moved.map(([s, k]) => [s.id, { order: k }]));   // 一次寫完：一筆一筆寫的話，中間會看到排到一半的樣子
+    return new Map(moved.map(([s]) => [s.id, { order: s.order }]));
   }
 
 
@@ -985,7 +1082,7 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
   function autoScrollTick() {
     if (!drag) { raf = null; return; }
     const y = drag.lastY;
-    const top = document.getElementById('topbar')?.offsetHeight || 0;
+    const top = lineY();                       // 上面黏著標題列與日期列
     const bottom = window.innerHeight - (document.getElementById('tabbar')?.offsetHeight || 0);
     let dy = 0;
     if (y < top + EDGE) dy = -MAX_SPEED * Math.min(1, (top + EDGE - y) / EDGE);
@@ -1075,9 +1172,9 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
 
   // 訂閱記錄變動：前景每 20 秒 pull 一次，旅伴的修改本來會進了 IndexedDB 但畫面不動
   // （這一頁原本沒有訂閱，是代理實測抓到的）。內容沒變就不重畫，免得拖拉到一半被打斷。
-  let lastSig = '';
   const sigOf = () => store.spotsOf(tripId)
-    .map((x) => `${x.id}:${x.day}:${x.order}:${x.startMin ?? ''}:${x.stayMin ?? ''}:${x.name}`).sort().join('|');
+    .map((x) => `${x.id}:${x.day}:${x.order}:${x.startMin ?? ''}:${x.stayMin ?? ''}:${!!x.pinned}:${x.name}`).sort().join('|');
+  let lastSig = sigOf();                             // 剛畫好的這一份；以前從空的開始，一進來別處存個東西就整頁白畫一次
   const off = store.subscribe(() => {
     if (!list.isConnected) { off(); return; }        // 這一頁重畫過自己（重新匯入、復原、補位置）：舊的那一份不要再跟著算
     const sg = sigOf();
@@ -1101,6 +1198,10 @@ export default async function plan(tripId, { drawPage, setTop, query = {} }) {
   window.addEventListener('hashchange', () => { try { off && off(); } catch { /* noop */ } }, { once: true });
 
   draw();
+  // 剛進來就到那一天；回到看過的一頁（從「更多設定」、找景點回來）或這一頁重畫自己，停在剛剛看的那一列
+  if (again) { takeScroll(); pin = SEEN.get(tripId) || null; settle(); }
+  else if (cur > 1) goDay(cur, false);
+  else SEEN.delete(tripId);
   // 2026-12-11（SPEC §0 v1.105「排順序入口搬到行程分頁」）：行程分頁那天的「✨ 排順序」帶 ?opt=第幾天 過來 → 直接出那天的建議順序
   // （照舊先預覽、按「套用」才改；網址換掉，返回不會再跳一次）
   const optDay = parseInt(query && query.opt, 10);

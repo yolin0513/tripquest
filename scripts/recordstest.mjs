@@ -41,7 +41,7 @@ const seedTrip = (page, a, b, member) => page.evaluate(async (a, b, member) => {
   let k = 0; const uuid = () => `00000000-0000-4000-8000-${String(++k).padStart(12, '0')}`;
   const gid = uuid(), tid = uuid(), mid = uuid();
   await s.put({ id: gid, type: 'group', name: '家族' });
-  if (member) await s.put({ id: mid, type: 'member', groupId: gid, name: member });
+  if (member) await s.put({ id: mid, type: 'member', groupId: gid, displayName: member });   // App 建旅伴寫的就是 displayName；2026-12-24 之前這裡寫 name，剛好配上待買頁讀錯的欄位，「誰勾的」實機一直沒出現過也沒紅
   await s.put({ id: tid, type: 'trip', groupId: gid, title: '範例小旅行', region: '範例', startDate: a, endDate: b });
   await s.put({ id: uuid(), type: 'spot', tripId: tid, name: '甲・車站', emoji: '📍', day: 1, order: 0 });
   return { tid, mid };
@@ -189,8 +189,7 @@ const blankOk = async (page, label) => {
 };
 const clickModalBtn = (page, text) => page.evaluate((t) => [...document.querySelectorAll('.modal-card .btn')].find((b) => b.textContent === t)?.click(), text);
 // 2026-11-13 三樣入口搬到「行程」分頁（合成一張卡）：從任務頁點底部分頁「行程」進去（使用者的路），不直接 goto
-// v1.84.0 起，已結束的行程把「旅途資訊（航班・住宿・待買）」收進預設收著的摺疊區（回顧排最上面）：
-// 使用者要先點開那一列才點得到入口（待買、住宿這兩輪造的是 2024 年、已經結束的行程）。點開後等入口真的看得到才往下。
+// 2026-12-24 起三樣入口跟「調整行程」排成最上面一排四顆，出發前、旅程中、結束後都一樣，不用先點開哪一列（待買、住宿這兩輪造的是 2024 年、已經結束的行程）。
 const toItin = async (page, sel) => {
   await page.waitForSelector('#tabbar a.tab', { timeout: 10000 });
   await clickText(page, '#tabbar a.tab', '行程');
@@ -198,12 +197,7 @@ const toItin = async (page, sel) => {
   // v1.86.0：行程分頁最上面一排「行程｜回顧」，已結束的行程預設亮「回顧」——點「行程」（使用者的路；本來就亮著的話點了也一樣）
   await page.waitForSelector('.itin-seg button', { timeout: 10000 });
   await clickText(page, '.itin-seg button', '行程');
-  await page.waitForSelector(sel, { timeout: 10000 });
-  const folded = await page.$eval(sel, (e) => { const d = e.closest('details.info-fold'); return !!d && !d.open; });
-  if (folded) {
-    await clickText(page, 'details.info-fold > summary', '旅途資訊');
-    await page.waitForFunction((s) => document.querySelector(s)?.checkVisibility(), { timeout: 5000 }, sel);
-  }
+  await page.waitForFunction((s) => document.querySelector(s)?.checkVisibility(), { timeout: 10000 }, sel);
 };
 const backToTrip = async (page, tid, sel) => {
   await page.goto(`http://localhost:${WEB}/#/trip/${tid}`, { waitUntil: 'networkidle0' });
@@ -225,18 +219,19 @@ async function buy() {
     n: document.querySelectorAll('.page .fl-entry, .page .stay-entry, .page .buy-entry').length }));
   yes(onTask.spots > 0 && onTask.n === 0, `任務頁已經沒有航班／住宿／待買入口（那一站畫出來了：${onTask.spots} 站；入口 ${onTask.n} 個）`);
   await toItin(page, '.buy-entry');
-  // 進了行程分頁：底部「行程」亮著、「任務」不亮；三樣入口在同一張卡裡（同類合成一張卡）
+  // 進了行程分頁：底部「行程」亮著、「任務」不亮；三樣入口跟調整行程排成一排（同一個高度、每顆 ≥ 44px、寬度一樣）
   const it = await page.evaluate(() => {
     const on = [...document.querySelectorAll('#tabbar a.tab.active')].map((a) => a.textContent.trim());
-    const cards = [...new Set(['.fl-entry', '.stay-entry', '.buy-entry'].map((s) => document.querySelector(s)?.closest('.info-card')).filter(Boolean))];
-    return { on: on.join(','), cards: cards.length, rows: cards[0] ? cards[0].querySelectorAll('.info-row').length : 0 };
+    const b = [...document.querySelectorAll('#itin-pane-plan .itin-quick button')].map((e) => { const r = e.getBoundingClientRect(); return { t: e.textContent, y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), sw: e.scrollWidth - e.clientWidth }; });
+    return { on: on.join(','), b };
   });
   // v1.96.0 起旅程那一層的分頁圖示是吉祥物頭像（svg、沒有字），亮著那一格的文字只剩「行程」
   yes(it.on === '行程', `行程分頁：底部亮的是「行程」（亮著：${it.on || '沒有'}）`);
-  yes(it.cards === 1 && it.rows === 3, `航班／住宿／待買合成一張卡（${it.cards} 張卡、${it.rows} 列）`);
+  yes(it.b.map((x) => x.t).join('、') === '航班、住宿、待買、調整行程' && it.b.every((x) => x.y === it.b[0].y && x.h >= 44 && x.sw <= 0 && Math.abs(x.w - it.b[0].w) <= 1),
+    `航班／住宿／待買／調整行程排成一排（${it.b.map((x) => `${x.t} ${x.w}×${x.h}`).join('、')}；都是空的，不寫 0）`);
   let entry = await page.$eval('.buy-entry', (e) => e.textContent);
-  yes(entry === '待買清單', `一項都沒有：入口只寫名字、不寫 0 項（${entry}）`);
-  await clickText(page, '.buy-entry', '待買清單');   // 像使用者一樣點：已結束的行程摺疊區在頁尾，page.click 會點到蓋在上面的底部分頁列
+  yes(entry === '待買', `一項都沒有：入口只寫名字、不寫 0 項（${entry}）`);
+  await clickText(page, '.buy-entry', '待買');
   await page.waitForSelector('.buy-input', { timeout: 8000 });
   const sum0 = await page.$eval('.buy-sum', (e) => e.textContent);
   yes(sum0.startsWith('還沒有要買的東西'), `空的時候照實寫（${sum0}）`);
@@ -296,7 +291,7 @@ async function buy() {
   yes(rec.deleted === true && rec.f && rec.f.text > 0 && rec.f.done > 0, `資料：刪除是墓碑、_f 有 text／done 兩組（${JSON.stringify(rec)}）`);
   await blankOk(page, '待買清單（有勾、有沒勾、沒寫是誰勾的）');
   entry = await backToTrip(page, tid, '.buy-entry');
-  yes(entry === '待買清單・還有 1 項沒買', `重新載入後回行程頁：入口寫還有幾項（${entry}）`);
+  yes(entry === '待買・1', `重新載入後回行程頁：入口寫還剩幾項沒買（${entry}）`);
   await page.close();
 }
 
@@ -369,7 +364,7 @@ async function stays() {
   const rec = await page.evaluate(async (id) => { const s = await import('./js/store.js'); const r = s.getRaw(id); return { deleted: r.deleted, f: Object.keys(r._f || {}).sort().join(',') }; }, o.id);
   yes(rec.deleted === true && rec.f === 'addr,dates,name,note', `資料：墓碑、_f 有四組（${JSON.stringify(rec)}）`);
   entry = await backToTrip(page, tid, '.stay-entry');
-  yes(entry === '住宿・2 間', `重新載入後行程頁入口寫 2 間（${entry}）`);
+  yes(entry === '住宿・2', `重新載入後行程頁入口寫有 2 間（${entry}）`);
   await page.close();
 }
 
@@ -444,7 +439,7 @@ async function flights() {
   const rec = await page.evaluate(async (id) => { const s = await import('./js/store.js'); const r = s.getRaw(id); return { deleted: r.deleted, f: Object.keys(r._f || {}).sort().join(',') }; }, past.id);
   yes(rec.deleted === true && rec.f === 'arr,dep,no,note', `資料：墓碑、_f 有四組（${JSON.stringify(rec)}）`);
   entry = await backToTrip(page, tid, '.fl-entry');
-  yes(entry === '航班・XX 102 明天起飛', `行程頁入口寫下一班的倒數（${entry}）`);
+  yes(entry === '航班・2', `行程頁入口寫有 2 班（${entry}；下一班的倒數在主頁）`);
   await page.close();
 }
 

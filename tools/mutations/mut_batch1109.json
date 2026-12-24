@@ -12,7 +12,7 @@
     "file": "js/viewer.js", "find": "}, emo);", "replace": "}, emo, '1');",
     "cmd": "node scripts/albumtest.mjs" },
   { "name": "標籤：切換鈕又放回景點卡", "why": "（事前寫 2026-11-09）預期只紅 tagdaytest「展開的景點卡上沒有切換鈕」。",
-    "file": "js/views/trip.js", "find": "    }, '＋ 新增任務'),\n", "replace": "    }, '＋ 新增任務'),\n    h('button', { class: 'tag-toggle', dataset: { tag: 'important' } }, 'x'),\n",
+    "file": "js/views/trip.js", "find": "    }, ...(questCount ? ['＋ 新增任務'] : [h('span', { class: 'qa-plus', 'aria-hidden': 'true' }, '＋'), '新增任務'])),\n", "replace": "    }, ...(questCount ? ['＋ 新增任務'] : [h('span', { class: 'qa-plus', 'aria-hidden': 'true' }, '＋'), '新增任務'])),\n    h('button', { class: 'tag-toggle', dataset: { tag: 'important' } }, 'x'),\n",
     "cmd": "node scripts/tagdaytest.mjs", "done": "^重要／訂好位＋花費第幾天：\\d+ 項通過" },
   { "name": "標籤：設定頁點了不存", "why": "（事前寫 2026-11-09）預期紅 tagdaytest「點兩顆之後都變成按下」，以及下游讀存檔的「點兩顆之後第 1 站名稱下出現」「沒點的」不紅、「存下去的是 true」「再點一下」。",
     "file": "js/views/spot.js", "find": "      await store.patch(spotId, { [key]: store.getRaw(spotId)[key] !== true });\n", "replace": "",

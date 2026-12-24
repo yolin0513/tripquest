@@ -592,10 +592,11 @@ try {
   await goHash(`#/trip/${tidN}/spot/${ids.spot}`);
   const tabState = await N.page.evaluate(() => [...document.querySelectorAll('#tabbar .tab')]
     .map((a) => a.textContent.replace(/[^一-龥]/g, '') + (a.classList.contains('active') ? '*' : '')));
-  const backToList = await tapTab('任務');
-  if (/任務\*/.test(tabState.join('')) && backToList.what === '任務清單') {
-    ok('在景點頁時「任務」雖然是亮的，按下去仍然回得到任務清單（不是只捲動）');
-  } else fail(`景點頁回不去：${JSON.stringify(tabState)} → ${backToList.what}`);
+  // 2026-12-24 起景點設定頁亮的是「行程」：它是從行程分頁、調整行程的「更多設定」進來的（以前亮「任務」）
+  const backToItin = await tapTab('行程');
+  if (/行程\*/.test(tabState.join('')) && !/任務\*/.test(tabState.join('')) && backToItin.hash === wantHash.行程) {
+    ok('在景點頁時「行程」雖然是亮的，按下去仍然到得了行程分頁（不是只捲動）');
+  } else fail(`景點頁回不去：${JSON.stringify(tabState)} → ${backToItin.hash}`);
 
 
   console.log('\n折疊與自動捲動測試結束');

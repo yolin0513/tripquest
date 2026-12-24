@@ -7,8 +7,8 @@
       "O1 那天重新編成"
     ],
     "file": "js/views/plan.js",
-    "find": "    const seq = inDay.slice();\n    [seq[i], seq[j]] = [seq[j], seq[i]];\n    await renumberSeq(seq);\n    draw();",
-    "replace": "    await store.patch(inDay[i].id, { order: j });\n    await store.patch(inDay[j].id, { order: i });\n    draw();",
+    "find": "    const seq = inDay.slice();\n    [seq[i], seq[j]] = [seq[j], seq[i]];\n    await renumberSeq(seq);\n    draw(at);",
+    "replace": "    await store.patch(inDay[i].id, { order: j });\n    await store.patch(inDay[j].id, { order: i });\n    draw(at);",
     "cmd": "node scripts/ordertest.mjs"
   },
   {

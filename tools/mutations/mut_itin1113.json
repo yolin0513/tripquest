@@ -29,8 +29,8 @@
       "W10 卡裡有帶路"
     ],
     "file": "js/views/trip.js",
-    "find": "      time ? h('span', { class: 'today-time' }, time) : null),\n    nav,\n",
-    "replace": "      time ? h('span', { class: 'today-time' }, time) : null),\n    null,\n",
+    "find": "      switchButton(tripId)),\n    nav,\n",
+    "replace": "      switchButton(tripId)),\n    null,\n",
     "note": "v1.84.0 主角卡搬到主頁、拿掉拍照解任務，nav 變成最後一個參數，find 跟著改（意思不變、預期不變）",
     "cmd": "node scripts/washitest.mjs"
   },
@@ -52,8 +52,8 @@
       "任務頁已經沒有航班／住宿／待買入口"
     ],
     "file": "js/views/trip.js",
-    "find": "    syncBanner(tripId, t),\n    prog.total > 0 ? h('div', { class: 'task-prog', role: 'status' },",
-    "replace": "    syncBanner(tripId, t), infoCard(tripId),\n    prog.total > 0 ? h('div', { class: 'task-prog', role: 'status' },",
+    "find": "    syncBanner(tripId, t),\n    prog.total > 0 || spots.length > 1 ? h('div', { class: 'task-prog' },",
+    "replace": "    syncBanner(tripId, t), itinQuick(tripId, null),\n    prog.total > 0 || spots.length > 1 ? h('div', { class: 'task-prog' },",
     "note": "v1.84.0「找附近」搬到主頁：原本的 find 還對得到、但那一行已經在主頁，改它不再是「任務頁還留著」——find 換到任務頁的容器（意思不變、預期不變）",
     "cmd": "node scripts/recordstest.mjs"
   },
@@ -64,20 +64,20 @@
       "行程分頁：底部亮的是「行程」"
     ],
     "file": "js/app.js",
-    "find": "    const isItin = /^\\/trip\\/[^/]+\\/(itinerary|plan|flights|stays|buy|memories|album|badges|recap|poster|itinposter)$/.test(p);",
+    "find": "    const isItin = /^\\/trip\\/[^/]+\\/(itinerary|plan|findspot|spot\\/[^/]+|flights|stays|buy|memories|album|badges|recap|poster|itinposter)$/.test(p);",
     "note": "v1.84.0 回顧那幾頁也算行程分頁，find 跟著加長（意思不變、預期不變）；v1.88.0 行程海報（itinposter）也算，find 再加長（意思不變、預期不變）",
     "replace": "    const isItin = false;",
     "cmd": "node scripts/recordstest.mjs"
   },
   {
-    "name": "三樣入口不在同一張卡",
-    "why": "（事前寫 2026-11-13）航班／住宿／待買不是包在同一張旅途資訊卡裡。預期只紅 recordstest 的「航班／住宿／待買合成一張卡」。",
+    "name": "行程分頁：上面四顆不在同一排",
+    "why": "（事前寫 2026-12-24，跑之前；原本驗的是三樣合成一張卡，2026-12-24 起跟調整行程排成一排四顆）那一排的排法拿掉，四顆上下疊。預期只紅 recordstest 的「航班／住宿／待買／調整行程排成一排」。",
     "expect": [
-      "航班／住宿／待買合成一張卡"
+      "航班／住宿／待買／調整行程排成一排"
     ],
     "file": "js/views/trip.js",
-    "find": "  return h('div', { class: 'info-card' },",
-    "replace": "  return h('div', { class: 'info-box' },",
+    "find": "  return h('div', { class: 'th-quick itin-quick', role: 'group',",
+    "replace": "  return h('div', { class: 'itin-quick', role: 'group',",
     "cmd": "node scripts/recordstest.mjs"
   },
   {

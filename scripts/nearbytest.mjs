@@ -393,6 +393,15 @@ try {
   FIX['amenity=toilets'] = saveFix;
   yes(emTxt.includes('找到 0 個廁所') && emCache.length === 0, 'N42 真的 0 筆：照實說找到 0 個，但不存快取（下次再查）', JSON.stringify({ emTxt: emTxt.trim().slice(0, 40), emCache }));
 
+  // N43 記住上次看的類別（2026-12-24）：旅程中常常反覆找同一種，離開再進來不用每次從停車場換過去
+  await page.evaluate((t) => { location.hash = `#/trip/${t}/home`; }, tid);
+  await page.waitForSelector('.trip-home', { timeout: 8000 }).catch(() => {});
+  const left43 = await page.evaluate(() => !document.querySelector('.nl-cats'));
+  await page.evaluate((t) => { location.hash = `#/trip/${t}/nearby`; }, tid);
+  await page.waitForSelector('.nl-cat.on', { timeout: 8000 }).catch(() => {});
+  const on43 = await page.evaluate(() => [...document.querySelectorAll('.nl-cat.on')].map((x) => x.textContent).join('、'));
+  yes(left43 && on43.includes('廁所'), `N43 找附近記住上次看的類別：看過廁所，離開再進來還是廁所（${on43}）`);
+
   // ---------- notFound 退路：/trip/<id>/亂路 → 回該行程頁（不是首頁） ----------
   await page.evaluate((t) => { location.hash = '#/trip/' + t + '/nosuchpage'; }, tid);
   await page.waitForFunction((t) => location.hash === '#/trip/' + t, { timeout: 8000 }, tid);

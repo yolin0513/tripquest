@@ -51,8 +51,8 @@
     "name": "X6：記帳表單用上含墓碑的名單",
     "why": "（事前寫：2026-11-06 08 點讀 membergonetest 推的，帳本沒紀錄）記帳表單的付款人／分給誰出現已移除的人。預期紅 membergonetest 以「X6」開頭、表單那兩條（payers、parts 不含小美）。",
     "file": "js/views/expenses.js",
-    "find": "async function openEdit(tripId, existing) {\n  const trip = store.get(tripId);\n  const members = store.membersOf(trip.groupId);",
-    "replace": "async function openEdit(tripId, existing) {\n  const trip = store.get(tripId);\n  const members = [...store.membersOf(trip.groupId), ...store.formerMembersOf(trip.groupId)];",
+    "find": "async function openEdit(tripId, existing, { stay = false } = {}) {\n  const trip = store.get(tripId);\n  const members = store.membersOf(trip.groupId);",
+    "replace": "async function openEdit(tripId, existing, { stay = false } = {}) {\n  const trip = store.get(tripId);\n  const members = [...store.membersOf(trip.groupId), ...store.formerMembersOf(trip.groupId)];",
     "cmd": "node scripts/membergonetest.mjs"
   },
   {

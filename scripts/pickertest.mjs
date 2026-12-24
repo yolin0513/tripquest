@@ -70,14 +70,14 @@ const clickText = (sel, txt) => page.evaluate((s, t) => {
   return !!b;
 }, sel, txt);
 const hash = () => page.evaluate(() => location.hash);
-// v1.103.6 起建好行程直接進設定精靈（航班 → 住宿 → 景點）；要直接去找景點就按兩次「略過，之後再設定」
+// v1.103.6 起建好行程直接進設定精靈（航班 → 住宿 → 景點）；要直接去找景點就按兩次「下一步」（2026-12-24 起只有這一顆；原本另有「略過，之後再設定」，按下去是同一件事）
 const skipToFind = async () => {
   for (const where of ['/flights', '/stays']) {
-    await page.waitForFunction((w) => location.hash.includes(w) && !!document.querySelector('.setup-skip'), { timeout: 15000 }, where).catch(() => {});
-    // 2026-12-11 全套（負載重）時實測：在住宿那一步點了「略過」沒換頁（單跑不會）。原因是推論：頁面剛畫好又重畫一次，點到被換掉的舊鈕。
+    await page.waitForFunction((w) => location.hash.includes(w) && !!document.querySelector('.setup-next'), { timeout: 15000 }, where).catch(() => {});
+    // 2026-12-11 全套（負載重）時實測：在住宿那一步點了沒換頁（單跑不會）。原因是推論：頁面剛畫好又重畫一次，點到被換掉的舊鈕。
     // 照真人的做法：沒換頁就再點一次（最多 3 次）；三次都沒換頁照樣讓後面的斷言紅
     for (let k = 0; k < 3; k++) {
-      await clickText('.setup-skip', '略過');
+      await clickText('.setup-next', '下一步');
       const moved = await page.waitForFunction((w) => !location.hash.includes(w), { timeout: 4000 }, where).then(() => true, () => false);
       if (moved) break;
     }
@@ -410,11 +410,11 @@ try {
     steps: [...document.querySelectorAll('.wiz-step')].map((x) => x.textContent),
     tabsHidden: getComputedStyle(document.getElementById('tabbar')).display === 'none',
     title: document.querySelector('.top-title-text')?.textContent || '',
-    next: document.querySelector('.setup-next')?.textContent || '', skip: document.querySelector('.setup-skip')?.textContent || '',
+    next: document.querySelector('.setup-next')?.textContent || '', nav: [...document.querySelectorAll('.wiz-nav button')].length, hint: document.querySelector('.wiz-nav .form-hint')?.textContent || '',
   }));
   const w1 = await wz();
-  yes(w1.hash.includes('/flights?setup=1') && w1.steps.length === 3 && w1.on.includes('航班') && w1.tabsHidden && w1.next.includes('住宿') && w1.skip.includes('略過') && w1.title === '設定新旅程',
-    'W01 建好直接進精靈第 1 步「航班」：三步進度條、底部導覽列藏起來、有「下一步：住宿」和「略過，之後再設定」', J(w1));
+  yes(w1.hash.includes('/flights?setup=1') && w1.steps.length === 3 && w1.on.includes('航班') && w1.tabsHidden && w1.next.includes('住宿') && w1.nav === 1 && w1.hint.includes('先往下') && w1.title === '設定新旅程',
+    'W01 建好直接進精靈第 1 步「航班」：三步進度條、底部導覽列藏起來、只有一顆「下一步：住宿」、下面一句說還沒訂好也可以先往下', J(w1));
   const fh = w1.hash, fNext = w1.next;
   // 行程設 3/1～3/5，再開航班表單：起飛日預設 3/1；月曆選 3/2 → 抵達日自動變 3/2
   const tidW = fh.split('/')[2];
@@ -488,9 +488,11 @@ try {
   await page.waitForFunction(() => location.hash.includes('/findspot'), { timeout: 10000 }).catch(() => {});
   const w3 = await wz();
   const zh = w3.hash;
-  const done = await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('完成'))?.textContent || '');
-  yes(w3.on.includes('景點') && w3.tabsHidden && w3.title === '設定新旅程' && done.includes('去看行程'),
-    'W04 精靈第 3 步「景點」（找景點）：同一條進度條、導覽列還是藏著、底下「✔ 完成，去看行程」', J({ w3, done }));
+  // 2026-12-24 右上角也有一顆「✓ 完成」（讀出來是「完成，去看行程」），不用滑到最底下
+  const done = await page.evaluate(() => [...document.querySelectorAll('#view button')].find((b) => b.textContent.includes('完成'))?.textContent || '');
+  const topDone = await page.evaluate(() => { const b = document.getElementById('topActionBtn'); return b ? `${b.textContent}｜${b.getAttribute('aria-label') || ''}` : ''; });
+  yes(w3.on.includes('景點') && w3.tabsHidden && w3.title === '設定新旅程' && done.includes('去看行程') && topDone === '✓完成｜完成，去看行程',
+    'W04 精靈第 3 步「景點」（找景點）：同一條進度條、導覽列還是藏著、底下「✔ 完成，去看行程」、右上角也有「完成」', J({ w3, done, topDone }));
   yes(fh.includes('/flights') && fNext.includes('住宿') && sh.includes('/stays') && sNext.includes('景點') && zh.endsWith('/findspot?day=1&setup=1'),
     'C05 精靈：航班頁 →「下一步：住宿」→ 住宿頁 →「下一步：景點」→ 找景點第 1 天', J({ fh, fNext, sh, sNext, zh }));
   await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('去看行程'))?.click());

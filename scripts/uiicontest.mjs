@@ -1,6 +1,6 @@
 // 批四介面小圖示（v1.115.0；npm run uiicontest；會開瀏覽器）
 //
-// 涵蓋的程式：js/uiicons.js（由 docs/design-icons-1211/v3/final/build-module.mjs 從 15 個定案 SVG 產生）、
+// 涵蓋的程式：js/uiicons.js（由 docs/design-icons-1211/v3/final/build-module.mjs 從 16 個定案 SVG 產生）、
 //   js/app.js（首頁層兩格 tabItem、頁首右上 setTop 的 action.icon）、js/daterange.js（日期鈕）、
 //   js/views/trip.js、flights.js、stays.js、plan.js、settings.js、home.js、import.js 裡換掉的那幾處、css/style.css（.ui-ic、.ui-ic-lead）
 // 來由：Yolin 2026-12-12 09:17 選 B 方向、09:47「三項都選1」（飛機 1、住宿 1 飯店大樓、行程 1 月曆），
@@ -15,8 +15,8 @@
 //   UI12 設定頁「用邀請連結加入旅伴的旅程」：連結圖示
 //   UI13 首頁「用邀請連結加入旅伴的旅程」：連結圖示
 //   UI20 主頁（還沒出發）：頁首右上「設定」是齒輪（22px）；航班倒數＝飛機、待買＝購物袋、每天的行程＝地圖、找附近＝找附近圖示（都 20px）
-//   UI21 行程分頁：旅途資訊三列＝飛機／飯店／購物袋；起飛那天的航班行＝飛機；今晚住＝飯店；「調整每天的行程」＝月曆
-//   UI22 航班頁的航班卡＝飛機 24px；住宿頁的住宿卡＝飯店 24px（都從旅途資訊那一列點進去）
+//   UI21 行程分頁：最上面一排四顆＝飛機／飯店／購物袋／月曆（24px；2026-12-24 起，原本是旅途資訊三列＋下面一顆「調整每天的行程」）；起飛那天的航班行＝飛機；今晚住＝飯店
+//   UI22 航班頁的航班卡＝飛機 24px；住宿頁的住宿卡＝飯店 24px（都從行程分頁上面那一排點進去）
 //   UI23 調整行程頁「匯出成文字」＝往外傳
 //   UI24 旅程設定：「把任務分享給旅伴」＝連結、「做成行程海報」＝海報
 //   UI30 建旅程頁的日期鈕：沒選之前＝月曆 24px；選好日期之後（鈕重畫）照樣是月曆
@@ -126,31 +126,31 @@ async function round(page, theme, tag) {
     `${tag} UI20 主頁：頁首設定＝齒輪 22px（${J(top)}）、航班（${show(fl)}）、待買（${show(by)}）、每天的行程（${show(pl)}）、找附近（${show(nb)}）`);
 
   // UI21 行程分頁
-  const itin = await tap(page, '#tabbar .tab', '行程') && await soft(page.waitForSelector('#itin-pane-plan .info-card', { timeout: 15000 }));
-  const r1 = await probe(page, '.info-row', '航班');
-  const r2 = await probe(page, '.info-row', '住宿');
-  const r3 = await probe(page, '.info-row', '待買清單');
+  const itin = await tap(page, '#tabbar .tab', '行程') && await soft(page.waitForSelector('#itin-pane-plan .itin-quick', { timeout: 15000 }));
+  const r1 = await probe(page, '.itin-quick .th-q', '航班');
+  const r2 = await probe(page, '.itin-quick .th-q', '住宿');
+  const r3 = await probe(page, '.itin-quick .th-q', '待買');
   const fx = await probe(page, '.itin-flight', '起飛');
   const st = await probe(page, '.itin-stay-night', '今晚住');
-  const ed = await probe(page, '.itin-edit', '調整每天的行程');
-  yes(itin && okIcon(r1, 'plane', 20) && okIcon(r2, 'hotel', 20) && okIcon(r3, 'bag', 20) && okIcon(fx, 'plane', 20) && okIcon(st, 'hotel', 20) && okIcon(ed, 'calendar', 20),
-    `${tag} UI21 行程分頁：航班列（${show(r1)}）、住宿列（${show(r2)}）、待買列（${show(r3)}）、起飛那行（${show(fx)}）、今晚住（${show(st)}）、調整行程（${show(ed)}）`);
+  const ed = await probe(page, '.itin-quick .itin-edit', '調整行程');
+  yes(itin && okIcon(r1, 'plane', 24) && okIcon(r2, 'hotel', 24) && okIcon(r3, 'bag', 24) && okIcon(ed, 'calendar', 24) && okIcon(fx, 'plane', 20) && okIcon(st, 'hotel', 20),
+    `${tag} UI21 行程分頁：上面一排四顆——航班（${show(r1)}）、住宿（${show(r2)}）、待買（${show(r3)}）、調整行程（${show(ed)}）；起飛那行（${show(fx)}）、今晚住（${show(st)}）`);
 
-  // UI22 航班頁、住宿頁（從旅途資訊那一列點進去）
-  const goFl = await tap(page, '.info-row', '航班') && await soft(page.waitForSelector('.fl-card .fl-ic', { timeout: 15000 }));
+  // UI22 航班頁、住宿頁（從上面那一排點進去）
+  const goFl = await tap(page, '.itin-quick .th-q', '航班') && await soft(page.waitForSelector('.fl-card .fl-ic', { timeout: 15000 }));
   const fc = await probe(page, '.fl-card', 'ZZ');
   const back1 = await userClick(page, await page.$('#backBtn'), '返回');
-  await soft(page.waitForSelector('#itin-pane-plan .info-card', { timeout: 15000 }));
-  const goSt = await tap(page, '.info-row', '住宿') && await soft(page.waitForSelector('.stay-ic', { timeout: 15000 }));
+  await soft(page.waitForSelector('#itin-pane-plan .itin-quick', { timeout: 15000 }));
+  const goSt = await tap(page, '.itin-quick .th-q', '住宿') && await soft(page.waitForSelector('.stay-ic', { timeout: 15000 }));
   const sc = await probe(page, '.stay-head', '合成飯店');
   const sa = await probe(page, '.stay-addr', '合成市示範路');
   const back2 = await userClick(page, await page.$('#backBtn'), '返回');
-  await soft(page.waitForSelector('#itin-pane-plan .info-card', { timeout: 15000 }));
+  await soft(page.waitForSelector('#itin-pane-plan .itin-quick', { timeout: 15000 }));
   yes(goFl && okIcon(fc, 'plane', 24) && back1.ok && goSt && okIcon(sc, 'hotel', 24) && okIcon(sa, 'pin', 18) && back2.ok,
     `${tag} UI22 航班卡＝飛機 24px（${show(fc)}）、住宿卡＝飯店 24px（${show(sc)}）、住宿地址＝定位針 18px（${show(sa)}）`);
 
   // UI23 調整行程頁
-  const goPlan = await tap(page, '.itin-edit', '調整每天的行程') && await soft(page.waitForFunction(() => /\/plan$/.test(location.hash), { timeout: 15000 }));
+  const goPlan = await tap(page, '.itin-quick .itin-edit', '調整行程') && await soft(page.waitForFunction(() => /\/plan$/.test(location.hash), { timeout: 15000 }));
   await soft(page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent.includes('匯出成文字')), { timeout: 15000 }));
   const ex = await probe(page, 'button', '匯出成文字');
   yes(goPlan && okIcon(ex, 'share', 20), `${tag} UI23 調整行程頁「匯出成文字」＝往外傳（${show(ex)}）`);
@@ -223,8 +223,8 @@ try {
     return out;
   });
   const badL = layers.filter((l) => l.vb !== '0 0 48 48' || l.first !== '外框' || l.rims < 1 || !l.rimBeforeInk);
-  yes(layers.length === 15 && badL.length === 0,
-    `UI03 15 個圖示都是 48×48、最先畫的是奶油白粗外框（實際寬 ≥ 7 個畫布單位）、墨線畫在它上面（不合的 ${J(badL)}；外框數 ${layers.map((l) => l.rims).join(',')}）`);
+  yes(layers.length === 16 && badL.length === 0,
+    `UI03 16 個圖示都是 48×48、最先畫的是奶油白粗外框（實際寬 ≥ 7 個畫布單位）、墨線畫在它上面（不合的 ${J(badL)}；外框數 ${layers.map((l) => l.rims).join(',')}）`);
 
   // 造一趟還沒出發的旅程：兩站（景點庫的）、一班第一天起飛、一間住第 1～2 晚、待買兩項（自己造的名字）
   await page.evaluate(async (D) => {

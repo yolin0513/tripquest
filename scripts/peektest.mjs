@@ -827,10 +827,11 @@ async function washiRound() {
       `P6 還沒出發：出發那天會下雨 → 「出發那天（M/D）…」、天氣條沒有探頭圖（提示 ${s6.alert}；探頭圖 ${s6.peeks}、has-peek ${s6.hostMark}；「${s6.txt}」）`);
 
     // ---- P7 主頁的下一站卡沒有拍照鈕（和紙）＋天氣頁那張不套白邊 ----
+    // 下一站卡看這一趟（還沒出發、一張都沒拍）：上一趟今天的四站在 P3 都拍過了，2026-12-24 起旅程中「拍過＝到過」，那一趟的卡是「今天沒有要去的站了」
+    await todayShot(page, '［和紙］');
     wet = { 0: 'rain' };
     await openTrip(page, '探頭圖測試');
     await sleep(500);
-    await todayShot(page, '［和紙］');
     const ww = await openWeather(page);
     const pw = ww ? await probe(page, '.wx-advice', '.wx-advice svg.gl-peek') : { found: false };
     yes(pw.found && pw.filter === 'none', `［和紙］ 探頭圖不套深色的白邊（天氣頁的出門提醒卡；進了天氣頁 ${ww}；濾鏡 ${pw.filter}）`);

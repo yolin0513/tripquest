@@ -314,7 +314,7 @@ try {
     exportBlock: (() => { const b = [...document.querySelectorAll('button')].find((x) => x.textContent.includes('匯出成文字'));
       return b ? { w: Math.round(b.getBoundingClientRect().width), oneLine: b.scrollWidth <= b.clientWidth + 1 } : null; })(),
     note: document.querySelector('.plan-src-note')?.textContent || '',
-    pins: document.querySelectorAll('.plan-pin').length,
+    mains: document.querySelectorAll('.plan-row button.plan-main').length,
   }));
   yes(ui.travel.length === 4 && ui.travel[0].includes('約'), `兩點之間有移動小標 ×${ui.travel.length}（${ui.travel[0].trim()}）`);
   yes(ui.eta.some((x) => /約 \d\d:\d\d–\d\d:\d\d/.test(x)),
@@ -329,7 +329,7 @@ try {
   yes(noSeg, '開車／步行切換已移除');
   yes(ui.note.includes('粗略估計') && ui.note.includes('不含大眾運輸'),
     `來源標示誠實：「${ui.note.slice(0, 34)}…」`);
-  yes(ui.pins === 5, '每一列都有 📌 釘住鈕');
+  yes(ui.mains === 5, `每一站都點得開（改時間、換天、釘住都在點開的面板裡；${ui.mains} 站）`);
 
   // 工具區排版（實機回報四顆擠一列全折行）：兩層、全部不折行，360px＋大字級也要（2026-11-12 以前是特大字級，特大拿掉了）
   const toolCheck = () => page.evaluate(() => {

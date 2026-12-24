@@ -61,10 +61,10 @@ const wait = (page, fn, ms = 5000, ...a) => soft(page.waitForFunction(fn, { time
 const go = async (page, hash, sel, ms = 300) => { await page.evaluate((h) => { location.hash = h; }, hash); const ok = await soft(page.waitForSelector(sel, { timeout: 8000 }).then(() => true), false); await sleep(ms); return ok; };
 const press = async (page, sel, text) => {
   if (!await wait(page, (s, t) => [...document.querySelectorAll(s)].some((x) => x.getClientRects().length && x.textContent.includes(t)), 4000, sel, text)) return false;
-  return soft(clickText(page, sel, text, { pause: 40 }), false);
+  return clickText(page, sel, text, { pause: 40 }).catch((e) => { console.log(`  （沒按到：${e.message}）`); return false; });   // 後面的斷言會紅；這一行講是為什麼
 };
 const toasts = (page) => page.evaluate(() => window.__toasts.splice(0).join('｜'));
-const shut = (page) => page.evaluate(() => document.getElementById('modalRoot').replaceChildren());
+const shut = (page) => page.evaluate(() => { document.getElementById('modalRoot').replaceChildren(); document.getElementById('toast').hidden = true; });   // 上一段的提示也收掉：入口是整頁最後一顆，還沒消失的提示會蓋住它
 const views = (page) => page.evaluate(() => document.querySelectorAll('.modal-overlay').length);
 
 // 一趟行程。spots：[{ name, day, startMin, stayMin, quests, photos, … }]；照片都拍在那一站的第一個任務上
@@ -159,7 +159,7 @@ try {
   const opened = await press(page, '.plan-reimport', '重新匯入行程表');
   await wait(page, () => !!document.querySelector('.imp-src'), 4000);
   const src = await page.evaluate(() => { const m = document.querySelector('.modal-card'); return m ? m.textContent : ''; });
-  yes(foot[0] && foot[1] === '重新匯入行程表' && foot[2].includes('完成') && opened && src.startsWith('重新匯入行程表') && src.includes('留著照片和任務'), 'RI01 「調整行程」最下面、「匯出成文字」的下一顆就是「重新匯入行程表」；點開先講名字一樣的會留著照片和任務', { foot, src: src.slice(0, 60) });
+  yes(foot[0] && foot[1] === '重新匯入行程表' && foot[2] === '' && opened && src.startsWith('重新匯入行程表') && src.includes('留著照片和任務'), 'RI01 「調整行程」最下面、「匯出成文字」的下一顆就是「重新匯入行程表」；點開先講名字一樣的會留著照片和任務', { foot, src: src.slice(0, 60) });
   await plan(page, A.t);
   await page.evaluate(() => { const b = document.querySelector('.plan-reimport'); if (b) { b.click(); b.click(); } });
   await wait(page, () => !!document.querySelector('.modal-overlay'), 4000); await sleep(400);

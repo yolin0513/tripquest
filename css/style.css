@@ -537,11 +537,11 @@ button.card { appearance: none; font: inherit; }
 .hero p { margin: 0; }
 .empty { text-align: center; padding: 44px 20px; color: var(--muted); }
 /* 窄螢幕折行時兩行差不多長，不要最後一行只剩一個字（2026-12-18 Codex 第二輪檢測） */
-.empty p, .btn, .info-fold-sum { text-wrap: balance; }
+.empty p, .btn { text-wrap: balance; }
 /* 帶括號、頓點的長標題（v1.146.0）：只在標點的地方折，不要折成「停車／場」「（航／班」「（排／好的」 */
-.info-fold-sum, .th-tools > .btn, .plan-rec { word-break: keep-all; }
+.th-tools > .btn, .plan-rec { word-break: keep-all; }
 .badge-desc { text-wrap: balance; }
-.mem-card-sub, .hero p, .info-sub, .imp-src-s, .fs-meta { text-wrap: pretty; }
+.mem-card-sub, .hero p, .imp-src-s, .fs-meta { text-wrap: pretty; }
 .empty-emoji { font-size: 3rem; margin-bottom: 10px; }
 .empty p { margin: 6px 0; font-size: 1.05rem; }
 /* v1.95.0 照片頁空白（規劃 P1）：鬍鬍拿相機從「回任務清單」按鈕上緣探頭（js/views/people.js；靜止、不動）。
@@ -604,11 +604,11 @@ button.card { appearance: none; font: inherit; }
 .trip-card-title { font-size: 1.2rem; font-weight: 800; margin-bottom: 3px; }
 
 /* ---------- 行程總覽 ---------- */
-.day-tools { display: flex; gap: 10px; margin: 20px 2px 4px; }
 .day-tool-btn {
   appearance: none; border: 1px solid var(--line); background: var(--bg-elev); color: var(--muted);
-  border-radius: 999px; padding: 8px 16px; font-weight: 700; font-size: 0.9rem; cursor: pointer; min-height: 40px;
+  border-radius: 999px; padding: 8px 12px; font-weight: 700; font-size: 0.85rem; cursor: pointer; min-height: 44px; white-space: nowrap;
 }
+.task-prog > .day-tool-btn { flex: none; margin-left: auto; }
 .day-tool-btn:active { transform: scale(0.96); }
 
 /* 日期列（v1.74.11）：所有天數一直看得到，黏在標題列下面；天數多時橫向捲 */
@@ -641,26 +641,20 @@ button.card { appearance: none; font: inherit; }
 .ds-day.on .ds-sub { color: var(--primary-ink); }
 .ds-day:active { transform: scale(0.96); }
 .ds-day:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+/* 調整行程的那一份（2026-12-24）：黏在上面一直占著，所以矮一點、沒有紙飛機；還沒排的天是虛線框 */
+.daystrip.is-planning { margin: 0 -16px 12px; }
+.is-planning .ds-track { padding-top: 2px; }
+.is-planning .ds-day { min-height: 48px; padding: 4px 10px; }
+.ds-day.is-empty { border-style: dashed; }
 
 /* 「天」：一次只顯示日期列選中的那一天（class open） */
 .daycollapse { margin-top: 12px; }
 .daycollapse:not(.open) { display: none; }
-.dc-head {
-  width: 100%; text-align: left; color: inherit;
-  display: flex; align-items: center; gap: 12px;
-  background: var(--bg-elev-2); border: 1px solid var(--line); border-radius: 16px;
-  padding: 14px 16px; min-height: 60px;
-}
-.dc-head.is-today { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 14%, var(--bg-elev-2)); }
-.dc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.dc-row1 { display: flex; align-items: center; gap: 8px; }
+/* 當天的標題：一行字（2026-12-24；原本是一張卡） */
+.dc-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 2px 2px 0; }
 .dc-daynum { font-size: 1.2rem; font-weight: 900; }
-.dc-todaytag {
-  font-size: 0.72rem; font-weight: 800; padding: 3px 9px; border-radius: 999px;
-  background: var(--primary); color: var(--primary-ink);
-}
-.dc-route { font-size: 0.95rem; font-weight: 800; line-height: 1.35; color: var(--text); overflow-wrap: anywhere; }
-.dc-meta { font-size: 0.85rem; color: var(--muted); font-weight: 600; line-height: 1.4; display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.dc-todaytag { align-self: center; font-size: 0.72rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: var(--primary); color: var(--primary-ink); }
+.dc-meta { font-size: 0.9rem; color: var(--muted); font-weight: 600; line-height: 1.4; }
 .dc-inner { min-height: 0; padding-top: 2px; }
 .daycollapse.open .dc-inner { animation: dayin 0.22s ease; }
 @keyframes dayin { from { opacity: 0; transform: translateY(6px); } }
@@ -976,8 +970,6 @@ button.ra-pin::before { content: ""; position: absolute; left: -22px; top: -22px
 
 /* 和紙主題的繪本感裝飾（只在和紙；深色主題不加）：墨色粗框圓角、虛線分隔、行程頁最底下一道波浪。
    都是框線與底色，不碰字色；波浪是純裝飾（偽元素，讀螢幕的軟體讀不到）。 */
-html[data-theme="washi"] .dc-head { border: 2.5px solid var(--text); border-radius: 18px; }
-html[data-theme="washi"] .dc-head.is-today { border-color: var(--text); }
 html[data-theme="washi"] .ds-day { border: 2px solid var(--text); }
 html[data-theme="washi"] .qcollapse { border: 2.5px solid var(--line); border-left-width: 5px; box-shadow: 4px 4px 0 var(--line); }
 /* 2026-11-13 貼紙風（Yolin 核可，先只做和紙）：墨色粗框＋往右下的實心影子。
@@ -986,10 +978,8 @@ html[data-theme="washi"] .qcollapse { border: 2.5px solid var(--line); border-le
 html[data-theme="washi"] .card,
 html[data-theme="washi"] .fl-card,
 html[data-theme="washi"] .stay-card,
-html[data-theme="washi"] .info-card,
 html[data-theme="washi"] .today-card,
 html[data-theme="washi"] .itin-stop { border: 2.5px solid var(--line); box-shadow: 4px 4px 0 var(--line); }
-html[data-theme="washi"] .info-row + .info-row { border-top: 2px dashed var(--line); }
 
 /* ---------- 2026-11-13 第二段：行程分頁＋四項排版（兩個主題都有；會換底色或字色的走 :root 變數） ---------- */
 /* 頁首右上有字的按鈕（第 11 項）：圖示＋短字。欄寬改成「至少 56px、需要就加寬」——左右不等寬時標題會略偏一點 */
@@ -999,32 +989,54 @@ html[data-theme="washi"] .info-row + .info-row { border-top: 2px dashed var(--li
 #topActionBtn > span { pointer-events: none; }   /* 點到字也算點到按鈕（elementFromPoint 回按鈕本身） */
 .top-act-text { font-size: 0.9rem; font-weight: 800; }
 /* 「今天」主角卡（第 10 項）：和紙是山吹黃大卡；下一站的時間是大數字（有填才寫） */
-.today-card { margin-top: 8px; padding: 14px 14px 8px; border-radius: var(--radius); background: var(--today-bg); border: 1px solid var(--line); }
-.today-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 0 2px; }
-.today-label { font-weight: 800; font-size: 0.95rem; }
+.today-card { margin-top: 8px; padding: 14px; border-radius: var(--radius); background: var(--today-bg); border: 1px solid var(--line); }
+.today-head { display: flex; align-items: center; gap: 4px 10px; margin: 0 2px; }
+.today-label { flex: none; font-weight: 800; font-size: 0.95rem; }
+.today-card > .nextstn { margin-top: 10px; }
 .today-time { font-size: 1.7rem; font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .today-shot { margin-top: 10px; }
 /* v1.84.0 主頁：今天第幾天一行、旅程結束後（或全部拍完）那一張、小工具一排 */
 .th-day { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin: 6px 2px 2px; }
 .th-day-n { font-size: 1.2rem; font-weight: 900; }
 .th-day-d { color: var(--muted); font-weight: 700; }
+/* 2026-12-24 下一站卡上緣那隻阿灰用「今天第 N 天」那一行右邊的空白，不再自己佔 80px；那一行讓出牠的寬度（放不下就自己折成兩行，不會疊到字） */
+.th-day:has(+ .today-card.pose-host) { width: fit-content; max-width: calc(100% - 122px); }   /* 122＝圖寬 102＋右邊 16＋左外距 2＋空 2；390 寬時「今天第 10 天 12/31 週四」剛好一行 */
+.th-day + .today-card.has-peek.pose-host { margin-top: calc(var(--pk-rise) - 32px); }
 .th-end { --th-bd: 1px; margin-top: 8px; padding: 16px 14px 12px; border-radius: var(--radius); background: var(--today-bg); border: var(--th-bd) solid var(--line); }
 .th-end-t { font-size: 1.25rem; font-weight: 900; }
 .th-end-s { margin-top: 4px; font-weight: 700; }   /* 底色是 --today-bg：灰字在和紙的山吹黃上對比不一定夠，用本文色 */
 .th-end-part { white-space: nowrap; }   /* 「完成 X / Y 個任務」「拍了 N 張照片」各自不拆開，要換行只換在「・」後面 */
 .th-end-go { margin-top: 12px; }
 .th-tools { margin-top: 12px; }
+.th-tools:empty { display: none; }   /* 旅程中「找附近」在上面那一排三顆裡，沒有分享位置時這一塊是空的 */
+/* 2026-12-24 旅程中一排三顆：找附近、記一筆、待買（一天會按好幾次的，放在下一站卡正下面、拇指按得到的地方） */
+.th-quick { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: 12px; }   /* 幾顆就幾欄；一站的快速面板、行程分頁也用這一套 */
+.th-q {
+  appearance: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; min-height: 60px; padding: 8px 4px;
+  background: var(--bg-elev); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); font: inherit; cursor: pointer;
+}
+.th-q-t { font-size: 0.9rem; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.th-q:active { transform: scale(0.98); }
+a.th-q { text-decoration: none; }
+.th-q.is-on { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 18%, var(--bg-elev)); }
+html[data-theme="washi"] .th-q { border: 2.5px solid var(--line); box-shadow: 2px 2px 0 var(--line); }
 html[data-theme="washi"] .th-end { --th-bd: 2.5px; border: var(--th-bd) solid var(--line); box-shadow: 4px 4px 0 var(--line); }
 /* v1.84.0 主頁新區塊：下一站卡裡的「今天接下來」（底是 --today-bg：字一律用本文色，不用灰字）、今晚住、待買、帳沒結清 */
-.today-next { margin: 4px 2px 0; padding-top: 10px; border-top: 1px dashed var(--line); }
+.today-next { margin: 12px 2px -8px; padding-top: 2px; border-top: 1px dashed var(--line); }
+.tn-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .tn-label { font-weight: 800; font-size: 0.95rem; }
-.tn-list { list-style: none; margin: 6px 0 0; padding: 0; }
-.tn-item { display: flex; align-items: baseline; gap: 10px; padding: 4px 0; font-weight: 700; }
+.tn-list { list-style: none; margin: 0; padding: 0; }
+.tn-item { font-weight: 700; }
+.tn-item + .tn-item { border-top: 1px dashed color-mix(in srgb, var(--text) 35%, transparent); }
+/* 2026-12-24 整列都能按：直接帶去那一站（自動挑的不對時不用打開「換一站」找） */
+.tn-go { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 4px 0; color: var(--text); text-decoration: none; }
 .tn-time { flex: none; font-variant-numeric: tabular-nums; font-weight: 900; }
 .tn-name { min-width: 0; overflow-wrap: anywhere; }
+.tn-nav { flex: none; margin-left: auto; padding: 4px 12px; border: 1.5px solid currentColor; border-radius: 999px; font-size: 0.85rem; font-weight: 800; }
+.today-when { align-self: center; padding: 1px 10px; border: 1.5px solid currentColor; border-radius: 999px; font-size: 0.85rem; font-weight: 800; }
 .tn-all {
-  appearance: none; display: block; width: 100%; margin-top: 2px; background: none; border: 0; color: var(--text);
-  font: inherit; font-weight: 800; font-size: 0.95rem; text-align: right; padding: 10px 2px; min-height: var(--tap); cursor: pointer;
+  appearance: none; flex: none; background: none; border: 0; color: var(--text);
+  font: inherit; font-weight: 800; font-size: 0.95rem; text-align: right; padding: 0 0 0 12px; min-height: 44px; cursor: pointer;
 }
 .th-stay {
   display: flex; flex-direction: column; justify-content: center; gap: 2px; margin-top: 12px; padding: 12px 14px; min-height: var(--tap);
@@ -1032,6 +1044,9 @@ html[data-theme="washi"] .th-end { --th-bd: 2.5px; border: var(--th-bd) solid va
 }
 .th-stay-t { font-weight: 800; overflow-wrap: anywhere; }
 .th-stay-s { color: var(--muted); font-size: 0.9rem; overflow-wrap: anywhere; }
+/* 訂房備註：最多兩行（全文在住宿頁），換行照使用者打的 */
+.th-stay-n { font-size: 0.9rem; font-weight: 600; overflow-wrap: anywhere; white-space: pre-line;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .th-buy, .th-money { margin-top: 12px; }
 html[data-theme="washi"] .th-stay { border: 2.5px solid var(--line); box-shadow: 4px 4px 0 var(--line); }
 /* v1.86.0 主頁補內容：這趟的數字（結束後）、照片列、每天的行程預覽與航班（出發前）。沒有動畫。 */
@@ -1050,12 +1065,23 @@ html[data-theme="washi"] .th-stay { border: 2.5px solid var(--line); box-shadow:
 }
 .th-shots-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 8px; }
 .th-shot { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: var(--bg-elev-2); }
-.thp-day { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 6px 0; border-top: 1px solid var(--line); }
-.th-sec-t + .thp-day { margin-top: 6px; }
+/* 2026-12-24 起這張卡不是一整顆按鈕：標題那一列看整趟、缺的那一列直接去補、每一天那一列到那一天。每一列都 ≥ 44px */
+.th-plan { padding: 2px 14px 4px; cursor: auto; }
+.thp-head, .thp-gap, .thp-day {
+  appearance: none; display: flex; align-items: center; gap: 2px 8px; width: 100%; min-height: 44px;
+  background: none; border: 0; color: var(--text); font: inherit; text-align: left; cursor: pointer;
+}
+.thp-head { padding: 0; min-height: 48px; }
+.thp-more { flex: none; margin-left: auto; color: var(--muted); font-weight: 800; font-size: 0.95rem; }
+.thp-gap { gap: 10px; margin-bottom: 8px; padding: 4px 6px 4px 12px; border-radius: 12px; background: var(--bg-elev-2); font-weight: 800; }
+.thp-gap-t { min-width: 0; overflow-wrap: anywhere; }
+.thp-gap-go { flex: none; margin-left: auto; padding: 4px 12px; border: 1.5px solid currentColor; border-radius: 999px; font-size: 0.85rem; }
+.thp-day { flex-wrap: wrap; align-content: center; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); }
 .thp-n { font-weight: 900; white-space: nowrap; }
 .thp-d { color: var(--muted); font-weight: 700; white-space: nowrap; }
 .thp-r { flex: 1 1 12em; font-weight: 700; overflow-wrap: anywhere; }
-.thp-more { display: block; padding-top: 6px; border-top: 1px solid var(--line); color: var(--muted); font-weight: 800; text-align: right; }
+/* 出發前：主角是上面那張，下一站卡退到天氣下面、改成一般卡片的底色 */
+.th-before .today-card { margin-top: 12px; background: var(--bg-elev); }
 .th-flight { margin-top: 12px; }
 html[data-theme="washi"] .th-nums, html[data-theme="washi"] .th-shots, html[data-theme="washi"] .th-plan { border: 2.5px solid var(--line); box-shadow: 4px 4px 0 var(--line); }
 /* v1.86.0 行程分頁最上面「行程｜回顧」：沿用設定頁的 .seg（兩顆一樣寬、選中的那顆主色底）。
@@ -1068,7 +1094,11 @@ html[data-theme="washi"] .th-nums, html[data-theme="washi"] .th-shots, html[data
 .seg-head > svg { display: block; }
 .seg-head.seg-pop { animation: seg-pop .25s ease-out both; }
 @keyframes seg-pop { 0% { opacity: 0; transform: translateY(6px); } 100% { opacity: 1; transform: translateY(0); } }
-.itin-pane > .section-label:first-child { margin-top: 14px; }
+.itin-quick { margin-top: 10px; }
+/* 四顆一排（行程分頁、一站的面板 .stop-acts）：320 寬時「航班・2」「調整行程」「更多設定」要放得進一行 */
+.itin-quick .th-q, .stop-acts .th-q { padding-inline: 0; }
+@media (max-width: 359px) { .itin-quick, .stop-acts { gap: 6px; } .itin-quick .th-q-t, .stop-acts .th-q-t { font-size: 0.8rem; } }
+.itin-quick + .itin-edit:not(.pose-host) { margin-top: 14px; }   /* 上面掛著吉祥物時，留給牠的高度由 .has-peek.pose-host 給 */
 /* 任務頁最上面一行進度（v1.84.0 進度卡縮成一行；圓環與鼓勵的話拿掉） */
 .task-prog { display: flex; align-items: center; gap: 12px; margin: 6px 2px 10px; }
 .tp-title { flex: none; font-weight: 800; }
@@ -1084,18 +1114,9 @@ html[data-theme="washi"] .th-nums, html[data-theme="washi"] .th-shots, html[data
 .tp-run > svg { position: absolute; left: -13px; top: -13px; }
 .tp-run.tp-slide { animation: tp-slide .7s cubic-bezier(.3, .7, .3, 1) both; }
 @keyframes tp-slide { 0% { transform: translateX(var(--tp-from, 0%)); } 100% { transform: translateX(var(--tp-to, 0%)); } }
-/* 同類合成一張卡（第 9 項）：航班、住宿、待買三列 */
-.info-card { background: var(--bg-elev); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-.info-row { appearance: none; display: flex; align-items: center; gap: 6px; width: 100%; min-height: var(--tap); padding: 12px 16px;
-  background: transparent; border: 0; color: var(--text); font: inherit; font-weight: 800; text-align: left; cursor: pointer; }
-.info-row + .info-row { border-top: 1px solid var(--line); }
-.info-row:active { background: var(--bg-elev-2); }
-.info-name { flex: none; }
-.info-sub { flex: 1 1 auto; min-width: 0; color: var(--muted); font-weight: 700; overflow-wrap: anywhere; }
-.info-row::after { content: "›" / ""; margin-left: auto; padding-left: 6px; color: var(--muted); font-size: 1.2rem; }
 /* 行程分頁：每天的行程（時間、怎麼去、地圖） */
 .itin-page .daycollapse { margin-top: 12px; }
-/* v1.84.0 回顧搬進行程分頁：旅程中是最下面一列；結束日過了排到最上面（三張成品卡＋成就一列），旅途資訊收成一列放最下面 */
+/* v1.84.0 回顧搬進行程分頁：旅程中是最下面一列；結束日過了排到最上面（三張成品卡＋成就一列） */
 .itin-mem-row { appearance: none; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%;
   min-height: var(--tap); margin-top: 8px; padding: 12px 16px; background: var(--bg-elev); border: 1px solid var(--line);
   border-radius: var(--radius); color: var(--text); font: inherit; text-align: left; cursor: pointer; position: relative; padding-right: 34px; }
@@ -1104,11 +1125,12 @@ html[data-theme="washi"] .th-nums, html[data-theme="washi"] .th-shots, html[data
 .imr-title { font-weight: 800; }
 .imr-sub { color: var(--muted); font-weight: 700; font-size: 0.9rem; overflow-wrap: anywhere; }
 .itin-mem .itin-mem-row { margin-top: 12px; }
-.info-fold { margin-top: 18px; }
-.info-fold-sum { min-height: var(--tap); display: flex; align-items: center; padding: 0 4px; font-weight: 800; color: var(--muted); cursor: pointer; }
-.info-fold[open] .info-fold-sum { margin-bottom: 8px; }
-.itin-stop { margin-top: 10px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg-elev);
-  font-weight: 800; overflow-wrap: anywhere; }
+/* 站卡（2026-12-24 起整張可以點：改時間、搬到別天，js/stopsheet.js），右邊一個 › */
+.itin-stop { appearance: none; display: block; position: relative; width: 100%; min-height: 48px; margin-top: 10px; padding: 10px 32px 10px 14px;
+  border: 1px solid var(--line); border-radius: 14px; background: var(--bg-elev); color: var(--text); font: inherit; font-weight: 800;
+  text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.itin-stop::after { content: "›" / ""; position: absolute; right: 13px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 1.2rem; }
+.itin-stop:active { background: var(--bg-elev-2); }
 /* 站卡第二行：使用者設的停留時間（v1.87.1；沒設就沒有這一行） */
 .itin-stay { display: block; margin-top: 2px; font-weight: 600; font-size: 0.85rem; color: var(--muted); }
 /* 大數字（第 8 項）：航班的時間與機場；日期與「未填」維持一般字 */
@@ -1125,7 +1147,7 @@ html[data-theme="washi"] .tag { border-width: 1.5px; }
 /* 區塊標題放大、區塊之間拉開（字色走 --label-fg） */
 html[data-theme="washi"] .section-label { font-size: 1.1rem; margin: 40px 2px 12px; }
 html[data-theme="washi"] .tl-next > .qcollapse { border-style: dashed; }
-html[data-theme="washi"] .page:has(.daystrip)::after {
+html[data-theme="washi"] .page:has(.daystrip:not(.is-planning))::after {
   content: ""; display: block; height: 28px; margin: 28px -16px 0;
   background: var(--accent);
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 28' preserveAspectRatio='none'%3E%3Cpath d='M0 14 Q15 0 30 14 T60 14 T90 14 T120 14 V28 H0 Z'/%3E%3C/svg%3E") repeat-x 0 0 / 120px 28px;
@@ -1135,8 +1157,11 @@ html[data-theme="washi"] .page:has(.daystrip)::after {
 /* 用地圖帶路 */
 .nextstn-btn {
   flex-direction: column; gap: 4px; line-height: 1.3; text-align: center;   /* 320 寬折成兩行時，第二行也要對齊中間 */
+  padding-block: 14px;
 }
-.nextstn-name { font-size: 0.95rem; font-weight: 700; opacity: 0.92; }
+/* 2026-12-24 站名放大排在上面、「用地圖帶我去下一站」縮小在下面：打開主頁要先看到的是「去哪裡」（以前反過來，站名是小字） */
+.nextstn-name { order: -1; font-size: 1.25rem; font-weight: 900; overflow-wrap: anywhere; }
+.nextstn-btn > span:not(.nextstn-name) { font-size: 0.95rem; font-weight: 700; }
 .map-btn { font-size: 1rem; }
 
 /* 「換一站」：人到了景點常常不會當下就拍照，那個景點就一直算沒完成，
@@ -1147,14 +1172,13 @@ html[data-theme="washi"] .page:has(.daystrip)::after {
   background: var(--bg-elev); border: 1px solid var(--line); border-radius: var(--radius);
   padding: 16px; font-weight: 800; line-height: 1.3;
 }
+/* 2026-12-24 搬到卡片第一行右邊：看起來是小膠囊（跟「帶路」同一種），按得到的範圍照樣 44px 高（上下用負的外距收回來，不把那一行撐高） */
 .nextstn-switch {
-  appearance: none; display: block; width: 100%; margin-top: 8px;
-  background: none; border: 0; color: var(--muted);
-  font: inherit; font-weight: 700; font-size: 0.95rem;
-  padding: 12px; min-height: 46px; cursor: pointer; text-decoration: underline;
-  text-underline-offset: 4px;
+  appearance: none; flex: none; display: inline-flex; align-items: center; margin: -8px -2px -8px auto; padding: 0 0 0 8px;
+  background: none; border: 0; color: var(--text); font: inherit; min-height: 44px; cursor: pointer;
 }
-.nextstn-switch:active { color: var(--text); }
+.nextstn-switch > span { padding: 4px 12px; border: 1.5px solid currentColor; border-radius: 999px; font-size: 0.85rem; font-weight: 800; }
+.nextstn-switch:active > span { background: color-mix(in srgb, var(--text) 12%, transparent); }
 
 .here-pick {
   appearance: none; display: flex; align-items: center; gap: 12px; width: 100%;
@@ -1167,6 +1191,8 @@ html[data-theme="washi"] .page:has(.daystrip)::after {
 .here-pick-emoji { font-size: 1.5rem; flex: none; }
 .here-pick-name { flex: 1; min-width: 0; font-weight: 800; line-height: 1.35; }
 .here-pick-tick { flex: none; color: var(--primary-text); font-weight: 900; font-size: 1.2rem; }
+.here-pick-time { flex: none; color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+.here-pick-tag { flex: none; padding: 1px 8px; border: 1.5px solid currentColor; border-radius: 999px; font-size: 0.8rem; font-weight: 800; white-space: nowrap; }
 
 /* 標出「現在這一站」 */
 .qcollapse.is-here { border-color: var(--primary); }
@@ -1914,7 +1940,8 @@ textarea.field { resize: vertical; line-height: 1.6; }
 .qc-inner .qbig:last-child { margin-bottom: 12px; }
 
 /* ---------- 總行程編輯 ---------- */
-.plan-tip { font-size: 0.88rem; color: var(--muted); font-size: 0.95rem; line-height: 1.6; margin: 0 2px 16px; }
+.plan-page { overflow-anchor: none; }   /* 畫面停在原位由 js/views/plan.js 管，瀏覽器不要再補一次 */
+.plan-tip { color: var(--muted); font-size: 0.9rem; line-height: 1.5; margin: 0 2px 10px; }
 .plan-list { display: block; }
 .plan-divider {
   /* v1.70.2：要能換行。v1.69 之後這一列最多會有四個東西（第 N 天／N 個景點／
@@ -1935,7 +1962,7 @@ textarea.field { resize: vertical; line-height: 1.6; }
 .plan-row {
   display: flex; align-items: stretch; gap: 8px;
   background: var(--bg-elev); border: 1px solid var(--line); border-radius: 14px;
-  padding: 8px; margin-bottom: 8px;
+  padding: 5px; margin-bottom: 8px;
 }
 .plan-row.is-dragging { opacity: 0.35; }
 .plan-ghost {
@@ -1945,51 +1972,30 @@ textarea.field { resize: vertical; line-height: 1.6; }
 }
 .plan-handle {
   appearance: none; border: 0; background: var(--bg-elev-2); color: var(--muted);
-  border-radius: 10px; width: 42px; flex: none; font-size: 1.3rem; cursor: grab;
+  border-radius: 10px; width: 44px; flex: none; font-size: 1.3rem; cursor: grab;
   touch-action: none; display: grid; place-items: center;
 }
 .plan-handle:active { cursor: grabbing; background: var(--primary); color: var(--primary-ink); }
-.plan-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; justify-content: center; }
+/* 2026-12-24 整塊可以點（改時間、搬到別天）；▲ ▼ 左右並排：一列從 187px 變成一行名字加一行時間 */
+.plan-main { appearance: none; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; padding: 3px 2px;
+  flex: 1; min-width: 0; min-height: 48px; display: flex; flex-direction: column; gap: 2px; justify-content: center; border-radius: 10px; }
+.plan-main:active { background: var(--bg-elev-2); }
 .plan-name { font-size: 1rem; font-weight: 800; line-height: 1.3; }
 .plan-time { font-size: 0.85rem; color: var(--muted); font-weight: 700; }
-/* 兩顆等寬、圖示在前、數量用固定寬度的小徽章 ——
-   不然「改任務（3）」跟「景點設定」長度不同，一排看起來歪的 */
-/* v1.73.5：1fr 是 minmax(auto, 1fr)，而 auto 的下限是按鈕的 min-content ——
-   特大字級下兩顆撐大整條，畫到旁邊的 ▲▼ 上。minmax(0,1fr) 拆掉那個下限，
-   標籤就會照 .plan-mini-t 的設定收成「…」。（跟日期選擇的日曆同一個病。） */
-.plan-row-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
-.plan-row-actions .plan-mini {
-  display: flex; align-items: center; justify-content: center; gap: 4px;
-  width: 100%; min-height: 44px; padding: 4px 3px; font-size: 0.85rem; border-radius: 10px;   /* 左右 6 → 3：320 寬時「任務」才放得下 */
-}
-.plan-mini-ic { font-size: 0.95rem; line-height: 1; flex: none; }
-@media (max-width: 359px) { .plan-row-actions .plan-mini-ic { display: none; } }   /* 320 寬：圖示加數字就擠掉「任務」兩個字，留字 */
-/* v1.73.5：nowrap 的標籤在特大字級下比按鈕寬，畫到旁邊的 ▲▼ 上。
-   跟 .qline-sub 同一個病 —— 排不下就用「…」收掉，不要蓋到別人。 */
-.plan-mini-t { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.plan-mini-n {
-  min-width: 18px; padding: 0 4px; border-radius: 999px; flex: none;
-  background: var(--bg); color: var(--muted);
-  font-size: 0.72rem; font-weight: 800; text-align: center;
-}
-.plan-mini {
-  appearance: none; border: 1px solid var(--line); background: var(--bg-elev-2); color: var(--text);
-  border-radius: 999px; padding: 8px 16px; font-weight: 800; font-size: 0.9rem; cursor: pointer; min-height: 44px;
-}
-.plan-mini:active { transform: scale(0.95); }
-.plan-updown { display: flex; flex-direction: column; gap: 5px; flex: none; }
+.plan-updown { display: flex; align-items: center; gap: 4px; flex: none; }
 .plan-arrow {
   appearance: none; border: 1px solid var(--line); background: var(--bg-elev-2); color: var(--text);
-  border-radius: 10px; width: 44px; min-height: 44px; flex: 1; font-size: 1rem; font-weight: 800; cursor: pointer;
+  border-radius: 10px; width: 44px; height: 44px; flex: none; font-size: 1rem; font-weight: 800; cursor: pointer; padding: 0;
 }
 .plan-arrow:active { transform: scale(0.94); }
 .plan-arrow:disabled { opacity: 0.28; cursor: default; }
-.plan-addspot {
+.plan-addspot, .itin-add {
   appearance: none; width: 100%; border: 2px dashed var(--line); background: transparent;
   color: var(--primary-text); border-radius: 14px; padding: 14px; font-weight: 800; cursor: pointer;
   min-height: 52px; margin-bottom: 6px;
 }
-.plan-addspot:active { transform: scale(0.99); }
+.plan-addspot:active, .itin-add:active { transform: scale(0.99); }
+.itin-add { margin-top: 12px; }
 .plan-day-tools { display: flex; gap: 10px; margin-top: 20px; }
 .plan-day-tools .btn { flex: 1; margin-top: 0; }
 .day-move-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
@@ -2091,23 +2097,25 @@ textarea.field { resize: vertical; line-height: 1.6; }
 .contact-row-main { flex: 1; min-width: 0; }
 
 /* ---------- 天氣 ---------- */
-.wx-slot { margin-top: 14px; }
+.wx-slot { margin-top: 12px; }
 .wx-strip {
   appearance: none; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer;
   background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 16%, var(--bg-elev)), var(--bg-elev));
-  border: 1px solid var(--line); border-radius: var(--radius); padding: 14px;
+  border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px;
 }
 .wx-strip:active { transform: scale(0.99); }
 /* v1.146.0 還在查的時候：跟天氣條一樣高的一條（格子照天氣條自己的字撐高、字藏起來），查到了原地換上，下面不會被推開 */
-.wx-wait { background: var(--bg-elev); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+.wx-wait { background: var(--bg-elev); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 14px; }
 .wx-wait .wx-strip-day { background: color-mix(in srgb, var(--muted) 12%, transparent); border-radius: 10px; }
 .wx-wait .wx-strip-day > span { visibility: hidden; }
-.wx-wait-tip { margin-top: 10px; font-size: 0.95rem; font-weight: 600; line-height: 1.5; }
+.wx-wait-tip { margin-top: 6px; font-size: 0.95rem; font-weight: 600; line-height: 1.45; }
+/* 2026-12-24 壓扁：每一天上排是第幾天、下排圖示和溫度並排（原本三層疊著，整條 191px，把下一站卡推到半個畫面以下） */
 .wx-strip-days { display: flex; justify-content: space-between; gap: 4px; }
-.wx-strip-day { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: 1; font-size: 0.8rem; }
-.wx-strip-ic { font-size: 1.5rem; }
-.wx-strip-t { font-weight: 800; }
-.wx-strip-tip { margin-top: 10px; font-size: 0.95rem; font-weight: 600; line-height: 1.5; }
+.wx-strip-day { display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: 3px; flex: 1; min-width: 0; font-size: 0.8rem; line-height: 1.4; }
+.wx-strip-day > :first-child { grid-column: 1 / -1; text-align: center; }
+.wx-strip-ic { font-size: 1.15rem; }
+.wx-strip-t { font-weight: 800; font-size: 0.9rem; }
+.wx-strip-tip { margin-top: 6px; font-size: 0.95rem; font-weight: 600; line-height: 1.45; }
 
 .wx-advice {
   background: color-mix(in srgb, var(--accent) 14%, var(--bg-elev));
@@ -2197,7 +2205,7 @@ textarea.field { resize: vertical; line-height: 1.6; }
 .numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
 .numpad-key {
   appearance: none; border: 2px solid var(--line); background: var(--bg-elev); color: var(--text);
-  border-radius: 14px; font-size: 1.5rem; font-weight: 800; padding: 14px 0; cursor: pointer; min-height: 56px;
+  border-radius: 14px; font-size: 1.5rem; font-weight: 800; padding: 10px 0; line-height: 1.2; cursor: pointer; min-height: 56px;
 }
 .numpad-key:active { transform: scale(0.95); background: var(--bg-elev-2); }
 .numpad-del { color: var(--danger-text); }
@@ -2334,10 +2342,10 @@ textarea.field { resize: vertical; line-height: 1.6; }
 
 /* ---------- 「調整每天的行程」裡的任務編輯 ---------- */
 .plan-row { display: block; }
-.plan-row-top { display: flex; align-items: stretch; gap: 10px; }
+.plan-row-top { display: flex; align-items: stretch; gap: 6px; }
 .plan-ghost { display: block; }
-.plan-row-actions { flex-wrap: wrap; }
-.plan-quests { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.plan-quests { margin: 8px 4px 4px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.pq-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .pq-row {
   display: flex; align-items: flex-start; gap: 10px;
   padding: 10px 0; border-bottom: 1px solid var(--bg-elev-2);
@@ -2628,6 +2636,12 @@ textarea.field { resize: vertical; line-height: 1.6; }
 /* 基準寬度用 em 不用 px：字級放大時它跟著放大，所以「特大字＋360px」會自己換成上下排，
    而不是把「🖼️ 從相簿選」折成兩行（layouttest 在 320px/m 與 360px/xl 各抓到一次）。 */
 .qline-add .addphoto-row .btn { min-height: 48px; font-size: 1rem; flex: 1 1 7em; }
+/* 沒有任務的站（2026-12-24）：拍照、相簿、新增任務一列三顆，圖在上、字在下，320 寬也放得下 */
+.qline-add.is-bare { grid-template-columns: 2fr 1fr; }
+.qline-add.is-bare .autoq-note { grid-column: 1 / -1; }
+.qline-add.is-bare .addphoto-row { order: -1; gap: 8px; flex-wrap: nowrap; }
+.qline-add.is-bare .btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 62px; margin-top: 0; padding: 6px 0; font-size: 0.9rem; line-height: 1.25; white-space: nowrap; flex: 1 1 0; }
+.qa-plus { font-size: 1.25rem; line-height: 24px; }
 
 /* ---------- 任務列（收合 88px，點開才給大圖） ---------- */
 /* 之前每張卡固定 414px，一個螢幕只放得下 1.7 個任務，五個任務的景點要滑 2300px。*/
@@ -2834,7 +2848,7 @@ textarea.field { resize: vertical; line-height: 1.6; }
 .plan-addrow .plan-search { white-space: nowrap; }
 
 /* ---- 規劃第 2 批：時刻鏈、移動時間、排順序 ---- */
-.plan-travel-note { font-size: 0.82rem; color: var(--muted); padding: 2px 0 4px 54px; pointer-events: none; }
+.plan-travel-note { font-size: 0.82rem; color: var(--muted); padding: 1px 0 2px 52px; pointer-events: none; }
 .plan-travel-note.far { color: var(--warn-text); padding-right: 8px; line-height: 1.45; }
 /* 大眾運輸（v1.68）：實際班次，跟「開車估算」要看得出差別 —— 所以給底色與正常字級，
    開車那一行縮成附註。長輩看的是「幾點的車、在哪上車」，那一行不能小。 */
@@ -2863,7 +2877,6 @@ textarea.field { resize: vertical; line-height: 1.6; }
 .plan-conflict { font-size: 0.85rem; line-height: 1.45; color: var(--warn-text); font-weight: 700;
   margin-top: 4px; padding: 6px 8px; border-radius: 8px;
   background: color-mix(in srgb, #ffb14e 14%, transparent); }
-.plan-pin.on { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 18%, transparent); }
 .pd-opt { min-height: 44px; padding: 4px 12px; white-space: nowrap; flex: 0 0 auto; }
 /* v1.126.0（Yolin 2026-12-15「兩個按鈕不要換行，可以適當縮小」）：每天標題列的按鈕（排順序、大眾運輸、出發時刻、檢查）
    字與左右留白縮小、間距收窄，讓「第 N 天／N 個景點」加兩顆按鈕在 390px 排進同一行；高度不動（觸控底線）。
@@ -2913,10 +2926,10 @@ textarea.field { resize: vertical; line-height: 1.6; }
 .modal-x:active { background: var(--bg-elev-2); }
 /* 幾點到＝雙下拉（時/分），不再用原生 time input —— iOS 上空值會被畫成當下時間 */
 .fs-hm { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
-/* 景點卡壓扁：名稱列右側放 📌 */
+/* 名稱列右側：釘住的站放 📌 */
 .plan-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .plan-name-row .plan-name { flex: 1; min-width: 0; }
-.plan-pin.compact { flex: none; min-width: 46px; min-height: 44px; padding: 2px 8px; }
+.plan-pinned { flex: none; font-size: 0.9rem; }
 
 /* ---------- 找附近（v1.59） ---------- */
 .nl-center { margin-bottom: 2px; }
@@ -2967,7 +2980,8 @@ textarea.field { resize: vertical; line-height: 1.6; }
   border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 16%, var(--bg-elev)); border: 1.5px solid var(--accent); }
 .cd-big { font-size: 1.35rem; font-weight: 900; }
 .cd-sub { color: var(--muted); font-size: 0.95rem; }
-.trip-card-cd { margin-top: 2px; font-weight: 700; color: var(--accent-text); }
+.trip-card-cd, .trip-card-now { margin-top: 2px; font-weight: 700; color: var(--accent-text); }
+.trip-card-now { display: flex; flex-wrap: wrap; gap: 0 10px; overflow-wrap: anywhere; }
 
 /* ---------- 減少動態效果（v1.74.11）---------- */
 /* <html class="reduce-motion">：系統設定「減少動態效果」或設定頁的開關（js/prefs.js）。
@@ -3040,6 +3054,18 @@ body.in-wizard #tabbar { display: none; }
 .fs-sheet-t { font-size: 1.05em; min-width: 0; overflow-wrap: anywhere; }
 .fs-quest { display: inline-block; margin: 4px 0 2px; padding: 2px 8px; border-radius: 999px; font-size: .82em; font-weight: 700;
   background: color-mix(in srgb, var(--primary) 22%, transparent); }
+/* 一站的快速面板（js/stopsheet.js，2026-12-24）：跟上面同一張底部面板；最上面一排動作用 .th-quick 那一套 */
+.stop-sheet .btn-sm { min-height: 44px; }
+.stop-bg { touch-action: none; }
+.stop-sheet:focus { outline: none; }
+.stop-acts { margin: 0 0 14px; }
+.stop-emo { font-size: 1.2rem; line-height: 24px; }
+@media (max-width: 359px) { .stop-sheet .fs-grid2 { grid-template-columns: 5fr 4fr; } .stop-sheet .fs-grid2 .field { font-size: 0.85rem; } }   /* 「第 10 天・12/26」寫得完 */
+.stop-note { margin: 0 0 10px; font-weight: 700; }
+.stop-end { display: flex; gap: 8px; margin-top: 4px; }
+.stop-end .btn { margin-top: 0; }
+.stop-end .stop-del { flex: 0 0 auto; color: var(--danger-text); }
+.stop-end .stop-save { flex: 1 1 0; }
 /* 一段字不在中間斷行（定案順序 8：「共 5 天 4／夜」「退／房」） */
 .nw { white-space: nowrap; }
 /* 整塊換行，比一行寬才在裡面折（js/ui.js 的 chunk；v1.146.0） */
@@ -3071,7 +3097,6 @@ body.in-wizard #tabbar { display: none; }
 html[data-theme="washi"] .card,
 html[data-theme="washi"] .fl-card,
 html[data-theme="washi"] .stay-card,
-html[data-theme="washi"] .info-card,
 html[data-theme="washi"] .today-card,
 html[data-theme="washi"] .itin-stop,
 html[data-theme="washi"] .qcollapse,
@@ -3085,10 +3110,6 @@ html[data-theme="washi"] .th-plan { box-shadow: 2px 2px 0 var(--line); }
 html[data-theme="washi"] .btn.btn-ghost { box-shadow: none; }
 html[data-theme="washi"] .btn.btn-ghost::after { content: none; }
 html[data-theme="washi"] .btn.btn-ghost:active { transform: none; background: var(--bg-elev-2); }
-
-/* D4 區塊標題上方 40px → 28px：行程分頁「旅途資訊」「每天的行程」之間空太多，整頁被拉長。
-   第二輪（Codex r2-a 第 1 條）：只限行程分頁，其他頁維持 11-13 貼紙風定的 40px，不連帶把設定、找景點變密。 */
-html[data-theme="washi"] .itin-pane > .section-label:not(:first-child) { margin-top: 28px; }
 
 /* D5 找景點的結果卡：米色底＋細框 → 白卡＋墨框，跟 App 其他卡同一套；珊瑚「＋ 加入」在白底上才是唯一的重點。 */
 html[data-theme="washi"] .fs-row { background: var(--bg-elev); border: 2px solid var(--line); }
@@ -3134,7 +3155,6 @@ button, .btn, [role="tab"], #tabbar a, #tabbar button {
 .itin-mapfold { margin-top: 12px; }
 .itin-mapfold-sum { min-height: 44px; display: flex; align-items: center; gap: 8px; font-weight: 700; cursor: pointer; padding: 4px 2px; }
 .itin-mapfold[open] > .itin-mapfold-sum { margin-bottom: 6px; }
-.info-fold-mid { margin-bottom: 8px; }
 
 /* 2026-12-11 推薦景點的選擇區：天數、中心站兩個下拉上下排；類別是 .seg 分段鈕（四格等寬一列），跟上下留距離 */
 .fs-rec-pick { display: block; margin-top: 10px; }
@@ -3142,7 +3162,7 @@ button, .btn, [role="tab"], #tabbar a, #tabbar button {
 .fs-rec-cats { margin: 14px 0 10px; }
 .fs-rec-cats button { padding: 10px 4px; white-space: nowrap; color: var(--text); }
 .fs-rec-cats button.on { background: var(--primary); color: var(--primary-ink); }
-/* 2026-12-11 下午：收合列右邊的小箭頭（路線圖與播放、旅途資訊）。收起朝右、展開朝下；summary 是 flex，瀏覽器自己的三角形不會出來 */
+/* 2026-12-11 下午：收合列右邊的小箭頭（路線圖與播放）。收起朝右、展開朝下；summary 是 flex，瀏覽器自己的三角形不會出來 */
 .fold-arrow { list-style: none; }
 .fold-arrow::-webkit-details-marker { display: none; }
 .fold-arrow::after {

@@ -2,7 +2,7 @@
 //
 // 建行程（js/views/create.js，沒匯入行程表時）建好就直接進 ①，網址帶 ?setup=1：
 //   · 三頁頁首都是同一條進度條（wizardBar），看得出在第幾步；
-//   · 每步底下「下一步」與「略過，之後再設定」（wizardNav）——兩顆都往下一步，只是字不一樣（有沒有填都能走）；
+//   · 每步底下一顆「下一步」（wizardNav）——有沒有填都能走。2026-12-24 之前還有一顆「略過，之後再設定」，按下去是同一件事；
 //   · 流程中底部導覽列藏起來（app.js renderTabs 看 ?setup=1），不會一路跳亮不同分頁；
 //   · ③ 找景點的「✔ 完成」結束精靈、進「行程」分頁。
 // 不是新路由：航班、住宿、找景點還是原本那三頁，帶 setup=1 才多這兩塊；重新整理也還在精靈裡，不會重建行程。
@@ -28,5 +28,5 @@ export function wizardNav(tripId, step) {
   const go = async () => (await import('./router.js')).navigate(nextPath(tripId, step), { replace: true });
   return h('div', { class: 'wiz-nav' },
     h('button', { class: 'btn btn-primary btn-block setup-next', type: 'button', onclick: go }, `下一步：${STEPS[step]} ›`),
-    h('button', { class: 'btn btn-ghost btn-block setup-skip', type: 'button', onclick: go }, '略過，之後再設定'));
+    h('p', { class: 'form-hint center' }, '還沒訂好也可以先往下，之後隨時能補。'));
 }

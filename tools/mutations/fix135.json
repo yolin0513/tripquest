@@ -39,28 +39,30 @@
   },
   {
     "name": "fix135 今天拍完不接飯店",
-    "why": "（事前寫：2026-12-17 v1.135.0，跑之前）拿掉「今天拍完→飯店」。C今天拍完 那趟會跳去第 3 天的士林夜市。預期只紅 C13。",
+    "why": "（事前寫：2026-12-17 v1.135.0，跑之前）拿掉「今天拍完→飯店」。C今天拍完 那趟會跳去第 3 天的士林夜市。預期只紅 C13。（2026-12-24 事前改，跑之前：規則搬到 js/nextstop.js；同一趟另外多了 D2「明天先去」、D3「明天的行程」，下一站變成明天那一站時都不出 → 補 D2、D3。）",
     "expect": [
-      "C13 "
+      "C13 ",
+      "D2 ",
+      "D3 "
     ],
-    "file": "js/views/trip.js",
-    "find": "  if (tonight && !allDone && !undone.some(",
-    "replace": "  if (false && tonight && !allDone && !undone.some(",
+    "file": "js/nextstop.js",
+    "find": "  if (tonight) return { stay: tonight };",
+    "replace": "  if (false) return { stay: tonight };",
     "cmd": "node scripts/hometest.mjs"
   },
   {
     "name": "fix135 還有站沒拍就先帶去飯店",
-    "why": "（事前寫：2026-12-17 v1.135.0，跑之前）不看今天還有沒有沒拍的站。C今天六站（今晚有旅店甲）的下一站變飯店。預期紅 C1、C2、C4、C5（下一站卡與今晚住那一列都變了）、C14。",
+    "why": "（事前寫：2026-12-17 v1.135.0，跑之前）不看今天還有沒有沒拍的站。C今天六站（今晚有旅店甲）的下一站變飯店。預期紅 C1、C2、C4、C5（下一站卡與今晚住那一列都變了）、C14。（2026-12-24 事前改，跑之前：規則搬到 js/nextstop.js；下一站是飯店時下面改列今天剩下的站，「整天的行程 ›」還在 → C2 不再紅；C18 第一列變成士林夜市 → 紅；D11 是自己挑的站、不經這一行 → 不紅。）",
     "expect": [
       "C1 ",
-      "C2 ",
       "C4 ",
       "C5 ",
-      "C14 "
+      "C14 ",
+      "C18 "
     ],
-    "file": "js/views/trip.js",
-    "find": " && !undone.some((s) => (s.day || 1) === today)) return { stay: tonight };",
-    "replace": ") return { stay: tonight };",
+    "file": "js/nextstop.js",
+    "find": "  if (next) return { spot: next };",
+    "replace": "  if (next && !tonight) return { spot: next };",
     "cmd": "node scripts/hometest.mjs"
   },
   {
@@ -82,7 +84,7 @@
       "S5 ",
       "S6 "
     ],
-    "file": "js/views/trip.js",
+    "file": "js/daystrip.js",
     "find": "    bar.hidden = !(see > 0 && all > see + 1);",
     "replace": "    bar.hidden = true;",
     "cmd": "node scripts/itinviewtest.mjs"
@@ -93,7 +95,7 @@
     "expect": [
       "S5 "
     ],
-    "file": "js/views/trip.js",
+    "file": "js/daystrip.js",
     "find": "  track.addEventListener('scroll', paintBar, { passive: true });",
     "replace": "",
     "cmd": "node scripts/itinviewtest.mjs"
@@ -104,7 +106,7 @@
     "expect": [
       "S6 "
     ],
-    "file": "js/views/trip.js",
+    "file": "js/daystrip.js",
     "find": "    bar.hidden = !(see > 0 && all > see + 1);",
     "replace": "    bar.hidden = false;",
     "cmd": "node scripts/itinviewtest.mjs"

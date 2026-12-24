@@ -226,7 +226,8 @@ try {
   const noObj = async (label) => { if (await page.evaluate(() => document.body.textContent.includes('[object'))) objText.push(label); };
   await noObj('找景點');
 
-  // 一趟進行中的行程（今天是第 1 天），三站都在今天；乙寺、打卡那站各拍一張（沒拍完），梧棲漁港沒拍 → 下一站是梧棲漁港
+  // 一趟進行中的行程（今天是第 1 天），三站都在今天、都還沒拍 → 下一站是梧棲漁港、接下來是另外兩站。
+  // 照片牆要的照片（乙寺、打卡那站各一張）到 H5-6 之前才放：2026-12-24 起拍過照片的站算走過了，不會再出現在下一站、今天接下來。
   const today = await page.evaluate(() => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; });
   const h5 = await page.evaluate(async (o) => {
     const s = await import('./js/store.js');
@@ -246,15 +247,13 @@ try {
       { name: '乙寺', region: '某地', source: 'auto', emoji: '🛕', theme: 'heritage' },
       { name: g.name, region: g.cityName, source: 'curated', placeId: g.id, emoji: '🏯', theme: 'urban' },
     ];
-    const mk = (hue) => { const c = document.createElement('canvas'); c.width = 200; c.height = 150; const x = c.getContext('2d'); x.fillStyle = `hsl(${hue},60%,50%)`; x.fillRect(0, 0, 200, 150); return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.8)); };
+    const first = [];      // 每一站的第一個任務
     for (let i = 0; i < defs.length; i++) {
       const sid = uuid();
       await s.put({ id: sid, type: 'spot', tripId: tid, day: 1, order: i, lat: 24.2 + i * 0.05, lng: 120.5 + i * 0.05, ...defs[i] });
-      const qs = [];
-      for (let k = 0; k < 2; k++) { const qid = uuid(); qs.push(qid); await s.put({ id: qid, type: 'quest', tripId: tid, spotId: sid, title: `任務${i}-${k}`, kind: 'thing', order: k }); }
-      if (i > 0) await importPhoto(new File([await mk(40 * i)], 'p.jpg', { type: 'image/jpeg' }), { tripId: tid, questId: qs[0], memberId: mA, allowGeo: false });
+      for (let k = 0; k < 2; k++) { const qid = uuid(); if (!k) first.push(qid); await s.put({ id: qid, type: 'quest', tripId: tid, spotId: sid, title: `任務${i}-${k}`, kind: 'thing', order: k }); }
     }
-    return { tid, gion: { name: g.name, emoji: g.emoji }, wuqiEmoji: w.emoji };
+    return { tid, mA, first, gion: { name: g.name, emoji: g.emoji }, wuqiEmoji: w.emoji };
   }, { today });
   const GN = h5.gion.name;
   const okEmo = (e) => typeof e === 'string' && e !== '' && e !== '📍' && e !== '🌊' && e !== '🛕' && e !== '🏯';
@@ -291,6 +290,11 @@ try {
   yes(foodOk(pl[0]) && plain(pl[1], '乙寺') && chkOk(pl[2]) && !leak(pl), `H5-5 調整行程：梧棲漁港 food 圖示、乙寺「📍 乙寺」、打卡那站 checkin 圖示；存著的都沒露出來`, show4(pl));
 
   // H5-6 照片牆「要看哪些照片？」（下拉放不了圖，只有符號；只列有照片的乙寺、打卡那站）
+  await page.evaluate(async ({ tid, mA, first }) => {
+    const { importPhoto } = await import('./js/photos.js');
+    const mk = (hue) => { const c = document.createElement('canvas'); c.width = 200; c.height = 150; const x = c.getContext('2d'); x.fillStyle = `hsl(${hue},60%,50%)`; x.fillRect(0, 0, 200, 150); return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.8)); };
+    for (const i of [1, 2]) await importPhoto(new File([await mk(40 * i)], 'p.jpg', { type: 'image/jpeg' }), { tripId: tid, questId: first[i], memberId: mA, allowGeo: false });
+  }, h5);
   await cold(`#/trip/${h5.tid}/people`, '.wall-ctl');
   await page.evaluate(() => { [...document.querySelectorAll('.wall-ctl')].find((b) => (b.querySelector('.wall-ctl-label')?.textContent || '') === '全部照片')?.click(); });
   await page.waitForSelector('.pick-row-label', { timeout: 8000 });

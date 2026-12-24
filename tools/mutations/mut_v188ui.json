@@ -22,8 +22,8 @@
     "why": "（事前寫 2026-11-14 14:40，跑之前）app.js 判斷「這一頁屬於行程分頁」的那一串不認 itinposter：進了海報那一頁，底部沒有一格亮。預期只紅 P1b。",
     "expect": ["P1b 進了海報那一頁"],
     "file": "js/app.js",
-    "find": "    const isItin = /^\\/trip\\/[^/]+\\/(itinerary|plan|flights|stays|buy|memories|album|badges|recap|poster|itinposter)$/.test(p);",
-    "replace": "    const isItin = /^\\/trip\\/[^/]+\\/(itinerary|plan|flights|stays|buy|memories|album|badges|recap|poster)$/.test(p);",
+    "find": "    const isItin = /^\\/trip\\/[^/]+\\/(itinerary|plan|findspot|spot\\/[^/]+|flights|stays|buy|memories|album|badges|recap|poster|itinposter)$/.test(p);",
+    "replace": "    const isItin = /^\\/trip\\/[^/]+\\/(itinerary|plan|findspot|spot\\/[^/]+|flights|stays|buy|memories|album|badges|recap|poster)$/.test(p);",
     "cmd": "node scripts/itinpostertest.mjs"
   },
   {

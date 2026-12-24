@@ -16,7 +16,7 @@ import { photoIcon } from './glyphs.js';
 
 // ensureQuest：選了照片之後、開始匯入之前呼叫一次，用來「照片任務還不存在就先建起來」
 // （v1.74：沒有任務的地點也要能直接放照片 —— 照片仍然掛在任務底下，不動資料結構）。
-export function addPhotoButtons(tripId, questId, { compact = false, icons = false, onDone, ensureQuest = null } = {}) {
+export function addPhotoButtons(tripId, questId, { compact = false, icons = false, short = false, onDone, ensureQuest = null } = {}) {
   // 拍照（叫相機）與從相簿選（不加 capture）各一個 input，共用同一套處理
   const camInput = h('input', { type: 'file', accept: 'image/*', capture: 'environment', multiple: true, hidden: true });
   const libInput = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
@@ -132,8 +132,9 @@ export function addPhotoButtons(tripId, questId, { compact = false, icons = fals
       photoIcon('cam', 24), done ? '再拍一張' : '拍照'),
     h('button', {
       class: `${cls} btn-soft`, style: compact ? '' : 'margin-top:10px',
+      'aria-label': short ? '從相簿選' : null,   // short：三顆排一列、只寫「相簿」（任務頁沒有任務的站）
       onclick: () => libInput.click(),
-    }, photoIcon('lib', 24), compact ? '從相簿選' : '從相簿選（可多張）'),
+    }, photoIcon('lib', 24), short ? '相簿' : compact ? '從相簿選' : '從相簿選（可多張）'),
   );
 }
 

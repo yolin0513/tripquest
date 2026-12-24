@@ -1,7 +1,7 @@
 // 完成時刻的吉祥物＋行程分頁的收合（npm run donemomenttest；會開瀏覽器）
 //
 // 涵蓋的程式：js/ui.js（toast、toastDone、DONE_POSE）、js/views/stays.js（存好住宿）、js/views/findspot.js（加入景點、精靈「完成，去看行程」）、
-//   js/views/trip.js（itinerary 的 mapFold、infoFold、FOLD_MAP_KEY、FOLD_INFO_KEY）、css/style.css（#toast > .toast-pose、.itin-mapfold、.info-fold-mid）
+//   js/views/trip.js（itinerary 的 mapFold、FOLD_MAP_KEY、itinQuick）、css/style.css（#toast > .toast-pose、.itin-mapfold、.itin-quick）
 // 2026-12-11 Yolin「那兩項都做」：
 //   (A) 吉祥物出現在完成時刻（住宿存好、加入景點後、精靈完成）：用現有圖、固定尺寸與位置、不擋操作、短暫出現不花俏
 //   (B) 行程分頁密度：地圖與播放區可收合、非當天的內容先收起；收合狀態要記住；底部導覽列不改
@@ -17,14 +17,13 @@
 //   DM07 精靈第 3 步（有景點）按「✔ 完成，去看行程」：進行程分頁，提示「新旅程設定好了」上緣是星星（star）
 //   DM09 找景點搜不到（沒網路）：「手動輸入」上有湯圓搔頭（前置）→ 從那顆鈕加入：提示只有字（頁面上已經有一張新姿勢，一個畫面一張）
 //   DM08 精靈走完但一個景點都沒有：提示只有字；畫面上唯一的新姿勢是「＋ 去安排景點」上的地圖（一個畫面一張）
-//   DF01 旅途中（今天是第 2 天）的行程分頁：旅途資訊收成一列（預設收著、裡面是航班・住宿・待買那張卡）；只顯示今天那一天，別天收著
+//   DF01 旅途中（今天是第 2 天）的行程分頁：航班、住宿、待買、調整行程排成一排，不用先點開（2026-12-24；原本收成一列「旅途資訊」）；只顯示今天那一天，別天收著
 //   DF02 今天那一天的「路線圖與播放」預設收著（2026-12-11 下午 Yolin「預設關、要有小箭頭」）、還沒建地圖、右邊有箭頭（朝右）
 //   DF03 點一下打開：地圖這時才建出來、看得到，記在這支手機（localStorage tripquest.fold.map＝1）；別天跟著開；箭頭轉成朝下
 //   DF04 重新打開 App 再進來：照記住的（打開、地圖在）
 //   DF05 再點收起：地圖藏起來、記成 0
-//   DF08 旅途資訊那一列也有同一種箭頭（收著朝右）
-//   DF06 打開旅途資訊那一列 → 重新打開 App：照樣打開（記住）
-//   DF07 出發前：旅途資訊照舊攤開（沒有那一列收合）；底部導覽列照舊五格
+//   DF06 旅途中：看得到第一站（不用捲）——上面壓扁成標題、四顆、日期列、當天標題
+//   DF07 出發前：同一排四顆、同一個位置；底部導覽列照舊五格
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -207,19 +206,20 @@ const waitPose = (page) => page.waitForFunction(() => document.querySelector('#t
   const st = () => page.evaluate(() => {
     // 收著的 <details> 裡面的東西 Chrome 用 content-visibility 藏（getClientRects 照樣有框），所以用 checkVisibility 判斷
     const vis = (e) => !!e && e.checkVisibility({ contentVisibilityAuto: true, visibilityProperty: true });
-    const fold = document.querySelector('.info-fold-mid');
+    const quick = [...document.querySelectorAll('#itin-pane-plan .itin-quick button')].filter(vis);
+    const stop1 = document.querySelector('.itin-day.open .tl-item');
     const days = [...document.querySelectorAll('.itin-day')].map((d) => ({ day: d.dataset.day, open: d.classList.contains('open'), shown: vis(d.querySelector('.dc-body')) }));
     const today = document.querySelector('.itin-day.open');
     const mf = today && today.querySelector('.itin-mapfold');
     return {
-      fold: !!fold, foldOpen: !!fold && fold.open, foldCard: !!fold && !!fold.querySelector('.info-card .stay-entry'),
-      looseCard: [...document.querySelectorAll('#itin-pane-plan > .info-card')].length,
+      quick: quick.map((b) => b.textContent), quickY: quick.length ? Math.round(quick[0].getBoundingClientRect().top + scrollY) : -1, folds: document.querySelectorAll('#itin-pane-plan details:not(.itin-mapfold)').length,
+      stop1: stop1 ? Math.round(stop1.getBoundingClientRect().top + scrollY) : -1, tabTop: Math.round(document.getElementById('tabbar').getBoundingClientRect().top),
       days, mf: !!mf, mfOpen: !!mf && mf.open, mapBuilt: !!mf && !!mf.querySelector('.daymap'), mapShown: !!mf && vis(mf.querySelector('.daymap')),
       allMf: [...document.querySelectorAll('.itin-mapfold')].map((x) => x.open),
-      key: localStorage.getItem('tripquest.fold.map'), ikey: localStorage.getItem('tripquest.fold.info'),
+      key: localStorage.getItem('tripquest.fold.map'),
       tabs: document.querySelectorAll('#tabbar .tab, #tabbar button, #tabbar a').length,
       // 箭頭：summary 的 ::after 有畫（content 不是 none、有框線）＋轉的角度（收著 -45°＝朝右、打開 45°＝朝下）
-      arrow: arrowOf(mf && mf.querySelector(':scope > summary')), iarrow: arrowOf(fold && fold.querySelector(':scope > summary')),
+      arrow: arrowOf(mf && mf.querySelector(':scope > summary')),
     };
     function arrowOf(sum) {
       if (!sum) return null;
@@ -232,11 +232,12 @@ const waitPose = (page) => page.waitForFunction(() => document.querySelector('#t
   await goItin();
   const s1 = await st();
   const onlyToday = s1.days.filter((d) => d.shown).map((d) => d.day);
-  yes(s1.fold && !s1.foldOpen && s1.foldCard && s1.looseCard === 0 && J(onlyToday) === J(['2']),
-    'DF01 旅途中：旅途資訊收成一列（預設收著）；只顯示今天（第 2 天），別天收著', J(s1));
+  const FOUR = ['航班', '住宿', '待買', '調整行程'];
+  yes(J(s1.quick) === J(FOUR) && s1.folds === 0 && J(onlyToday) === J(['2']),
+    'DF01 旅途中：航班、住宿、待買、調整行程一排直接看得到（沒有要先點開的那一列）；只顯示今天（第 2 天），別天收著', J(s1));
   yes(s1.mf && !s1.mfOpen && !s1.mapBuilt && s1.key === null && s1.allMf.length >= 2 && s1.allMf.every((x) => !x) && s1.arrow === -45,
     'DF02 今天的「路線圖與播放」預設收著、還沒建地圖、右邊有朝右的箭頭', J(s1));
-  yes(s1.iarrow === -45, 'DF08 旅途資訊那一列也有同一種箭頭（收著朝右）', J({ iarrow: s1.iarrow }));
+  yes(s1.stop1 > 0 && s1.stop1 + 44 <= s1.tabTop, `DF06 旅途中：今天的第一站不用捲就看得到（第一站上緣 ${s1.stop1}px、底部分頁列從 ${s1.tabTop}px 起）`, J({ stop1: s1.stop1, tabTop: s1.tabTop }));
   await page.evaluate(() => document.querySelector('.itin-day.open .itin-mapfold-sum')?.click());
   await sleep(500);
   const s3 = await st();
@@ -250,19 +251,13 @@ const waitPose = (page) => page.waitForFunction(() => document.querySelector('#t
   await sleep(300);
   const s5 = await st();
   yes(!s5.mfOpen && !s5.mapShown && s5.key === '0', 'DF05 再點收起：地圖藏起來、記成 0', J(s5));
-  await page.evaluate(() => document.querySelector('.info-fold-mid > summary')?.click());
-  await sleep(200);
-  await page.reload({ waitUntil: 'networkidle0' });
-  await goItin();
-  const s6 = await st();
-  yes(s6.fold && s6.foldOpen && s6.ikey === '1', 'DF06 旅途資訊打開過 → 重新打開 App 照樣打開', J(s6));
 
   const t7 = await seed(page, { title: '合成出發前', startOffset: 9, dayCount: 2, spots: [[1, '合成六']] });
   await page.evaluate((t) => { location.hash = `#/trip/${t}/itinerary`; }, t7);
   await page.waitForSelector('.itin-day', { timeout: 10000 }).catch(() => {});
   await sleep(400);
   const s7 = await st();
-  yes(!s7.fold && s7.looseCard === 1 && s7.tabs === s1.tabs && s7.tabs >= 4, 'DF07 出發前：旅途資訊照舊攤開；底部導覽列格數不變', J(s7));
+  yes(J(s7.quick) === J(FOUR) && s7.quickY > 0 && s7.quickY === s1.quickY && s7.tabs === s1.tabs && s7.tabs >= 4, 'DF07 出發前：同一排四顆、同一個位置；底部導覽列格數不變', J(s7));
   await ctx.close();
 }
 

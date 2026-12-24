@@ -126,14 +126,15 @@ export function modal({ title, body, actions, closeX = false, expose = null, sti
 }
 
 // 平滑捲到某個位置。行程頁的「捲到今天」與底部分頁的「再按一次回到最上面」共用。
+// top 可以給函式：每一格重新問一次要捲到哪（捲的途中上面的內容還在長高時，才停得準；調整行程用）。
 export function smoothScrollTo(top) {
+  const to = typeof top === 'function' ? top : () => top;
   // 尊重系統／App 的「減少動態效果」：直接跳過去，不做動畫
   if (document.documentElement.classList.contains('reduce-motion')) {
-    window.scrollTo(0, top);
+    window.scrollTo(0, to());
     return;
   }
   const from = window.scrollY;
-  const dist = top - from;
   const dur = 320;                       // 要快：長輩不喜歡畫面慢慢飄
   const t0 = performance.now();
   let cancelled = false;
@@ -153,7 +154,7 @@ export function smoothScrollTo(top) {
   const step = (now) => {
     if (cancelled) { cleanup(); return; }
     const p = Math.min(1, (now - t0) / dur);
-    window.scrollTo(0, from + dist * (1 - Math.pow(1 - p, 3)));   // ease-out
+    window.scrollTo(0, from + (to() - from) * (1 - Math.pow(1 - p, 3)));   // ease-out
     if (p < 1) requestAnimationFrame(step);
     else cleanup();
   };

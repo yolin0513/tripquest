@@ -60,6 +60,16 @@ export function takeDayJump(storage, tripId, dayNums, now = Date.now()) {
   return dayNums.includes(j.day) ? j.day : null;
 }
 
+// 「上次看哪一天」（任務頁、行程分頁的日期列，只記在這支手機）：連哪一天記的一起存。
+// 旅程進行中只認今天記的——昨天看著第 2 天，今天打開要回到今天；出發前、結束後、沒設日期不看是哪天記的（排到第 5 天，明天接著排）。
+// 2026-12-24 以前只存天數（'3'）：行程分頁沒有期限，隔天打開還停在昨天。舊格式在旅程中當成過期。
+export const dayPickText = (day, iso) => `${day}|${iso}`;
+export function dayPickOf(raw, { during, iso }) {
+  const [v, on] = String(raw || '').split('|');
+  if (!/^\d+$/.test(v) || (during && on !== iso)) return null;
+  return Number(v);
+}
+
 // 第 day 天是星期幾（「週五」）。沒設出發日、日期不存在、天數不對 → ''（不猜）
 const WEEK = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
 export function weekdayLabel(startDate, day) {
@@ -75,6 +85,19 @@ export function dayRoute(spots) {
   if (!names.length) return '';
   return names.length === 1 ? names[0] : `${names[0]} → ${names[names.length - 1]}`;
 }
+
+// 出發前還缺什麼（2026-12-24；主頁「每天的行程」那張卡用）。只算使用者自己填的東西，不猜。
+//   span：整趟幾天（沒設日期是 0 → 不知道有幾天，什麼都不說）。spotDays：有景點的天。
+//   stayNights：哪幾晚有住宿（第 d 晚＝第 d 天睡的那一晚；最後一天回家，不算一晚）。flyNights：在飛機上過夜的那幾晚（抵達日比起飛日晚），不算缺。
+//   anyStay：填過任何一間沒有。一間都沒填時只回 noStay（逐晚列 9 個數字沒有意義）。
+export function planGaps({ span, spotDays, stayNights, flyNights = new Set(), anyStay }) {
+  if (!(span > 0)) return { days: [], nights: [], noStay: false };
+  const all = Array.from({ length: span }, (_, i) => i + 1);
+  const nights = all.slice(0, -1).filter((d) => !stayNights.has(d) && !flyNights.has(d));
+  return { days: all.filter((d) => !spotDays.has(d)), nights: anyStay ? nights : [], noStay: !anyStay && nights.length > 0 };
+}
+// 缺的那幾個怎麼寫：三個以內列出來（「第 5、8 天還沒排景點」），再多就寫總數（「還有 6 天沒排景點」）
+export const gapText = (list, unit, what) => (list.length <= 3 ? `第 ${list.join('、')} ${unit}還${what}` : `還有 ${list.length} ${unit}${what}`);
 
 // 時間軸的三態：{ 景點 id: 'past' | 'now' | 'next' }。
 // 只有 live（進行中、看的是今天）而且「現在這一站」就在這一天才分；否則回 {}——

@@ -5,7 +5,7 @@
 // 畫面上的每一處、尺寸、深淺主題在 scripts/uiicontest.mjs。
 //
 //   UI01 程式裡每一個 uiIcon('名字')／iconText('名字') 的名字都在 js/uiicons.js 的 ICON 裡（打錯字在畫面上是直接丟例外、整頁畫不出來）
-//        前置：登記 15 個、數到的呼叫 ≥ 40 個；對照組：一段寫錯名字的合成程式碼必須被抓到
+//        前置：登記 16 個、數到的呼叫 ≥ 40 個；對照組：一段寫錯名字的合成程式碼必須被抓到
 //   UI02 換掉的那幾處，舊的「表情符號＋字」原文在 js/ 裡一處都不剩（登記制：下面 OLD 的每一條；母體 ≥ 30 條）
 //        對照組：一段含舊原文的合成程式碼必須被抓到
 import fs from 'node:fs';
@@ -28,7 +28,7 @@ const ctrlBad = callNames("x(uiIcon('planee', 20)); y(...iconText('gear', 'a'));
 const calls = jsFiles.filter((f) => !f.endsWith('uiicons.js')).flatMap((f) => callNames(fs.readFileSync(f, 'utf8')).map((n) => ({ f: path.relative(ROOT, f), n })));
 const badCalls = calls.filter((c) => !NAMES.includes(c.n));
 console.log(`掃了 js/ 底下 ${jsFiles.length} 支 .js`);
-yes(NAMES.length === 15 && calls.length >= 40 && badCalls.length === 0 && ctrlBad.length === 1 && ctrlBad[0] === 'planee',
+yes(NAMES.length === 16 && calls.length >= 40 && badCalls.length === 0 && ctrlBad.length === 1 && ctrlBad[0] === 'planee',
   `UI01 每一個 uiIcon／iconText 的名字都有登記（登記 ${NAMES.length} 個、呼叫 ${calls.length} 處、沒登記的 ${J(badCalls)}；對照組抓到 ${J(ctrlBad)}）`);
 
 // 換掉的那幾處的舊原文（登記制：docs/design-icons-1211/README.md 的表；交通方式、畫布上的字、<option>、說明文字不在這裡）

@@ -1,0 +1,387 @@
+[
+  {
+    "name": "flow1224 下一站：旅程中照舊找整趟第一個沒拍完的",
+    "why": "（事前寫：2026-12-24，跑之前）旅程中不看今天是第幾天。挑到的剛好也是同一站的那幾條（N1 沒設日期、N4 還沒到、N5、N6 第一站拖到、N7 整趟都拍完、N8）不紅。",
+    "expect": [
+      "N1 第 3 天早上",
+      "N2 整趟都沒有任務",
+      "N2 有任務的只有第 1 天",
+      "N3 第一站拍了一張",
+      "N3 跳過第一站",
+      "N4 第一站 09:00",
+      "N4 第二站沒填時間",
+      "N4 沒有車程",
+      "N6 對照",
+      "N7 今天兩站都拍了",
+      "N7 今天拍完",
+      "N7 最後一天走完",
+      "N7 今天沒有排站"
+    ],
+    "file": "js/nextstop.js",
+    "find": "  if (!(todayDay > 0)) return undone[0] ? { spot: undone[0] } : null;",
+    "replace": "  if (true) return undone[0] ? { spot: undone[0] } : null;",
+    "cmd": "node scripts/nextstoptest.mjs"
+  },
+  {
+    "name": "flow1224 下一站：拍過照片不算到了",
+    "why": "（事前寫：2026-12-24，跑之前）只剩時間判斷走過了沒。沒有時間的站永遠不會往後；N6 對照、N5 靠時間就對，不紅。",
+    "expect": [
+      "N3 第一站拍了一張",
+      "N3 跳過第一站",
+      "N6 第一站拖到",
+      "N7 今天兩站都拍了",
+      "N7 今天拍完",
+      "N7 整趟都拍完",
+      "N7 最後一天走完"
+    ],
+    "file": "js/nextstop.js",
+    "find": "  const seen = (s) => stats(s).done > 0;",
+    "replace": "  const seen = () => false;",
+    "cmd": "node scripts/nextstoptest.mjs"
+  },
+  {
+    "name": "flow1224 下一站：時間過了不算離開",
+    "why": "（事前寫：2026-12-24，跑之前）只剩「拍過照片」與「後面那一站已經到了」。",
+    "expect": [
+      "N4 第一站 09:00",
+      "N4 第二站沒填時間",
+      "N4 沒有車程",
+      "N6 對照",
+      "N9 12:30"
+    ],
+    "file": "js/nextstop.js",
+    "find": "    const left = at != null && stay > 0 && nowMin >= at + stay;",
+    "replace": "    const left = false;",
+    "cmd": "node scripts/nextstoptest.mjs"
+  },
+  {
+    "name": "flow1224 下一站：自己填的時間還沒到也當走過了",
+    "why": "（事前寫：2026-12-24，跑之前）順序跟時間對不起來的那一站被跳過去。",
+    "expect": [
+      "N5 第一站填 15:00"
+    ],
+    "file": "js/nextstop.js",
+    "find": "    if (been || (!notYet && (left || laterReached))) out.add(s.id);",
+    "replace": "    if (been || left || laterReached) out.add(s.id);",
+    "cmd": "node scripts/nextstoptest.mjs"
+  },
+  {
+    "name": "flow1224 下一站：走得比原定晚也不順延",
+    "why": "（事前寫：2026-12-24，跑之前）第一站拖到 12:30，後面那一站照原定時間被當成走過了。",
+    "expect": [
+      "N6 第一站拖到"
+    ],
+    "file": "js/nextstop.js",
+    "find": "  let late = 0;\n  if (shot != null) {",
+    "replace": "  let late = 0;\n  if (false) {",
+    "cmd": "node scripts/nextstoptest.mjs"
+  },
+  {
+    "name": "flow1224 下一站：今天走完了回頭帶去前幾天沒拍完的",
+    "why": "（事前寫：2026-12-24，跑之前）後面的站改成從頭找。",
+    "expect": [
+      "N7 今天拍完",
+      "N7 最後一天走完",
+      "N7 今天沒有排站"
+    ],
+    "file": "js/nextstop.js",
+    "find": "  const later = spots.find((s) => (s.day || 1) > todayDay && !seen(s));",
+    "replace": "  const later = spots.find((s) => !seen(s));",
+    "cmd": "node scripts/nextstoptest.mjs"
+  },
+  {
+    "name": "flow1224 自己挑的：昨天挑的照樣算",
+    "why": "（事前寫：2026-12-24，跑之前）",
+    "expect": [
+      "H1 昨天挑的"
+    ],
+    "file": "js/nextstop.js",
+    "find": "  if (a.getFullYear() !== now.getFullYear() || a.getMonth() !== now.getMonth() || a.getDate() !== now.getDate()) return false;",
+    "replace": "  if (!(a.getTime() > 0)) return false;",
+    "cmd": "node scripts/nextstoptest.mjs"
+  },
+  {
+    "name": "flow1224 自己挑的：在那一站拍了照片還不放手",
+    "why": "（事前寫：2026-12-24，跑之前）",
+    "expect": [
+      "H2 挑了之後在那一站拍了照片"
+    ],
+    "file": "js/nextstop.js",
+    "find": "  if (lastPhoto > a.getTime()) return false;",
+    "replace": "",
+    "cmd": "node scripts/nextstoptest.mjs"
+  },
+  {
+    "name": "flow1224 自己挑的：離開時間過了還不放手",
+    "why": "（事前寫：2026-12-24，跑之前）",
+    "expect": [
+      "H3 10:00 挑"
+    ],
+    "file": "js/nextstop.js",
+    "find": "  return !(leaveMin != null && mins(a) < leaveMin && mins(now) >= leaveMin);",
+    "replace": "  return true;",
+    "cmd": "node scripts/nextstoptest.mjs"
+  },
+  {
+    "name": "flow1224 自己挑的：明知道晚了還挑，馬上被換掉",
+    "why": "（事前寫：2026-12-24，跑之前）",
+    "expect": [
+      "H3 挑的時候離開時間就已經過了"
+    ],
+    "file": "js/nextstop.js",
+    "find": "leaveMin != null && mins(a) < leaveMin && mins(now)",
+    "replace": "leaveMin != null && mins(now)",
+    "cmd": "node scripts/nextstoptest.mjs"
+  },
+  {
+    "name": "flow1224 主頁航班：今天飛完的一直放著",
+    "why": "（事前寫：2026-12-24，跑之前）",
+    "expect": [
+      "F1 今天的航班放到",
+      "F2 沒填抵達",
+      "F4 一天兩段",
+      "F5 明天的也提"
+    ],
+    "file": "js/nextstop.js",
+    "find": "  const f = list.find((x) => x.depDate === iso && !over(x));",
+    "replace": "  const f = list.find((x) => x.depDate === iso);",
+    "cmd": "node scripts/nextstoptest.mjs"
+  },
+  {
+    "name": "flow1224 換天、改時間：不看時間、一律放最後",
+    "why": "（事前寫：2026-12-24，跑之前）搬到別天不插在比它晚的那一站前面；同一天改早也不會往前。",
+    "expect": [
+      "P2 填了 11:40",
+      "P4 改成比前面的站早"
+    ],
+    "file": "js/dayorder.js",
+    "find": "  const late = rest.findIndex((s) => gap(s) > 0);",
+    "replace": "  const late = -1;",
+    "cmd": "node scripts/nextstoptest.mjs"
+  },
+  {
+    "name": "flow1224 改時間：改得比後面的站晚也不往後移",
+    "why": "（事前寫：2026-12-24，跑之前）",
+    "expect": [
+      "P5 改成比後面的站晚"
+    ],
+    "file": "js/dayorder.js",
+    "find": "    if (early < now) return none;",
+    "replace": "    return none;",
+    "cmd": "node scripts/nextstoptest.mjs"
+  },
+  {
+    "name": "flow1224 行程分頁：昨天看的那一天照樣沿用",
+    "why": "（事前寫：2026-12-24，跑之前）旅程中隔天打開還停在昨天那一天。",
+    "expect": [
+      "K2 旅程中、昨天看的",
+      "K4 以前存的只有天數"
+    ],
+    "file": "js/tripday.js",
+    "find": "  if (!/^\\d+$/.test(v) || (during && on !== iso)) return null;",
+    "replace": "  if (!/^\\d+$/.test(v)) return null;",
+    "cmd": "node scripts/tripdaytest.mjs"
+  },
+  {
+    "name": "flow1224 出發前還缺什麼：最後一天也算要住",
+    "why": "（事前寫：2026-12-24，跑之前）",
+    "expect": [
+      "G1 四天",
+      "G2 那一晚在飛機上",
+      "G5 當天來回"
+    ],
+    "file": "js/tripday.js",
+    "find": "  const nights = all.slice(0, -1).filter(",
+    "replace": "  const nights = all.slice(0).filter(",
+    "cmd": "node scripts/tripdaytest.mjs"
+  },
+  {
+    "name": "flow1224 出發前還缺什麼：在飛機上過夜也算沒填住宿",
+    "why": "（事前寫：2026-12-24，跑之前）",
+    "expect": [
+      "G2 那一晚在飛機上"
+    ],
+    "file": "js/tripday.js",
+    "find": "(d) => !stayNights.has(d) && !flyNights.has(d)",
+    "replace": "(d) => !stayNights.has(d)",
+    "cmd": "node scripts/tripdaytest.mjs"
+  },
+  {
+    "name": "flow1224 出發前還缺什麼：一間都沒填也逐晚列",
+    "why": "（事前寫：2026-12-24，跑之前）",
+    "expect": [
+      "G3 一間都沒填"
+    ],
+    "file": "js/tripday.js",
+    "find": "nights: anyStay ? nights : [], noStay",
+    "replace": "nights, noStay",
+    "cmd": "node scripts/tripdaytest.mjs"
+  },
+  {
+    "name": "flow1224 記一筆：旅程中不預設今天",
+    "why": "（事前寫：2026-12-24，跑之前）「哪一天」回到「不標」，存出來沒有第幾天。",
+    "expect": [
+      "H13 "
+    ],
+    "file": "js/views/expenses.js",
+    "find": "  if (!existing && nowDay) st.day = nowDay;",
+    "replace": "",
+    "cmd": "node scripts/hometest.mjs"
+  },
+  {
+    "name": "flow1224 從主畫面圖示打開：沒有帶進今天的主頁",
+    "why": "（事前寫：2026-12-24，跑之前）停在旅程清單；清單上沒有返回鍵，H17 的「按返回」也做不到。H16、H18 本來就要停在清單，不紅。",
+    "expect": [
+      "H15 ",
+      "H17 "
+    ],
+    "file": "js/app.js",
+    "find": "  openToday();\n  startRouter();",
+    "replace": "  startRouter();",
+    "cmd": "node scripts/hometest.mjs"
+  },
+  {
+    "name": "flow1224 主頁：時間過了、回到 App 不重算下一站",
+    "why": "（事前寫：2026-12-24，跑之前）",
+    "expect": [
+      "D6 "
+    ],
+    "file": "js/views/trip.js",
+    "find": "  document.addEventListener('visibilitychange', wake);",
+    "replace": "",
+    "cmd": "node scripts/hometest.mjs"
+  },
+  {
+    "name": "flow1224 換一站：照天數排，今天不在最前面",
+    "why": "（事前寫：2026-12-24，跑之前）",
+    "expect": [
+      "D7 "
+    ],
+    "file": "js/views/trip.js",
+    "find": "  const past = (d) => (during && d < today ? 1 : 0);",
+    "replace": "  const past = () => 0;",
+    "cmd": "node scripts/hometest.mjs"
+  },
+  {
+    "name": "flow1224 自己挑的：昨天挑的那一站今天照樣沿用",
+    "why": "（事前寫：2026-12-24，跑之前）主頁那一層沒有去問規則（規則本身由 nextstoptest 的 H 驗）。",
+    "expect": [
+      "D9 "
+    ],
+    "file": "js/here.js",
+    "find": "  return pickHolds({ at: rec.updatedAt, now: new Date(), during, forNext, lastPhoto, leaveMin }) ? id : null;",
+    "replace": "  return id;",
+    "cmd": "node scripts/hometest.mjs"
+  },
+  {
+    "name": "flow1224 出發前主頁：「去排」一律帶到第 1 天",
+    "why": "（事前寫：2026-12-24，跑之前）",
+    "expect": [
+      "N14 "
+    ],
+    "file": "js/views/trip.js",
+    "find": "/plan?day=${gaps.days[0]}",
+    "replace": "/plan?day=1",
+    "cmd": "node scripts/hometest.mjs"
+  },
+  {
+    "name": "flow1224 旅程清單：進行中的沒有排到前面",
+    "why": "（事前寫：2026-12-24，跑之前）",
+    "expect": [
+      "H14 "
+    ],
+    "file": "js/views/home.js",
+    "find": "  const trips = store.trips().sort((a, b) => isOn(b) - isOn(a));",
+    "replace": "  const trips = store.trips();",
+    "cmd": "node scripts/hometest.mjs"
+  },
+  {
+    "name": "flow1224 調整行程：主頁帶進來的那一天沒有記住",
+    "why": "（事前寫：2026-12-24，跑之前）沒捲動就按「完成」，行程分頁停在上次看的那一天。",
+    "expect": [
+      "從「去排」進來、沒捲動就按"
+    ],
+    "file": "js/views/plan.js",
+    "find": "  if (asked > 0) remember(cur);",
+    "replace": "",
+    "cmd": "node scripts/plantest.mjs"
+  },
+  {
+    "name": "flow1224 調整行程：從更多設定返回時照網址上那一天",
+    "why": "（事前寫：2026-12-24，跑之前）返回時上面亮的是網址上的第 2 天，不是剛剛在看的第 3 天。",
+    "expect": [
+      "「更多設定」進去再返回"
+    ],
+    "file": "js/views/plan.js",
+    "find": "  const asked = again ? 0 : parseInt(query.day, 10) || 0;",
+    "replace": "  const asked = parseInt(query.day, 10) || 0;",
+    "cmd": "node scripts/plantest.mjs"
+  },
+  {
+    "name": "flow1224 任務頁：「全部展開」按了字沒換",
+    "why": "（事前寫：2026-12-24，跑之前）",
+    "expect": [
+      "S7 "
+    ],
+    "file": "js/views/trip.js",
+    "find": "  container.addEventListener('click', nameFold);",
+    "replace": "",
+    "cmd": "node scripts/itinviewtest.mjs"
+  },
+  {
+    "name": "flow1224 行程分頁：加景點一律加到第 1 天",
+    "why": "（事前寫：2026-12-24，跑之前）",
+    "expect": [
+      "B6 "
+    ],
+    "file": "js/views/trip.js",
+    "find": "/findspot?day=${day}",
+    "replace": "/findspot?day=1",
+    "cmd": "node scripts/itinviewtest.mjs"
+  },
+  {
+    "name": "flow1224 找景點：完成一律跳去調整行程",
+    "why": "（事前寫：2026-12-24，跑之前）",
+    "expect": [
+      "B6 "
+    ],
+    "file": "js/views/findspot.js",
+    "find": "    if (!setup) { back(`/trip/${tripId}/plan`); return; }",
+    "replace": "    if (!setup) { navigate(`/trip/${tripId}/plan`); return; }",
+    "cmd": "node scripts/itinviewtest.mjs"
+  },
+  {
+    "name": "flow1224 找附近：離開就忘了上次看的類別",
+    "why": "（事前寫：2026-12-24，跑之前）",
+    "expect": [
+      "N43 "
+    ],
+    "file": "js/views/nearby.js",
+    "find": "try { localStorage.setItem(KIND_KEY, k); } catch { /* noop */ } ",
+    "replace": "",
+    "cmd": "node scripts/nearbytest.mjs"
+  },
+  {
+    "name": "flow1224 待買：「誰勾的」讀錯欄位",
+    "why": "（事前寫：2026-12-24，跑之前）2026-12-24 之前就是這樣，實機一直沒出現過名字。",
+    "expect": [
+      "選了我是誰之後勾"
+    ],
+    "file": "js/views/buy.js",
+    "find": "    return (m && m.displayName) || '';",
+    "replace": "    return (m && m.name) || '';",
+    "cmd": "node scripts/recordstest.mjs"
+  },
+  {
+    "name": "flow1224 行程分頁：還沒排景點時圖蓋到上面那一排",
+    "why": "（事前寫：2026-12-24，跑之前）第一版就是這樣寫的，posetest 抓到。",
+    "expect": [
+      "PS32 ",
+      "PS33 "
+    ],
+    "file": "css/style.css",
+    "find": ".itin-quick + .itin-edit:not(.pose-host) {",
+    "replace": ".itin-quick + .itin-edit {",
+    "cmd": "node scripts/posetest.mjs"
+  }
+]

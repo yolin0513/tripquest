@@ -34,10 +34,9 @@
   },
   {
     "name": "ui1211b 收合列沒有箭頭",
-    "why": "（事前寫：2026-12-11 下午，跑之前）.fold-arrow::after 的 content 拿掉（不畫）。預期紅 DF02 與 DF08（箭頭量不到）。",
+    "why": "（事前寫：2026-12-11 下午，跑之前）.fold-arrow::after 的 content 拿掉（不畫）。預期紅 DF02（箭頭量不到）。〔2026-12-24 v1.149.0：旅途資訊那一列（DF08）改成一排四顆、不收，只剩路線圖那一列有箭頭〕",
     "expect": [
-      "DF02 ",
-      "DF08 "
+      "DF02 "
     ],
     "file": "css/style.css",
     "find": ".fold-arrow::after {\n  content: ''; margin-left: auto;",
@@ -56,25 +55,14 @@
     "cmd": "node scripts/donemomenttest.mjs"
   },
   {
-    "name": "ui1211b 旅途資訊那一列沒有箭頭",
-    "why": "（事前寫：2026-12-11 下午，跑之前）旅途中的旅途資訊那一列 summary 拿掉 fold-arrow。預期只紅 DF08。",
-    "expect": [
-      "DF08 "
-    ],
-    "file": "js/views/trip.js",
-    "find": "h('summary', { class: 'info-fold-sum fold-arrow' }, '旅途資訊（航班・住宿・待買）'),\n    infoCard(tripId));",
-    "replace": "h('summary', { class: 'info-fold-sum' }, '旅途資訊（航班・住宿・待買）'),\n    infoCard(tripId));",
-    "cmd": "node scripts/donemomenttest.mjs"
-  },
-  {
     "name": "ui1211b 行程頁又有海報入口",
     "why": "（事前寫：2026-12-11 下午，跑之前）行程頁「調整每天的行程」下面放回「做成行程海報」。預期只紅 P1c。",
     "expect": [
       "P1c "
     ],
     "file": "js/views/trip.js",
-    "find": "      // 行程海報的入口 2026-12-11 Yolin「移到旅程設定內」：行程頁不再放（見 settings() 的「行程海報」那一列）\n",
-    "replace": "      spots.length ? h('button', { class: 'btn btn-soft btn-block itin-poster-btn', onclick: () => navigate(`/trip/${tripId}/itinposter`) }, '🗺️ 做成行程海報（圖片／PDF）') : null,\n",
+    "find": "    planPane.append(itinQuick(tripId, spots.length ? toPlan : null));\n",
+    "replace": "    planPane.append(itinQuick(tripId, spots.length ? toPlan : null));\n    if (spots.length) planPane.append(h('button', { class: 'btn btn-soft btn-block itin-poster-btn', onclick: () => navigate(`/trip/${tripId}/itinposter`) }, '🗺️ 做成行程海報（圖片／PDF）'));\n",
     "cmd": "node scripts/itinpostertest.mjs"
   }
 ]

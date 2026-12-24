@@ -134,12 +134,12 @@ try {
 
   // ---------- R4 沒有任務的地點：兩個入口都看得到、而且是展開的 ----------
   yes(blank.addVisible, '白雲山鹿的卡片預設展開，入口看得到（收合的話兩個入口都被藏起來）');
-  yes(blank.addBtn.includes('＋ 新增任務'), `有「＋ 新增任務」（${blank.addBtn.join('、')}）`);
+  yes(blank.addBtn.includes('＋新增任務') && blank.addBtn.length === 3, `有「新增任務」，跟拍照、相簿排成一列三顆（${blank.addBtn.join('、')}）`);
   yes(blank.addBtn.some((b) => b.includes('拍照')) && blank.addBtn.some((b) => b.includes('相簿')), '有加照片的兩顆（拍照／從相簿選）');
-  yes(curated.addBtn.includes('＋ 新增任務'), '有任務的地點在任務列最後也有同一顆「＋ 新增任務」（兩種地點一致）');
+  yes(curated.addBtn.includes('＋ 新增任務'), '有任務的地點在任務列最後也有「＋ 新增任務」');
 
   // ---------- T5a 一步新增任務 ----------
-  yes(await clickIn('白雲山鹿', '＋ 新增任務'), '按下白雲山鹿卡片上的「＋ 新增任務」');
+  yes(await clickIn('白雲山鹿', '＋新增任務'), '按下白雲山鹿卡片上的「新增任務」');
   // v1.139.0 起兩格在同一個視窗
   await page.waitForSelector('#modalRoot input', { timeout: 4000 });
   await page.evaluate(() => { document.querySelector('#modalRoot input').value = '找到招牌的那隻鹿'; });

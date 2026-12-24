@@ -78,8 +78,8 @@
       "［深色］ UI21"
     ],
     "file": "js/views/trip.js",
-    "find": "row('fl-entry', iconText('plane', '航班'), flSub, 'flights'),",
-    "replace": "row('fl-entry', '✈️ 航班', flSub, 'flights'),",
+    "find": "    quickBtn('plane', n('航班', flightsOf(tripId).length), go('flights'), 'fl-entry'),",
+    "replace": "    h('button', { class: 'th-q fl-entry', type: 'button', onclick: go('flights') }, h('span', { class: 'th-q-t' }, '✈️ 航班')),",
     "cmd": "node scripts/uiicontest.mjs"
   },
   {
@@ -101,8 +101,8 @@
       "UI02"
     ],
     "file": "js/views/trip.js",
-    "find": "row('fl-entry', iconText('plane', '航班'), flSub, 'flights'),",
-    "replace": "row('fl-entry', '✈️ 航班', flSub, 'flights'),",
+    "find": "    quickBtn('plane', n('航班', flightsOf(tripId).length), go('flights'), 'fl-entry'),",
+    "replace": "    h('button', { class: 'th-q fl-entry', type: 'button', onclick: go('flights') }, h('span', { class: 'th-q-t' }, '✈️ 航班')),",
     "cmd": "node scripts/uiiconscan.mjs"
   },
   {

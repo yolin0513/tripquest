@@ -1,4 +1,4 @@
-// 把 v3/final/ 的 15 個定案 SVG 產生成 js/uiicons.js（App 讀的那一份；之後要改圖就改 SVG 再跑一次）。
+// 把 v3/final/ 的 16 個定案 SVG（第 16 個「記一筆」2026-12-24 加） 產生成 js/uiicons.js（App 讀的那一份；之後要改圖就改 SVG 再跑一次）。
 // 用法（repo 根目錄）：node docs/design-icons-1211/v3/final/build-module.mjs
 // 母體檢查：NAMES 的每一個都要有檔、資料夾裡每一個 .svg 都要在 NAMES 裡；有不准用的元素就停、不寫檔。
 import fs from 'node:fs';
@@ -11,6 +11,7 @@ const NAMES = {
   '01-plane': 'plane', '02-hotel': 'hotel', '03-bag': 'bag', '04-calendar': 'calendar', '05-map': 'map',
   '06-poster': 'poster', '07-camera': 'camera', '08-pin': 'pin', '09-search': 'search', '10-link': 'link',
   '11-phone-add': 'phoneAdd', '12-share': 'share', '13-gear': 'gear', '14-suitcase': 'suitcase', '15-nearby': 'nearby',
+  '16-receipt': 'receipt',   // 2026-12-24 主頁「記一筆」
 };
 const files = fs.readdirSync(HERE).filter((f) => f.endsWith('.svg')).map((f) => f.slice(0, -4)).sort();
 const bad = [];

@@ -7,7 +7,7 @@
       "提示字精簡：刪掉或縮掉的長句沒有回來"
     ],
     "file": "js/views/plan.js",
-    "find": "h('p', { class: 'plan-tip' }, '按住 ☰ 拖曳換順序。'),",
+    "find": "h('p', { class: 'plan-tip' }, '點一站改時間、換天；按住 ☰ 拖曳換順序。'),",
     "replace": "h('p', { class: 'plan-tip' }, '按住 ☰ 拖曳可以換順序，同一天內換前後也可以用 ▲ ▼。'),",
     "cmd": "node scripts/hinttrimtest.mjs"
   },

@@ -20,9 +20,12 @@ import { getMapsKey, mapsBudget, addMapsCalls } from '../aikeys.js';
 import { haversine } from '../geo.js';
 import { googlePlaceIdOf } from '../maps.js';
 import { mountPerch } from '../perch.js';
+import { dayForToday, hereSpotOf, nextStop } from '../here.js';
 
 // 找附近裡走代理的類別（廁所 Google 沒有對應類型，照舊只用 OSM）
 const PROXY_LIFE = ['parking', 'convenience', 'fuel'];
+
+const KIND_KEY = 'tripquest.nearKind';   // 上次看的是哪一種（只記在這支手機）：旅程中常常反覆找同一種，不用每次從停車場換過去
 
 export default async function nearbyView(tripId, { drawPage, setTop }) {
   setTop({ title: '找附近' });
@@ -35,6 +38,7 @@ export default async function nearbyView(tripId, { drawPage, setTop }) {
   let center = null;                                   // { lat, lng, label, google }；google＝座標是 Google 的，只拿去問 Google，不送 OSM
   let pickGen = 0;                                      // 取座標要等：等的時候又換了中心，舊的作廢
   let kind = 'parking';
+  try { const k = localStorage.getItem(KIND_KEY); if (k && Object.hasOwn(LIFE, k)) kind = k; } catch { /* 讀不到就從停車場 */ }
   let gen = 0;                                          // 換分類/換中心時作廢舊查詢
   // Google 的結果只活在這一次的畫面上 —— Places 的內容不准長期儲存（除了 place_id），
   // 所以不寫快取、換分類或換中心就丟掉。這也是為什麼 OSM 仍然是預設：離線時要有東西看。
@@ -60,7 +64,7 @@ export default async function nearbyView(tripId, { drawPage, setTop }) {
   const catBar = h('div', { class: 'nl-cats' });
   const drawCats = () => {
     mount(catBar, ...Object.entries(LIFE).map(([k, m]) =>
-      h('button', { class: 'nl-cat' + (k === kind ? ' on' : ''), onclick: () => { kind = k; gResults = null; drawCats(); refresh(); } },
+      h('button', { class: 'nl-cat' + (k === kind ? ' on' : ''), onclick: () => { kind = k; gResults = null; try { localStorage.setItem(KIND_KEY, k); } catch { /* noop */ } drawCats(); refresh(); } },
         h('span', { class: 'nl-cat-emoji' }, m.emoji),
         h('span', { class: 'nl-cat-label' }, m.label))));
   };
@@ -92,8 +96,8 @@ export default async function nearbyView(tripId, { drawPage, setTop }) {
         gResults = null;
         centerLine.textContent = pos.stale ? '用的是稍早的定位（拿不到新的）' : '以你的目前位置為中心';
       } else if (spots.length) {
-        // 沒開定位：退回「現在這一站」（沒有就第一個有座標的景點），並把選單同步過去
-        const here = store.getHereSpot(tripId);
+        // 沒開定位：退回主頁指到的那一站（旅程中以今天為準，js/here.js；沒有就第一個有座標的景點），並把選單同步過去
+        const here = hereSpotOf(tripId) || (dayForToday(store.get(tripId)) > 0 ? nextStop(tripId)?.spot?.id : null);
         const fb = spots.find((s) => s.id === here) || spots.find(own) || spots[0];
         centerSel.value = fb.id;
         return pickCenter(fb.id);

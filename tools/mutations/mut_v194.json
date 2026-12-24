@@ -121,8 +121,8 @@
     "why": "（事前寫 2026-11-17 15:4x，跑之前；開瀏覽器）「今天接下來」改回存著的符號。預期只紅 H5-3（乙寺露出 🛕、打卡那站沒有圖示）。",
     "expect": ["H5-3 主頁「今天接下來」"],
     "file": "js/views/trip.js",
-    "find": "          h('span', { class: 'tn-name' }, spotMark(s, placeLookupSync()), ' ', s.name));",
-    "replace": "          h('span', { class: 'tn-name' }, `${s.emoji || '📍'} ${s.name}`));",
+    "find": "          h('span', { class: 'tn-name' }, spotMark(s, placeLookupSync()), ' ', s.name)];",
+    "replace": "          h('span', { class: 'tn-name' }, `${s.emoji || '📍'} ${s.name}`)];",
     "cmd": "node scripts/guesstruthtest.mjs"
   },
   {
@@ -202,8 +202,8 @@
     "why": "（事前寫 2026-11-17 15:4x，跑之前；開瀏覽器）「今天接下來」把 spotMark 放進樣板字串——打卡那站印出「[object HTMLImageElement]」。預期紅 H5-3（打卡那站找不到圖示）、H5-9（主頁有「[object」）。",
     "expect": ["H5-3 主頁「今天接下來」", "H5-9 上面每一頁都沒有印出"],
     "file": "js/views/trip.js",
-    "find": "          h('span', { class: 'tn-name' }, spotMark(s, placeLookupSync()), ' ', s.name));",
-    "replace": "          h('span', { class: 'tn-name' }, `${spotMark(s, placeLookupSync())} ${s.name}`));",
+    "find": "          h('span', { class: 'tn-name' }, spotMark(s, placeLookupSync()), ' ', s.name)];",
+    "replace": "          h('span', { class: 'tn-name' }, `${spotMark(s, placeLookupSync())} ${s.name}`)];",
     "cmd": "node scripts/guesstruthtest.mjs"
   },
   {

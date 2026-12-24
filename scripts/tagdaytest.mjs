@@ -1,7 +1,7 @@
 // 「重要／訂好位」標籤＋花費標第幾天的畫面測試（npm run tagdaytest；在 test:chain 裡）。資料全是合成的（日期 2024 年、名字自編）。
 // 涵蓋的程式：js/views/trip.js js/views/spot.js js/views/expenses.js js/expenses.js css/style.css
 // 從一次性的 _tagshots（被 .gitignore 擋）搬進來（2026-11-05：今天做的畫面要有會自動跑的斷言守著）；截圖留在一次性腳本。
-// 走真實入口：行程頁「調整每天的行程」→ ⚙️ 設定 裡的兩顆切換鈕（2026-11-09 從景點卡搬過去）；分帳頁右上「＋」打開的記帳表單、真的點數字鍵與「哪一天」。期望金額是手算的。
+// 走真實入口：行程頁「調整行程」→ 點那一站 →「更多設定」裡的兩顆切換鈕（2026-11-09 從景點卡搬過去）；分帳頁右上「＋」打開的記帳表單、真的點數字鍵與「哪一天」。期望金額是手算的。
 // 突變實測（2026-11-05，在 _tagshots 上）：表單預選第 1 天 → 紅「預設不標」「編輯舊花費仍不標」；
 // 拿掉沒標日期的計數 → 紅「另有 1 筆沒標日期」；標籤改成不是 false 就顯示 → 紅「一開始沒有標籤」「對照組第 2 站」。
 import { spawn } from 'node:child_process';
@@ -78,7 +78,7 @@ try {
   // 2026-11-09 Yolin 選 A：切換鈕搬到景點設定頁，卡片不再多一排（densitytest 的 700px）。前置：這張卡真的展開、新增任務那一列在
   const cardOpen = await page.evaluate((i) => !!document.querySelector(`.qcollapse[data-spot="${i}"].open .qline-add`), sp[0]);
   yes(cardOpen && t0.toggles.length === 0, `展開的景點卡上沒有切換鈕（前置：卡片展開＝${cardOpen}；切換鈕 ${t0.toggles.length} 顆）`);
-  // 真實路徑：行程頁「調整每天的行程」→ 那一站的 ⚙️ 設定
+  // 真實路徑：行程頁「調整行程」→ 點那一站 → 面板的「更多設定」（2026-12-24；原本每一列自己有一顆「設定」）
   const openSettings = async (id) => {
     await page.goto(`http://localhost:${WEB}/#/trip/${tid}`, { waitUntil: 'networkidle0' });
     await page.waitForSelector('.daycollapse.open .qcollapse');
@@ -90,14 +90,17 @@ try {
     for (const b of await page.$$('.itin-seg button')) if ((await b.evaluate((e) => e.textContent)) === '行程') { await b.click(); break; }
     await page.waitForFunction(() => /\/itinerary$/.test(location.hash) && document.querySelector('.itin-edit'), { timeout: 8000 });
     let planBtn = null;
-    for (const b of await page.$$('button')) if ((await b.evaluate((e) => e.textContent)).includes('調整每天的行程')) { planBtn = b; break; }
+    for (const b of await page.$$('.itin-quick button')) if ((await b.evaluate((e) => e.textContent)).includes('調整行程')) { planBtn = b; break; }
     // 2026-11-13 v1.84.0：旅程結束後回顧排到行程分頁最上面，這顆按鈕被擠到 755～817px、底部分頁列從 768px 起蓋著它；
     // 整顆都在畫面範圍裡，puppeteer 不捲、直接點中心點 → 點到分頁列的「行程」。使用者會先把它捲上來再點，這裡照做。
     await planBtn.evaluate((e) => e.scrollIntoView({ block: 'center' }));
     await planBtn.click();
     await page.waitForSelector(`.plan-row[data-id="${id}"]`, { timeout: 8000 });
+    await page.$eval(`.plan-row[data-id="${id}"] .plan-main`, (e) => e.scrollIntoView({ block: 'center' }));
+    await page.click(`.plan-row[data-id="${id}"] .plan-main`);
+    await page.waitForSelector('.stop-sheet .stop-acts', { timeout: 8000 });
     let setBtn = null;
-    for (const b of await page.$$(`.plan-row[data-id="${id}"] .plan-mini`)) if ((await b.evaluate((e) => e.textContent)).includes('設定')) { setBtn = b; break; }
+    for (const b of await page.$$('.stop-acts .th-q')) if ((await b.evaluate((e) => e.textContent)).includes('更多設定')) { setBtn = b; break; }
     await setBtn.click();
     await page.waitForSelector('.tag-toggle', { timeout: 8000 });
   };

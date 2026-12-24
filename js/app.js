@@ -8,6 +8,8 @@ import { apply as applyPrefs } from './prefs.js';
 import { initIdentity } from './identity.js';
 import { mascotHead, reducedMotion } from './glyphs.js';
 import { TAB_MASCOT, tabBadge } from './tabicons.js';
+import { isStandalone } from './install.js';
+import { tripPhase } from './tripday.js';
 
 const backBtn = document.getElementById('backBtn');
 const topTitle = document.getElementById('topTitle');
@@ -153,10 +155,10 @@ function renderTabs() {
     // 任務頁只留一行進度、日期列與各站的任務（v1.84.0；帶我去下一站在主頁，拍照解任務拿掉）。
     // v1.84.0 主頁（Yolin 2026-11-13 方案二）：第一格。天氣頁、找附近從主頁進，算主頁。
     const isHome = /^\/trip\/[^/]+\/(home|weather|nearby)$/.test(p);
-    const isTasks = p === base || /^\/trip\/[^/]+\/spot\//.test(p) || p.startsWith('/quest/');
+    const isTasks = p === base || p.startsWith('/quest/');
     // 回顧（memories 與它底下的相簿、成就、最終回顧、海報）v1.84.0 搬進「行程」分頁：底部少了「回顧」一格
     // 行程海報（itinposter，v1.88.0）從「行程」那一格進來，也算行程分頁
-    const isItin = /^\/trip\/[^/]+\/(itinerary|plan|flights|stays|buy|memories|album|badges|recap|poster|itinposter)$/.test(p);
+    const isItin = /^\/trip\/[^/]+\/(itinerary|plan|findspot|spot\/[^/]+|flights|stays|buy|memories|album|badges|recap|poster|itinposter)$/.test(p);
     const isPhotos = p === `${base}/people`;
     const isSplit = p === `${base}/expenses`;
     const on = isHome ? '主頁' : isTasks ? '任務' : isItin ? '行程' : isPhotos ? '照片' : isSplit ? '分帳' : '';
@@ -195,7 +197,7 @@ route('/trip/:id/people', async ({ params, drawPage, setTop }) => (await import(
 route('/trip/:id/album', async ({ params, drawPage, setTop }) => (await import('./views/album.js')).default(params.id, { drawPage, setTop }));
 route('/trip/:id/poster', async ({ params, drawPage, setTop }) => (await import('./views/poster.js')).default(params.id, { drawPage, setTop }));
 route('/trip/:id/itinposter', async ({ params, drawPage, setTop }) => (await import('./views/itinposter.js')).default(params.id, { drawPage, setTop }));
-route('/trip/:id/plan', async ({ params, query, drawPage, setTop }) => (await import('./views/plan.js')).default(params.id, { drawPage, setTop, query }));
+route('/trip/:id/plan', async ({ params, query, fresh, drawPage, setTop }) => (await import('./views/plan.js')).default(params.id, { drawPage, setTop, query, fresh }));
 route('/trip/:id/findspot', async ({ params, query, drawPage, setTop }) => (await import('./views/findspot.js')).default(params.id, query, { drawPage, setTop }));
 route('/trip/:id/sos', async ({ params, drawPage, setTop }) => (await import('./views/sos.js')).default(params.id, { drawPage, setTop }));
 route('/trip/:id/flights', async ({ params, query, drawPage, setTop }) => (await import('./views/flights.js')).default(params.id, { drawPage, setTop, query }));
@@ -222,6 +224,17 @@ setNotFound(() => {
   navigate(m ? `/trip/${m[1]}` : '/', { replace: true });
 });
 
+// 旅程中從主畫面圖示打開：直接進今天那趟的主頁（2026-12-24；以前永遠先到「我的旅程」，每天每次都多按一下）。
+//   · 剛好一趟進行中才跳；兩趟重疊就留在清單讓人選。左上返回照舊回「我的旅程」。
+//   · 網址已經指到某一頁（重新整理、邀請連結）不動；同一次開 App 只跳一次——換新版會自己重新載入，那時人可能已經回到清單了。
+const OPENED_KEY = 'tripquest.opened';
+function openToday() {
+  if (!isStandalone() || !/^#?\/?$/.test(location.hash)) return;
+  try { if (sessionStorage.getItem(OPENED_KEY)) return; sessionStorage.setItem(OPENED_KEY, '1'); } catch { return; }
+  const on = store.trips().filter((t) => tripPhase(t.startDate, t.endDate).phase === 'during');
+  if (on.length === 1) history.replaceState(null, '', `#/trip/${on[0].id}/home`);
+}
+
 // ---- 啟動 ----
 (async function boot() {
   applyPrefs();
@@ -229,6 +242,7 @@ setNotFound(() => {
   bootLoading();
   await store.init();
   await initIdentity();       // 讓裝置身分與 localStorage / IndexedDB 一致
+  openToday();
   startRouter();
   renderTabs();
 
@@ -265,7 +279,7 @@ for (const ev of ['pointerdown', 'keydown']) {
 // 正在做事就不要自作主張重載 —— 重載會把打到一半的字、拍到一半的照片弄丟
 function appBusy() {
   if (document.getElementById('modalRoot')?.childElementCount) return true;    // 對話框開著
-  if (document.querySelector('.upload-prog, .celebrate, .record-overlay, .tagger')) return true;
+  if (document.querySelector('.upload-prog, .celebrate, .record-overlay, .tagger, .stop-sheet')) return true;
   return false;
 }
 

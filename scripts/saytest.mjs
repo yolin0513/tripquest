@@ -7,7 +7,7 @@
 //
 // 驗什麼（每一種時機都驗「該講時講」與「不該講時不講」）：
 //   S0  純函式的邊界（中午 12 點、別天、下雨／下雪、出發那天）——只是補充，使用者的路在下面
-//   出發當天早上（時區撥到當地 9 點）：主頁「今天是第 1 天」下面雪納瑞講一句（v1.95.0 起從對話框上緣探頭，S1b；新姿勢起是揮手那一張 hello，第一版是拿相機的 cam）；今天也會下雨，但一次只講一句（出發優先）；
+//   出發當天早上（時區撥到當地 9 點）：主頁「今天第 1 天」下面雪納瑞講一句（v1.95.0 起從對話框上緣探頭，S1b；新姿勢起是揮手那一張 hello，第一版是拿相機的 cam）；今天也會下雨，但一次只講一句（出發優先）；
 //     那一句跟著版面排、不疊在別的區塊上；✕ 至少 44×44；出場只動 opacity／transform；
 //     按 ✕ → 這趟不再講出發那一句、換天氣那一句（今天可能會下雨）；下雨那一句關掉 → 同一天不再講；
 //     出發日改成明天、明天會下雨 → 照樣講「出發那天可能會下雨」（天氣那兩句照哪一天記）
@@ -309,7 +309,7 @@ try {
     const dep = one(S, 'depart');
     const wxKind = await page.evaluate(() => document.querySelector('.trip-home .wx-strip-tip')?.getAttribute('data-wx') || null);
     const day = await page.evaluate(() => document.querySelector('.trip-home .th-day-n')?.textContent || '');
-    yes(!!dep && dep.who === 'schnauzer' && dep.text === '今天出發！東西都帶齊了嗎？' && dep.prev === 'th-day' && dep.role === 'status' && day === '今天是第 1 天',
+    yes(!!dep && dep.who === 'schnauzer' && dep.text === '今天出發！東西都帶齊了嗎？' && dep.prev === 'th-day' && dep.role === 'status' && day === '今天第 1 天',
       `S1 出發當天早上：主頁「${day || '沒讀到'}」下面，雪納瑞講「今天出發！東西都帶齊了嗎？」（${dep ? `${dep.who}「${dep.text}」、上一個是 ${dep.prev}、role=${dep.role}` : brief(S)}）`);
     // v1.95.0（吉祥物融入介面第一版，規劃 H1）：講話的鬍鬍從對話框上緣探頭（跟下雨那一句同一種擺法），不再站在左邊。
     // 新姿勢（Yolin 2026-11-18 晚上）起是揮手那一張（js/peeks.js 的 hello，融入九宮格第 8 格）；第一版是拿相機那張（cam）
@@ -370,7 +370,7 @@ try {
     const S = ok ? await says(page) : null;
     const day = await page.evaluate(() => document.querySelector('.trip-home .th-day-n')?.textContent || '');
     const tip = await page.evaluate(() => document.querySelector('.trip-home .wx-strip-tip')?.getAttribute('data-wx') || null);
-    yes(ok && day === '今天是第 1 天' && tip === null && !!S && S.length === 0,
+    yes(ok && day === '今天第 1 天' && tip === null && !!S && S.length === 0,
       `S9 出發當天下午（12 點以後）不講出發那一句；沒下雨下雪也不講天氣那一句（「${day || '沒讀到'}」、天氣條提示 ${tip || '沒有'}；主頁上：${brief(S)}）`);
     await ctx.close();
   }

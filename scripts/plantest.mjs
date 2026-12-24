@@ -8,12 +8,15 @@
 //     所以先補了自動捲動，才拿掉「換天」。
 //   · 景點設定頁只剩改名／時間／停留／刪除 → 被拿掉的功能必須在別處到得了，
 //     尤其「加任務／改任務」要確認「調整每天的行程」真的做得到，不能變成死路。
+// 2026-12-24 調整行程改版：上面一排日期、清單壓扁（每一站的「任務」「設定」「📌」收進點一站開的面板 js/stopsheet.js）、
+//   ▲▼ 連按移同一站、從「更多設定」回來停在原位。面板與日期列在 7、8 兩節驗（排到哪一位的規則由 nextstoptest 的 P 驗）。
 
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { readFileSync } from 'node:fs';
 import puppeteer from 'puppeteer';
+import { clickText, userClick } from './userclick.mjs';
 import { makeMargin } from './margin.mjs';   // 2026-11-12：門檻斷言印「實際／門檻／餘裕」（見 margin.mjs 檔頭）
 const M = makeMargin();
 
@@ -72,37 +75,20 @@ try {
   // ---------- 1. 「換天」拿掉了 ----------
   console.log('\n— 調整每天的行程 —');
   await openPlan();
-  const btns = await page.evaluate(() =>
-    [...document.querySelectorAll('.plan-row .plan-mini')].map((e) => e.textContent.replace(/\s+/g, '')));
-  yes(!btns.some((t) => t.includes('換天')), '每個景點的「換天」按鈕已移除');
-  yes(btns.some((t) => t.includes('任務')), '改任務那顆還在');
-  yes(btns.some((t) => t.includes('設定')), '景點設定那顆還在');
+  const row0 = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll('.plan-row')], hs = rows.map((r) => Math.round(r.getBoundingClientRect().height)).sort((a, b) => a - b);
+    const box = (sel) => Math.min(...[...document.querySelectorAll('.plan-row ' + sel)].map((e) => { const r = e.getBoundingClientRect(); return Math.round(Math.min(r.width, r.height)); }));
+    return { n: rows.length, mid: hs[Math.floor(hs.length / 2)], max: hs[hs.length - 1], main: box('.plan-main'), arrow: box('.plan-arrow'), handle: box('.plan-handle'),
+      btns: [...rows[1].querySelectorAll('button')].map((b) => b.getAttribute('aria-label') || '點這一站') };
+  });
+  eq(row0.btns.join('、'), '拖曳排序、點這一站、往前移、往後移', '每一站只剩四樣：☰、這一站本身、▲、▼（「任務」「設定」「📌」收進點一站開的面板）');
+  const rTall = M.within(row0.mid, '<=', 130, 'px', '調整行程一站的高度（中位數）');
+  yes(row0.n === 32 && rTall.ok, `清單壓扁：${row0.n} 站、一站 ${row0.mid}px（最高 ${row0.max}px；2026-12-24 以前約 187px）${rTall.tail}`);
+  yes(row0.main >= 44 && row0.arrow >= 44 && row0.handle >= 44, `每一樣都按得到（最小邊：這一站 ${row0.main}、▲▼ ${row0.arrow}、☰ ${row0.handle}px，至少 44）`);
   const arrows = await page.$$eval('.plan-row .plan-arrow', (els) => els.map((e) => e.getAttribute('aria-label')));
   yes(arrows.includes('往前移') && arrows.includes('往後移'), '同一天內的 ▲▼ 保留（不擅長拖拉的人還有路可走）');
   const tip = await page.$eval('.plan-tip', (e) => e.textContent);
-  yes(!tip.includes('換天'), '說明文字也不再提「換天」');
-  eq(tip.trim(), '按住 ☰ 拖曳換順序。', '提示只剩一句（拿掉邊緣捲動那段；2026-12-11 提示字精簡再縮）');
-  // 第 2 項：兩顆按鈕要等寬對齊
-  const pair = await page.evaluate(() => {
-    const row = document.querySelector('.plan-row-actions');
-    const bs = [...row.querySelectorAll('.plan-mini')];
-    return bs.map((b) => ({ w: Math.round(b.getBoundingClientRect().width), t: b.innerText.replace(/\s+/g, '') }));
-  });
-  // v1.51 起多了 📌 釘住（排順序時當錨）—— 任務/設定兩顆仍要等寬
-  // v1.51.5：📌 上移到名稱列，動作列回到兩顆（任務／設定）
-  eq(pair.length, 2, '動作列兩顆（任務／設定）');
-  const rPair = M.within(pair.length === 2 ? Math.abs(pair[0].w - pair[1].w) : null, '<=', 1, 'px', '任務與設定的寬度差');
-  yes(rPair.ok, `任務與設定等寬（${pair.map((x) => x.t + '=' + x.w + 'px').join('、')}）${rPair.tail}`);
-  const pinRow = await page.evaluate(() => {
-    const nameRow = document.querySelector('.plan-name-row');
-    const pin = nameRow?.querySelector('.plan-pin');
-    if (!pin) return null;
-    const nr = nameRow.querySelector('.plan-name').getBoundingClientRect();
-    const pr = pin.getBoundingClientRect();
-    return { sameRow: Math.abs(nr.top - pr.top) < nr.height + 6, h: Math.round(pr.height) };
-  });
-  const rPin = M.within(pinRow ? pinRow.h : null, '>=', 40, 'px', '📌 的觸控高度');
-  yes(pinRow && pinRow.sameRow && rPin.ok, `📌 在名稱同一列、觸控高度 ${pinRow && pinRow.h}px ≥ 40${rPin.tail}`);
+  eq(tip.trim(), '點一站改時間、換天；按住 ☰ 拖曳換順序。', '提示一行講完兩種操作');
 
   // ---------- 2. 目標在畫面外的跨天拖曳 ----------
   console.log('\n— 跨天拖曳（目標在畫面外）—');
@@ -120,7 +106,7 @@ try {
       }).length,
     };
   });
-  yes(geo.day3Top - geo.firstTop > geo.vh * 3,
+  yes(geo.day3Top - geo.firstTop > geo.vh * 1.5,
     `第 3 天在第 1 天下方 ${geo.day3Top - geo.firstTop}px，螢幕只有 ${geo.vh}px（所以自動捲動是必要的）`);
 
   const startDay = await page.evaluate(async (tid) => {
@@ -181,20 +167,44 @@ try {
   const afterOrder = await page.$$eval('.plan-row .plan-name', (e) => e.slice(0, 2).map((x) => x.textContent.trim()));
   yes(JSON.stringify(beforeOrder) !== JSON.stringify(afterOrder), `▲ 有效：${beforeOrder.join('／')} → ${afterOrder.join('／')}`);
 
+  // 連按 ▲：手指停在同一個地方按三下，是同一站往前移三格（以前第二下會按到剛換過來的那一站、等於換回去）
+  await openPlan();
+  const five = await page.evaluate(() => {
+    const row = document.querySelectorAll('.plan-row')[5], b = row.querySelector('.plan-arrow[aria-label="往前移"]');
+    b.scrollIntoView({ block: 'center' });
+    const r = b.getBoundingClientRect();
+    return { id: row.dataset.id, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  for (let k = 0; k < 3; k++) { await page.touchscreen.tap(five.x, five.y); await sleep(260); }
+  await sleep(500);
+  const at3 = await page.evaluate((id) => {
+    const rows = [...document.querySelectorAll('.plan-row')], i = rows.findIndex((r) => r.dataset.id === id), r = rows[i].querySelector('.plan-arrow[aria-label="往前移"]').getBoundingClientRect();
+    return { i, off: Math.round(r.top + r.height / 2) };
+  }, five.id);
+  // 手指那一點現在按到的是什麼（要還是同一站的 ▲；那一列高一點矮一點，按鈕跟著長，中心差幾 px 沒關係）
+  const under = await page.evaluate(({ x, y }) => { const b = document.elementFromPoint(x, y)?.closest('.plan-arrow'); return b ? `${b.getAttribute('aria-label')}｜${b.closest('.plan-row').dataset.id}` : '沒按到 ▲▼'; }, five);
+  yes(at3.i === 2, `▲ 同一個地方連按三下：第 6 站往前移到第 ${at3.i + 1} 位（要第 3 位）`);
+  yes(under === `往前移｜${five.id}`, `連按的時候那一站的 ▲ 一直停在手指底下（那一點現在是「${under.split('｜')[0]}」、中心差 ${Math.round(at3.off - five.y)}px）`);
+
   // ---------- 4. 加任務／改任務沒有變成死路 ----------
   console.log('\n— 加任務／改任務還到得了嗎 —');
   await openPlan();
-  await page.evaluate(() => {
-    const b = [...document.querySelectorAll('.plan-mini')].find((x) => /任務/.test(x.textContent));
-    b.scrollIntoView({ block: 'center' }); b.click();
-  });
+  // 找一站有任務的：點那一站 → 面板的「任務・N」
+  const quested = await page.evaluate(async (tid) => { const s = await import('./js/store.js'); const x = s.spotsOf(tid).find((p) => s.questsOf(p.id).length); return x ? { id: x.id, n: s.questsOf(x.id).length } : null; }, ids.tid);
+  await userClick(page, await page.$(`.plan-row[data-id="${quested.id}"] .plan-main`), '有任務的那一站');
+  await page.waitForSelector('.stop-sheet', { timeout: 8000 });
+  const acts = await page.evaluate(() => [...document.querySelectorAll('.stop-acts .th-q')].map((e) => { const r = e.getBoundingClientRect(); return { t: e.textContent, m: Math.round(Math.min(r.width, r.height)) }; }));
+  eq(acts.map((a) => a.t.replace('📌', '')).join('、'), `看地圖、任務・${quested.n}、釘住、更多設定`, '點一站：面板最上面四顆');
+  yes(acts.every((a) => a.m >= 44), `四顆都按得到（最小邊 ${acts.map((a) => a.m).join('、')}px）`);
+  await clickText(page, '.stop-acts .th-q', '任務');
   await page.waitForSelector('.plan-quests .pq-row, .plan-quests .btn', { timeout: 8000 });
+  yes(await page.evaluate(() => !document.querySelector('.stop-sheet')), '按了「任務」面板自己收起來，任務列在那一站下面');
   const qbox = await page.evaluate(() => ({
     rows: document.querySelectorAll('.plan-quests .pq-row').length,
     edit: [...document.querySelectorAll('.plan-quests .tag-btn')].map((e) => e.textContent.trim()),
     add: [...document.querySelectorAll('.plan-quests .btn')].map((e) => e.textContent.trim()),
   }));
-  yes(qbox.rows > 0, `「改任務」展開後列出 ${qbox.rows} 個任務`);
+  yes(qbox.rows === quested.n, `展開後列出 ${qbox.rows} 個任務（那一站有 ${quested.n} 個）`);
   yes(qbox.edit.includes('編輯') && qbox.edit.includes('刪除'), '每個任務都有「編輯」「刪除」');
   yes(qbox.add.some((t) => t.includes('新增任務')), '有「＋ 新增任務」');
   // 真的加得進去
@@ -360,6 +370,108 @@ try {
   // remove() 是留墓碑（getRaw 仍讀得到），要用 get() 判斷還在不在
   const gone = await page.evaluate(async (sid) => !(await import('./js/store.js')).get(sid), ids.sid);
   yes(gone, '景點真的刪掉了');
+
+  // ---------- 7. 點一站的面板：改時間、搬到別天、釘住、刪除（2026-12-24） ----------
+  console.log('\n— 點一站的面板 —');
+  await openPlan();
+  const spotsNow = () => page.evaluate(async (tid) => (await import('./js/store.js')).spotsOf(tid).map((s) => ({ id: s.id, name: s.name, day: s.day || 1, startMin: s.startMin ?? null, stayMin: s.stayMin ?? null, pinned: !!s.pinned })), ids.tid);
+  const openRow = async (id) => { const r = await userClick(page, await page.$(`.plan-row[data-id="${id}"] .plan-main`), '那一站'); if (!r.ok) throw new Error(r.why); await page.waitForSelector('.stop-sheet', { timeout: 8000 }); };
+  const setSheet = (o) => page.evaluate((o) => { for (const [sel, v] of Object.entries(o)) { const e = document.querySelector('.stop-sheet ' + sel); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); } }, o);
+  let list = await spotsNow();
+  const me = list.filter((s) => s.day === 1)[1], day2 = list.filter((s) => s.day === 2), firstTimed = day2.find((s) => s.startMin != null);
+  await openRow(me.id);
+  const sheet = await page.evaluate(() => ({ head: document.querySelector('.stop-sheet .fs-sheet-t').textContent, day: document.querySelector('.stop-day').value, days: document.querySelectorAll('.stop-day option').length, note: document.querySelector('.stop-note').hidden,
+    bottom: Math.round(document.querySelector('.stop-save').getBoundingClientRect().bottom), vh: innerHeight }));
+  yes(sheet.head.includes(me.name) && sheet.day === '1' && sheet.days === 3 && sheet.note && sheet.bottom <= sheet.vh, `前置：面板是「${sheet.head.trim()}」、哪一天選在第 ${sheet.day} 天（可以選 ${sheet.days} 天）、「儲存」看得到`);
+  await setSheet({ '.stop-day': '2', '.stop-time': '00:05' });
+  const say = await page.evaluate(() => document.querySelector('.stop-note').textContent);
+  eq(say, `會排在第 2 天的「${firstTimed.name}」前面`, '選了第 2 天、00:05：存之前先寫會排在哪');
+  yes((await spotsNow()).find((s) => s.id === me.id).day === 1, '還沒按儲存：什麼都沒寫');
+  await clickText(page, '.stop-sheet .stop-save', '儲存'); await sleep(700);
+  list = await spotsNow();
+  const d2 = list.filter((s) => s.day === 2), iMe = d2.findIndex((s) => s.id === me.id), iNext = d2.findIndex((s) => s.id === firstTimed.id);
+  yes(iMe >= 0 && iNext === iMe + 1 && d2[iMe].startMin === 5 && d2.length === day2.length + 1, `按儲存：搬到第 2 天、排在「${firstTimed.name}」正前面、時間 00:05（第 ${iMe + 1} 位，那天 ${day2.length} → ${d2.length} 站）`);
+  const undone = await page.evaluate(() => ({ open: !!document.querySelector('.stop-sheet'), toast: document.querySelector('#toast')?.textContent || '' }));
+  yes(!undone.open && undone.toast.includes('已搬到第 2 天'), `面板收起來、講了一聲（「${undone.toast}」）`);
+  // 取消不寫；Escape、點旁邊都收得掉
+  const last = list.filter((s) => s.day === 1)[2];
+  await openRow(last.id); await setSheet({ '.stop-day': '3' }); await clickText(page, '.stop-sheet .fs-sheet-x', '取消');
+  const c1 = await page.evaluate(() => !document.querySelector('.stop-sheet'));
+  await openRow(last.id); await page.keyboard.press('Escape'); const c2 = await page.evaluate(() => !document.querySelector('.stop-sheet'));
+  await openRow(last.id); await page.mouse.click(195, 90); await sleep(200); const c3 = await page.evaluate(() => !document.querySelector('.stop-sheet'));
+  yes(c1 && c2 && c3 && (await spotsNow()).find((s) => s.id === last.id).day === 1, `「取消」、Escape、點面板外面都收得掉（${c1}、${c2}、${c3}），改到一半的不會寫進去`);
+  // 只改停留：順序不動
+  const seq = (l) => l.filter((s) => s.day === 1).map((s) => s.id).join();
+  const seq0 = seq(await spotsNow());
+  await openRow(last.id); await setSheet({ '.stop-stay': '120' }); await clickText(page, '.stop-sheet .stop-save', '儲存'); await sleep(600);
+  await page.evaluate(() => { for (const b of document.querySelectorAll('.modal-overlay .btn')) if (/先不要|不用|取消|維持/.test(b.textContent)) { b.click(); break; } }); await sleep(300);
+  const st = await spotsNow();
+  yes(st.find((s) => s.id === last.id).stayMin === 120 && seq(st) === seq0, '只改停留多久：存成 120 分，那天的順序不動');
+  // 釘住：面板那一顆是開關；釘住的那一站名字右邊有 📌
+  await openRow(last.id); await clickText(page, '.stop-acts .th-q', '釘住'); await sleep(500);
+  const pinned = await page.evaluate((id) => !!document.querySelector(`.plan-row[data-id="${id}"] .plan-pinned`), last.id);
+  await openRow(last.id);
+  const on = await page.evaluate(() => { const b = [...document.querySelectorAll('.stop-acts .th-q')].find((x) => x.textContent.includes('已釘住')); return b ? b.getAttribute('aria-pressed') : null; });
+  yes((await spotsNow()).find((s) => s.id === last.id).pinned && pinned && on === 'true', `「釘住」按了就釘住：名字右邊出現 📌、再打開寫「已釘住」（${pinned}、${on}）`);
+  // 刪除：先講清楚，按了才刪；那一站不見、頁面還在這裡
+  await clickText(page, '.stop-sheet .stop-del', '刪除');
+  await page.waitForSelector('.del-warn', { timeout: 8000 });
+  await clickText(page, '.modal-actions .btn', '刪掉'); await sleep(900);
+  const del = await page.evaluate((id) => ({ row: !!document.querySelector(`.plan-row[data-id="${id}"]`), sheet: !!document.querySelector('.stop-sheet'), plan: /\/plan$/.test(location.hash) }), last.id);
+  yes(!del.row && !del.sheet && del.plan && !(await spotsNow()).some((s) => s.id === last.id), `面板裡的「刪除」：問過才刪，刪完留在調整行程（${JSON.stringify(del)}）`);
+
+  // ---------- 8. 上面那一排日期、停在原位（2026-12-24） ----------
+  console.log('\n— 日期列、停在原位 —');
+  const where = () => page.evaluate(() => { const s = document.querySelector('.plan-page .daystrip'), y = s ? s.getBoundingClientRect().bottom : 0;
+    const d = [...document.querySelectorAll('.plan-divider')].map((e) => ({ day: e.dataset.day, off: Math.round(e.getBoundingClientRect().top - y) }));
+    return { cells: s ? s.querySelectorAll('.ds-day').length : 0, on: s?.querySelector('.ds-day.on')?.dataset.day || '', d, stick: s ? Math.round(s.getBoundingClientRect().top - document.getElementById('topbar').getBoundingClientRect().bottom) : null }; });
+  await openPlan();
+  let w = await where();
+  yes(w.cells === 3 && w.on === '1', `上面一排三天、一打開在第 1 天（${w.cells} 格、亮第 ${w.on} 天）`);
+  await clickText(page, '.plan-page .ds-day', '第 3 天'); await sleep(1300);
+  w = await where();
+  const off3 = w.d.find((x) => x.day === '3').off;
+  yes(w.on === '3' && off3 >= -2 && off3 <= 60 && Math.abs(w.stick) <= 1, `點「第 3 天」：直接到第 3 天（標題在日期列下面 ${off3}px），日期列黏在標題列下面（差 ${w.stick}px）`);
+  await page.reload({ waitUntil: 'networkidle0' }); await page.waitForSelector('.plan-row', { timeout: 20000 }); await sleep(900);
+  w = await where();
+  yes(w.on === '3', `重新打開：還停在剛剛看的第 ${w.on} 天，不回到第 1 天`);
+  await page.goto('about:blank'); await page.goto(`http://localhost:${WEB}/#/trip/${ids.tid}/plan?day=2`, { waitUntil: 'networkidle0' });
+  await page.waitForSelector('.plan-row', { timeout: 20000 }); await sleep(900);
+  w = await where();
+  yes(w.on === '2', `網址指定第 2 天（主頁「還沒排景點」按「去排」走的）：停在第 ${w.on} 天`);
+  // 直接按在看到的位置：userClick 會先把要按的捲到畫面中間，等於把整頁推一截（使用者不會這樣），這一段量的就是捲動位置
+  const tapAt = async (sel) => {
+    const at = await page.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+    await page.touchscreen.tap(at.x, at.y);
+  };
+  const finish = async () => {
+    await tapAt('#topActionBtn');
+    await page.waitForFunction(() => /\/itinerary$/.test(location.hash) && document.querySelector('.itin-page .itin-day.open'), { timeout: 15000 });
+    return page.evaluate(() => document.querySelector('.itin-page .itin-day.open').dataset.day);
+  };
+  // 沒有捲動就按「完成」：行程分頁也停在第 2 天（2026-12-24 之前停在上次看的那天）
+  const fin2 = await finish();
+  yes(fin2 === '2', `從「去排」進來、沒捲動就按「✓ 完成」：行程分頁停在第 ${fin2} 天`);
+  await page.goto('about:blank'); await page.goto(`http://localhost:${WEB}/#/trip/${ids.tid}/plan?day=2`, { waitUntil: 'networkidle0' });
+  await page.waitForSelector('.plan-row', { timeout: 20000 }); await sleep(900);
+  // 換到第 3 天、進「更多設定」再返回：那一站還在原來的高度、上面亮的也還是第 3 天（不是網址上的第 2 天）
+  await clickText(page, '.plan-page .ds-day', '第 3 天'); await sleep(1200);
+  const mid = await page.evaluate(() => { let e = document.querySelector('.plan-divider[data-day="3"]'); while (e && !e.classList.contains('plan-row')) e = e.nextElementSibling; return e.dataset.id; });
+  const yOf = () => page.evaluate((id) => Math.round(document.querySelector(`.plan-row[data-id="${id}"]`)?.getBoundingClientRect().top ?? -9999), mid);
+  const y0 = await yOf();
+  await tapAt(`.plan-row[data-id="${mid}"] .plan-main`);
+  await page.waitForSelector('.stop-sheet', { timeout: 8000 });
+  await clickText(page, '.stop-acts .th-q', '更多設定');
+  await page.waitForFunction(() => /\/spot\//.test(location.hash) && document.querySelector('.page.form'), { timeout: 15000 });
+  const gone2 = await page.evaluate(() => !document.querySelector('.stop-sheet'));
+  await userClick(page, await page.$('#backBtn'), '返回鍵');
+  await page.waitForFunction(() => /\/plan/.test(location.hash) && document.querySelector('.plan-row'), { timeout: 15000 }); await sleep(1300);
+  const y1 = await yOf(), on1 = (await where()).on;
+  yes(gone2 && Math.abs(y1 - y0) <= 6 && on1 === '3', `「更多設定」進去再返回：剛剛那一站停在原位（${y0} → ${y1}px）、上面亮的是第 ${on1} 天，面板換頁就收起來（${gone2}）`);
+  // 完成在右上角：回行程分頁、看到的是剛剛在排的那一天
+  await clickText(page, '.plan-page .ds-day', '第 3 天'); await sleep(1200);
+  const fin = await finish();
+  yes(fin === '3', `右上角「✓ 完成」：回行程分頁、停在剛剛在排的第 ${fin} 天`);
 
   console.log('\n' + M.summary());
   console.log('\n行程調整與景點設定測試結束');

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+<!-- 收據加一枚硬幣（記一筆）：下緣鋸齒、兩行字；奶油白外框與墨線照其他圖示（2026-12-24 加，自己畫的） -->
+<g transform="scale(2)" fill="none" stroke="#fffaf2" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h12v17l-2-1.6-2 1.6-2-1.6-2 1.6-2-1.6-2 1.6Z"/><circle cx="17.2" cy="14.6" r="4.4"/></g>
+<g transform="scale(2)"><path d="M4 3h12v17l-2-1.6-2 1.6-2-1.6-2 1.6-2-1.6-2 1.6Z" fill="#fff6e6"/></g>
+<g transform="scale(2)" fill="none" stroke="#3e3a39" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h12v17l-2-1.6-2 1.6-2-1.6-2 1.6-2-1.6-2 1.6ZM7.4 7.4h5.2M7.4 11.2h2.8"/></g>
+<g transform="scale(2)"><circle cx="17.2" cy="14.6" r="4.4" fill="#f6d77a" stroke="#3e3a39" stroke-width="1.9"/><path d="M17.2 13v3.2" fill="none" stroke="#3e3a39" stroke-width="1.9" stroke-linecap="round"/></g>
+</svg>

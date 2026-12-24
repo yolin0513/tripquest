@@ -44,7 +44,7 @@ export default async function buyView(tripId, { drawPage, setTop }) {
   function whoName(memberId) {
     if (!memberId) return '';
     const m = store.getRaw(memberId);
-    return m && m.name ? m.name : '';
+    return (m && m.displayName) || '';   // 旅伴的名字存在 displayName（2026-12-24 之前讀 name，「誰勾的」一直沒出現過）
   }
 
   function draw() {

@@ -278,9 +278,16 @@ try {
     yes(nd === 15, `FX7e 預報缺溫度的那一天不列，不會變成 0 度（16 天剩 ${nd} 天）`, nd);
 
     const go = async (h, sel) => { await page.evaluate((x) => { location.hash = x; }, h); return page.waitForSelector(sel, { timeout: 12000 }).then(() => true, () => false); };
-    await go(`#/trip/${now.T.t}/plan`, '.plan-mini-t');
-    const pm = await page.evaluate(() => [...document.querySelectorAll('.plan-mini-t')].map((e) => [e.textContent, e.scrollWidth - e.clientWidth]));
-    yes(pm.length >= 2 && pm.every(([, d]) => d <= 0), `FX10 320 寬，調整行程的按鈕字沒被切（${pm.length} 顆）`, pm);
+    await go(`#/trip/${now.T.t}/plan`, '.plan-main');
+    await page.evaluate(() => document.querySelector('.plan-main').click());
+    await page.waitForSelector('.stop-acts', { timeout: 6000 }).catch(() => {});
+    const four = (sel) => page.evaluate((s) => [...document.querySelectorAll(s)].map((e) => { const t = e.querySelector('.th-q-t'), r = document.createRange(); r.selectNodeContents(t); return [t.textContent, e.scrollWidth - e.clientWidth, new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size]; }), sel);
+    const pm = await four('.stop-acts .th-q');
+    yes(pm.length === 4 && pm.every(([, d, n]) => d <= 0 && n === 1), `FX10 320 寬，點一站的面板那四顆：字沒被切、都在一行（${pm.map((x) => x[0]).join('、')}）`, pm);
+    await page.evaluate(() => document.querySelector('.stop-sheet .fs-sheet-x')?.click());
+    await go(`#/trip/${now.T.t}/itinerary`, '.itin-quick .th-q');
+    const iq = await four('.itin-quick .th-q');
+    yes(iq.length === 4 && iq.every(([, d, n]) => d <= 0 && n === 1), `FX10e 320 寬，行程分頁上面那四顆也一樣（${iq.map((x) => x[0]).join('、')}）`, iq);
     await go(`#/trip/${now.T.t}/badges`, '.badge-stat span');
     const bs = await page.evaluate(() => [...document.querySelectorAll('.badge-stat span')].map((e) => { const r = document.createRange(); r.selectNodeContents(e); return [e.textContent, new Set([...r.getClientRects()].map((x) => Math.round(x.top))).size]; }));
     const op = await page.evaluate(() => { const c = document.querySelector('.badge-card:not(.got)'); return c ? getComputedStyle(c).opacity : 'none'; });

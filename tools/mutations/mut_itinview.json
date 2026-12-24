@@ -29,8 +29,8 @@
     "name": "日期列：只有一天也畫",
     "why": "預期只紅 itinviewtest 的 S3 沒有日期列。",
     "file": "js/views/trip.js",
-    "find": "    if (dayNums.length > 1) container.insertBefore(strip.el, container.querySelector('.day-tools'));",
-    "replace": "    if (dayNums.length >= 1) container.insertBefore(strip.el, container.querySelector('.day-tools'));",
+    "find": "    if (dayNums.length > 1) container.append(strip.el);",
+    "replace": "    if (dayNums.length >= 1) container.append(strip.el);",
     "cmd": "node scripts/itinviewtest.mjs"
   },
   {
@@ -87,26 +87,26 @@
   {
     "name": "第 1 批：日期列又寫回星期",
     "why": "（2026-11-06 換掉：原本那條「日期列不寫週幾」把 wk 清空，但 2026-11-05 Yolin 挑版本一之後畫面本來就不寫星期、wk 只剩讀屏 aria-label 用，那條突變守的東西已經不存在，131 條重跑時照樣全綠。換成反方向——又在畫面上寫回星期。事前寫：讀 itinviewtest B1 推的）預期紅 B1 第 1 天那格「不寫星期」那一條；今天那格寫「今天」、不經過 dstr，不紅。",
-    "file": "js/views/trip.js",
-    "find": "isToday ? '今天' : (dstr || (done ? '✓ 完成' : `${byDay.get(d).length} 站`))",
-    "replace": "isToday ? '今天' : ((dstr && wk ? dstr + ' ' + wk : dstr) || (done ? '✓ 完成' : `${byDay.get(d).length} 站`))",
+    "file": "js/daystrip.js",
+    "find": "isToday ? '今天' : (dstr || (done ? '✓ 完成' : `${list.length} 站`))",
+    "replace": "isToday ? '今天' : ((dstr && wk ? dstr + ' ' + wk : dstr) || (done ? '✓ 完成' : `${list.length} 站`))",
     "cmd": "node scripts/itinviewtest.mjs"
   },
   {
     "name": "第 1 批：日期列格子又寫回當天第一站",
     "why": "2026-11-06 換掉舊的「第一站藏在格子外」：4a55286（Yolin 2026-11-05：日期列不列站名）把 .ds-first 整段拿掉，舊突變的 find 找不到、mutlint 報死掉的突變。行為反過來了——B1 現在驗「格子在、但不寫第一站」，所以突變改成把站名加回去。預期只紅 itinviewtest 的 B1「第 2 天那格在、但不寫當天第一站」。",
-    "file": "js/views/trip.js",
-    "find": "      h('span', { class: 'ds-sub' }, isToday ? '今天' : (dstr || (done ? '✓ 完成' : `${byDay.get(d).length} 站`))),\n    ));",
-    "replace": "      h('span', { class: 'ds-sub' }, isToday ? '今天' : (dstr || (done ? '✓ 完成' : `${byDay.get(d).length} 站`))),\n      first ? h('span', { class: 'ds-first' }, first) : null,\n    ));",
+    "file": "js/daystrip.js",
+    "find": "      h('span', { class: 'ds-sub' }, empty ? '還沒排' : isToday ? '今天' : (dstr || (done ? '✓ 完成' : `${list.length} 站`))),\n    ));",
+    "replace": "      h('span', { class: 'ds-sub' }, empty ? '還沒排' : isToday ? '今天' : (dstr || (done ? '✓ 完成' : `${list.length} 站`))),\n      first ? h('span', { class: 'ds-first' }, first) : null,\n    ));",
     "cmd": "node scripts/itinviewtest.mjs"
   },
   {
-    "name": "第 1 批：當日標題卡沒有第一站 → 最後一站",
-    "why": "預期只紅 itinviewtest 的 B2。v1.86.0 任務頁的天標題卡拿掉了，find 改指行程分頁那一天標題的那一行（12 格縮排），B2 也改在行程分頁量（事前寫 2026-11-14）。",
+    "name": "第 1 批：當日標題又多一行「第一站 → 最後一站」",
+    "why": "（事前寫 2026-12-24，跑之前；行為反過來了：站名就在正下面的時間軸，標題壓成一行字）標題下面又多一行路線。預期只紅 itinviewtest 的 B2（高度超過一行）。",
     "expect": ["B2 行程分頁今天"],
     "file": "js/views/trip.js",
-    "find": "\n            route ? h('span', { class: 'dc-route' }, route) : null,",
-    "replace": "\n            null,",
+    "find": "h('span', { class: 'dc-meta' }, meta)),\n        // v1.87.0",
+    "replace": "h('span', { class: 'dc-meta' }, meta), h('span', { class: 'dc-route', style: 'flex-basis:100%' }, dayRoute(ds))),\n        // v1.87.0",
     "cmd": "node scripts/itinviewtest.mjs"
   },
   {
@@ -174,8 +174,8 @@
   {
     "name": "紙飛機：不跟著選中的天",
     "why": "飛機一直停在最左邊。預期紅 itinviewtest 的 G1 兩條（第 2 天、點第 3 天）。",
-    "file": "js/views/trip.js",
-    "find": "    if (c) plane.style.left = (c.offsetLeft + c.offsetWidth / 2) + 'px';",
+    "file": "js/daystrip.js",
+    "find": "    if (c && plane) plane.style.left = (c.offsetLeft + c.offsetWidth / 2) + 'px';",
     "replace": "",
     "cmd": "node scripts/itinviewtest.mjs"
   },

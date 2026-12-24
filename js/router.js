@@ -57,6 +57,8 @@ function rememberScroll() { scrollMemory.set(curRaw, window.scrollY); }
 
 // 給畫面判斷「這次是不是回到舊畫面」（是的話就別自作主張捲動）
 export function navRestoredScroll() { return restoredScroll; }
+// 這一頁要自己放回原位，router 不要再照高度放（調整行程：照「哪一列」放——時間晚一點才補上來，高度會變）
+export function takeScroll() { placing = null; }
 
 export function route(pattern, handler) {
   // pattern 例：'/trip/:id/spot/:spotId'
@@ -67,7 +69,9 @@ export function route(pattern, handler) {
 export function setNotFound(fn) { notFound = fn; }
 
 // path 可含 query，例：'/trip/x?tab=map'
-export function navigate(path, { replace = false } = {}) {
+// top：不要回到上次看到的地方，當成第一次進這一頁（行程分頁點「任務」→ 任務頁要停在那一站，不是上次捲到的位置）
+export function navigate(path, { replace = false, top = false } = {}) {
+  if (top) scrollMemory.delete(path);
   const target = '#' + path;
   const cur = location.hash || '#/';
   if (target === cur) {

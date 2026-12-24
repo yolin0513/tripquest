@@ -21,7 +21,7 @@
       "C5 今晚住沒填地址",
       "C6 出發前",
       "C7 點了到待買清單",
-      "C8 不放待買",
+      "C8 不放「還有 N 項沒買」那一列",
       "C9 結束後帳還沒清",
       "C10 點了到分帳頁",
       "C11 結束後不放帳",
@@ -42,7 +42,7 @@
       "N7 旅程中有照片",
       "N11 旅程中沒照片",
       "N8 出發前",
-      "N8 點預覽到行程分頁",
+      "N8 點標題那一列到行程分頁",
       "N9 七天的旅程",
       "N10 出發前有航班",
       "M4 旅伴列"
@@ -92,7 +92,7 @@
       "C3 不出「今天接下來」",
       "C4 今晚住：",
       "C6 出發前",
-      "C8 不放待買",
+      "C8 不放「還有 N 項沒買」那一列",
       "C12 旅程還沒結束",
       "N8 出發前",
       "C13 今天的站都拍完",
@@ -122,7 +122,7 @@
     "expect": [
       "H4 還沒出發",
       "C3 不出「今天接下來」",
-      "C8 不放待買"
+      "C8 不放「還有 N 項沒買」那一列"
     ],
     "file": "js/views/trip.js",
     "find": "  const cdCard = cd ? h('div', { class: 'countdown', role: 'status' },",
@@ -185,19 +185,15 @@
     "cmd": "node scripts/hometest.mjs"
   },
   {
-    "name": "主頁：小工具沒有找附近",
-    "why": "（事前寫 2026-11-13 19:58，跑之前）拿掉主頁的找附近按鈕。紅：H2、M1、H4、H5 結束後：、H6、H7（都要找附近在）、H8（點不到）。不紅：H5 結束後點、C 全部（不看找附近）、M2（任務頁本來就沒有）。",
+    "name": "主頁：出發前、結束後的小工具沒有找附近",
+    "why": "（事前寫 2026-12-24，跑之前；原本那條連旅程中一起拿掉，旅程中的找附近已經搬進下一站卡下面那一排，另外一條驗）拿掉小工具裡的找附近。紅：H4、H5 結束後：、C6（都要找附近在）。不紅：H2、H6、H7、H8（旅程中看的是那一排）。",
     "expect": [
-      "H2 旅程中",
-      "M1 主頁找得到",
       "H4 還沒出發",
       "H5 結束後：",
-      "H6 全部拍完但還沒結束",
-      "H7 沒有景點",
-      "H8 主頁點「找附近」"
+      "C6 出發前"
     ],
     "file": "js/views/trip.js",
-    "find": "      h('button', { class: 'btn btn-soft btn-block', onclick: () => navigate(`/trip/${tripId}/nearby`) }, ...iconText('nearby', '找附近：停車場・廁所・超商')),",
+    "find": "      during ? null : h('button', { class: 'btn btn-soft btn-block', onclick: () => navigate(`/trip/${tripId}/nearby`) }, ...iconText('nearby', '找附近：停車場・廁所・超商')),",
     "replace": "      null,",
     "cmd": "node scripts/hometest.mjs"
   },
@@ -239,55 +235,58 @@
   },
   {
     "name": "今天接下來：拍完的也排",
-    "why": "（事前寫 2026-11-13 19:58，跑之前）篩掉拍完的那一道改成全部留。C今天六站的台北101 拍完了，會排第一。紅：C1。不紅：C2（按鈕照樣在）、C3、其餘。",
+    "why": "（事前寫 2026-11-13 19:58，跑之前）篩掉拍完的那一道改成全部留。C今天六站的台北101 拍完了，會排第一。紅：C1。不紅：C2（按鈕照樣在）、C3、其餘。（2026-12-24 事前改，跑之前：改成「今天還沒走過的站」之後，自動挑的下一站後面不會有拍過的；要自己挑前面的龍山寺才分得出來 → 紅的換成 D11。）",
     "expect": [
-      "C1 旅程中、下一站在今天"
+      "D11 自己挑了前面的站"
     ],
     "file": "js/views/trip.js",
-    "find": "    return !(p.total > 0 && p.done === p.total);\n  }).slice(0, 2);",
-    "replace": "    return true;\n  }).slice(0, 2);",
+    "find": "  return left.filter((s) => after.has(s.id)).slice(0, 2);",
+    "replace": "  return today.filter((s) => after.has(s.id)).slice(0, 2);",
     "cmd": "node scripts/hometest.mjs"
   },
   {
     "name": "今天接下來：不限兩站",
-    "why": "（事前寫 2026-11-13 19:58，跑之前）拿掉 slice(0, 2)。C今天六站還沒拍完的有三站（士林夜市、中正紀念堂、永康街）。紅：C1。不紅：其餘。",
+    "why": "（事前寫 2026-11-13 19:58，跑之前）拿掉 slice(0, 2)。C今天六站還沒拍完的有三站（士林夜市、中正紀念堂、永康街）。紅：C1。不紅：其餘。（2026-12-24 事前改，跑之前：自動的下一站是士林夜市，後面剛好只剩兩站；自己挑龍山寺時後面才有三站 → 紅的換成 D11。）",
     "expect": [
-      "C1 旅程中、下一站在今天"
+      "D11 自己挑了前面的站"
     ],
     "file": "js/views/trip.js",
-    "find": "  }).slice(0, 2);",
-    "replace": "  });",
+    "find": "  return left.filter((s) => after.has(s.id)).slice(0, 2);",
+    "replace": "  return left.filter((s) => after.has(s.id));",
     "cmd": "node scripts/hometest.mjs"
   },
   {
     "name": "今天接下來：不只看今天",
-    "why": "（事前寫 2026-11-13 19:58，跑之前）today 不篩今天、拿整趟的站。R旅程中下一站是第 1 天的龍山寺，後面會排台北101、士林夜市；H還沒出發下一站象山，後面會排龍山寺、台北101。紅：C3。不紅：C1（C今天六站下一站後面剛好就是今天那幾站，結果一樣）、其餘。",
+    "why": "（事前寫 2026-11-13 19:58，跑之前）today 不篩今天、拿整趟的站。R旅程中下一站是第 1 天的龍山寺，後面會排台北101、士林夜市；H還沒出發下一站象山，後面會排龍山寺、台北101。紅：C3。不紅：C1（C今天六站下一站後面剛好就是今天那幾站，結果一樣）、其餘。（2026-12-24 事前改，跑之前：下一站自動挑時一定在今天、還沒出發時今天剩下的是空的，C3 不再紅；自己挑了昨天的站、後面會排今天的 → 紅的換成 D8。）",
     "expect": [
-      "C3 不出「今天接下來」"
+      "D8 挑了別天的站"
     ],
     "file": "js/views/trip.js",
-    "find": "  const today = next ? store.spotsOf(tripId).filter((s) => (s.day || 1) === todayDay) : [];",
-    "replace": "  const today = next ? store.spotsOf(tripId) : [];",
+    "find": "  const today = store.spotsOf(tripId).filter((s) => (s.day || 1) === dayForToday(t));",
+    "replace": "  const today = store.spotsOf(tripId);",
     "cmd": "node scripts/hometest.mjs"
   },
   {
     "name": "今天接下來：按鈕帶到任務頁",
-    "why": "（事前寫 2026-11-13 19:58，跑之前）整天的行程 › 改到 /trip/:id。紅：C2。不紅：其餘。",
+    "why": "（事前寫 2026-11-13 19:58，跑之前）整天的行程 › 改到 /trip/:id。紅：C2。不紅：其餘。（2026-12-24 事前改，跑之前：同一顆在今天走完時是「明天的行程 ›」→ 補 D3。）",
     "expect": [
-      "C2 點「整天的行程 ›」"
+      "C2 點「整天的行程 ›」",
+      "D3 點「明天的行程 ›」"
     ],
     "file": "js/views/trip.js",
-    "find": "onclick: () => navigate(`/trip/${tripId}/itinerary`) }, '整天的行程 ›')",
-    "replace": "onclick: () => navigate(`/trip/${tripId}`) }, '整天的行程 ›')",
+    "find": "onclick: () => openItinDay(tripId, morrow ? today + 1 : today) }",
+    "replace": "onclick: () => navigate(`/trip/${tripId}`) }",
     "cmd": "node scripts/hometest.mjs"
   },
   {
     "name": "今晚住：不看退房日",
-    "why": "（事前寫 2026-11-13 19:58，跑之前）入住日 ≤ 今天就算。C今天六站的甲、丙都會出（丙只填入住日、是昨天）。紅：C4。不紅：C5（C民宿本來就算）、C9（結束了不出）、其餘。",
+    "why": "（事前寫 2026-11-13 19:58，跑之前）入住日 ≤ 今天就算。C今天六站的甲、丙都會出（丙只填入住日、是昨天）。紅：C4。不紅：C5（C民宿本來就算）、C9（結束了不出）、其餘。（2026-12-24 事前改，跑之前：搬到 js/here.js；v1.135.0／v1.136.0 之後多出來的 C14〔按自動後今晚住要剛好一列〕、C16〔換一站每天的飯店，退房那天不列〕也看同一個日期判斷 → 補上。）",
     "expect": [
-      "C4 今晚住："
+      "C4 今晚住：",
+      "C14 「換一站」",
+      "C16 還沒出發"
     ],
-    "file": "js/views/trip.js",
+    "file": "js/here.js",
     "find": "(s.checkOut ? s.checkIn <= today && today < s.checkOut : s.checkIn === today)",
     "replace": "(s.checkIn <= today)",
     "cmd": "node scripts/hometest.mjs"
@@ -318,11 +317,11 @@
     "name": "待買：旅程中也放",
     "why": "（事前寫 2026-11-13 19:58，跑之前）拿掉「還沒出發」那一道。C今天六站有一項沒買。紅：C8。不紅：C6、C7、其餘。",
     "expect": [
-      "C8 不放待買"
+      "C8 不放「還有 N 項沒買」那一列"
     ],
     "file": "js/views/trip.js",
-    "find": "    cd && buyCounts(tripId).left > 0 ? h('button'",
-    "replace": "    buyCounts(tripId).left > 0 ? h('button'",
+    "find": "  const buyRow = cd && buyCounts(tripId).left > 0 ? h('button',",
+    "replace": "  const buyRow = buyCounts(tripId).left > 0 ? h('button',",
     "cmd": "node scripts/hometest.mjs"
   },
   {

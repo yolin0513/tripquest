@@ -23,8 +23,10 @@ import { aiConfigCard, mapsConfigCard, keyNotice, AI_WHY } from './ai-config.js'
 import { mapsDirUrl, mapsSearchUrl, googlePlaceIdOf } from '../maps.js';
 import { runAutoLegs, pairsToQuery, legOnDemand, altLegs, minutesFor, round5, storedLegMin } from '../autolegs.js';
 import { spotTimes, stayText, etaChain, fmtHHMM, dayStartOf } from '../spottime.js';
-import { tripPhase, countdownText, defaultDay, weekdayLabel, dayRoute, timelineStates, takeDayJump } from '../tripday.js';
-import { paperPlane, mascotBadge, reducedMotion } from '../glyphs.js';
+import { countdownText, defaultDay, weekdayLabel, dayRoute, timelineStates, markDayJump, takeDayJump, dayPickText, dayPickOf, planGaps, gapText } from '../tripday.js';
+import { mascotBadge, reducedMotion } from '../glyphs.js';
+import { dayStrip, tripSpanDays, dayDate } from '../daystrip.js';
+import { openStop } from '../stopsheet.js';
 import { sayRow, departLine, endLine, weatherLine, WHO_PX } from '../says.js';
 import { dayRealMap } from '../realmap.js';
 import { tripOverviewMap } from '../overmap.js';
@@ -34,64 +36,20 @@ import { LEG_MODES, LEG_LABEL, LEG_ART, LEG_NO_DURATION, legModeOf } from '../le
 import { buyCounts } from '../buylist.js';
 import { staysOf, stayMapUrl, prevNightOf } from '../stays.js';
 import { flightsOf, nextFlight, flightCountdown } from '../flights.js';
+import { dayForToday, tripEnded, todayIso, tonightStays, staysOn, nextStop, leftToday, hereSpotOf, pickedStay, setPickedStay, flightNow } from '../here.js';
 
-// v1.74：沒有任務的地點**不算未完成** —— 留白之後這種地點是常態（對不上策展資料庫的
-// 餐廳、民宿、店家），把 total === 0 當成未完成的話，「現在這一站／帶我去下一站」
-// 會永遠卡在第一個沒有任務的地點上。
-function nextIncompleteSpot(tripId) {
-  for (const s of store.spotsOf(tripId)) {
-    const p = store.spotProgress(s.id);
-    if (p.total > 0 && p.done < p.total) return s;
-  }
-  return null;
-}
-
-// 「現在這一站」：使用者手動指定的優先，沒指定就照順序找第一個還沒完成的。
-// 會這樣做是因為：人到了景點常常不會當下就上傳照片，那個景點就一直算「沒完成」，
-// 機械式地找第一個未完成的話，「帶我去下一站」會永遠卡在同一個地方。
-function currentSpot(tripId) {
-  const manual = store.getHereSpot(tripId);      // 完成後會自動失效，不會困住
-  if (manual) return store.get(manual);
-  return nextIncompleteSpot(tripId);
-}
-
-// 「帶我去」要帶去哪（v1.135.0；Yolin 2026-12-17：「請自動加入當天的飯店」）：回 { spot } 或 { stay } 或 null。
-//   1. 在「換一站」挑了飯店（v1.136.0 起每一天住的都能挑）→ 飯店（只記在這支手機、只管今天；不寫進會同步的 here 記錄——那一筆存的是景點編號）
-//   2. 手動指定了現在這一站 → 那一站
-//   3. 今天的站都拍完了（或今天沒有要拍的站）、今晚有住宿 → 飯店，不跳去別天
-//   4. 其餘照舊：照順序第一個還沒完成的站
-// 整趟全部拍完時回 null（主頁換成「任務全部完成了」那張，飯店照舊在下面「今晚住」那一列）。
-const hereStayKey = (tripId) => 'tripquest.hereStay.' + tripId;
-function pickedStay(tripId) {
-  try {
-    const v = JSON.parse(localStorage.getItem(hereStayKey(tripId)) || 'null');
-    return v && v.day === todayIso() ? staysOf(tripId).find((s) => s.id === v.id) || null : null;
-  } catch { return null; }
-}
-function nextStop(tripId, t) {
-  const spots = store.spotsOf(tripId);
-  const undone = spots.filter((s) => { const p = store.spotProgress(s.id); return p.total > 0 && p.done < p.total; });
-  const picked = tripEnded(t) ? null : pickedStay(tripId);
-  if (picked) return { stay: picked };
-  const spot = currentSpot(tripId);
-  if (store.getHereSpot(tripId)) return spot ? { spot } : null;
-  const today = dayForToday(t);
-  const tonight = today > 0 ? tonightStays(tripId)[0] : null;
-  const allDone = !undone.length && spots.some((s) => store.spotProgress(s.id).total > 0);
-  if (tonight && !allDone && !undone.some((s) => (s.day || 1) === today)) return { stay: tonight };
-  return spot ? { spot } : null;
-}
-
-// 畫面要展開哪一個景點。跟 currentSpot 的差別：**以「今天」為錨**。
-// 「帶我去下一站」指向下一個未完成的（不管哪一天）是對的；但展開不一樣 ——
-// 人在第 2 天，卻因為第 1 天有一張沒補拍就把畫面拉回第 1 天，那是幫倒忙。
+// 「帶我去下一站」帶去哪、「現在這一站」還算不算數：讀資料在 js/here.js、規則在 js/nextstop.js（2026-12-24 起旅程中以今天為準）。
+//
+// 任務頁要展開哪一個景點：今天第一個還沒拍完的（人在第 2 天，不因為第 1 天有一張沒補拍就把畫面拉回第 1 天）。
+// 跟主頁的「下一站」刻意不同：在這一站拍了一張、還有兩個任務沒做，主頁已經指向後面那一站，任務頁還開著這一站讓他拍完。
+// v1.74：沒有任務的地點不算未完成——這種地點是常態（對不上景點庫的餐廳、民宿、店家），當成未完成會永遠卡在第一個沒有任務的站。
 function focusSpot(tripId, todayDay) {
-  const manual = store.getHereSpot(tripId);
+  const manual = hereSpotOf(tripId);
   if (manual) return store.get(manual);
   const spots = store.spotsOf(tripId);
   const undone = spots.filter((s) => {
     const p = store.spotProgress(s.id);
-    return p.total > 0 && p.done < p.total;         // 0 任務的地點不算未完成（見 nextIncompleteSpot）
+    return p.total > 0 && p.done < p.total;
   });
   if (!undone.length) return null;
   if (todayDay === -1) return null;               // 旅程結束了：全部收合，把回顧推到最上面
@@ -147,6 +105,8 @@ function progBar(tripId, ratio) {
 }
 
 export default async function trip(tripId, { fresh = false, drawPage, setTop } = {}) {
+  const aim = jumpSpot;                  // 從行程分頁某一站按「任務」過來的：停在那一站（只用一次）
+  jumpSpot = '';
   const t = store.get(tripId);
   if (!t) { navigate('/', { replace: true }); return; }
   await loadThemes().catch(() => {});
@@ -172,13 +132,29 @@ export default async function trip(tripId, { fresh = false, drawPage, setTop } =
   // 原本在上面的出發倒數、進度卡、新旅伴橫幅、旅伴列、「旅伴還看不到你」、位置分享、回顧大按鈕、今天主角卡、找附近、天氣條
   // 搬到主頁（tripHome）或行程分頁；「拍照解任務」不搬（Yolin：主頁不放任務的跳轉；拍照就在每一列）。對照表在 STATUS。
   // 歡迎卡與同步列留在這裡：加入後落在這一頁（join.js），歡迎卡教的就是這一頁；拍完上傳的進度也在拍照的這一頁看。
+  // 全部展開／全部收合：一顆，放在進度那一行最右邊（2026-12-24；原本兩顆自己占一整列，第一個拍照鈕被推到底部列下面）。
+  // 還有收著的就寫「全部展開」，全開了就寫「全部收合」。天不收：一次只顯示一天，收起來就是空白。
+  const foldAll = h('button', { class: 'day-tool-btn', type: 'button', onclick: () => setAll(!allOpen()) });
+  const allOpen = () => [...container.querySelectorAll('.qcollapse')].every((el) => el.classList.contains('open'));
+  const nameFold = () => { foldAll.textContent = allOpen() ? '全部收合' : '全部展開'; };
+  function setAll(open) {
+    for (const el of container.querySelectorAll('.qcollapse')) {
+      el.classList.toggle('open', open);
+      const chv = el.querySelector('.qc-chev');
+      if (chv) chv.textContent = open ? '▾' : '▸';
+      el.querySelector('.qc-toggle')?.setAttribute('aria-expanded', String(open));
+      // 跟個別點擊寫的是同一個 key，之後他自己再點哪一個就以那次為準
+      try { localStorage.setItem('tripquest.spotOpen.' + el.dataset.spot, open ? '1' : '0'); } catch { /* noop */ }
+    }
+  }
   const container = h('div', { class: 'page' },
     welcomeCard(tripId),
     syncBanner(tripId, t),
-    prog.total > 0 ? h('div', { class: 'task-prog', role: 'status' },
-      h('span', { class: 'tp-title' }, allDone ? '全部完成了！🎉' : `已完成 ${prog.done} / ${prog.total}`),
-      progBar(tripId, prog.ratio)) : null,
+    prog.total > 0 || spots.length > 1 ? h('div', { class: 'task-prog' },
+      ...(prog.total > 0 ? [h('span', { class: 'tp-title', role: 'status' }, allDone ? '全部完成了！🎉' : `已完成 ${prog.done} / ${prog.total}`), progBar(tripId, prog.ratio)] : []),
+      spots.length > 1 ? foldAll : null) : null,
   );
+  container.addEventListener('click', nameFold);   // 按這一顆、自己點開或收起某一站，字都跟著換
 
   if (spots.length === 0) {
     // 簡易的「景點名稱」對話框不好用（實機回報）—— 統一帶去「調整每天的行程」，
@@ -193,27 +169,7 @@ export default async function trip(tripId, { fresh = false, drawPage, setTop } =
     const dayNums = [...byDay.keys()].sort((a, b) => a - b);
     const todayDay = dayForToday(t);
 
-    // 全部展開 / 全部收合 小工具（景點多於一個時顯示）
-    // v1.74.11 起一次只顯示一天（上面的日期列切換），所以這兩顆只管景點；
-    // 天不再有「收合」——收起來就是空白，長輩會以為行程不見了。
-    if (spots.length > 1) {
-      const setAll = (open) => {
-        for (const el of container.querySelectorAll('.qcollapse')) {
-          el.classList.toggle('open', open);
-          const chv = el.querySelector('.qc-chev');
-          if (chv) chv.textContent = open ? '▾' : '▸';
-          el.querySelector('.qc-toggle')?.setAttribute('aria-expanded', String(open));
-          // 跟個別點擊寫的是同一個 key，之後他自己再點哪一個就以那次為準
-          try { localStorage.setItem('tripquest.spotOpen.' + el.dataset.spot, open ? '1' : '0'); } catch { /* noop */ }
-        }
-      };
-      container.append(h('div', { class: 'day-tools' },
-        h('button', { class: 'day-tool-btn', onclick: () => setAll(true) }, '全部展開'),
-        h('button', { class: 'day-tool-btn', onclick: () => setAll(false) }, '全部收合'),
-      ));
-    }
-
-    const hereId = store.getHereSpot(tripId);
+    const hereId = hereSpotOf(tripId);
     // 「現在這一站」＝手動指定的，沒指定就是第一個未完成的。
     // 展開規則一律以它為準（天與景點兩層都是），畫面才會只聚焦在一個地方。
     const focus = focusSpot(tripId, todayDay);
@@ -240,19 +196,20 @@ export default async function trip(tripId, { fresh = false, drawPage, setTop } =
       // v1.86.0 任務頁拿掉天的標題卡之後常常不用捲，collapsetest 撞到（選第 2 天 → 切到照片再切回來 → 變回第 1 天）。
       // 改看 taskSeen（這次打開 App 以來看過這一趟的任務頁沒有）；不改 router——它一改，測試範圍會放大成全套。
       if (fresh && !seen) localStorage.removeItem(selKey);
+      if (aim) localStorage.setItem('tripquest.spotOpen.' + aim, '1');
     } catch { /* noop */ }
 
     // 選中哪一天：手動選的（還在這趟的天數裡）> 現在這一站那天 > 今天 > 第一天
     let sel = defaultDay({ dayNums, todayDay, focusDay });
     try {
-      const stored = Number(localStorage.getItem(selKey));
+      const stored = dayPickOf(localStorage.getItem(selKey), { during: todayDay > 0, iso: todayIso() });
       // 「總覽」（第 0 格）2026-11-13 跟地圖一起搬到「行程」分頁，任務頁不再接受 0
       if (dayNums.includes(stored)) sel = stored;
       // 剛在景點設定頁改過某一站 → 停在那一站那一天（spot.js 存的，只用一次）
       const jump = takeDayJump(localStorage, tripId, dayNums);
       if (jump != null) {
         sel = jump;
-        localStorage.setItem(selKey, String(sel));
+        localStorage.setItem(selKey, dayPickText(sel, todayIso()));
       }
     } catch { /* noop */ }
 
@@ -261,7 +218,7 @@ export default async function trip(tripId, { fresh = false, drawPage, setTop } =
     function pick(d, { scroll = true } = {}) {
       for (const [n, sec] of daySecs) sec.classList.toggle('open', n === d);
       strip.select(d);
-      try { localStorage.setItem(selKey, String(d)); } catch { /* noop */ }
+      try { localStorage.setItem(selKey, dayPickText(d, todayIso())); } catch { /* noop */ }
       // 換天之後把那一天的開頭帶到日期列下面；本來就看得到就不動
       // v1.86.0 起任務頁沒有天的標題卡了，「開頭」是第一站（dayStart：有時間就是那一行時間，沒有就是第一站的標題列）
       const head = scroll && daySecs.get(d) ? dayStart(daySecs.get(d)) : null;
@@ -273,15 +230,15 @@ export default async function trip(tripId, { fresh = false, drawPage, setTop } =
     }
     // 「📷 拍照解任務」跳到那一站（jumpToSpot）v1.84.0 拿掉：它在今天主角卡上，主角卡搬到主頁、主頁不放任務的跳轉（Yolin）。
     // 只有一天就不需要日期列（只有一格，沒東西可以切）
-    // 日期列放在「全部展開／收合」上面：它是這一區的目錄
-    if (dayNums.length > 1) container.insertBefore(strip.el, container.querySelector('.day-tools'));
+    if (dayNums.length > 1) container.append(strip.el);
     // 「總覽」地圖 2026-11-13 搬到「行程」分頁（overviewSection()），跟每天的地圖放一起
     for (const day of dayNums) {
       const sec = dayCollapse(day, byDay.get(day), tripId, t, { todayDay, focusId, hereId, open: day === sel });
       daySecs.set(day, sec);
       container.append(sec);
     }
-    // 新增景點在「調整每天的行程」裡；這裡不再重複放
+    // 新增景點在行程分頁與「調整行程」裡；這裡不再重複放
+    nameFold();
   }
 
   // 每天的天氣摘要原本填在「天」的標題卡上；v1.86.0 標題卡拿掉了（天氣在主頁的天氣條與天氣頁），任務頁不再抓天氣。
@@ -294,7 +251,7 @@ export default async function trip(tripId, { fresh = false, drawPage, setTop } =
   // （跟以前沒有座標的旅程同一個時機）。
   if (fresh) {
     Promise.resolve()
-      .then(() => scrollToToday(container, dayForToday(t), store.getHereSpot(tripId)))
+      .then(() => scrollToToday(container, dayForToday(t), aim || hereSpotOf(tripId), !!aim))
       .catch(() => {});
   }
 
@@ -324,11 +281,6 @@ export default async function trip(tripId, { fresh = false, drawPage, setTop } =
   }
 }
 
-function tripEnded(t) {
-  if (!t.endDate) return false;
-  return new Date(t.endDate + 'T23:59:59') < new Date();
-}
-
 // ---------- 進入旅程頁時自動捲到「今天」 ----------
 // 刻意保守，長輩最怕畫面自己亂跳：
 //   1. 只有旅程「進行中」才動（還沒出發、已結束都不動）
@@ -349,16 +301,17 @@ function dayStart(daySec) {
   const tm = li.querySelector('.tl-time');
   return (tm && tm.textContent) ? tm : (li.querySelector('.qc-head') || li);
 }
-function scrollToToday(container, todayDay, hereId) {
+// only：他點了那一站的「任務」才過來的 → 直接停在那一站，不看那一天的開頭（設定關掉「自動捲到今天」也一樣，這不是自動的）
+function scrollToToday(container, todayDay, hereId, only = false) {
   if (!hereId && !(todayDay > 0)) return;
   if (navRestoredScroll()) return;
-  if (getPrefs().autoScroll === false) return;
+  if (getPrefs().autoScroll === false && !only) return;
 
   // v1.74.11：一次只顯示一天，捲的目標是**正在顯示的那一天**（日期列已經選中今天或現在這一站那天）。
   // 不能照日期去找：沒顯示的那幾天量出來位置是 0，會把畫面捲到不對的地方。
   const daySec = container.querySelector('.daycollapse.open');
   const spotSec = hereId && daySec ? daySec.querySelector(`.qcollapse[data-spot="${CSS.escape(hereId)}"]`) : null;
-  const dayHead = daySec && dayStart(daySec);
+  const dayHead = !only && daySec && dayStart(daySec);
   const spotHead = spotSec && (spotSec.querySelector('.qc-head') || spotSec);
   const head = dayHead || spotHead;
   if (!head) return;
@@ -391,13 +344,19 @@ function scrollToToday(container, todayDay, hereId) {
 }
 
 
-// 「用地圖帶我去下一站」＋「換一站」
+// 下一站卡指到的那一站是不是他自己挑的
+const isPicked = (tripId, s) => !!s && hereSpotOf(tripId, { forNext: true }) === s.id;
+
+// 「換一站」：2026-12-24 從帶路那顆下面搬到卡片第一行右邊（跟「下一站 時間」同一行），卡片矮 50 多 px，下面的東西少滑一次
+const switchButton = (tripId) => h('button', { class: 'nextstn-switch', onclick: () => pickHereSpot(tripId) }, h('span', {}, '換一站'));
+
+// 「用地圖帶我去下一站」
 function nextStationButton(tripId, stop) {
   // 不看「旅程結束了沒」——回程日過了但照片還沒補完是很常見的，人也可能還在路上。
-  // 只要還有下一站（自動推導或使用者指定，見 nextStop）就給按鈕。
+  // 只要還有下一站（自動推導或使用者指定，見 js/here.js 的 nextStop）就給按鈕。
   if (!stop) return null;
   const next = stop.spot;
-  const manual = !!next && !!store.getHereSpot(tripId);
+  const manual = isPicked(tripId, next);
   const url = next ? mapsDirUrl(next) : stayMapUrl(stop.stay, 'dir');
   // 站名前面的符號／圖示從景點庫重算（v1.94.0；tripHome 先載好景點庫）
   const nameEl = h('span', { class: 'nextstn-name' }, next ? spotMark(next, placeLookupSync()) : '🛏️', ' ', next ? next.name : stop.stay.name);
@@ -413,11 +372,7 @@ function nextStationButton(tripId, stop) {
     nameEl,
   );
 
-  return h('div', { class: 'nextstn', style: 'margin-top:8px' },
-    nav,
-    h('button', { class: 'nextstn-switch', onclick: () => pickHereSpot(tripId) },
-      manual ? '不是這一站？換一站' : '換一站'),
-  );
+  return h('div', { class: 'nextstn' }, nav);
 }
 
 // 2026-11-13「今天」主角卡（風格提案第 10 項）：下一站的時間（有填才寫，大數字；沒填不補猜的）＋帶路＋換一站。
@@ -427,47 +382,68 @@ function todayCard(tripId, t) {
   const stop = nextStop(tripId, t);
   const nav = nextStationButton(tripId, stop);
   if (!nav) return null;
-  const next = stop.spot || null;           // null＝下一站是今晚住的飯店（沒有時間欄位，也沒有「接下來」）
-  const label = next && store.getHereSpot(tripId) ? '現在這一站' : '下一站';
+  const next = stop.spot || null;           // null＝下一站是今晚住的飯店（沒有時間欄位）
+  const label = isPicked(tripId, next) ? '現在這一站' : '下一站';
   const time = next ? spotTimes(next).startTime || '' : '';
-  const later = upNextToday(tripId, t, next);
+  const today = dayForToday(t), day = next ? next.day || 1 : today;
+  // 今天走完了才會輪到後面的日子（或他自己挑了別天的）：講明是哪一天的，不然會以為是現在要去的
+  const when = today > 0 && day !== today ? (day === today + 1 ? '明天' : `第 ${day} 天`) : '';
+  // 今天走完、要回飯店了：下面放明天一早要去的（2026-12-24；傍晚看的是明天，不是空的）。
+  // 今天還有站沒去、是他自己挑了先回飯店：下面照樣是今天剩下的
+  const left = upNextToday(tripId, t, next);
+  const morrow = !next && today > 0 && !left.length;
+  const later = morrow ? store.spotsOf(tripId).filter((s) => (s.day || 1) === today + 1).slice(0, 2) : left;
   return h('section', { class: 'today-card', 'aria-label': label },
     h('div', { class: 'today-head' },
       h('span', { class: 'today-label' }, label),
-      time ? h('span', { class: 'today-time' }, time) : null),
+      when ? h('span', { class: 'today-when' }, when) : null,
+      time ? h('span', { class: 'today-time' }, time) : null,
+      switchButton(tripId)),
     nav,
     // v1.84.0「今天接下來」（規劃 5.1，Yolin「都照建議做」）：主頁不放整天的時間軸（那是行程分頁的），只放後面兩站＋去行程分頁
+    // 2026-12-24：每一站都能直接按「帶路」——自動挑的那一站不對時，要去的多半就是下面這兩站，不必再打開「換一站」找
     later.length ? h('div', { class: 'today-next' },
-      h('div', { class: 'tn-label' }, '今天接下來'),
+      h('div', { class: 'tn-head' },
+        h('span', { class: 'tn-label' }, morrow ? '明天先去' : '今天接下來'),
+        h('button', { class: 'tn-all', onclick: () => openItinDay(tripId, morrow ? today + 1 : today) }, morrow ? '明天的行程 ›' : '整天的行程 ›')),
       h('ol', { class: 'tn-list' }, ...later.map((s) => {
-        const st = spotTimes(s).startTime || '';
-        return h('li', { class: 'tn-item' },
-          st ? h('span', { class: 'tn-time' }, st) : null,
-          h('span', { class: 'tn-name' }, spotMark(s, placeLookupSync()), ' ', s.name));
-      })),
-      h('button', { class: 'tn-all', onclick: () => navigate(`/trip/${tripId}/itinerary`) }, '整天的行程 ›')) : null);
+        const st = spotTimes(s).startTime || '', go = mapsDirUrl(s);
+        const body = [st ? h('span', { class: 'tn-time' }, st) : null,
+          h('span', { class: 'tn-name' }, spotMark(s, placeLookupSync()), ' ', s.name)];
+        return h('li', { class: 'tn-item' }, go
+          ? h('a', { class: 'tn-go', href: go, target: '_blank', rel: 'noopener', 'aria-label': `用地圖帶我去 ${s.name}` }, ...body, h('span', { class: 'tn-nav', 'aria-hidden': 'true' }, '帶路'))
+          : h('span', { class: 'tn-go' }, ...body));
+      }))) : null);
 }
 
-// 今天接下來：今天的行程裡排在下一站後面、還沒拍完的最多兩站（0 任務的地點照排，跟「下一站」同一個規矩）。
-// 只講今天：旅程中、而且下一站就在今天，才有；下一站在別天（手動指定、或今天全拍完了）就不出現。沒有就不出現（不猜）。
+// 旅程中，今天走完了、今晚沒填住宿、後面的日子也沒有站（最後一天晚上、還沒排完的行程）：講一聲，「換一站」照樣按得到
+function restCard(tripId) {
+  return h('section', { class: 'today-card', 'aria-label': '今天的行程' },
+    h('div', { class: 'today-head' }, h('span', { class: 'today-label' }, '今天沒有要去的站了'), switchButton(tripId)));
+}
+
+// 今天接下來：今天還沒走過的站裡、排在下一站後面的最多兩站（0 任務的地點照排，跟「下一站」同一個規矩）。
+// 只講今天：旅程中才有；下一站在別天（自己挑的、或今天走完了）就不出現；下一站是飯店就是今天剩下的。沒有就不出現（不猜）。
 function upNextToday(tripId, t, next) {
-  // 還沒出發 todayDay 是 0、結束了是 -1：沒有哪一站的 day 是它，today 自然是空的——所以只要一道「下一站在不在今天」就夠
-  const todayDay = dayForToday(t);
-  const today = next ? store.spotsOf(tripId).filter((s) => (s.day || 1) === todayDay) : [];
+  const left = leftToday(tripId, t);    // 還沒出發、結束了：空的
+  if (!next) return left.slice(0, 2);
+  const today = store.spotsOf(tripId).filter((s) => (s.day || 1) === dayForToday(t));
   const i = today.findIndex((s) => s.id === next.id);
   if (i < 0) return [];                 // 下一站不在今天（在別天、還沒出發、結束了）→ 不出現
-  return today.slice(i + 1).filter((s) => {
-    const p = store.spotProgress(s.id);
-    return !(p.total > 0 && p.done === p.total);
-  }).slice(0, 2);
+  const after = new Set(today.slice(i + 1).map((s) => s.id));
+  return left.filter((s) => after.has(s.id)).slice(0, 2);
 }
 
-// 今晚住（規劃 5.1）：今天落在 [入住, 退房) 的住宿；只填了入住日的，只有入住那天算。點了用地圖帶過去（有地址用地址、沒有用名稱）。
-// 住宿沒有「入住時間」這個欄位，所以不寫時間（規劃寫的「・入住時間」做不到，照實不寫）。日期是使用者填的，不從站名推。
-const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-const tonightStays = (tripId) => staysOn(tripId, todayIso());
-function staysOn(tripId, today) {
-  return !today ? [] : staysOf(tripId).filter((s) => s.checkIn && (s.checkOut ? s.checkIn <= today && today < s.checkOut : s.checkIn === today));
+// 到行程分頁、直接停在那一天（上次看的是回顧那一格也切回行程）
+const itinDayKey = (tripId) => 'tripquest.itinDay.' + tripId;
+function openItinDay(tripId, day) {
+  if (day > 0) {
+    try {
+      localStorage.setItem(itinDayKey(tripId), dayPickText(day, todayIso()));
+      sessionStorage.removeItem('tripquest.itinTab.' + tripId);
+    } catch { /* 存不了就照預設那一天 */ }
+  }
+  navigate(`/trip/${tripId}/itinerary`);
 }
 
 // 旅程結束後「💰 還有 N 筆帳沒結清」（規劃 5.1）：跟分帳頁同一套算法（settleTrip 的結清方案筆數）；
@@ -556,28 +532,52 @@ async function fillShots(slot, tripId) {
   finally { slot.dataset.checked = '1'; }
 }
 
-// 出發前：每天的行程預覽。一天一列「第 N 天 日期 · 第一站 → 最後一站」（使用者排的站名，不另外編），最多 5 天、多的寫「還有 N 天」。
-// 整張是一顆按鈕，點了到行程分頁。
+// 出發前：行程排到哪了（v1.86.0 是「每天的行程」預覽，整張一顆按鈕、排在「用地圖帶我去下一站」下面；2026-12-24 移到倒數下面）。
+//   還缺什麼（沒有缺就不出現）：哪幾天沒排景點 → 調整行程那一天；哪幾晚沒填住宿 → 住宿頁。只從使用者填的日期與筆數算（tripday.js 的 planGaps）。
+//   一天一列「第 N 天 日期 · 第一站 → 最後一站」（使用者排的站名，不另外編），點了到行程分頁那一天；最多 5 天，其餘從標題那一列看。
 function planPreview(tripId, t, spots) {
   const byDay = new Map();
   for (const s of spots) { const d = s.day || 1; if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(s); }
   const dayNums = [...byDay.keys()].sort((a, b) => a - b);
   const shown = dayNums.slice(0, 5);
-  return h('button', { class: 'th-plan', type: 'button', onclick: () => navigate(`/trip/${tripId}/itinerary`) },
-    h('span', { class: 'th-sec-t' }, ...iconText('map', '每天的行程')),
-    ...shown.map((d) => h('span', { class: 'thp-day' },
+  const span = tripSpanDays(t), days = Array.from({ length: span }, (_, i) => i + 1);
+  const gaps = planGaps({ span, spotDays: byDay, anyStay: staysOf(tripId).length > 0,
+    stayNights: new Set(days.filter((d) => staysOn(tripId, dayIso(t, d)).length)),
+    flyNights: new Set(days.filter((d) => flightsOf(tripId).some((f) => f.depDate === dayIso(t, d) && f.arrDate > f.depDate))) });
+  const gap = (text, go, to) => h('button', { class: 'thp-gap', type: 'button', onclick: () => navigate(to, { top: true }) },   // top：要停在寫的那一天，不是上次看到的地方
+    h('span', { class: 'thp-gap-t' }, text), h('span', { class: 'thp-gap-go' }, go));
+  return h('section', { class: 'th-plan', 'aria-label': '每天的行程' },
+    h('button', { class: 'thp-head', type: 'button', onclick: () => navigate(`/trip/${tripId}/itinerary`) },
+      h('span', { class: 'th-sec-t' }, ...iconText('map', '每天的行程')),
+      h('span', { class: 'thp-more' }, `看全部 ${Math.max(span, dayNums.length)} 天 ›`)),
+    gaps.days.length ? gap(gapText(gaps.days, '天', '沒排景點'), '去排', `/trip/${tripId}/plan?day=${gaps.days[0]}`) : null,
+    gaps.noStay ? gap('還沒填住宿', '去填', `/trip/${tripId}/stays`)
+      : gaps.nights.length ? gap(gapText(gaps.nights, '晚', '沒填住宿'), '去填', `/trip/${tripId}/stays`) : null,
+    ...shown.map((d) => h('button', { class: 'thp-day', type: 'button', onclick: () => openItinDay(tripId, d) },
       h('span', { class: 'thp-n' }, `第 ${d} 天`),
       dayDate(t, d) ? h('span', { class: 'thp-d' }, dayDate(t, d)) : null,
-      h('span', { class: 'thp-r' }, dayRoute(byDay.get(d))))),
-    dayNums.length > shown.length ? h('span', { class: 'thp-more' }, `還有 ${dayNums.length - shown.length} 天 ›`) : null);
+      h('span', { class: 'thp-r' }, dayRoute(byDay.get(d))))));
 }
 
-// 出發前：下一班航班（有才放；字跟行程分頁旅途資訊卡那一列一樣），點了到航班頁
+// 出發前：下一班航班（有才放；班號與還有幾天），點了到航班頁
+const flightButton = (tripId, f, text) => h('button', { class: 'btn btn-soft btn-block th-flight', onclick: () => navigate(`/trip/${tripId}/flights`) },
+  ...iconText('plane', `航班・${f.flightNo ? f.flightNo + ' ' : ''}${text}`));
 function flightRow(tripId) {
   const nf = nextFlight(tripId);
-  if (!nf) return null;
-  return h('button', { class: 'btn btn-soft btn-block th-flight', onclick: () => navigate(`/trip/${tripId}/flights`) },
-    ...iconText('plane', `航班・${nf.flightNo ? nf.flightNo + ' ' : ''}${flightCountdown(nf)}`));
+  return nf ? flightButton(tripId, nf, flightCountdown(nf)) : null;
+}
+
+// 圖示在上、字在下的小按鈕：主頁旅程中那三顆、行程分頁最上面那一排
+const quickBtn = (icon, text, onclick, cls = '') => h('button', { class: 'th-q' + (cls && ' ' + cls), type: 'button', onclick }, uiIcon(icon, 24), h('span', { class: 'th-q-t' }, text));
+
+// 旅程中的三顆常用（2026-12-24）：放在下一站卡正下面、一排三顆。記一筆直接在主頁開表單，不必先到分帳頁再按一次。
+// 待買寫還剩幾項；沒有清單、都買齊了就只寫「待買」（不寫 0）。
+function quickRow(tripId) {
+  const left = buyCounts(tripId).left;
+  return h('div', { class: 'th-quick', role: 'group', 'aria-label': '常用' },
+    quickBtn('nearby', '找附近', () => navigate(`/trip/${tripId}/nearby`)),
+    quickBtn('receipt', '記一筆', () => import('./expenses.js').then((m) => m.addExpense(tripId)).catch(() => navigate(`/trip/${tripId}/expenses`))),
+    quickBtn('bag', left > 0 ? `待買 ${left} 項` : '待買', () => navigate(`/trip/${tripId}/buy`)));
 }
 
 // 同步的旅程、還沒說「我是誰」→ 提示（點一下就好，非強制）
@@ -646,7 +646,7 @@ export async function tripHome(tripId, { fresh = false, drawPage, setTop } = {})
     if (main) cardStayId = (nextStop(tripId, t)?.stay || {}).id || null;
     main = main || (allDone ? h('section', { class: 'th-end' },
       h('div', { class: 'th-end-t' }, '🎉 任務全部完成了'),
-      h('button', { class: 'btn btn-primary btn-block btn-big th-end-go', onclick: goMem }, '去看回顧與回憶影片')) : null);
+      h('button', { class: 'btn btn-primary btn-block btn-big th-end-go', onclick: goMem }, '去看回顧與回憶影片')) : todayDay > 0 ? restCard(tripId) : null);
   }
   // 「旅程結束了」「任務全部完成了」那張卡：小鳳打領結從卡片上緣探頭、揮翅膀（v1.85.0 新的出場處；圖載不到：卡片照樣出）。
   // 只有真的導覽到主頁（fresh）才動；主頁自己重畫（現在在哪一站變了、AI 文案回來）時停在靜止圖，不會每重畫一次就再跳一次。
@@ -670,7 +670,7 @@ export async function tripHome(tripId, { fresh = false, drawPage, setTop } = {})
   }
 
   // v1.87.0 吉祥物講一句（js/says.js；誰說、什麼時候講的表在 STATUS）。主頁一次最多一句，放在它講的那一塊旁邊：
-  //   旅程結束 → 「旅程結束了」那張卡；出發當天早上 → 「今天是第 1 天」那一行下面；
+  //   旅程結束 → 「旅程結束了」那張卡；出發當天早上 → 「今天第 1 天」那一行下面；
   //   都沒有（或已經關掉）才輪到天氣那一句（天氣條下面，fillWeather 背景載完才知道）。
   // v1.95.0（吉祥物融入介面第一版，Yolin 2026-11-18 同意）：
   //   結束那一句改由卡片上探頭的小鳳講（says.js 的 onCard）——對話框放在卡片上緣、小鳳左邊，北北不再站在卡片下面。
@@ -710,28 +710,45 @@ export async function tripHome(tripId, { fresh = false, drawPage, setTop } = {})
   // v1.86.0 主頁補內容（守夜模式照建議做；決定與替代方案見 STATUS）。都是「有才放」，沒有的不放、不顯示 0、不猜；不放任務的跳轉。
   //   結束後：這趟的數字（天數・景點・照片・花費）；出發前：每天的行程預覽＋下一班航班；照片列：有照片就有（不分哪個階段）
   const shotsSlot = spots.length ? h('div', { class: 'th-shots-slot' }) : null;
-  const page = h('div', { class: 'page trip-home' },
+  // 2026-12-24 旅程中：今天的航班放在下一站卡上面（那天最不能錯過的就是它）、明天的放在今晚住下面；以前只有出發前有。
+  const during = todayDay > 0;
+  const fly = flightNow(tripId, t);
+  const flyRow = fly ? flightButton(tripId, fly.f, `${fly.day}${fly.f.depTime ? ` ${fly.f.depTime} ` : ''}起飛`) : null;
+  // 天氣條（有座標景點、旅程還沒結束才有——結束了預報是別的日子的）。2026-12-24 起旅程中放在下一站卡與那三顆的下面：
+  // 一天會打開很多次，每次先要的是「下一站」；天氣一天看一兩次。這樣下一站、常用三顆、天氣一個畫面看得完。出發前照舊在上面。
+  const wxSlot = spots.some((s) => s.lat != null) && !ended ? h('div', { class: 'wx-slot' }) : null;
+  // 出發前：待買還剩幾項（規劃 5.1「出發前」；0 項或沒有清單就不出現），點了到待買清單（行程分頁裡）
+  const buyRow = cd && buyCounts(tripId).left > 0 ? h('button', { class: 'btn btn-soft btn-block th-buy', onclick: () => navigate(`/trip/${tripId}/buy`) },
+    ...iconText('bag', `待買還有 ${buyCounts(tripId).left} 項沒買`)) : null;
+  // 2026-12-24 出發前打開主頁多半是來排行程的：先放「排到哪了、還缺什麼」與航班、待買，「用地圖帶我去下一站」放到天氣下面（還沒出發，用不太到）
+  const before = todayDay === 0 && spots.length > 0;
+  const page = h('div', { class: `page trip-home${before ? ' th-before' : ''}` },
     note,
     cdCard,
-    todayDay > 0 ? h('div', { class: 'th-day' },
-      h('span', { class: 'th-day-n' }, `今天是第 ${todayDay} 天`),
+    during ? h('div', { class: 'th-day' },
+      h('span', { class: 'th-day-n' }, `今天第 ${todayDay} 天`),
       t.startDate ? h('span', { class: 'th-day-d' }, `${dayDate(t, todayDay)} ${weekdayLabel(t.startDate, todayDay)}`.trim()) : null) : null,
     sayDepart,
+    fly && fly.day === '今天' ? flyRow : null,
+    ...(before ? [planPreview(tripId, t, spots), flightRow(tripId), buyRow] : []),
+    during ? null : wxSlot,
     main,
+    during ? quickRow(tripId) : null,
+    during ? wxSlot : null,
     sayEnd && sayEnd.parentNode !== main ? sayEnd : null,   // 掛在卡片上的那一句（onCard）已經在卡片裡，不再放一次
     ended && spots.length ? endNums(tripId, t, spots) : null,
-    todayDay === 0 && spots.length ? planPreview(tripId, t, spots) : null,
-    todayDay === 0 ? flightRow(tripId) : null,
+    todayDay === 0 && !before ? flightRow(tripId) : null,
     // 今晚住（旅程沒結束才有；今天落在某一間住宿的日期裡才有）。上面那張卡已經是它的話就不再放一列
     ...(ended ? [] : tonightStays(tripId).filter((s) => s.id !== cardStayId).map((s) => h('a', {
       class: 'th-stay', href: stayMapUrl(s, 'dir'),
       target: '_blank', rel: 'noopener',
     },
       h('span', { class: 'th-stay-t' }, `🛏️ 今晚住：${s.name}`),
-      s.address ? h('span', { class: 'th-stay-s' }, s.address) : null))),
-    // 出發前：待買還剩幾項（規劃 5.1「出發前」；0 項或沒有清單就不出現），點了到待買清單（行程分頁裡）
-    cd && buyCounts(tripId).left > 0 ? h('button', { class: 'btn btn-soft btn-block th-buy', onclick: () => navigate(`/trip/${tripId}/buy`) },
-      ...iconText('bag', `待買還有 ${buyCounts(tripId).left} 項沒買`)) : null,
+      s.address ? h('span', { class: 'th-stay-s' }, s.address) : null,
+      // 訂房備註（訂房編號、幾點前入住、門鎖怎麼開…）：到櫃檯要看的就是這個，不必再翻到住宿頁。最多兩行，全文在住宿頁
+      s.note ? h('span', { class: 'th-stay-n' }, s.note) : null))),
+    fly && fly.day === '明天' ? flyRow : null,
+    before ? null : buyRow,
     // 照片列（背景載縮圖，fillShots 填進來；一張都載不到就是空的）
     shotsSlot,
     // 結束後：還有幾筆帳沒結清（背景算，fillUnsettled 填進來；結清了就是空的）
@@ -739,31 +756,27 @@ export async function tripHome(tripId, { fresh = false, drawPage, setTop } = {})
     // 小工具：找附近、（結束後）照片、位置分享（分享中才有；分享期過了自己不顯示，見 posBanner）
     // v1.87.0 旅伴列（頭像＋「N/M 位已加入」）搬進旅程設定「旅伴與電話」的名單（memberEditor）；Yolin 看 v1.86.0 實機。
     // 有人新加入、旅伴還看不到你這兩張通知照舊在主頁最上面（那是要你現在知道的事）。
+    // 2026-12-24 旅程中「找附近」在上面那一排三顆裡，這裡不再放一次
     h('div', { class: 'stack th-tools' },
-      h('button', { class: 'btn btn-soft btn-block', onclick: () => navigate(`/trip/${tripId}/nearby`) }, ...iconText('nearby', '找附近：停車場・廁所・超商')),
+      during ? null : h('button', { class: 'btn btn-soft btn-block', onclick: () => navigate(`/trip/${tripId}/nearby`) }, ...iconText('nearby', '找附近：停車場・廁所・超商')),
       ended ? h('button', { class: 'btn btn-soft btn-block th-photos', onclick: () => navigate(`/trip/${tripId}/people`) }, '📸 看大家的照片') : null,
       posBanner(tripId)),
   );
 
-  // 天氣條（有座標景點、旅程還沒結束才有——結束了預報是別的日子的）：放在下一站卡上面（第幾天那一行下面）。
   // v1.146.0：3 小時內查過的跟整頁一次出來；沒查過的先放一條一樣高的「正在查」，查到了原地換上。
   // 之前是整頁畫完才開始查、還要等手機定位（最久 5 秒），天氣條晚 5～6 秒才冒出來，把下一站卡往下推 276px——正要按「帶我去」就按到別的。
-  if (spots.some((s) => s.lat != null) && !ended) {
-    const wxSlot = h('div', { class: 'wx-slot' });
-    page.insertBefore(wxSlot, main && main.parentNode === page ? main : page.querySelector('.th-tools'));
-    await fillWeather(wxSlot, page, tripId, t, await wxMods, { say: !sayDepart && !sayEnd, animate: fresh });
-  }
+  if (wxSlot) await fillWeather(wxSlot, page, tripId, t, await wxMods, { say: !sayDepart && !sayEnd, animate: fresh });
 
   const moneySlot = page.querySelector('.th-money-slot');
   if (moneySlot) fillUnsettled(moneySlot, tripId, t);
   if (shotsSlot) fillShots(shotsSlot, tripId);
 
   drawPage(page);
-  watchHere(tripId);
+  watchHere(tripId, tripSignature, { stop: true });
   import('../outbox.js').then((o) => o.refreshNow()).catch(() => {});
 }
 
-// 選「現在在哪一站」。也提供「自動」把手動狀態關掉，不會被困住。
+// 換一站：挑要去哪裡。也提供「自動」把手動狀態關掉，不會被困住。
 async function pickHereSpot(tripId) {
   const spots = store.spotsOf(tripId);
   // v1.136.0（Yolin 2026-12-17：「換一站選項還是沒有當天飯店」）：每一天的站後面列那一天晚上住的。以前只列「真正的今晚」，出發前打開就一間都沒有
@@ -780,7 +793,7 @@ async function pickHereSpot(tripId) {
   await loadThemes().catch(() => {});
   await loadPlaceLookup().catch(() => {});
   const lookup = placeLookupSync();
-  const manual = store.getHereSpot(tripId);
+  const manual = hereSpotOf(tripId, { forNext: true });
   const byDay = new Map();
   for (const s of spots) {
     const d = s.day || 1;
@@ -788,6 +801,12 @@ async function pickHereSpot(tripId) {
     byDay.get(d).push(s);
   }
   for (const d of nights.keys()) if (!byDay.has(d)) byDay.set(d, []);
+  // 2026-12-24 旅程中：今天排最前面，接著是後面的日子，已經過去的日子放最後——第 5 天打開不用先滑過前四天。
+  // 每一站寫自己填的「幾點到」、主頁現在指到的那一站標「下一站」。沒設日期、還沒出發、結束後照天數排（v1.136.0）。
+  const today = dayForToday(t), during = today > 0;
+  const past = (d) => (during && d < today ? 1 : 0);
+  const days = [...byDay.keys()].sort((a, b) => past(a) - past(b) || a - b);
+  const cur = nextStop(tripId, t), curId = !manual && cur && cur.spot ? cur.spot.id : null;
 
   const res = await new Promise((resolve) => {
     const ov = h('div', { class: 'modal-overlay', onclick: (e) => { if (e.target === ov) close(null); } });
@@ -796,7 +815,7 @@ async function pickHereSpot(tripId) {
 
     const body = h('div', {},
       h('p', { class: 'sm muted', style: 'margin:0 0 12px' },
-        '到了景點還沒拍照也沒關係，直接告訴 App 你現在在哪裡就好。'));
+        during ? '挑一站，主頁就帶你去那裡，今天有效。照片沒拍完也沒關係。' : '挑一站，主頁就帶你去那裡。照片沒拍完也沒關係。'));
     // v1.135.0 今晚住的飯店也能挑（照片沒拍完就要回飯店）：排最上面
     if (stays.length) body.append(h('div', { class: 'section-label', style: 'margin:14px 2px 8px' }, '回飯店'));
     const stayOn = pickedStay(tripId);
@@ -809,15 +828,19 @@ async function pickHereSpot(tripId) {
         on ? h('span', { class: 'here-pick-tick' }, '✓') : null);
     };
     body.append(...stays.map(stayRow));
-    for (const [day, list] of [...byDay.entries()].sort((a, b) => a[0] - b[0])) {
-      body.append(h('div', { class: 'section-label', style: 'margin:14px 2px 8px' }, `第 ${day} 天`));
+    for (const day of days) {
+      const list = byDay.get(day);
+      body.append(h('div', { class: 'section-label', style: 'margin:14px 2px 8px' }, during && day === today ? `今天・第 ${day} 天` : `第 ${day} 天`));
       for (const s of list) {
+        const st = spotTimes(s).startTime;
         body.append(h('button', {
           class: 'here-pick' + (manual === s.id ? ' on' : ''),
           onclick: () => close(s.id),
         },
           h('span', { class: 'here-pick-emoji' }, spotMark(s, lookup)),
           h('span', { class: 'here-pick-name' }, s.name),
+          st ? h('span', { class: 'here-pick-time' }, st) : null,
+          curId === s.id ? h('span', { class: 'here-pick-tag' }, '下一站') : null,
           manual === s.id ? h('span', { class: 'here-pick-tick' }, '✓') : null,
         ));
       }
@@ -825,10 +848,10 @@ async function pickHereSpot(tripId) {
     }
 
     ov.append(h('div', { class: 'modal-card', role: 'dialog', 'aria-modal': 'true' },
-      h('h2', { class: 'modal-title' }, '你現在在哪一站？'),
+      h('h2', { class: 'modal-title' }, '要去哪一站？'),
       h('div', { class: 'modal-body' }, body),
       h('div', { class: 'modal-actions' },
-        h('button', { class: 'btn', onclick: () => close('auto') }, '自動（照順序）'),
+        h('button', { class: 'btn', onclick: () => close('auto') }, during ? '自動（照今天的行程）' : '自動（照順序）'),
         h('button', { class: 'btn', onclick: () => close(null) }, '取消'),
       ),
     ));
@@ -837,12 +860,12 @@ async function pickHereSpot(tripId) {
   });
   if (res === null) return;
   if (res.stay) {
-    try { localStorage.setItem(hereStayKey(tripId), JSON.stringify({ id: res.stay.id, day: todayIso() })); } catch { /* 存不了就照自動的 */ }
+    setPickedStay(tripId, res.stay);
     toast(`下一站：${res.stay.name}`);
     refreshPage();
     return;
   }
-  try { localStorage.removeItem(hereStayKey(tripId)); } catch { /* noop */ }
+  setPickedStay(tripId, null);
 
   // 換站時把折疊狀態清掉，新的預設（只展開這一站）才會生效 ——
   // 不然使用者會覺得「我明明選了，畫面卻沒反應」
@@ -855,17 +878,11 @@ async function pickHereSpot(tripId) {
   const meId = activeMemberId(tripId);
   const actor = { id: meId, name: (meId && store.getRaw(meId)?.displayName) || myName() || '' };
 
-  if (res === 'auto') { await store.clearHereSpot(tripId, actor); toast('改成自動照順序'); }
+  if (res === 'auto') { await store.clearHereSpot(tripId, actor); toast(during ? '改成照今天的行程自動挑' : '改成自動照順序'); }
   else { await store.setHereSpot(tripId, res, actor); toast(`現在這一站：${store.get(res)?.name || ''}`); }
   // 不傳 fresh：選完通常是接著要點導航，畫面這時候跳走反而礙事。
   // 自動捲動留到「下一次重新打開這趟行程」再做。
   refreshPage();
-}
-
-// 今天是這趟的第幾天：0 = 還沒開始、-1 = 已結束、null = 沒設日期、正整數 = 進行中
-function dayForToday(t) {
-  const p = tripPhase(t.startDate, t.endDate);
-  return { none: null, before: 0, after: -1, during: p.day }[p.phase];
 }
 
 // 第幾天 → YYYY-MM-DD（沒有開始日就 null）。住宿、航班存的是實際日期（js/stays.js、js/flights.js 檔頭）
@@ -906,99 +923,6 @@ function dayStays(tripId, iso) {
   return staysOf(tripId).filter((s) => s.checkIn && (s.checkOut ? s.checkIn <= iso && iso < s.checkOut : s.checkIn === iso))
     .map((s) => h('a', { class: 'itin-extra itin-stay-night', target: '_blank', rel: 'noopener',
       href: stayMapUrl(s, 'search') }, ...iconText('hotel', `今晚住 ${s.name}`)));
-}
-
-// 行程有幾天（開始到結束，含頭尾）；缺日期或倒過來就 0
-function tripSpanDays(t) {
-  if (!t.startDate || !t.endDate) return 0;
-  const a = new Date(t.startDate + 'T00:00:00'), b = new Date(t.endDate + 'T00:00:00');
-  const n = Math.round((b - a) / 86400000) + 1;
-  return Number.isFinite(n) && n > 0 && n < 400 ? n : 0;
-}
-
-function dayDate(t, day) {
-  if (!t.startDate) return '';
-  const d = new Date(t.startDate + 'T00:00:00');
-  d.setDate(d.getDate() + (day - 1));
-  return `${d.getMonth() + 1}/${d.getDate()}`;
-}
-
-function dayProgress(daySpots) {
-  let done = 0, total = 0;
-  for (const s of daySpots) { const p = store.spotProgress(s.id); done += p.done; total += p.total; }
-  return { done, total };
-}
-
-// 日期列：所有天數排成一列、一直看得到（不是下拉選單、也不是上一天／下一天的箭頭——
-// 那兩種會把「這趟有幾天」藏起來，長輩不知道還有別天）。天數多時橫向捲，選中的那格會捲進畫面。
-function dayStrip(dayNums, byDay, t, { todayDay, sel, onPick, overview = false }) {
-  const cells = new Map();
-  // 第 0 格＝總覽（整趟所有天畫在同一張地圖；Yolin 2026-11-05 選 A）。放最前面：它是「全部」，各天是它的細目。
-  if (overview) {
-    cells.set(0, h('button', { class: 'ds-day ds-all', dataset: { day: '0' }, 'aria-label': `總覽，全部 ${dayNums.length} 天的地圖`, onclick: () => onPick(0) },
-      h('span', { class: 'ds-num' }, '總覽'),
-      h('span', { class: 'ds-sub' }, `全部 ${dayNums.length} 天`)));
-  }
-  for (const d of dayNums) {
-    const dp = dayProgress(byDay.get(d));
-    const done = dp.total > 0 && dp.done === dp.total;
-    const dstr = dayDate(t, d);
-    const wk = weekdayLabel(t.startDate, d);
-    const isToday = todayDay === d && todayDay > 0;
-    // 2026-11-05 Yolin：日期列不列站名（原本第三行是當天第一站）。讀屏的 aria-label 照樣念得到第一站。
-    const first = dayRoute(byDay.get(d).slice(0, 1));
-    cells.set(d, h('button', {
-      class: 'ds-day' + (isToday ? ' is-today' : '') + (done ? ' done' : ''),
-      dataset: { day: String(d) },
-      'aria-label': `第 ${d} 天${dstr ? '，' + dstr + (wk ? ' ' + wk : '') : ''}${isToday ? '，今天' : ''}${first ? '，從' + first + '開始' : ''}${done ? '，全部完成' : ''}`,
-      onclick: () => onPick(d),
-    },
-      h('span', { class: 'ds-num' }, `第 ${d} 天`),
-      // 2026-11-05 Yolin 挑版本一：「第 N 天」大字＋小字日期，**不顯示星期**（讀屏的 aria-label 照樣念星期）
-      h('span', { class: 'ds-sub' }, isToday ? '今天' : (dstr || (done ? '✓ 完成' : `${byDay.get(d).length} 站`))),
-    ));
-  }
-  // 紙飛機（原創圖形，js/glyphs.js）：停在選中那一格正上方、機頭朝右（下一天）；換天時飛過去（減少動態時直接跳）
-  const plane = h('span', { class: 'ds-plane', 'aria-hidden': 'true' }, paperPlane());
-  // v1.135.0（Yolin 2026-12-17：「橫軸請加上一個滾輪進度條，讓使用者看得出來那邊可以滑動」）：自己畫一條——
-  // iPhone 的原生捲軸只在捲的時候閃一下、樣式也改不了。看得完整排（不能捲）就不出現。放在日期列原本的下邊距裡，高度不變。
-  const track = h('div', { class: 'ds-track' }, plane, ...cells.values());
-  const thumb = h('i'), bar = h('div', { class: 'ds-bar', 'aria-hidden': 'true', hidden: true }, thumb);
-  const el = h('nav', { class: 'daystrip', 'aria-label': `共 ${dayNums.length} 天，選一天看行程` }, track, bar);
-  const paintBar = () => {
-    const all = track.scrollWidth, see = track.clientWidth;
-    bar.hidden = !(see > 0 && all > see + 1);
-    if (bar.hidden) return;
-    thumb.style.width = (see / all) * 100 + '%';
-    thumb.style.left = Math.max(0, Math.min(1 - see / all, track.scrollLeft / all)) * 100 + '%';
-  };
-  track.addEventListener('scroll', paintBar, { passive: true });
-  if (typeof ResizeObserver === 'function') new ResizeObserver(paintBar).observe(track);
-  const select = (d) => {
-    for (const [n, c] of cells) {
-      c.classList.toggle('on', n === d);
-      c.setAttribute('aria-pressed', String(n === d));
-    }
-    const c = cells.get(d);
-    if (c) plane.style.left = (c.offsetLeft + c.offsetWidth / 2) + 'px';
-    // 選中的那一格捲進日期列中央（只捲日期列，不捲整頁）
-    if (c && el.isConnected) {
-      const tr = el.querySelector('.ds-track');
-      const target = c.offsetLeft - (tr.clientWidth - c.offsetWidth) / 2;
-      tr.scrollTo({ left: Math.max(0, target), behavior: document.documentElement.classList.contains('reduce-motion') ? 'auto' : 'smooth' });
-    }
-  };
-  select(sel);
-  // 第一次畫上去時還沒有版面，等掛上之後再把選中那格捲進來。
-  // 黏住的位置照標題列**實際**的高度：它是 min-height，還加了 iPhone 瀏海的安全區、字級大時也會長高，
-  // 寫死 --topbar-h 的話日期列會滑進標題列底下被蓋住。
-  requestAnimationFrame(() => {
-    const tb = document.getElementById('topbar');
-    if (tb) el.style.top = tb.offsetHeight + 'px';
-    select(sel);
-    paintBar();
-  });
-  return { el, select };
 }
 
 // 「同行夥伴」那一列（每一天時間軸的開頭）v1.86.0 拿掉：旅伴在主頁的旅伴列（crewButton）就看得到、點了有完整清單。
@@ -1109,24 +1033,17 @@ async function drawWeather(slot, container, tripId, trip, [{ tripForecastDays, o
   } catch { slot.replaceChildren(); /* 靜默：天氣是加分項 */ }
 }
 
-// 兩站之間「怎麼去」的那一列。prev＝現在排在前面的那一站；顯示與否完全交給 legModeOf：
-// 記下的前一站不是現在這一站（重排、刪站、換天）就當成沒設定——舊選擇不套到沒人選過的路段上。
-// 沒設定就寫「還沒設定」，不預選任何一種（不拿最常見的去填）。
-// 2026-11-13 同類合成一張卡（風格提案第 9 項）：航班、住宿、待買三列放同一張卡，每列一顆按鈕（≥56px，觸控底線沒動）。
-// 每列的字跟原本那三顆按鈕一樣（2026-11-05 投票：有東西才寫數量，沒有就只寫名字，不寫 0）。
-function infoCard(tripId) {
-  const nf = nextFlight(tripId);
-  const flSub = nf ? `・${nf.flightNo ? nf.flightNo + ' ' : ''}${flightCountdown(nf)}` : (flightsOf(tripId).length ? `・${flightsOf(tripId).length} 段` : '');
-  const { total, left } = buyCounts(tripId);
-  const buySub = total === 0 ? '' : (left === 0 ? '・全部買齊了' : `・還有 ${left} 項沒買`);
-  const n = staysOf(tripId).length;
-  // 右邊的「›」用偽元素畫（css .info-row::after）：按鈕的字是「（圖示）航班・…」（v1.115.0 起圖示是 js/uiicons.js、aria-hidden），讀螢幕的軟體也不會多念一個符號
-  const row = (cls, name, sub, path) => h('button', { class: 'info-row ' + cls, type: 'button', onclick: () => navigate(`/trip/${tripId}/${path}`) },
-    h('span', { class: 'info-name' }, name), sub ? h('span', { class: 'info-sub' }, sub) : null);
-  return h('div', { class: 'info-card' },
-    row('fl-entry', iconText('plane', '航班'), flSub, 'flights'),
-    row('stay-entry', iconText('hotel', '住宿'), n ? `・${n} 間` : '', 'stays'),
-    row('buy-entry', iconText('bag', '待買清單'), buySub, 'buy'));
+// 行程分頁最上面一排（2026-12-24）：航班、住宿、待買、調整行程。出發前、旅程中、結束後都在同一個地方、不用展開。
+// 原本是「旅途資訊」三列一張卡（12-11 起旅程中收成一列）再加整寬的「調整每天的行程」，日期列被推到畫面中間、第一站到 y≈620 才看得到。
+// 數字：有東西才寫、不寫 0；待買寫還剩幾項。
+function itinQuick(tripId, toPlan) {
+  const n = (text, k) => (k ? `${text}・${k}` : text);
+  const go = (path) => () => navigate(`/trip/${tripId}/${path}`);
+  return h('div', { class: 'th-quick itin-quick', role: 'group', 'aria-label': '航班、住宿、待買、調整行程' },
+    quickBtn('plane', n('航班', flightsOf(tripId).length), go('flights'), 'fl-entry'),
+    quickBtn('hotel', n('住宿', staysOf(tripId).length), go('stays'), 'stay-entry'),
+    quickBtn('bag', n('待買', buyCounts(tripId).left), go('buy'), 'buy-entry'),
+    toPlan ? quickBtn('calendar', '調整行程', toPlan, 'itin-edit') : null);
 }
 
 // 當日地圖（查看路線；js/realmap.js）：有座標的站才畫得上去，沒座標的在圖下列出來；沒網路退回示意圖（js/daymap.js）。
@@ -1177,12 +1094,13 @@ async function askLeg(prev, s) {
 // iPhone 又不會自己把內容對回來。做法：重畫期間先撐住原本的高度，畫完把「原本看著的那一列」放回螢幕上同一個高度，
 // 之後 0.6 秒內上面的東西又長高（推算的時間填進來）就再對一次；使用者自己一捲就不管了。
 const IN_PLACE_MS = 600;
-const inPlaceSel = (el) => `${el.matches('.tl-leg') ? '.tl-leg' : '.qcollapse'}[data-spot="${CSS.escape(el.dataset.spot)}"]`;
+const IN_PLACE = ['.tl-leg', '.itin-stop', '.qcollapse'];
+const inPlaceSel = (el) => `${IN_PLACE.find((c) => el.matches(c))}[data-spot="${CSS.escape(el.dataset.spot)}"]`;
 async function refreshInPlace(row = null) {
   const hash = location.hash, y = window.scrollY;
   const barH = document.getElementById('topbar')?.offsetHeight || 0;
   const shown = (el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.bottom > barH && r.top < window.innerHeight; };
-  const el = row && row.isConnected ? row : [...document.querySelectorAll('.tl-leg[data-spot], .qcollapse[data-spot]')].find(shown);
+  const el = row && row.isConnected ? row : [...document.querySelectorAll(IN_PLACE.map((c) => c + '[data-spot]').join())].find(shown);
   const sel = el ? inPlaceSel(el) : '';
   let top = el ? el.getBoundingClientRect().top : 0;
   // 按「儲存」時那一列的上緣可能已經捲到日期列後面（面板很高）：收起來之後那一列要看得到，所以最高只放到日期列下面
@@ -1210,6 +1128,9 @@ async function refreshInPlace(row = null) {
 
 const legArt = (k, px) => h('img', { class: 'tl-leg-art', src: LEG_ART[k], alt: '', width: px, height: px, 'aria-hidden': 'true', decoding: 'async', draggable: 'false' });
 
+// 兩站之間「怎麼去」的那一列。prev＝現在排在前面的那一站；顯示與否完全交給 legModeOf：
+// 記下的前一站不是現在這一站（重排、刪站、換天）就當成沒設定——舊選擇不套到沒人選過的路段上。
+// 沒設定就寫「還沒設定」，不預選任何一種（不拿最常見的去填）。
 function legRow(prev, s, i) {
   const cur = legModeOf(prev, s);
   const name = (x) => x.name || '（沒有名字）';
@@ -1464,6 +1385,25 @@ function itinStopHead(s) {
   return src ? [placeIconImg(src, spotEmoji(s)), ' ', name] : [`${spotEmoji(s)} ${name}`];
 }
 
+// 行程分頁點一站：帶我去、任務，加上改時間／搬到別天那張面板
+function openItinStop(tripId, spotId) {
+  const s = store.get(spotId);
+  if (!s) return;
+  const n = store.questsOf(spotId).length;
+  const go = mapsDirUrl(s);
+  openStop(tripId, spotId, [
+    ...(go ? [{ icon: 'map', label: '帶我去', href: go }] : []),
+    { icon: 'camera', label: n ? `任務・${n}` : '任務', onclick: () => openTasksOf(tripId, s) },
+  ]);
+}
+// 到任務頁、停在這一站（那一天、展開、捲到看得到）
+let jumpSpot = '';
+function openTasksOf(tripId, s) {
+  jumpSpot = s.id;
+  try { markDayJump(localStorage, tripId, s.day || 1); } catch { /* noop */ }
+  navigate(`/trip/${tripId}`, { top: true });
+}
+
 // 每個景點的任務清單。預設規則：**還沒完成的展開、完成的收起** —— 進來就看得到還要做什麼，
 // 做完的自動讓位。使用者自己點過的展開／收合永遠優先（存 localStorage）。
 function spotSection(s, tripId, focusId, hereId) {
@@ -1561,23 +1501,24 @@ async function ensurePhotoQuest(s) {
 // 加照片的兩顆只給**沒有任務**的地點：有任務的地點每一列自己就有拍照／從相簿選
 // （那是先前定下來不能退讓的一條：加照片要一眼看到、一次點到），再放一組只會把
 // 卡片變高 —— 實測一個五個任務的景點會從 657px 變成 719px，densitytest 的門檻是 700。
+// 2026-12-24 沒有任務的站：拍照、相簿、新增任務排成一列（原本兩列、照片鈕在下面），拍照放最前面
 function spotAddRow(s, tripId, questCount) {
   // v1.146.0：沒有任務時不再多加一個叫 empty 的 class——那是整頁空狀態的樣式（上下各留 44px、左右 20px），
   // 撞名讓這種站卡上下各空一大塊、兩顆照片鈕也被擠成上下排
-  return h('div', { class: 'qline-add' },
+  return h('div', { class: 'qline-add' + (questCount ? '' : ' is-bare') },
     h('button', {
       class: 'btn btn-soft btn-sm', onclick: async () => {
         const { addQuestDialog } = await import('./plan.js');
         if (await addQuestDialog(tripId, s.id)) refreshPage();
       },
-    }, '＋ 新增任務'),
+    }, ...(questCount ? ['＋ 新增任務'] : [h('span', { class: 'qa-plus', 'aria-hidden': 'true' }, '＋'), '新增任務'])),
     // 「重要／訂好位」的切換鈕在景點設定頁（2026-11-09 Yolin 選 A）：放這裡卡片超過 densitytest 的 700px；
     // 標好的標籤照樣顯示在這張卡的站名下面。
     // 為什麼還沒有題（v1.136.0）：paintAutoNotes 填，沒有話要說就不佔位置
     questCount ? null : h('p', { class: 'form-hint autoq-note', hidden: true, dataset: { spot: s.id } }),
     // 照片仍然掛在任務底下：第一次選照片時才把中性的照片任務建起來（ensureQuest）
     questCount ? null : addPhotoButtons(tripId, photoQuestId(s.id), {
-      compact: true,
+      compact: true, short: true,
       ensureQuest: () => ensurePhotoQuest(s),
       onDone: slideOnDone(tripId),
     }),
@@ -1701,8 +1642,30 @@ let flushHere = null;      // 選項收起來、補圖補完時叫它：剛才�
 const POS_WAIT_MS = 10000;
 let posTimer = 0;
 
-function watchHere(tripId, sig = tripSignature) {
+// 手機放在口袋裡一下午、或隔天早上再打開：頁面還是上次畫的那一張，「今天是第幾天」「下一站」卻跟著時間走（2026-12-24）。
+// 回到前景時重算，變了才重畫（過了一天，「上次看哪一天」也會過期，回到今天——見 dayPickOf）。只在回到前景時看，不在他正看著、正要按的時候換掉。
+let clockOff = null;
+function watchClock(tripId, withStop) {
+  if (clockOff) clockOff();
+  const read = () => {
+    const t = store.get(tripId);
+    const s = t && withStop ? nextStop(tripId, t) : null;
+    return { day: t ? dayForToday(t) : null, stop: ((s && (s.spot || s.stay)) || {}).id || '' };
+  };
+  const was = read();
+  const wake = () => {
+    if (document.visibilityState !== 'visible' || !onTripPage(tripId)) return;
+    const now = read();
+    if (now.day === was.day && now.stop === was.stop) return;
+    refreshPage();
+  };
+  document.addEventListener('visibilitychange', wake);
+  clockOff = () => { document.removeEventListener('visibilitychange', wake); clockOff = null; };
+}
+
+function watchHere(tripId, sig = tripSignature, { stop = false } = {}) {
   if (hereWatch) { hereWatch(); hereWatch = null; }
+  watchClock(tripId, stop);
   clearTimeout(posTimer); posTimer = 0;
   let last = sig(tripId);
   let lastPhotos = photoSigs(tripId);
@@ -1733,6 +1696,7 @@ function watchHere(tripId, sig = tripSignature) {
   const off = () => {
     if (onTripPage(tripId)) return;                 // 只是換了 query／同一頁的話不退
     if (hereWatch) { hereWatch(); hereWatch = null; }
+    if (clockOff) clockOff();
     clearTimeout(posTimer); posTimer = 0;
     flushHere = null;
     window.removeEventListener('hashchange', off);
@@ -2224,7 +2188,7 @@ async function copyArtPrompt(tripId) {
 // 這趟旅程在本機留下的所有 localStorage 旗標
 function clearTripKeys(tripId) {
   const spotIds = store.spotsOf(tripId).map((s) => s.id);
-  const keys = ['me', 'welcome', 'claimseen', 'poshare', 'wall', 'focus', 'here', 'daySel', 'dayJump', 'said', 'reimport'].map((k) => `tripquest.${k}.${tripId}`);
+  const keys = ['me', 'welcome', 'claimseen', 'poshare', 'wall', 'focus', 'here', 'hereStay', 'daySel', 'itinDay', 'dayJump', 'said', 'reimport'].map((k) => `tripquest.${k}.${tripId}`);
   try {
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const k = localStorage.key(i);
@@ -2310,7 +2274,7 @@ async function doShare(tripId) {
 
 // ---------- 旅程設定 ----------
 // 2026-11-13「行程」分頁（Yolin 11-11 提、11-13 守夜做；決定與替代方案見 STATUS）。
-// 放：航班／住宿／待買（合成一張卡）、調整每天的行程、每天的行程（時間、兩站之間怎麼去、當天地圖＝查看路線）。
+// 放：航班／住宿／待買／調整行程（一排四顆）、每天的行程（時間、兩站之間怎麼去、當天地圖＝查看路線；點一站改時間、搬到別天）。
 // 「怎麼去」v1.87.0 起只在這裡（Yolin 看 v1.86.0 實機：任務頁不顯示移動方式；11-12 原本是兩頁都放同一個 legRow）。
 // 回顧（v1.84.0 從底部分頁搬進「行程」分頁；Yolin 2026-11-13「都照建議做」＝規劃第 5.2 節、示意圖 6）。
 // 換位置只看結束日（結束日 23:59:59 過了，跟回顧頁開放影片同一條 tripEnded）——不看「全部拍完」：
@@ -2426,32 +2390,18 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
   function buildMem() {
     memPane.append(memoriesCard(tripId, t, ended));
   }
-  // 行程那一格：沒結束＝旅途資訊卡 → 每天的行程；結束後＝每天的行程 → 旅途資訊收成一列放最下面（點開照樣是同一張卡）。
-  // 原本最下面那一列回顧（還沒結束時）搬進「回顧」那一格，這裡不再放。
+  // 行程那一格：一排四顆 → 每天的行程。出發前、旅程中、結束後都一樣（2026-12-24）。
+  // 原本最下面那一列回顧（還沒結束時）搬進「回顧」那一格，這裡不再放。行程海報的入口在旅程設定（2026-12-11 Yolin）。
   function buildPlan() {
-    // 原生 append 不會略過 null（會寫成「null」兩個字，v1.86.0 截圖抓到）——先濾掉；h() 才會自己略過
-    // 2026-12-11 (B) 密度：旅途中（今天落在行程日期裡）旅途資訊（航班・住宿・待買）不是「今天」的事，先收成一列；
-    // 出發前照舊攤開（那時正在準備）。打開或收起記在這支手機（localStorage，不同步），下次照上次的樣子。
-    const midTrip = !ended && dayForToday(t) > 0;
-    planPane.append(...[
-      ended || midTrip ? null : h('div', { class: 'section-label' }, '旅途資訊'),
-      ended || midTrip ? null : infoCard(tripId),
-      midTrip ? infoFold(tripId) : null,
-      h('div', { class: 'section-label' }, '每天的行程'),
-      h('button', { class: 'btn btn-soft btn-block itin-edit', onclick: () => navigate(`/trip/${tripId}/plan`) },
-        ...(spots.length ? iconText('calendar', '調整每天的行程') : ['＋ 去安排景點'])),
-      // 行程海報的入口 2026-12-11 Yolin「移到旅程設定內」：行程頁不再放（見 settings() 的「行程海報」那一列）
-    ].filter(Boolean));
+    // top：調整行程照「正在看的那一天」打開，不回到上次捲到的地方
+    const toPlan = () => navigate(`/trip/${tripId}/plan`, { top: true });
+    planPane.append(itinQuick(tripId, spots.length ? toPlan : null));
+    if (!spots.length) planPane.append(h('button', { class: 'btn btn-soft btn-block itin-edit', onclick: toPlan }, '＋ 去安排景點'));
     if (pk) {
       const go = planPane.querySelector('.itin-edit');
       if (go) { const el = pk.pose('map', 'c'); mountPose(go, el); if (poseOnce('map')) pk.cheer(el); }
     }
     if (spots.length || extraDays().length) planDays();
-    if (ended) {
-      planPane.append(h('details', { class: 'info-fold' },
-        h('summary', { class: 'info-fold-sum fold-arrow' }, '旅途資訊（航班・住宿・待買）'),
-        infoCard(tripId)));
-    }
   }
   // 行程日期範圍內還沒排景點的日子也要畫出來（有航班列、今晚住就列；什麼都沒有就寫「還沒安排」）。
   // 2026-12-10 12:16 定案順序 5：以前只列有景點／航班／住宿的日子，5 天 4 夜的行程寫「全部 3 天」、第 4、5 天不見
@@ -2467,18 +2417,18 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
     const allDays = new Map(byDay);
     for (const d of dayNums) if (!allDays.has(d)) allDays.set(d, []);
     const todayDay = dayForToday(t);
-    const key = 'tripquest.itinDay.' + tripId;
     const many = dayNums.length > 1;
     let sel = dayNums.includes(todayDay) ? todayDay : dayNums[0];
+    // 上次看哪一天：旅程進行中只認今天記的，每天第一次打開回到今天（dayPickOf）
     try {
-      const raw = localStorage.getItem(key), s = Number(raw);
-      if (dayNums.includes(s) || (many && raw === '0')) sel = s;
+      const s = dayPickOf(localStorage.getItem(itinDayKey(tripId)), { during: todayDay > 0, iso: todayIso() });
+      if (s != null && (dayNums.includes(s) || (many && s === 0))) sel = s;
     } catch { /* noop */ }
     const secs = new Map();
     const pickDay = (d) => {
       for (const [n, sec] of secs) sec.classList.toggle('open', n === d);
       strip.select(d);
-      try { localStorage.setItem(key, String(d)); } catch { /* noop */ }
+      try { localStorage.setItem(itinDayKey(tripId), dayPickText(d, todayIso())); } catch { /* noop */ }
     };
     // 日期列最前面一格是「總覽」（整趟所有天畫在同一張地圖；Yolin 2026-11-05 選 A；2026-11-13 從任務頁搬來）
     const strip = dayStrip(dayNums, allDays, t, { todayDay, sel, onPick: pickDay, overview: many });
@@ -2487,9 +2437,7 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
       const google = isGoogleTrip(t, spots);
       const ovOpts = { onPickDay: pickDay, playKey: `${tripId}:overview`, originStays: staysByDay(tripId, spotDays, originStayOf), tonightStays: staysByDay(tripId, dayNums, tonightStayOf), shapes: legShapes(tripId, google, spots) };
       const ov = h('section', { class: 'daycollapse dc-overview' + (sel === 0 ? ' open' : ''), dataset: { day: '0' } },
-        h('div', { class: 'dc-head' }, h('span', { class: 'dc-main' },
-          h('span', { class: 'dc-row1' }, h('span', { class: 'dc-daynum' }, '總覽')),
-          h('span', { class: 'dc-meta' }, h('span', {}, `全部 ${dayNums.length} 天 · ${spots.length} 個景點`)))),
+        h('div', { class: 'dc-head' }, h('span', { class: 'dc-daynum' }, '總覽'), h('span', { class: 'dc-meta' }, `全部 ${dayNums.length} 天・${spots.length} 個景點`)),
         h('div', { class: 'dc-body' }, h('div', { class: 'dc-inner' },
           google ? googleOverviewMap(tripId, byDay, spotDays, ovOpts) : tripOverviewMap(byDay, spotDays, ovOpts))));
       secs.set(0, ov);
@@ -2498,25 +2446,24 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
     for (const day of dayNums) {
       const ds = allDays.get(day);
       const dstr = dayDate(t, day);
-      const route = ds.length ? dayRoute(ds) : '';
       const isToday = todayDay === day && todayDay > 0;
-      const meta = [dstr ? `${dstr} ${weekdayLabel(t.startDate, day)}`.trim() : null, ds.length ? `${ds.length} 個景點` : '還沒安排'].filter(Boolean).join(' · ');
+      const meta = [dstr ? `${dstr} ${weekdayLabel(t.startDate, day)}`.trim() : null, ds.length ? `${ds.length} 個景點` : '還沒安排'].filter(Boolean).join('・');
       const sec = h('section', { class: 'daycollapse itin-day' + (day === sel ? ' open' : ''), dataset: { day: String(day) } },
-        h('div', { class: 'dc-head' + (isToday ? ' is-today' : '') },
-          h('span', { class: 'dc-main' },
-            h('span', { class: 'dc-row1' }, h('span', { class: 'dc-daynum' }, `第 ${day} 天`),
-              isToday ? h('span', { class: 'dc-todaytag' }, '今天') : null),
-            route ? h('span', { class: 'dc-route' }, route) : null,
-            h('span', { class: 'dc-meta' }, h('span', {}, meta)))),
+        // 一行字（2026-12-24）：原本是一張 120px 高的卡，寫的「第一站 → 最後一站」跟正下面的時間軸重複
+        h('div', { class: 'dc-head' }, h('span', { class: 'dc-daynum' }, `第 ${day} 天`),
+          isToday ? h('span', { class: 'dc-todaytag' }, '今天') : null, h('span', { class: 'dc-meta' }, meta)),
         // v1.87.0 行程內容在上、可以播放的路線圖放到最下面（Yolin 看 v1.86.0 實機：先看今天去哪、怎麼去，地圖要看再往下）
         h('div', { class: 'dc-body' }, h('div', { class: 'dc-inner' },
           ...dayFlights(tripId, dayIso(t, day)),
           !ds.length ? null : legTimeline(ds, (s) => h('li', { class: 'tl-item' },
-            h('span', { class: 'tl-time' }, spotTimes(s).startTime || ''),
+            h('span', { class: 'tl-time', onclick: () => openItinStop(tripId, s.id) }, spotTimes(s).startTime || ''),
             h('span', { class: 'tl-dot', 'aria-hidden': 'true' }),
-            h('div', { class: 'itin-stop' }, itinStopHead(s),
+            // 點一站就能改時間、搬到別天（js/stopsheet.js；2026-12-24）
+            h('button', { class: 'itin-stop', type: 'button', dataset: { spot: s.id }, 'aria-haspopup': 'dialog', onclick: () => openItinStop(tripId, s.id) }, itinStopHead(s),
               spotTimes(s).stayMin ? h('span', { class: 'itin-stay' }, stayText(spotTimes(s).stayMin)) : null))),
           ...dayStays(tripId, dayIso(t, day)),
+          // 當天直接加一站（2026-12-24）；結束了就不放
+          ended ? null : h('button', { class: 'itin-add', type: 'button', onclick: () => navigate(`/trip/${tripId}/findspot?day=${day}`, { top: true }) }, `＋ 加景點到第 ${day} 天`),
           // 「幫第 N 天排順序」2026-12-11 下午 Yolin：行程頁不需要，排順序只留在「調整每天的行程」裡（plan.js 那天的「✨ 排順序」）
           ds.length ? mapFold(() => dayMap(ds, tripId, day)) : null)));
       secs.set(day, sec);
@@ -2533,7 +2480,6 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
 // 2026-12-11 (B) 密度（Yolin「那兩項都做」）：每天的路線圖＋播放器可以收起來。預設打開（跟以前一樣）；收起來之後這支手機
 // 一直記得（localStorage，不同步；每一天、每一趟同一個開關——收一天就全部收）。收著的時候不建地圖（要量尺寸，藏著量不到），第一次打開才建。
 export const FOLD_MAP_KEY = 'tripquest.fold.map';
-export const FOLD_INFO_KEY = 'tripquest.fold.info';
 function foldPref(key, dflt) {
   try { const v = localStorage.getItem(key); return v === '1' ? true : v === '0' ? false : dflt; } catch { return dflt; }
 }
@@ -2553,15 +2499,6 @@ function mapFold(build) {
   });
   return det;
 }
-function infoFold(tripId) {
-  const det = h('details', { class: 'info-fold info-fold-mid' },
-    h('summary', { class: 'info-fold-sum fold-arrow' }, '旅途資訊（航班・住宿・待買）'),
-    infoCard(tripId));
-  det.open = foldPref(FOLD_INFO_KEY, false);
-  det.addEventListener('toggle', () => { try { localStorage.setItem(FOLD_INFO_KEY, det.open ? '1' : '0'); } catch { /* noop */ } });
-  return det;
-}
-
 function itinSignature(tripId) {
   const t = store.get(tripId);
   if (!t) return '';

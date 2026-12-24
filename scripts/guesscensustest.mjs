@@ -28,6 +28,8 @@ export const KINDS = ['color', 'number', 'curated', 'internal'];
 export const REGISTRY = [
   { file: 'js/route.js', needle: 'stayForSpot(s)', kind: 'number', why: '停留分鐘數，plan.js 標「停留推估 X」' },
   { file: 'js/views/trip.js', needle: '(s) => stayForSpot(s)).forEach((c, i) => {', kind: 'number', why: '2026-12-11（SPEC §0-4）行程分頁上一站沒設停留時推算接著推；那一格寫「上一站停留以約 X 推算」，推算值不存（legviewtest 八之一）' },
+  { file: 'js/here.js', needle: 'const stay = tm.stayMin || stayForSpot(s);', kind: 'number', why: '2026-12-24 自己挑的那一站離開了沒（沒設停留時用推算的分鐘數）：只拿來決定主頁指到哪一站，不寫在畫面上' },
+  { file: 'js/here.js', needle: 'stayOf: (s) => stayForSpot(s),', kind: 'number', why: '2026-12-24 今天哪幾站走過了（js/nextstop.js passedIds）：同上，只拿來決定指到哪一站' },
   { file: 'js/theme.js', needle: 'const key = guessed || spot.theme || themeForSpot(spot, themes);', kind: 'number', why: 'stayForSpot 內部' },
   { file: 'js/theme.js', needle: '.map((s) => s.theme || themeForSpot(s, themes));', kind: 'internal', why: 'majorityTheme（themeForDay／themeForTrip 的本體），呼叫端另外登記' },
   { file: 'js/views/quest.js', needle: 'paintRef(heroPhoto, refImageFor(q, spot, null), spot ? (spot.theme || themeForSpot(spot))', kind: 'color', why: '佔位圖 themePlaceholder 只是色圓與波浪' },

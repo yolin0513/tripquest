@@ -219,13 +219,14 @@ try {
   const curated = await page.evaluate(() => [...document.querySelectorAll('.fs-results .fs-row')].map((r) => r.classList.contains('fs-crow')));
   yes(curated.length > 0 && curated[0] === true, '策展資料庫的結果排在前面（本機、零請求、有介紹）');
 
-  // 底部只有一顆「✔ 完成」；「改用手動輸入」已合併移除
+  // 完成在右上角、一直看得到（2026-12-24；原本在整串結果最底下）；「改用手動輸入」已合併移除
   const bottom = await page.evaluate(() => ({
-    done: [...document.querySelectorAll('button')].filter((b) => b.textContent.trim() === '✔ 完成').length,
+    done: [...document.querySelectorAll('button')].filter((b) => b.textContent.includes('完成')).map((b) => b.id || b.className),
+    see: (() => { const r = document.getElementById('topActionBtn').getBoundingClientRect(); return r.width >= 44 && r.height >= 44 && r.top >= 0 && r.bottom <= innerHeight; })(),
     legacy: [...document.querySelectorAll('button')].some((b) => b.textContent.includes('改用手動輸入') || b.textContent.includes('完成，去調整行程')),
     manual: [...document.querySelectorAll('button')].some((b) => b.textContent.includes('手動輸入地點')),
   }));
-  yes(bottom.done === 1 && !bottom.legacy, '底部統整成一顆「✔ 完成」');
+  yes(bottom.done.join() === 'topActionBtn' && bottom.see && !bottom.legacy, `「完成」只有一顆、在右上角一直看得到（${bottom.done.join('、')}）`);
   yes(bottom.manual, '手動輸入入口常駐在搜尋頁');
 
   // 查無結果 → 明確引導「手動輸入『查詢字』」；手動路徑能設天/時間/停留
@@ -345,10 +346,10 @@ try {
   await page.type('input[placeholder*="京都"]', '流程驗證');
   await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => b.textContent.includes('建立旅程')).click());
   // 2026-12-10 建好之後先問「先設定航班與住宿／直接找景點」（pickertest C05 驗那一頁）；這裡走直接找景點
-  // v1.103.6 起建好直接進設定精靈：航班、住宿都按「略過，之後再設定」→ 找景點
+  // v1.103.6 起建好直接進設定精靈：航班、住宿都按「下一步」→ 找景點
   for (const w of ['/flights', '/stays']) {
-    await page.waitForFunction((x) => location.hash.includes(x) && !!document.querySelector('.setup-skip'), { timeout: 20000 }, w);
-    await page.evaluate(() => document.querySelector('.setup-skip').click());
+    await page.waitForFunction((x) => location.hash.includes(x) && !!document.querySelector('.setup-next'), { timeout: 20000 }, w);
+    await page.evaluate(() => document.querySelector('.setup-next').click());
   }
   await page.waitForSelector('.fs-bar input', { timeout: 20000 });
   ok('建立成功，直接落在搜尋頁');

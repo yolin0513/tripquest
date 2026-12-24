@@ -5,7 +5,7 @@ import { navigate, refreshPage } from '../router.js';
 import { hashHue } from '../ids.js';
 import { isStandalone, shouldOfferInstall } from '../install.js';
 import { takeInvite } from '../invitebridge.js';
-import { countdownText } from '../tripday.js';
+import { countdownText, tripPhase } from '../tripday.js';
 import { mascot, MASCOT_SPOT, moveMascot } from '../glyphs.js';
 
 // 用邀請連結加入：直接開貼上視窗（v1.135.0；以前先讀剪貼簿，iPhone 會在按鈕旁跳出系統「貼上」，看起來像按鈕變了）
@@ -16,7 +16,18 @@ async function joinFromLink() {
 
 export default async function home({ fresh = false, drawPage, setTop }) {
   setTop({ title: 'TripQuest', back: false });
-  const trips = store.trips();
+  // 進行中的排最前面，卡片寫今天第幾天、下一站去哪（2026-12-24；跟主頁同一份答案 js/here.js）。沒有進行中的旅程就不載那兩支
+  const isOn = (t) => tripPhase(t.startDate, t.endDate).phase === 'during';
+  const trips = store.trips().sort((a, b) => isOn(b) - isOn(a));
+  const here = trips.some(isOn)
+    ? await Promise.all([import('../here.js'), import('../theme.js').then((m) => m.loadThemes()).catch(() => null)]).then(([m]) => m).catch(() => null) : null;
+  const nowLine = (t) => {
+    if (!here || !isOn(t)) return null;
+    const next = here.nextStop(t.id, t);
+    // 兩段各自不拆開：一列放不下時「下一站…」整段折到第二行
+    return h('div', { class: 'trip-card-now' }, h('span', {}, `今天第 ${here.dayForToday(t)} 天`),
+      next && next.spot ? h('span', {}, `下一站 ${next.spot.name}`) : next && next.stay ? h('span', {}, `今晚住 ${next.stay.name}`) : null);
+  };
   const std = isStandalone();
 
   // 剛裝好、從主畫面第一次打開，而且一個旅程都沒有 —— 十之八九是「在 Safari 點了
@@ -48,7 +59,7 @@ export default async function home({ fresh = false, drawPage, setTop }) {
       : null,
 
     trips.length
-      ? h('div', { class: 'stack' }, ...trips.map(tripCard))
+      ? h('div', { class: 'stack' }, ...trips.map((t) => tripCard(t, nowLine(t))))
       : h('div', { class: 'empty' },
           // 2026-11-13 起放空白頁那一隻吉祥物（原本是 🧳；見 js/glyphs.js 的 MASCOT_SPOT）；新姿勢起只在圖載不到時站這裡
           pk ? null : h('div', { class: 'empty-mascot' }, mascot(MASCOT_SPOT.empty, 120)),
@@ -90,7 +101,7 @@ export default async function home({ fresh = false, drawPage, setTop }) {
   if (fresh && !pk) moveMascot(page.querySelector('.empty-mascot svg.gl-mascot'));
 }
 
-function tripCard(trip) {
+function tripCard(trip, now = null) {
   const p = store.tripProgress(trip.id);
   const members = store.membersOf(trip.groupId);
   const spots = store.spotsOf(trip.id);
@@ -106,6 +117,7 @@ function tripCard(trip) {
           .filter(Boolean).join('　')),
       countdownText(trip.startDate, trip.endDate)
         ? h('div', { class: 'trip-card-cd' }, countdownText(trip.startDate, trip.endDate)) : null,
+      now,
       members.length ? h('div', { class: 'avatars' }, ...members.slice(0, 6).map((m) => avatar(m.displayName, hashHue(m.id)))) : null,
     ),
     ring(p.ratio, { size: 60, label: `${p.done}/${p.total}` }),

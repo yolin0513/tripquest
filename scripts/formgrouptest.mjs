@@ -96,13 +96,15 @@ try {
     await s.put({ id: sid, type: 'spot', tripId: tid, name: '測試公園', day: 1, order: 0, startMin: 600, stayMin: 60 });
     return { tid, sid };
   });
-  // 從調整行程頁的「⚙️ 設定」進去（使用者的路）
+  // 從調整行程頁點那一站 →「更多設定」進去（使用者的路）
   await page.goto('about:blank');
   await page.goto(`http://localhost:${WEB}/#/trip/${ids.tid}/plan`, { waitUntil: 'networkidle0' });
-  await page.waitForSelector('.plan-mini', { timeout: 8000 });
+  await page.waitForSelector('.plan-main', { timeout: 8000 });
+  await page.click('.plan-main');
+  await page.waitForSelector('.stop-sheet .stop-acts', { timeout: 8000 });
   let gear = null;
-  for (const b of await page.$$('.plan-mini')) if ((await b.evaluate((e) => e.textContent)).includes('設定')) { gear = b; break; }
-  yes(!!gear, '前置：調整行程頁有這個景點的「⚙️ 設定」');
+  for (const b of await page.$$('.stop-acts .th-q')) if ((await b.evaluate((e) => e.textContent)).includes('更多設定')) { gear = b; break; }
+  yes(!!gear, '前置：點那一站的面板有「更多設定」');
   await gear.click();
   await page.waitForFunction(() => location.hash.includes('/spot/'), { timeout: 8000 });
   await page.waitForSelector('.spot-time-row');

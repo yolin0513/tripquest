@@ -8,6 +8,7 @@ import { hashHue } from '../ids.js';
 import { avatar } from '../ui.js';
 import { loadCurrencies, currencyInfo, currencyForCountry, getRates, fmtMoney } from '../fx.js';
 import { tripExpenses, saveExpense, deleteExpense, settleTrip, CATEGORIES, categoryOf, sharesFallback, normDay, dayTotals } from '../expenses.js';
+import { dayForToday } from '../here.js';
 
 // 這趟有幾天：日期區間與景點排到的最後一天，取大的；都沒有就是 0（表單不放「哪一天」）
 function tripDayCount(trip) {
@@ -205,7 +206,14 @@ async function changeBase(tripId, cur) {
 }
 
 // ---------- 記一筆 / 編輯 ----------
-async function openEdit(tripId, existing) {
+// 主頁的「記一筆」（2026-12-24）：在原地開同一張表單，存好留在主頁。還沒有旅伴就分不了帳，照舊帶去分帳頁（那裡講要先加旅伴）
+export async function addExpense(tripId) {
+  const trip = store.get(tripId);
+  if (!trip || !store.membersOf(trip.groupId).length) { navigate(`/trip/${tripId}/expenses`); return; }
+  await openEdit(tripId, null, { stay: true });
+}
+
+async function openEdit(tripId, existing, { stay = false } = {}) {
   const trip = store.get(tripId);
   const members = store.membersOf(trip.groupId);
   const C = await loadCurrencies();
@@ -238,15 +246,28 @@ async function openEdit(tripId, existing) {
     h('button', { class: (st.payerId === m.id ? 'on ' : '') + 'chip-sm', onclick: () => { st.payerId = m.id; drawPay(); } }, m.displayName)));
   drawPay();
 
-  // 哪一天：不預選（投票分歧採保守）——新的一筆是「不標」，舊的照它原本存的；選了可以再點「不標」取消
+  // 哪一天。旅程進行中，新的一筆預設今天（2026-12-24；原本一律「不標」是投票分歧採的保守做法，Yolin 說這次不用管以前的決定）：
+  // 旅途中記帳記的幾乎都是當下花的，不標的話「每天花多少」就沒有它。旅程外照舊「不標」；舊的照它原本存的，不替它補。
+  // 天數多的行程（10 天就有 11 顆、佔 5～6 排）平常只放幾顆：旅程中是今天、昨天、不標，其餘按「其他天」才攤開。
   st.day = normDay(st.day);
   const nDays = Math.max(tripDayCount(trip), st.day || 0);
+  const nowDay = dayForToday(trip) > 0 && dayForToday(trip) <= nDays ? dayForToday(trip) : null;
+  if (!existing && nowDay) st.day = nowDay;
+  let allDays = !nowDay && nDays <= 4;
   const dayRow = h('div', { class: 'quick-pick exp-dayrow' });
-  const drawDay = () => dayRow.replaceChildren(
-    h('button', { class: (st.day == null ? 'on ' : '') + 'chip-sm', type: 'button', dataset: { day: '' }, onclick: () => { st.day = null; drawDay(); } }, '不標'),
-    ...Array.from({ length: nDays }, (_, i) => i + 1).map((d) =>
-      h('button', { class: (st.day === d ? 'on ' : '') + 'chip-sm', type: 'button', dataset: { day: String(d) }, onclick: () => { st.day = d; drawDay(); } },
-        `第 ${d} 天` + (dayDateText(trip, d) ? ` ${dayDateText(trip, d)}` : ''))));
+  const dayChip = (d, text) => h('button', { class: (st.day === d ? 'on ' : '') + 'chip-sm', type: 'button', 'aria-pressed': String(st.day === d),
+    dataset: { day: d == null ? '' : String(d) }, onclick: () => { st.day = d; drawDay(); } }, text);
+  const dayText = (d) => `第 ${d} 天` + (dayDateText(trip, d) ? ` ${dayDateText(trip, d)}` : '');
+  const drawDay = () => {
+    if (allDays) { dayRow.replaceChildren(dayChip(null, '不標'), ...Array.from({ length: nDays }, (_, i) => dayChip(i + 1, dayText(i + 1)))); return; }
+    const near = nowDay ? [nowDay, nowDay - 1].filter((d) => d > 0) : [];
+    dayRow.replaceChildren(...[
+      ...near.map((d) => dayChip(d, `${d === nowDay ? '今天' : '昨天'}・第 ${d} 天`)),
+      st.day != null && !near.includes(st.day) ? dayChip(st.day, dayText(st.day)) : null,   // 選了別天：那一天留在這一排看得到
+      dayChip(null, '不標'),
+      h('button', { class: 'chip-sm exp-moredays', type: 'button', onclick: () => { allDays = true; drawDay(); } }, near.length ? '其他天 ▾' : '選哪一天 ▾'),
+    ].filter(Boolean));
+  };
   drawDay();
 
   const partWrap = h('div', { class: 'stack' });
@@ -328,8 +349,9 @@ async function openEdit(tripId, existing) {
   if (res !== 'save') return;
   const amt = parseFloat(amountStr) || 0;
   await saveExpense({ ...st, id: existing?.id, amount: amt, title: titleEl.value.trim() });
+  if (stay) { toast(`已記到「分帳」${st.day ? `・第 ${st.day} 天` : ''}`); return; }   // 從主頁叫的：不重畫、不留重畫的原因（不然下次進分帳頁會被當成「剛存檔」）
   toast('已記錄');
-  redraw('saved');   // openEdit 只在這一頁叫（沒有匯出），原因一定由這一頁的下一次畫讀掉
+  redraw('saved');   // 其餘都從這一頁叫，原因一定由這一頁的下一次畫讀掉
 }
 
 // 分帳頁查名字用的函式（見 expenses() 裡的說明）。

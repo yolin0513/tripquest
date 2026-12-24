@@ -113,9 +113,9 @@ async function scanPages(page, tag) {
   // 打開第一個景點，裡面的任務字也要掃到
   await clickText(page, '.qc-toggle', '甲一'); await sleep(400);
   s = await scan(page); yes(s.n > 0 && s.bad.length === 0, report(`${tag} 旅程頁`, s));
-  // 2026-11-13 第二段：新的「行程」分頁也掃（旅途資訊卡、每天的行程）
+  // 2026-11-13 第二段：新的「行程」分頁也掃（上面一排四顆、每天的行程）
   await clickText(page, 'a.tab', '行程');
-  await page.waitForSelector('.info-card', { timeout: 15000 }); await sleep(700);
+  await page.waitForSelector('.itin-quick', { timeout: 15000 }); await sleep(700);
   s = await scan(page); yes(s.n > 0 && s.bad.length === 0, report(`${tag} 行程頁`, s));
   // 行程是底部分頁（主畫面）：按左上返回要一步回「我的旅程」，跟任務分頁一樣（2026-11-13 第一版漏了，返回只退回任務頁）
   await clickText(page, '#backBtn', '‹');
