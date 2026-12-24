@@ -201,20 +201,20 @@
       "GL13 "
     ],
     "file": "js/views/trip.js",
-    "note": "2026-12-16 v1.134.0：「存」按鈕拿掉、改成打完（change）就存；同一句 patch 縮排少兩格，find 跟著改。壞法與預期不變（GL04 看存進去的 legMin）。2026-12-17 v1.135.0（事前）：方式與分鐘改成同一次「儲存」寫，存的分鐘變成原本那個 → GL03、GL13（換成走路也拿不到 35）一起紅。",
-    "find": "legMode: k, legMin: min, legMinOf: okN ?",
-    "replace": "legMode: k, legMin: stored, legMinOf: okN ?",
+    "note": "2026-12-16 v1.134.0：「存」按鈕拿掉、改成打完（change）就存；同一句 patch 縮排少兩格，find 跟著改。壞法與預期不變（GL04 看存進去的 legMin）。2026-12-17 v1.135.0（事前）：方式與分鐘改成同一次「儲存」寫，存的分鐘變成原本那個 → GL03、GL13（換成走路也拿不到 35）一起紅。2026-12-24 v1.150.0 錨點搬家：改壞的事不變。",
+    "find": "await store.patch(slot.spot, slot.set(k, min));",
+    "replace": "await store.patch(slot.spot, slot.set(k, stored));",
     "cmd": "node scripts/gmaptest.mjs"
   },
   {
     "name": "legs1113 清除也清掉查過的標記",
-    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）清除時連 legAutoFrom 一起清，重開 App 又被自動填回來。預期紅 GL05。",
+    "why": "（事前寫：2026-12-11 晚上 v1.113.0，跑之前）清除時連 legAutoFrom 一起清，重開 App 又被自動填回來。預期紅 GL05。2026-12-24 v1.150.0 錨點搬家：改壞的事不變。",
     "expect": [
       "GL05 "
     ],
-    "file": "js/views/trip.js",
-    "find": "    await store.patch(s.id, { legFrom: null, legMode: null, legMin: null, legMinOf: null, legAutoFrom: prev.id });",
-    "replace": "    await store.patch(s.id, { legFrom: null, legMode: null, legMin: null, legMinOf: null, legAutoFrom: null });",
+    "file": "js/staylegs.js",
+    "find": "...(prev.stay ? {} : { legAutoFrom: prev.id })",
+    "replace": "...(prev.stay ? {} : { legAutoFrom: null })",
     "cmd": "node scripts/gmaptest.mjs"
   },
   {

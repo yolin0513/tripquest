@@ -704,6 +704,15 @@ button.card { appearance: none; font: inherit; }
 .tl-leg-btn[data-mode="car"] { background: var(--mode-car); }
 .tl-leg-btn[data-mode="boat"] { background: var(--mode-boat); }
 .tl-leg-btn[data-mode="plane"] { background: var(--mode-plane); }
+/* 從住宿出發、回住宿那兩列（v1.150.0）：前者上面一行寫是哪一間（名字太長就省略、「出發」留著），後者下面一行寫約幾點回到（推得出來才有） */
+.tl-leg.is-out { margin-top: 2px; }
+.tl-leg.is-back { margin-bottom: 8px; }   /* 下面緊接著「今晚住」那張卡（不在時間軸裡），不要黏在一起 */
+.tl-leg-where { display: flex; align-items: center; gap: 5px; margin: 0 0 4px; font-size: 0.85rem; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.tl-leg-where > * { flex: none; }
+.tl-leg-inn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tl-leg-eta { margin: 4px 0 0; font-size: 0.85rem; font-weight: 600; line-height: 1.35; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tl-leg-eta:empty { display: none; }
+.tl-leg-eta > span { display: inline-block; }
 .tl-leg-btn[aria-expanded="true"] .tl-leg-chev { display: inline-block; transform: rotate(90deg); }
 /* 選項（2026-11-11 Yolin 選 A：收起來、點了才展開；「選項內的文字及換行請整齊」）：兩欄大格子，圖示在上、名字在下。
    名字一律一行：寧可縮字或拉高格子，不准折成兩行（Dispatch 轉述的要求）。圖示放上面就是「拉高格子」——名字分到整格的寬度。

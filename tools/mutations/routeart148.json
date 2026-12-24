@@ -154,11 +154,11 @@
  },
  {
   "name": "routeart148 不知道怎麼走的那段照樣寫交通方式",
-  "why": "（事前寫 2026-12-23，跑之前）中間夾著沒位置的站，卻寫「搭車」。預期只紅 RA09「一天的每一段」。",
-  "expect": ["RA09 一天的每一段"],
+  "why": "（事前寫 2026-12-23，跑之前）中間夾著沒位置的站，卻寫「搭車」。預期只紅 RA09「一天的每一段」。2026-12-24 v1.150.0 錨點搬家：改壞的事不變。住宿那兩段現在也選得到，新加的 RA13 有一樣的情境，一起列（事前寫，跑之前）。",
+  "expect": ["RA09 一天的每一段", "RA13 "],
   "file": "js/routeart.js",
-  "find": "const mode = stay || gap ? null :",
-  "replace": "const mode = stay ? null :",
+  "find": "const mode = gap ? null : legModeOf(sa, sb);",
+  "replace": "const mode = legModeOf(sa, sb);",
   "cmd": "node scripts/routearttest.mjs"
  },
  {
@@ -408,10 +408,10 @@
  },
  {
   "name": "routeart148 牌子上沒有分鐘數",
-  "why": "（事前寫 2026-12-23，跑之前）行程頁那一段寫了「約 12 分」，牌子上卻沒有。預期只紅 RB09「用手指點」。",
-  "expect": ["RB09 用手指點"],
+  "why": "（事前寫 2026-12-23，跑之前）行程頁那一段寫了「約 12 分」，牌子上卻沒有。預期只紅 RB09「用手指點」。2026-12-24 v1.150.0 錨點搬家：改壞的事不變。新加的 RB37、RB38 讀住宿那兩段牌子上的分鐘，一起列（事前寫，跑之前）。",
+  "expect": ["RB09 用手指點", "RB37 ", "RB38 "],
   "file": "js/realmap.js",
-  "find": "legTime(spotOf(g.from), spotOf(g.to))].filter(Boolean)",
+  "find": "legTime(g.sa, g.sb)].filter(Boolean)",
   "replace": "''].filter(Boolean)",
   "cmd": "node scripts/routearttest.mjs"
  },

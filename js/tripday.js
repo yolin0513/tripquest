@@ -12,6 +12,14 @@ function localDay(iso) {
 }
 function startOfDay(now) { const t = new Date(now); t.setHours(0, 0, 0, 0); return t; }
 
+// 第幾天 → YYYY-MM-DD（沒有開始日就 null）。住宿、航班存的是實際日期（js/stays.js、js/flights.js 檔頭）
+export function dayIso(trip, day) {
+  const d = localDay(trip && trip.startDate);
+  if (!d) return null;
+  d.setDate(d.getDate() + (day - 1));
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 // { phase: 'none' | 'before' | 'during' | 'after', daysToGo, day }
 //   none   沒設出發日（不猜，畫面什麼都不顯示）
 //   before 還沒出發：daysToGo ≥ 1

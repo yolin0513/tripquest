@@ -70,7 +70,7 @@ const modes = (spots) => dayMapModel(spots).segs.map((s) => `${s.from}→${s.to}
   // 認不得的代號（未來版本新增的）：不顯示任何字
   const unk = modes([a, S('b', 34.65, { legFrom: 'a', legMode: 'hovercraft' }), c]);
   yes(unk === '1→2:- 2→3:-', `認不得的代號不顯示（${unk}）`);
-  yes(legModeOf(null, b) === null, '每天第一站沒有進站段');
+  yes(legModeOf(null, b) === null, '第一站、前一晚又沒登記住宿：前面沒有東西，不顯示');
   yes(LEG_MODES.every((k) => legModeOf({ id: 'a' }, { legFrom: 'a', legMode: k }) === k), `七個代號都認得（${LEG_MODES.join('／')}）`);
 }
 
@@ -148,4 +148,90 @@ const modes = (spots) => dayMapModel(spots).segs.map((s) => `${s.from}→${s.to}
     '分區 DA6：沒有站、只有兩站、三站都在同一點 → 不分區（不會除以 0）', J([AREA_SPLIT, AREA_TIGHT]));
 }
 
-console.log(`\n交通方式等三組欄位：${pass} 項通過${process.exitCode ? '，有失敗' : ''}`);
+// ---------- 從住宿出發、回住宿那兩段（v1.150.0；js/staylegs.js；docs/VOTE_20261224_住宿兩段怎麼去.md） ----------
+// 三票都點名：最大的錯法一樣是「把舊選擇套到沒人選過的一段」。這裡用真的 stayKey／endsOf／legSlot 存、用真的 legModeOf／storedLegMin 讀，
+// 把投票列的八種情況走一遍（⑧ 兩個人各改不同天＝兩筆記錄，不必測；哪一晚住哪一間、畫面寫什麼，在 legviewtest）。期望值全部寫死。
+{
+  const { stayKey, endsOf, legSlot } = await import('../js/staylegs.js');
+  const { storedLegMin } = await import('../js/autolegs.js');
+  yes(J(TRACKED.spot.legback) === J(['backTo', 'backMode', 'backMin']), 'SL1 回住宿自成一組（legback＝backTo＋backMode＋backMin），從住宿出發沿用 leg／legmin', J(TRACKED.spot));
+
+  const P = (c) => `ChIJlegInn${c}0001`;                     // 合成的 Google 地點代號（格式對得上才算，js/maps.js googlePlaceIdOf）
+  const inn = { id: 'st1', type: 'stay', name: '合成旅館甲', placeId: P('A'), checkIn: '2024-03-09', checkOut: '2024-03-12', note: '' };
+  const other = { id: 'st2', type: 'stay', name: '合成旅館乙', placeId: P('B') };
+  const k0 = stayKey(inn);
+  yes(/^st1@[0-9a-z]+$/.test(k0) && stayKey({ ...inn, note: '改了備註', address: '改了地址', checkIn: '2024-03-10' }) === k0,
+    'SL2 住宿的鑰匙＝記錄 id＋短雜湊（看不到飯店名稱與地點代號）；只改備註、地址、日期，鑰匙不變', k0);
+  yes(new Set([k0, stayKey({ ...inn, name: '改成別間' }), stayKey({ ...inn, placeId: P('C') }), stayKey({ ...inn, id: 'st9' }), stayKey(other)]).size === 5,
+    'SL3 名稱、地點代號、記錄 id 只要一個不同就是另一把（同一筆改成別間、兩台合併出「新名稱配舊代號」都對不上）');
+
+  const spot = (id, x = {}) => ({ id, type: 'spot', name: `站${id}`, ...x });
+  const pick = (spots, from, to, end, mode, min) => {             // 使用者在那一列選了、按儲存：寫到 legSlot 說的那一站
+    const e = endsOf({ from, to }, spots), sl = end === 'out' ? legSlot(e.out, spots[0]) : legSlot(spots.at(-1), e.back);
+    Object.assign(spots.find((s) => s.id === sl.spot), mode ? sl.set(mode, min) : sl.none);
+    return sl;
+  };
+  const one = (a, b) => (!a || !b ? '沒有這一列' : `${legModeOf(a, b) || '還沒設定'}${storedLegMin(a, b) != null ? storedLegMin(a, b) : ''}`);
+  const see = (spots, from, to) => { const e = endsOf({ from, to }, spots); return `${one(e.out, spots[0])}／${one(spots.at(-1), e.back)}`; };
+
+  // 沒選過 → 還沒設定；選了 → 各自寫在第 1 站、最後一站，站與站之間的那一段不動
+  const day = [spot('a'), spot('b', { legFrom: 'a', legMode: 'walk', legMin: 5, legMinOf: 'a>walk' }), spot('c')];
+  const s0 = see(day, inn, inn);
+  const w1 = pick(day, inn, inn, 'out', 'car', 10), w2 = pick(day, inn, inn, 'back', 'bus', 20);
+  yes(s0 === '還沒設定／還沒設定' && see(day, inn, inn) === 'car10／bus20' && w1.spot === 'a' && w2.spot === 'c' && w2.row === 'back:c'
+    && day[0].legFrom === k0 && day[2].backTo === k0 && day[2].legFrom === undefined && one(day[0], day[1]) === 'walk5',
+    `SL4 出發寫在第 1 站、回住宿寫在最後一站自己那一組；站與站之間的那一段不動（${s0} → ${see(day, inn, inn)}）`, J(day));
+  // ①② 行程往後挪、住宿改日期：那一天變成別間、沒有住宿、又回到同一間
+  yes([see(day, other, other), see(day, null, null), see(day, inn, null), see(day, inn, inn)].join(' ') === '還沒設定／還沒設定 沒有這一列／沒有這一列 car10／沒有這一列 car10／bus20',
+    'SL5 那一晚變成別間 → 還沒設定；那一晚沒有住宿 → 沒有那一列；換回同一間 → 原本選的還在', [see(day, other, other), see(day, null, null), see(day, inn, null), see(day, inn, inn)].join(' '));
+  // ③ 刪掉再加一筆同名的（新的 id）；改名再改回來
+  yes(see(day, { ...inn, id: 'st1b' }, { ...inn, id: 'st1b' }) === '還沒設定／還沒設定' && see(day, { ...inn, name: '改名' }, { ...inn, name: '改名' }) === '還沒設定／還沒設定'
+    && see(day, { ...inn, note: '改備註' }, { ...inn, note: '改備註' }) === 'car10／bus20',
+    'SL6 住宿刪掉重加、改成別的名字 → 還沒設定；只改備註 → 照舊');
+  // ④⑥ 換第 1 站、換最後一站，再換回來
+  const swap = [day[1], day[0], day[2]], tail = [day[0], day[2], day[1]];
+  yes(see(swap, inn, inn) === '還沒設定／bus20' && one(swap[0], swap[1]) === '還沒設定' && see(tail, inn, inn) === 'car10／還沒設定' && see(day, inn, inn) === 'car10／bus20',
+    `SL7 換了第 1 站、換了最後一站 → 新的那一段是還沒設定，也不會漏到站與站之間；排回來就還在（${see(swap, inn, inn)}｜${see(tail, inn, inn)}）`);
+  // ⑤ 第 1 站搬到別天：在那天也是第 1 站、前一晚同一間才照舊
+  yes(see([day[0], spot('z')], inn, null) === 'car10／沒有這一列' && see([day[0], spot('z')], other, null) === '還沒設定／沒有這一列' && one(spot('z'), day[0]) === '還沒設定',
+    'SL8 第 1 站搬到別天：那天也是第 1 站、前一晚同一間才照舊，其餘是還沒設定');
+  // ⑦ 只有一站：去、回掛在同一站，各存各的；清除一邊不動另一邊
+  const solo = [spot('x')];
+  pick(solo, inn, inn, 'out', 'walk', 8); pick(solo, inn, inn, 'back', 'car', null);
+  const both = see(solo, inn, inn), keep = J(solo[0]);
+  pick(solo, inn, inn, 'back', null);
+  const after = see(solo, inn, inn);
+  pick(solo, inn, inn, 'out', null);
+  yes(both === 'walk8／car' && after === 'walk8／還沒設定' && see(solo, inn, inn) === '還沒設定／還沒設定' && solo[0].legAutoFrom === undefined,
+    `SL9 只有一站：去、回各存各的，清掉回程不動去程；清掉從住宿出發那一段不留「自動查過」的記號（${both} → ${after}）`, keep);
+  yes(legSlot(spot('p'), spot('q')).none.legAutoFrom === 'p', 'SL9 對照：站與站之間清掉時照舊記「查過了」，不會又被自動填回來');
+  // 那一站就是住的那一間（同一個 Google 地點、60 公尺內、都沒位置而名字一樣）→ 沒有那一段，地圖上照樣有那個點
+  const at = { ...inn, lat: 35.0, lng: 139.0 };
+  const same = [[{ ...inn }, spot('a', { googlePlaceId: P('A') })], [at, spot('a', { lat: 35.0004, lng: 139.0 })], [{ ...inn, placeId: '' }, spot('a', { name: '合成旅館甲' })]];
+  const far = [[at, spot('a', { lat: 35.0007, lng: 139.0 })], [{ ...inn }, spot('a', { googlePlaceId: P('D'), name: '合成旅館甲' })], [{ ...inn, placeId: '' }, spot('a', { name: '合成旅館' })]];
+  const shown = (list) => list.map(([st, s]) => { const e = endsOf({ from: st, to: st }, [s]); return `${e.out ? 1 : 0}${e.back ? 1 : 0}${e.origin && e.tonight ? '點' : ''}`; }).join(' ');
+  yes(shown(same) === '00點 00點 00點' && shown(far) === '11點 11點 11點',
+    `SL10 第 1 站（最後一站）就是住的那一間 → 沒有那一段；差 78 公尺、不同的 Google 地點、名字不一樣 → 照樣有（${shown(same)}｜${shown(far)}）`);
+  const none = endsOf({ from: inn, to: inn }, []);
+  yes(!none.out && !none.back && !!none.tonight && J(endsOf({}, [spot('a')])) === J({ origin: null, tonight: null, out: null, back: null }), 'SL11 那天沒有站、那天沒有住宿 → 兩段都沒有，不出錯');
+  // 補寫分鐘之前確認還是同一筆（存完之後 Google 才回來）
+  const sl = legSlot(day[2], endsOf({ to: inn }, day).back), sf = legSlot(endsOf({ from: inn }, day).out, day[0]);
+  yes(sl.has(day[2], 'bus', 20) && !sl.has(day[2], 'car', 20) && !sl.has(day[2], 'bus', null) && !sl.has({ ...day[2], backTo: stayKey(other) }, 'bus', 20)
+    && sf.has(day[0], 'car', 10) && !sf.has({ ...day[0], legMode: 'walk' }, 'car', 10) && !sf.has({ ...day[0], legFrom: 'b' }, 'car', 10),
+    'SL12 晚回來的分鐘只補在還是同一筆的時候：方式、分鐘、住哪一間有一個變了就不補');
+}
+{
+  // legback 與別組互不吃掉、整組一起贏；舊版手機晚一點改同一站別的欄位，選好的回程還在
+  const f = (g, t) => ({ ...base._f, [g]: t });
+  const A = { ...base, backTo: 'k@1', backMode: 'bus', backMin: 90, updatedAt: 2000, deviceId: 'a', _f: f('legback', 2000) };
+  const B = { ...base, name: '改名', legFrom: 'k@1', legMode: 'car', updatedAt: 3000, deviceId: 'b', _f: { ...f('name', 3000), leg: 3000 } };
+  const C = { ...base, backTo: 'k@2', backMode: 'walk', backMin: 15, updatedAt: 4000, deviceId: 'c', _f: f('legback', 4000) };
+  const old = { ...base, name: '舊手機改名', updatedAt: 9000, deviceId: 'old', _f: { name: 9000, slot: 1000, time: 1000, pinned: 1000, pos: 1000, leg: 1000, legmin: 1000 } };
+  const m1 = mergeRecord(A, B).rec, m2 = mergeRecord(A, C).rec, m3 = mergeRecord(old, A).rec;
+  yes(m1.name === '改名' && m1.legMode === 'car' && m1.backMode === 'bus' && m1.backMin === 90 && stable(m1) === stable(mergeRecord(B, A).rec),
+    'SL13 一人選回住宿、另一人較晚改名又選了出發那一段：都留下、順序無關', J(m1));
+  yes(m2.backTo === 'k@2' && m2.backMode === 'walk' && m2.backMin === 15 && stable(m2) === stable(mergeRecord(C, A).rec), 'SL14 回住宿整組一起贏：不會合出「較晚的方式配較早的分鐘」', J(m2));
+  yes(m3.name === '舊手機改名' && m3.backMode === 'bus' && m3.backMin === 90, 'SL15 舊版手機（不認得這一組）晚一點改同一站，選好的回住宿還在', J(m3));
+}
+
+console.log(`\n交通方式等三組欄位、住宿那兩段\n${pass} 項通過${process.exitCode ? '，有失敗' : ''}`);   // 「N 項通過」要在行首：突變執行器照這一行認跑完了沒

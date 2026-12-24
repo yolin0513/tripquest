@@ -229,6 +229,7 @@ try {
       big: r.chainTimes(AB(590, 60), osrm(2), 'drive')[1],         // 晚 40 分
       guessed: r.chainTimes(AB(590, 0), osrm(2), 'drive')[1],      // 上游停留是猜的
       offline: r.chainTimes(AB(590, 60), { src: 'est', sec: osrm(2).sec }, 'drive')[1],
+      led: r.chainTimes(AB(590, 60), osrm(2), 'drive', { softStart: true })[1],   // 第 1 站幾點到本身就是推算的（v1.150.0）
     };
 
     // ⑥ 矛盾偵測
@@ -246,6 +247,7 @@ try {
       big: { l: gate.big.late, soft: gate.big.lateSoft },
       guessed: { l: gate.guessed.late, soft: gate.guessed.lateSoft },
       offline: { l: gate.offline.late, soft: gate.offline.lateSoft },
+      led: { l: gate.led.late, soft: gate.led.lateSoft },
     }, cf };
   });
 
@@ -290,6 +292,7 @@ try {
   yes(fix.gate.big.l === 40 && !fix.gate.big.soft, 'OSRM＋停留都有填＋晚 40 分 → 才是硬警告');
   yes(fix.gate.guessed.soft, '上游的停留是我們猜的 → 遲到數字降級，不當警告');
   yes(fix.gate.offline.soft, '離線用直線估算 → 遲到數字降級，不當警告');
+  yes(fix.gate.led.l === 40 && fix.gate.led.soft, 'RT-S3 出發時刻是推算的（從住宿過去的約略時間加上預設的 09:00）→ 同樣晚 40 分也降級，不當警告', JSON.stringify(fix.gate.led));
 
   yes(fix.cf.real.length === 1 && fix.cf.real[0].kind === 'order', '矛盾偵測：15:00 排在 10:00 前面 → 報');
   yes(fix.cf.overlap.length === 1 && fix.cf.overlap[0].kind === 'overlap', '矛盾偵測：13:00 停 2 小時卻排 14:00 → 報');
@@ -582,6 +585,58 @@ try {
   }
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2 });
   await page.evaluate(() => { document.documentElement.dataset.fs = 'm'; });
+
+  // ---------- 從住宿出發那一段算進時間（v1.150.0） ----------
+  // 第 2 天：前一晚有住宿 → 甲（停 60 分）→ 2 分 → 乙（自己訂 09:40）。那一段在行程分頁選（legviewtest 驗），這裡驗這一頁怎麼算、怎麼補上去
+  console.log('\n— 從住宿出發 —');
+  await page.evaluate(async () => {
+    const s = await import('./js/store.js'), at = { type: 'spot', tripId: 'rt-inn', emoji: '📍', startTime: '', stayMin: 60, lat: 24.6 };
+    await s.put({ id: 'rt-inn-g', type: 'group', name: 'g' });
+    await s.put({ id: 'rt-inn', type: 'trip', groupId: 'rt-inn-g', title: '合成兩天', region: '宜蘭', startDate: '2026-10-01', endDate: '2026-10-02', allowWiki: false });
+    await s.put({ id: 'rt-inn-h', type: 'stay', tripId: 'rt-inn', name: '合成旅館', lat: 24.65, lng: 121.75, checkIn: '2026-10-01', checkOut: '2026-10-02' });
+    await s.put({ ...at, id: 'rt-inn-0', name: '合成零', day: 1, order: 0, lng: 121.72 });
+    await s.put({ ...at, id: 'rt-inn-a', name: '合成甲', day: 2, order: 0, lng: 121.70 });
+    await s.put({ ...at, id: 'rt-inn-b', name: '合成乙', day: 2, order: 1, lng: 121.71, startMin: 580 });
+  });
+  await page.goto('about:blank');
+  await page.goto(`http://localhost:${WEB}/#/trip/rt-inn/plan`, { waitUntil: 'networkidle0' });
+  // 甲上面那一行、甲的推算、乙的推算、乙是不是 ⚠、那一天的檢查鈕
+  const innIs = async (want) => {
+    const read = () => page.evaluate(() => {
+      const row = (id) => document.querySelector(`.plan-row[data-id="${id}"]`), t = (el) => (el && !el.hidden ? el.textContent.trim() : ''), b = row('rt-inn-b')?.querySelector('.plan-eta');
+      return [t(row('rt-inn-a')?.querySelector('.plan-travel-note')), t(row('rt-inn-a')?.querySelector('.plan-eta')), t(b), !!b?.classList.contains('warn'), t(document.querySelector('.plan-divider[data-day="2"] .pd-check'))];
+    });
+    const w = JSON.stringify(want), t0 = Date.now();
+    let got = await read();
+    while (JSON.stringify(got) !== w && Date.now() - t0 < 6000) { await sleep(150); got = await read(); }
+    return [JSON.stringify(got) === w, JSON.stringify(got)];
+  };
+  const put = (id, how) => page.evaluate(async (o) => {
+    const s = await import('./js/store.js'), { stayEnds, legSlot } = await import('./js/staylegs.js');
+    const out = stayEnds(s.get('rt-inn'), 2, s.spotsOf('rt-inn').filter((x) => x.day === 2)).out;
+    await s.put({ ...s.getRaw(o.id), ...(o.how === 'car' ? legSlot(out, s.get(o.id)).set('car', 10) : o.how) });
+  }, { id, how });
+  let [okInn, sawInn] = await innIs(['', '約 09:00–10:00', '⚠ 比預定晚 22 分', true, '⚠️ 檢查（1）']);
+  yes(okInn, 'RT-S4 對照：從住宿出發還沒選怎麼去——照舊從 09:00 推，乙晚 22 分是 ⚠', sawInn);
+  // 選了搭車 10 分（旅伴在別支手機選的）：只補推算的那幾行，手指正要按的那幾顆 ▲▼ 不能被換掉
+  await page.evaluate(() => { document.querySelector('.plan-row[data-id="rt-inn-b"] .plan-arrow').dataset.keep = '1'; });
+  await put('rt-inn-a', 'car');
+  [okInn, sawInn] = await innIs(['↓ 從住宿 搭車 約 10 分', '約 09:10–10:10', '可能有點趕（推算晚 32 分，含估算）', false, '']);
+  yes(okInn, 'RT-S5 選了搭車 10 分：第 1 站上面寫一行、從 09:10 推；沒人設過幾點出發，後面的遲到只說「可能」、不進檢查清單', sawInn);
+  yes(await page.evaluate(() => document.querySelector('.plan-row[data-id="rt-inn-b"] .plan-arrow').dataset.keep === '1'), 'RT-S6 旅伴改了怎麼去：只補推算的那幾行，清單沒有整張重畫（▲ 還是同一顆）');
+  // 使用者自己設了幾點出發 → 遲到照舊是 ⚠
+  await page.evaluate(() => document.querySelector('.pd-start[data-day="2"]').click());
+  await page.waitForSelector('.modal-card input');
+  await page.evaluate(() => { document.querySelector('.modal-card input').value = ''; });
+  await page.type('.modal-card input', '08:50');
+  await page.evaluate(() => [...document.querySelectorAll('.modal-card .btn')].find((b) => b.textContent.trim() === '確定').click());
+  [okInn, sawInn] = await innIs(['↓ 從住宿 搭車 約 10 分', '約 09:00–10:00', '⚠ 比預定晚 22 分', true, '⚠️ 檢查（1）']);
+  yes(okInn, 'RT-S7 自己設了 08:50 出發：加上 10 分從 09:00 推，乙晚 22 分照舊是 ⚠', sawInn);
+  // 第 1 站自己填了幾點到 → 那一段不再往後推（乙拿掉自己訂的時間，才看得到推算出來的是幾點）
+  await put('rt-inn-b', { startMin: null });
+  await put('rt-inn-a', { startMin: 518 });
+  [okInn, sawInn] = await innIs(['↓ 從住宿 搭車 約 10 分', '', '約 09:40–10:40', false, '']);
+  yes(okInn, 'RT-S8 第 1 站自己填了 08:38 到：照他填的推（乙 09:40 到），不再加那 10 分', sawInn);
 
   // 建立行程頁唯一的送出鈕「建立旅程」（v1.103 把「幫我規劃行程」併進去；舊的「產生拍照任務」拿掉）
   await page.goto('about:blank');

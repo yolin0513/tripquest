@@ -35,13 +35,13 @@
   },
   {
     "name": "行程分頁：簽章把補圖欄位也算進去",
-    "why": "（事前寫 2026-11-14 11:30，跑之前）legviewtest 原本 flaky 的根因：背景補維基圖片寫 heroHash／heroAttr、推高 updatedAt → 頁面整頁重畫。行程分頁的簽章（itinSignature）把這兩個欄位也算進去，補圖就會讓行程分頁重畫。預期只紅 legviewtest 的「七之一」（補圖那一類寫入 → 行程分頁不重畫）；外站一律攔下，其他段落不會有真的補圖寫入。",
+    "why": "（事前寫 2026-11-14 11:30，跑之前）legviewtest 原本 flaky 的根因：背景補維基圖片寫 heroHash／heroAttr、推高 updatedAt → 頁面整頁重畫。行程分頁的簽章（itinSignature）把這兩個欄位也算進去，補圖就會讓行程分頁重畫。預期只紅 legviewtest 的「七之一」（補圖那一類寫入 → 行程分頁不重畫）；外站一律攔下，其他段落不會有真的補圖寫入。2026-12-24 v1.150.0 錨點搬家：改壞的事不變。",
     "expect": [
       "七之一"
     ],
     "file": "js/views/trip.js",
-    "find": "    s.legFrom, s.legMode, s.legMin, s.legMinOf, ...(wikiPos(s) ? ['', ''] : [s.lat, s.lng])].join(',')).join(';');",
-    "replace": "    s.legFrom, s.legMode, s.legMin, s.legMinOf, ...(wikiPos(s) ? ['', ''] : [s.lat, s.lng]), s.heroAttr, s.heroHash].join(',')).join(';');",
+    "find": "s.backMin, ...(wikiPos(s) ? ['', ''] : [s.lat, s.lng])].join(',')).join(';');",
+    "replace": "s.backMin, ...(wikiPos(s) ? ['', ''] : [s.lat, s.lng]), s.heroAttr, s.heroHash].join(',')).join(';');",
     "cmd": "node scripts/legviewtest.mjs",
     "done": "^交通方式畫面：\\d+ 項通過"
   },

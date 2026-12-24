@@ -78,14 +78,14 @@ function deferred(build, fallbackItems) {
 }
 
 // 前一晚、今晚的住宿（v1.129.0、v1.148.0）：住宿只存 place ID（Google 的座標照條款不存），座標跟景點走同一條路——每支手機畫圖時取、只存本機 30 天。
-// 回「只帶 Google 座標」的副本；住宿上以前存的座標（免費地圖查的）一律不帶上 Google 地圖。
+// 回「只帶 Google 座標」的副本；住宿上以前存的座標（免費地圖查的）一律不帶上 Google 地圖。其餘照帶：那兩段怎麼去記在節點上（js/staylegs.js，v1.150.0）。
 const stayPid = (st) => (st ? googlePlaceIdOf({ googlePlaceId: st.placeId }) : null);
 function stayWithCoords(st, coords) {
   if (!st) return null;
-  const pid = stayPid(st);
+  const pid = stayPid(st), { lat, lng, ...rest } = st;
   const c = pid ? coords.get(pid) : null;
   // picked：住宿是從 Google 選的（有地點代號）但這次取不到座標——圖下那句話要跟「根本沒選過」分開寫
-  return c ? { name: st.name, placeId: pid, lat: c.lat, lng: c.lng } : { name: st.name, picked: !!pid };
+  return c ? { ...rest, placeId: pid, lat: c.lat, lng: c.lng } : { ...rest, picked: !!pid };
 }
 
 export function googleDayMap(tripId, daySpots, timeOf, opts = {}) {

@@ -255,7 +255,7 @@ try {
   eq(sv.labels.join('／'), '景點名稱／幾點到／停留多久／標籤／地圖位置', `欄位：${sv.labels.join('、')}（v1.48 起多了地圖位置；2026-11-09 多了標籤）`);
   // 第 5 項：上方的「第幾天／幾個任務」與底下那段提示都拿掉
   const txt = await page.evaluate(() => document.querySelector('#view > .page').innerText);
-  yes(!/第 d+ 天/.test(txt), '上方不再顯示「第幾天」');
+  yes(!/第 \d+ 天/.test(txt), '上方不再顯示「第幾天」');
   yes(!/個任務/.test(txt), '上方不再顯示「幾個任務」');
   yes(!/調整每天的行程/.test(txt), '底下那段「任務要改要加請到…」的提示已移除');
   yes(!sv.hasHero, '示意圖已移除');
@@ -365,7 +365,7 @@ try {
   await page.waitForFunction(() => !location.hash.includes('/spot/'), { timeout: 15000 });
   await sleep(900);
   const landed = await page.evaluate(() => ({ hash: location.hash, hasPlan: !!document.querySelector('.plan-row') }));
-  yes(//plan$/.test(landed.hash) && landed.hasPlan,
+  yes(/\/plan$/.test(landed.hash) && landed.hasPlan,
     `刪除後留在「調整每天的行程」（${landed.hash}）`, JSON.stringify(landed));
   // remove() 是留墓碑（getRaw 仍讀得到），要用 get() 判斷還在不在
   const gone = await page.evaluate(async (sid) => !(await import('./js/store.js')).get(sid), ids.sid);
@@ -472,6 +472,27 @@ try {
   await clickText(page, '.plan-page .ds-day', '第 3 天'); await sleep(1200);
   const fin = await finish();
   yes(fin === '3', `右上角「✓ 完成」：回行程分頁、停在剛剛在排的第 ${fin} 天`);
+
+  // ---------- 9. 右下角那一站的 ▼ 按得到（2026-12-24：SOS 鈕會蓋住它，這一頁不放） ----------
+  console.log('\n— 右下角的 ▼ —');
+  const fab = await page.evaluate(() => { const r = document.getElementById('sosFab').getBoundingClientRect(); return { x: r.left, y: r.top, r: r.right, b: r.bottom, w: r.width }; });
+  yes(fab.w >= 44 && fab.y > 422, `前置：行程分頁右下角有 SOS 鈕（${Math.round(fab.w)}px、在 y=${Math.round(fab.y)}）`);
+  await openPlan();
+  // 把第 2 天第 3 站的 ▼ 捲到 SOS 在別頁的那個位置，照看到的位置按下去（第 1 天前幾站在最上面，捲不到那麼低）
+  const downId = (await spotsNow()).filter((s) => s.day === 2)[2].id;
+  const spotAt = await page.evaluate(async (id, cy) => {
+    const b = document.querySelector(`.plan-row[data-id="${id}"] .plan-arrow[aria-label="往後移"]`), r = b.getBoundingClientRect();
+    window.scrollBy(0, r.top + r.height / 2 - cy);
+    await new Promise((f) => setTimeout(f, 300));
+    const q = b.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2, top = document.elementFromPoint(x, y);
+    return { x, y, l: q.left, r: q.right, t: q.top, b: q.bottom, hit: b.contains(top), top: top ? top.id || top.className : '', sos: document.getElementById('sosFab').offsetWidth };
+  }, downId, (fab.y + fab.b) / 2);
+  yes(spotAt.r > fab.x && spotAt.l < fab.r && spotAt.b > fab.y && spotAt.t < fab.b, `前置：▼ 真的在 SOS 平常的位置（▼ ${Math.round(spotAt.l)}～${Math.round(spotAt.r)}、SOS ${Math.round(fab.x)}～${Math.round(fab.r)}）`);
+  yes(spotAt.sos === 0 && spotAt.hit, `調整行程這一頁沒有 SOS 鈕，▼ 上面沒有東西蓋著（最上層是「${spotAt.top}」）`);
+  const pos0 = (await spotsNow()).filter((s) => s.day === 2).findIndex((s) => s.id === downId);
+  await page.touchscreen.tap(spotAt.x, spotAt.y); await sleep(700);
+  const pos1 = (await spotsNow()).filter((s) => s.day === 2).findIndex((s) => s.id === downId);
+  yes(pos1 === pos0 + 1 && await page.evaluate(() => /\/plan$/.test(location.hash)), `按下去：那一站往後移一位（第 ${pos0 + 1} → 第 ${pos1 + 1} 位），沒有跑去求助頁`);
 
   console.log('\n' + M.summary());
   console.log('\n行程調整與景點設定測試結束');

@@ -29,6 +29,8 @@ import { dayIssues, MAX_SHOWN, issueSig } from '../plancheck.js';
 import { getMapsKey, mapsBudget, addMapsCalls } from '../aikeys.js';
 import { storedLegMin } from '../autolegs.js';
 import { legModeOf, LEG_LABEL } from '../legs.js';
+import { stayEnds, stayKey } from '../staylegs.js';
+import { staysOf } from '../stays.js';
 import { isGoogleTrip } from '../gtrip.js';
 import { applyReimport, undoOf, undoDrift, undoReimport } from '../reimport.js';
 
@@ -501,16 +503,22 @@ export default async function plan(tripId, { drawPage, setTop, query = {}, fresh
   // **推算出來的時刻不寫進資料**（三代理 3:0 的決議）：它是推導值，而且每台裝置算出來
   // 的可能不同（OSRM 或降級估算）。寫進去會讓機器算的東西偽裝成使用者的意圖，還會在
   // 同步管道裡製造永不停止的雜訊。使用者按「這樣改」時，寫的是他確認過的那一個值。
+  //
+  // v1.150.0：「幾點出發」是從住宿出門的時刻。那一段在行程分頁選過怎麼去、也有分鐘（lead）→ 第 1 站幾點到＝出發＋那一段。
+  // 第 1 站自己填了幾點到的不動。lead 也一起回去，第 1 站上面寫一行。
   function chainForDay(inDay, m, trip, d) {
     const opt = { storedMin: storedLegMin };          // v1.114：存著的約略交通時間優先（有開 Google 的行程）
+    const inn = stayEnds(trip, d, inDay).out, lead = inn ? storedLegMin(inn, inDay[0]) : null;
     const raw = chainTimes(inDay, m, dayMode(), opt);
-    if (raw.length && raw[0].arrive != null) return { chain: raw, assumedStart: false };
-    const seed = inDay.map((x, i) => (i === 0 ? { ...x, startMin: dayStartOf(trip, d) } : x));
-    const out = chainTimes(seed, m, dayMode(), opt);
+    if (raw.length && raw[0].arrive != null) return { chain: raw, assumedStart: false, inn, lead };
+    const seed = inDay.map((x, i) => (i === 0 ? { ...x, startMin: dayStartOf(trip, d) + (lead || 0) } : x));
+    // 沒有人設過幾點出發（用預設的 09:00）又加上約略的一段：之後的遲到只說「可能」，不進 ⚠ 清單
+    const softStart = lead != null && !Number.isFinite(((trip && trip.dayStarts) || {})[String(d)]);
+    const out = chainTimes(seed, m, dayMode(), { ...opt, softStart });
     // 第一站的時刻是我們塞進去的，不是使用者填的 —— 把 fixed 拿掉，
     // 畫面才會把它讀成「約 07:30」而不是一個確定的約定。
     if (out.length) out[0] = { ...out[0], fixed: false, seeded: true };
-    return { chain: out, assumedStart: true };
+    return { chain: out, assumedStart: true, inn, lead };
   }
 
   async function dayMatrix(inDay) {
@@ -555,7 +563,7 @@ export default async function plan(tripId, { drawPage, setTop, query = {}, fresh
       if (gen !== annotateGen) return;
       if (m.src === 'est') anyEst = true; else anyOsrm = true;
       if (!m.full && inDay.length >= 2) noCoordDays.push(d);   // v1.73.2：斷鏈的原因
-      const { chain, assumedStart } = chainForDay(inDay, m, t2, d);
+      const { chain, assumedStart, inn, lead } = chainForDay(inDay, m, t2, d);
       const conflicts = timeConflicts(inDay);
       // 連鎖項目收斂回根因 —— 這一條 dayIssues 裡已經做了（covered），但行程頁
       // 那一列是各自渲染的。實測：訂位 11:30 的餐廳被拖到 14:00 的老街後面，
@@ -568,7 +576,8 @@ export default async function plan(tripId, { drawPage, setTop, query = {}, fresh
         if (!row) return;
         // 兩點之間的移動小標（插在這一列前面）
         row.querySelector('.plan-travel-note')?.remove();
-        if (i > 0 && c.longHaul) {
+        if (i === 0 && lead != null) row.prepend(h('div', { class: 'plan-travel-note stored' }, `↓ 從住宿 ${LEG_LABEL[legModeOf(inn, inDay[0])]} 約 ${fmtDur(lead * 60)}`));
+        else if (i > 0 && c.longHaul) {
           // 跨區：開車估算沒有意義（北海道到京都是搭飛機/新幹線），明講、不給數字
           row.prepend(h('div', { class: 'plan-travel-note far' },
             c.longHaul.crossSea
@@ -1174,15 +1183,23 @@ export default async function plan(tripId, { drawPage, setTop, query = {}, fresh
   // （這一頁原本沒有訂閱，是代理實測抓到的）。內容沒變就不重畫，免得拖拉到一半被打斷。
   const sigOf = () => store.spotsOf(tripId)
     .map((x) => `${x.id}:${x.day}:${x.order}:${x.startMin ?? ''}:${x.stayMin ?? ''}:${!!x.pinned}:${x.name}`).sort().join('|');
-  let lastSig = sigOf();                             // 剛畫好的這一份；以前從空的開始，一進來別處存個東西就整頁白畫一次
+  // v1.150.0：推算用的另外記——怎麼去、幾分鐘、幾點出發、住哪。只有這些變了（旅伴改的，或行程分頁還在自動查交通）就只補推算的那幾行，
+  // 不重畫整張：整張拆掉重畫的那一刻，手指正按著的那顆 ▲ ▼ 會按空。以前這些變了這一頁完全不動，停在舊的時間。
+  const timesOf = () => JSON.stringify([(store.get(tripId) || {}).dayStarts, staysOf(tripId).map((x) => [stayKey(x), x.checkIn, x.checkOut]),
+    store.spotsOf(tripId).map((x) => [x.id, x.legFrom, x.legMode, x.legMin, x.legMinOf])]);
+  let lastSig = sigOf(), lastTimes = timesOf();      // 剛畫好的這一份；以前從空的開始，一進來別處存個東西就整頁白畫一次
+  const upToDate = () => sigOf() === lastSig && timesOf() === lastTimes;
+  function catchUp() {
+    const whole = sigOf() !== lastSig;
+    lastSig = sigOf(); lastTimes = timesOf();
+    if (whole) draw(); else annotateTravel().catch(() => {}).then(settle);
+  }
   const off = store.subscribe(() => {
     if (!list.isConnected) { off(); return; }        // 這一頁重畫過自己（重新匯入、復原、補位置）：舊的那一份不要再跟著算
-    const sg = sigOf();
-    if (sg === lastSig) return;
+    if (upToDate()) return;
     // 對話框開著、正在拖曳：不要抽掉腳下的畫面，等結束再補畫（以前不補，接著一拖就把旅伴的新順序蓋回去）
     if (drag || document.querySelector('.modal-overlay')) { later(); return; }
-    lastSig = sg;
-    draw();
+    catchUp();
   });
   let laterT = 0;
   function later() {
@@ -1191,8 +1208,7 @@ export default async function plan(tripId, { drawPage, setTop, query = {}, fresh
       if (!list.isConnected) { clearInterval(laterT); laterT = 0; return; }
       if (drag || document.querySelector('.modal-overlay')) return;
       clearInterval(laterT); laterT = 0;
-      const sg = sigOf();
-      if (sg !== lastSig) { lastSig = sg; draw(); }
+      if (!upToDate()) catchUp();
     }, 300);
   }
   window.addEventListener('hashchange', () => { try { off && off(); } catch { /* noop */ } }, { once: true });

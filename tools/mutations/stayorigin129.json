@@ -1,10 +1,10 @@
 [
   {
     "name": "stayorigin129 當日回放不從住宿出發",
-    "why": "（事前寫 2026-12-15，跑之前）當日地圖的 originOf 永遠回 null：圖釘和線還在，但播放直接從第 1 站開始。預期只紅 GH02。（2026-12-23 v1.148.0 錨點搬家：多了「第一站就是住的那一間就不用出發」，改壞的事不變。）",
-    "expect": ["GH02 "],
+    "why": "（事前寫 2026-12-15，跑之前）當日地圖的 originOf 永遠回 null：圖釘和線還在，但播放直接從第 1 站開始。預期只紅 GH02。（2026-12-23 v1.148.0 錨點搬家：多了「第一站就是住的那一間就不用出發」，改壞的事不變。）2026-12-24 v1.150.0 錨點搬家：改壞的事不變。新加的 GH10 也從住宿開始播，一起列（事前寫，跑之前）。",
+    "expect": ["GH02 ", "GH10 "],
     "file": "js/realmap.js",
-    "find": "    originOf: (s, last) => (origin && !last && !near(origin, s) ? origin : null),",
+    "find": "    originOf: (s, last) => (start && !last && !near(start, s) ? start : null),",
     "replace": "    originOf: () => null,",
     "cmd": "node scripts/gmaptest.mjs"
   },
@@ -55,11 +55,11 @@
   },
   {
     "name": "stayorigin129 住宿的舊座標畫上 Google 地圖",
-    "why": "（事前寫 2026-12-15，跑之前）住宿存過的舊座標被帶上 Google 地圖：stayWithCoords 取不到 Google 座標時退回記錄裡的 lat／lng。測試的乙館記錄裡留著舊座標、沒有地點代號：第 3 天會冒出出發點。預期紅 GH03（當日）與 GH04（總覽多一個第 3 天的出發點）。（2026-12-23 v1.148.0 錨點搬家：多回傳地點代號；第 2 天今晚住的就是乙館，現在也會畫，所以加預期 GH01。GH08 那時乙館改成查不到的代號、舊座標還在，同樣會冒出來，加 GH08。）",
+    "why": "（事前寫 2026-12-15，跑之前）住宿存過的舊座標被帶上 Google 地圖：stayWithCoords 取不到 Google 座標時退回記錄裡的 lat／lng。測試的乙館記錄裡留著舊座標、沒有地點代號：第 3 天會冒出出發點。預期紅 GH03（當日）與 GH04（總覽多一個第 3 天的出發點）。（2026-12-23 v1.148.0 錨點搬家：多回傳地點代號；第 2 天今晚住的就是乙館，現在也會畫，所以加預期 GH01。GH08 那時乙館改成查不到的代號、舊座標還在，同樣會冒出來，加 GH08。）2026-12-24 v1.150.0 錨點搬家：改壞的事不變。",
     "expect": ["GH03 ", "GH04 ", "GH01 ", "GH08 "],
     "file": "js/gtrip.js",
-    "find": "  return c ? { name: st.name, placeId: pid, lat: c.lat, lng: c.lng } : { name: st.name, picked: !!pid };",
-    "replace": "  return c ? { name: st.name, placeId: pid, lat: c.lat, lng: c.lng } : { name: st.name, picked: !!pid, lat: st.lat, lng: st.lng };",
+    "find": ": { ...rest, picked: !!pid };",
+    "replace": ": { ...rest, picked: !!pid, lat: st.lat, lng: st.lng };",
     "cmd": "node scripts/gmaptest.mjs"
   },
   {

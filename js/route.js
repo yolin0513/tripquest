@@ -212,11 +212,12 @@ function alignDay(fixedMin, arrive) {
 
 // opts.storedMin(a, b)：這一段存著的約略交通時間（分鐘，v1.114；有開 Google 的行程自動查一次或使用者手改，見 autolegs.js）。
 // 有值就用它推下一站幾點到（不需要座標、也不看跨區）；沒有才走原本的矩陣／直線估算。
+// opts.softStart（v1.150.0）：第 1 站幾點到本身就是推算的（預設的出發時刻加上從住宿過去的約略時間）→ 之後的遲到都只算「可能」。
 export function chainTimes(spots, matrix, mode = 'drive', opts = {}) {
   const out = [];
   const src = matrix ? matrix.src : 'est';
   let cur = null;                       // 目前時刻（分鐘）
-  let soft = false;                     // 上游是否用過估算（會污染下游所有推算）
+  let soft = !!opts.softStart;          // 上游是否用過估算（會污染下游所有推算）
   for (let i = 0; i < spots.length; i++) {
     const s = spots[i];
     const t = spotTimes(s);             // 舊記錄只有 startTime 字串時也讀得出來（③）

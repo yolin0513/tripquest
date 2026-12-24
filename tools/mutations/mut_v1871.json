@@ -208,20 +208,20 @@
   },
   {
     "name": "行程分頁：算完車程沒有接著推時間",
-    "why": "（事前寫 2026-11-14，跑之前）fillEta 沒被呼叫。預期紅 legviewtest 八之一（辰、巳沒字）、八之二、八之三；八之四不紅。（15:3x 補，仍在跑之前）八之五、八之六的丑也沒字 → 也紅。",
-    "expect": ["八之一", "八之二", "八之三", "八之五", "八之六"],
+    "why": "（事前寫 2026-11-14，跑之前）fillEta 沒被呼叫。預期紅 legviewtest 八之一（辰、巳沒字）、八之二、八之三；八之四不紅。（15:3x 補，仍在跑之前）八之五、八之六的丑也沒字 → 也紅。2026-12-24 v1.150.0 錨點搬家：改壞的事不變。新加的第九節讀「約幾點到」「約幾點回到住宿」，ST03、ST04、ST06～ST09 一起列（事前寫，跑之前）。",
+    "expect": ["八之一", "八之二", "八之三", "八之五", "八之六", "ST03 ", "ST04 ", "ST06 ", "ST07 ", "ST08 ", "ST09 "],
     "file": "js/views/trip.js",
-    "find": "  queueMicrotask(() => { fillLegMinutes(ol, daySpots).then((mins) => fillEta(ol, daySpots, mins)).catch(() => {}); });",
-    "replace": "  queueMicrotask(() => { fillLegMinutes(ol, daySpots).then(() => {}).catch(() => {}); });",
+    "find": "fillLegMinutes(ol, all).then((mins) => fillEta(ol, daySpots, mins, back)).catch(() => {});",
+    "replace": "fillLegMinutes(ol, all).then(() => {}).catch(() => {});",
     "cmd": "node scripts/legviewtest.mjs", "done": "^交通方式畫面：\\d+ 項通過"
   },
   {
     "name": "行程分頁：站卡不寫停留時間",
-    "why": "（事前寫 2026-11-14，跑之前）Yolin：第一站卡上看不到停留時間。拿掉那一行。預期只紅 legviewtest 八之一（它斷言站卡第二行）。",
+    "why": "（事前寫 2026-11-14，跑之前）Yolin：第一站卡上看不到停留時間。拿掉那一行。預期只紅 legviewtest 八之一（它斷言站卡第二行）。2026-12-24 v1.150.0 錨點搬家：改壞的事不變。",
     "expect": ["八之一"],
     "file": "js/views/trip.js",
-    "find": "              spotTimes(s).stayMin ? h('span', { class: 'itin-stay' }, stayText(spotTimes(s).stayMin)) : null))),",
-    "replace": "              null))),",
+    "find": "              spotTimes(s).stayMin ? h('span', { class: 'itin-stay' }, stayText(spotTimes(s).stayMin)) : null)), ends.get(day)),",
+    "replace": "              null)), ends.get(day)),",
     "cmd": "node scripts/legviewtest.mjs", "done": "^交通方式畫面：\\d+ 項通過"
   },
   {

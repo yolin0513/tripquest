@@ -34,7 +34,7 @@ export const near = (a, b) => Math.abs(a.lat - b.lat) < 0.0006 && Math.abs(a.lng
 // placed：放得上地圖的站，照順序（{ id, n, name, lat, lng }，n＝當天第幾站）；total：那天總共幾站；spotOf(id)：原本的景點；
 // origin／tonight：stayPt 的結果或 null。
 // gap：兩頭中間夾著沒有位置的站（編號不連續；或住宿與第一個／最後一個放得上的站之間還有放不上去的）——中間怎麼走不知道
-// mode：使用者替這一段選的交通方式（js/legs.js）；住宿那兩段沒有地方選，一律 null
+// mode：使用者替這一段選的交通方式（js/legs.js；住宿那兩段也選得到，v1.150.0，js/staylegs.js）；夾著沒位置的站時一律 null
 export function dayLegs(d, placed, total, spotOf, origin = null, tonight = null) {
   if (!placed.length) return [];
   const first = placed[0], last = placed[placed.length - 1];
@@ -43,7 +43,7 @@ export function dayLegs(d, placed, total, spotOf, origin = null, tonight = null)
     const a = seq[i], stay = !!(a.stay || b.stay);
     const gap = a.stay ? b.n > 1 : b.stay ? a.n < total : b.n - a.n > 1;
     const sa = a.stay ? a.src : spotOf(a.id), sb = b.stay ? b.src : spotOf(b.id);       // 原本的景點／住宿（js/legshape.js 要它們的 Google 地點代號）
-    const mode = stay || gap ? null : legModeOf(sa, sb);
+    const mode = gap ? null : legModeOf(sa, sb);
     return { key: `${d}:${a.key}>${b.key}`, from: a.key, to: b.key, a, b, sa, sb, d, color: dayHex(d), mode, walk: mode === 'walk', gap, stay };
   });
 }

@@ -316,16 +316,17 @@ export function dayPlayer(m, ad, g, playKey) {
     const s = steps[i];
     // 移動：只有「上一個放得上的站」到「這一個放得上的站」才畫移動；減少動態效果時直接跳
     // v1.129.0：ad.originOf(這一站, 上一站) 回一個點（前一晚的住宿）時，這一站從那個點出發——就算沒有上一站、或 skipMove 說不畫也照畫。
-    // 住宿不是一站：不進 steps、不佔編號、不停留；那一段沒有交通方式與時間的資料，所以只寫「從住宿出發」。
+    // 住宿不是一站：不進 steps、不佔編號、不停留。那一段選過怎麼去（org.mode，v1.150.0）就照寫，沒選只寫「從住宿出發」。
     const org = s.pin && ad.originOf ? ad.originOf(s, last) : null;
     if (s.pin && (org || last) && !reducesMotion() && (org || !(ad.skipMove && ad.skipMove(last, s)))) {
       const from = org || last, my = gen;
       // 這一段設了交通方式（而且還算數，見 dayMapModel）才換圖示；沒設、或中間夾著沒位置的站，游標維持圓點
       const seg = org ? null : m.segs.find((x) => x.from === from.n && x.to === s.n);
-      const mode = (seg && seg.mode) || null;
-      // 播放列的字跟著寫怎麼去（只寫使用者選的；沒選就只寫「往第 N 站」）
+      const mode = (org || seg || {}).mode || null;
+      // 播放列的字跟著寫怎麼去（只寫使用者選的；沒選就只寫「往第 N 站」）。從住宿出發選過的，兩行擠成「從住宿往第 1 站／怎麼去」
       const moveText = ad.moveLabel ? ad.moveLabel(s) : `往第 ${s.n} 站`;
-      set('move', s.n, '', org ? `從住宿出發\n${moveText}` : moveText + (mode && LEG_LABEL[mode] ? `\n${LEG_ICON[mode] ? LEG_ICON[mode] + ' ' : ''}${LEG_LABEL[mode]}` : ''));
+      const how = mode && LEG_LABEL[mode] ? `\n${LEG_ICON[mode] ? LEG_ICON[mode] + ' ' : ''}${LEG_LABEL[mode]}` : '';
+      set('move', s.n, '', org && !how ? `從住宿出發\n${moveText}` : (org ? '從住宿' : '') + moveText + how);
       box.dataset.from = org ? 'stay' : '';
       box.dataset.mode = mode || '';
       // 跟播放列同一刻把游標換成這一段的樣子（停在起點）：原本等到下一個畫面才換，

@@ -13,9 +13,9 @@
     "why": "（事前寫 2026-12-16，跑之前）交通那一列下面又寫「前一站 → 這一站」。預期只紅 LR1。",
     "expect": ["LR1 "],
     "file": "js/views/trip.js",
-    "note": "2026-12-16 v1.134.0 改寫（事前寫，跑之前）：那一行（.tl-leg-route）整個拿掉了、時間併進按鈕，原本的 find 不在。同一種壞法：按鈕下面又多一行「前一站 → 這一站」。預期不變，只紅 LR1（LR2 數的是 .tl-leg-min，不受影響）。",
-    "find": "  const row = h('li', { class: 'tl-leg', dataset: { spot: s.id, mode: cur || '' } }, btn, pick);",
-    "replace": "  const row = h('li', { class: 'tl-leg', dataset: { spot: s.id, mode: cur || '' } }, btn, cur ? h('div', { class: 'tl-leg-route' }, `${name(prev)} → ${name(s)}`) : null, pick);",
+    "note": "2026-12-16 v1.134.0 改寫（事前寫，跑之前）：那一行（.tl-leg-route）整個拿掉了、時間併進按鈕，原本的 find 不在。同一種壞法：按鈕下面又多一行「前一站 → 這一站」。預期不變，只紅 LR1（LR2 數的是 .tl-leg-min，不受影響）。2026-12-24 v1.150.0 錨點搬家：改壞的事不變。",
+    "find": "    btn, pick,\n    s.stay ? h('div', { class: 'tl-leg-eta' }) : null);",
+    "replace": "    btn, cur ? h('div', { class: 'tl-leg-route' }, `${name(prev)} → ${name(s)}`) : null, pick,\n    s.stay ? h('div', { class: 'tl-leg-eta' }) : null);",
     "cmd": "node scripts/legviewtest.mjs",
     "done": "^交通方式畫面：\\d+ 項通過"
   }

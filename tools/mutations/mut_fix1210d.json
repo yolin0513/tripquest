@@ -12,13 +12,13 @@
   },
   {
     "name": "1210d 每天行程：退房那天也顯示今晚住",
-    "why": "（事前寫：2026-12-10，跑之前）住宿的區間改成含退房日。預期只紅 C05「住宿設一次」。",
+    "why": "（事前寫：2026-12-10，跑之前）住宿的區間改成含退房日。預期只紅 C05「住宿設一次」。2026-12-24 v1.150.0 錨點搬家：改壞的事不變。",
     "expect": [
       "C05 住宿設一次"
     ],
-    "file": "js/views/trip.js",
-    "find": "  return staysOf(tripId).filter((s) => s.checkIn && (s.checkOut ? s.checkIn <= iso && iso < s.checkOut : s.checkIn === iso))",
-    "replace": "  return staysOf(tripId).filter((s) => s.checkIn && (s.checkOut ? s.checkIn <= iso && iso <= s.checkOut : s.checkIn === iso))",
+    "file": "js/here.js",
+    "find": "s.checkIn <= today && today < s.checkOut",
+    "replace": "s.checkIn <= today && today <= s.checkOut",
     "cmd": "node scripts/pickertest.mjs"
   },
   {

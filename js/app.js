@@ -33,7 +33,7 @@ function isMainScreen(p) {
 }
 topActionBtn.addEventListener('click', () => { if (_action) _action.onClick(); });
 
-// 緊急求助浮動鈕：任何畫面都能一鍵進入（在 SOS 畫面本身則隱藏）
+// 緊急求助浮動鈕：任何畫面都能一鍵進入。兩頁不放：SOS 那一頁本身；「調整行程」（Yolin 2026-12-24：它蓋住右下角那一站的 ▼）
 const sosFab = document.getElementById('sosFab');
 if (sosFab) {
   sosFab.addEventListener('click', () => {
@@ -43,7 +43,7 @@ if (sosFab) {
   });
   const syncFab = () => {
     const p = (location.hash.replace(/^#/, '') || '/').split('?')[0];
-    sosFab.hidden = /\/sos$/.test(p);
+    sosFab.hidden = /\/(sos|plan)$/.test(p);
   };
   window.addEventListener('hashchange', syncFab);
   syncFab();

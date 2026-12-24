@@ -69,6 +69,11 @@ const n1 = (v) => Math.round(v * 10) / 10;
   yes(near(by, placed[0]) && g2.length === 2 && g2[0].from === 'a' && g3[0].stay && g3[0].gap && dayLegs(1, [], 3, of, hotel, hotel).length === 0, 'RA09 第一站就是住的那一間（60 公尺內）不多畫一段；第 1 站沒位置時「住宿→第 2 站」也算不知道怎麼走；整天沒位置就什麼都不畫', J([g2.length, g3[0]]));
   const s1 = stayPt({ name: '同名', lat: 35, lng: 139 }), s2 = stayPt({ name: '同名', lat: 35.01, lng: 139 });
   yes(stayPt(null) === null && stayPt({ name: '沒位置' }) === null && s1 && s2 && s1.key !== s2.key && s1.key === stayPt({ name: '別名', lat: 35, lng: 139 }).key && stayPt({ lat: 35, lng: 139 }).name === '住宿', 'RA10 住宿：沒有位置就不畫；同名、不同地方的是兩間');
+  // v1.150.0：住宿那兩段選過怎麼去（節點由 js/staylegs.js 給：id 是住宿的鑰匙，回程選的掛在節點上）
+  const node = (id, x) => stayPt({ id, name: '合成旅館', lat: 35.1, lng: 139.1, ...x }), home = { legFrom: 'b', legMode: 'bus' }, two = placed.slice(0, 2);
+  const modes = (pl, total, from, to, a, b) => dayLegs(1, pl, total, (id) => ({ a: { id: 'a', ...a }, b: { id: 'b', legFrom: 'a', legMode: 'walk', ...b } })[id], from, to).map((x) => x.mode || '');
+  const picked = modes(two, 2, node('st@1'), node('st@1', home), { legFrom: 'st@1', legMode: 'car' }), other = modes(two, 2, node('st@2'), node('st@2'), { legFrom: 'st@1', legMode: 'car' }), hole = modes([two[1]], 3, node('st@1'), node('st@1', home), {}, { legFrom: 'st@1', legMode: 'car' });
+  yes(J([picked, other, hole]) === J([['car', 'walk', 'bus'], ['', 'walk', ''], ['', '']]), 'RA13 從住宿出發、回住宿選過怎麼去就照選的；選的是別間、或中間夾著沒位置的站，照舊不知道怎麼走', J([picked, other, hole]));
 }
 {
   // 哪幾段跟別段走同一條路（並排畫）。甲往北 2.2 公里；乙是回程，隔 15 公尺（上下行分開的大馬路）；丙前半跟著甲、後半往東轉；
@@ -146,14 +151,16 @@ async function open({ osrm = true, spots = SPOTS, hotel = HOTEL, road = roadOf }
   return { page, ctx, calls };
 }
 async function toPlan(page) {
-  await page.waitForSelector('#tabbar a.tab', { timeout: 10000 });
-  for (const a of await page.$$('#tabbar a.tab')) if ((await a.evaluate((e) => e.textContent)).includes('行程')) { await a.click(); break; }
+  const tab = '#tabbar a.tab[href$="/itinerary"]';
+  await page.waitForSelector(tab, { timeout: 10000 });
+  if (!(await page.$eval(tab, (e) => e.textContent)).includes('行程')) throw new Error('「行程」那一格換了網址');
+  await press(page, tab);
   await page.waitForFunction(() => /\/itinerary$/.test(location.hash), { timeout: 10000 });
   await page.waitForSelector('.daystrip .ds-day', { timeout: 10000 });
 }
-// 真的點一下；剛好碰上整頁重畫（找到之後節點被換掉）就重找一次再點，最多 5 次
+// 真的點一下；剛好碰上整頁重畫（找到之後節點被換掉；puppeteer 有兩種說法）就重找一次再點，最多 5 次
 async function press(page, q) {
-  for (let k = 1; ; k++) try { return await page.click(q); } catch (e) { if (k >= 5 || !/detached/.test(e.message)) throw e; await sleep(120); }
+  for (let k = 1; ; k++) try { return await page.click(q); } catch (e) { if (k >= 5 || !/detached|not clickable/.test(e.message)) throw e; await sleep(120); }
 }
 // 點日期列的那一天（0＝總覽），那一天的「路線圖與播放」沒開就點開，再把地圖捲到黏住的日期列下面
 async function showDay(page, d) {
@@ -167,11 +174,14 @@ async function showDay(page, d) {
   await page.waitForSelector('.daycollapse.open .daymap .ra-pin', { timeout: 10000 });
   await bring(page);
 }
+// 剛好碰上整頁重畫（舊的地圖拿掉了、新的還沒放上去）就等新的那一張（2026-12-24 碰到一次：當時直接讀，讀到 null 整支停掉）
 async function bring(page) {
-  await page.evaluate(() => {
+  await page.waitForFunction(() => {
     const el = document.querySelector('.daycollapse.open .daymap'), stuck = (document.getElementById('topbar')?.offsetHeight || 0) + (document.querySelector('.daystrip')?.offsetHeight || 0);
+    if (!el) return false;
     window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - stuck - 8, behavior: 'instant' });
-  });
+    return true;
+  }, { timeout: 10000, polling: 100 });
   await sleep(500);
 }
 // 現在打開的那張地圖：圖釘、線（每 3px 一點）、箭頭、站名、牌子、按鈕，座標都是地圖框裡的 px
@@ -321,7 +331,7 @@ try {
   });
   const goLeg = legOf(r, sid('子'), sid('丑'))[0].leg, backLeg = legOf(r, sid('丑'), sid('寅'))[0].leg;
   yes(dirs.length >= 4 && dirs.every((q) => q.cos > 0.9 && q.off < 3) && dirs.some((q) => q.leg === goLeg && q.up) && !dirs.some((q) => q.leg === goLeg && q.down) && dirs.some((q) => q.leg === backLeg && q.down), `RB17 ${dirs.length} 個箭頭都在自己那條線上、朝行進方向；同一條路上去程往北、回程往南`, J(dirs));
-  yes(r.pins.filter((p) => p.cls === 'is-stay').length === 1 && legOf(r, STAY, sid('子')).length === 1 && legOf(r, sid('寅'), STAY).length === 1 && askedFor(calls, 'car', HOTEL, K.子) && askedFor(calls, 'car', K.寅, HOTEL), 'RB18 從昨晚的旅館出發、最後回到今晚的旅館（同一間只畫一個）；這兩段沒地方選方式，照那一天最常用的「搭車」沿路畫', J(r.lines.map((l) => [l.from, l.to, l.road])));
+  yes(r.pins.filter((p) => p.cls === 'is-stay').length === 1 && legOf(r, STAY, sid('子')).length === 1 && legOf(r, sid('寅'), STAY).length === 1 && askedFor(calls, 'car', HOTEL, K.子) && askedFor(calls, 'car', K.寅, HOTEL), 'RB18 從昨晚的旅館出發、最後回到今晚的旅館（同一間只畫一個）；這兩段沒選方式時，照那一天最常用的「搭車」沿路畫', J(r.lines.map((l) => [l.from, l.to, l.road])));
   // 去程回程疊在同一條路上：同一個地方一直點，輪流亮，都亮過就回整天
   const seq = [];
   for (let i = 0; i < 3; i++) {
@@ -371,10 +381,10 @@ try {
 
   // ---------- 看到一半，旅伴改了行程、整頁重畫 ----------
   // 重畫＝地圖換成新的一張（舊的那張先做記號，等記號不見）
-  const redraw = async (rec) => {
-    await page.evaluate(async (v) => { document.querySelector('.daycollapse.open .daymap').dataset.old = '1'; const s = await import('./js/store.js'); await s.put({ ...(s.get(v.id) || {}), ...v }); }, rec);
-    const swapped = await page.waitForFunction(() => { const d = document.querySelector('.daycollapse.open .daymap'); return !!d && !d.dataset.old && !!d.querySelector('.ra-pin'); }, { timeout: 8000, polling: 100 }).then(() => true, () => false);
-    await bring(page);
+  const redraw = async (rec, pg = page) => {
+    await pg.evaluate(async (v) => { document.querySelector('.daycollapse.open .daymap').dataset.old = '1'; const s = await import('./js/store.js'); await s.put({ ...(s.get(v.id) || {}), ...v }); }, rec);
+    const swapped = await pg.waitForFunction(() => { const d = document.querySelector('.daycollapse.open .daymap'); return !!d && !d.dataset.old && !!d.querySelector('.ra-pin'); }, { timeout: 8000, polling: 100 }).then(() => true, () => false);
+    await bring(pg);
     return swapped;
   };
   r = await tapAt(page, r, spotAt(r, 35.03, MAIN));
@@ -438,6 +448,48 @@ try {
   await sleep(500); r = await read(sea.page);
   yes(zoomed && r.home && low(r) > r.h && held(r) && top(r) < 20, `RB34 路繞得太遠、整條放不下：往上挪到兩站快碰到畫面上緣（離 ${n1(top(r))}px）為止，不為了線把站擠出畫面`, J([zoomed, where(r)]));
   await sea.page.close();
+
+  // ---------- 住宿那兩段選過怎麼去（v1.150.0） ----------
+  // 第 2 天：旅館 →搭車 25 分→ 子 …… 寅 →走路 40 分→ 旅館。在行程頁怎麼選、存在哪，由 legviewtest 第九節驗；這裡只驗地圖照著畫
+  const inn = await open();
+  await inn.page.evaluate(async () => {
+    const s = await import('./js/store.js'), { stayEnds, legSlot } = await import('./js/staylegs.js');
+    const day = s.spotsOf('ra-trip').filter((x) => x.day === 2), { out, back } = stayEnds(s.get('ra-trip'), 2, day), a = legSlot(out, day[0]), b = legSlot(day.at(-1), back);
+    await s.patch(a.spot, a.set('car', 25)); await s.patch(b.spot, b.set('walk', 40));
+  });
+  await showDay(inn.page, 2);
+  r = await until(inn.page, (q) => q.lines.length >= 4 && q.lines.every((l) => l.road));
+  const outLeg = legOf(r, STAY, sid('子')), backInn = legOf(r, sid('寅'), STAY), words = await inn.page.evaluate(() => ['is-out', 'is-back'].map((c) => { const b = document.querySelector(`.daycollapse.open .tl-leg.${c} .tl-leg-btn`); return `${b.querySelector('.tl-leg-lbl')?.textContent}・${b.querySelector('.tl-leg-min')?.textContent}`; }));
+  yes(outLeg.length === 1 && !outLeg[0].dots && backInn.length === 1 && backInn[0].dots && askedFor(inn.calls, 'car', HOTEL, K.子) && askedFor(inn.calls, 'foot', K.寅, HOTEL) && !askedFor(inn.calls, 'car', K.寅, HOTEL),
+    'RB36 住宿那兩段照選的方式畫：搭車那一段沿車路、實線；走路那一段沿走路的路、點線', J([outLeg, backInn].map((l) => l.map((x) => [x.road, x.dots]))));
+  // 點那一段：牌子寫的跟行程頁那一列一字不差。取的兩點只有那一段經過（旅館那條緯線、寅往東那條緯線）
+  r = await tapAt(inn.page, r, spotAt(r, HOTEL.lat, 139.06));
+  const tagOut = r.tag;
+  await tapOn(inn.page, '.daycollapse.open .tm-home'); await sleep(500); r = await read(inn.page);
+  r = await tapAt(inn.page, r, spotAt(r, K.寅.lat, 139.06));
+  const tagBack = r.tag;
+  yes(J(words) === J(['搭車・約 25 分', '走路・約 40 分']) && tagOut?.t === words[0] && tagOut.img.endsWith('car.png') && tagBack?.t === words[1] && tagBack.img.endsWith('walk.png'), `RB37 用手指點那兩段：牌子寫「${tagOut?.t}」「${tagBack?.t}」，跟行程頁那兩列一樣`, J({ words, tagOut, tagBack }));
+  // 亮著那一段時旅伴改了別的，整頁重畫：同一段還亮著，牌子上的分鐘也還在（v1.150.0 以前重畫後分鐘會不見）
+  const swapped = await redraw({ id: sid('丑'), startTime: '15:00' }, inn.page);
+  r = await read(inn.page);
+  yes(swapped && J([...new Set(r.lines.map((l) => l.from + '>' + l.to))]) === J([sid('寅') + '>' + STAY]) && r.tag?.t === words[1], `RB38 亮著那一段時整頁重畫：同一段還亮著、牌子還是「${r.tag?.t}」`, J({ swapped, lit: r.lines.map((l) => l.leg), tag: r.tag }));
+  await tapOn(inn.page, '.daycollapse.open .tm-home'); await sleep(400);
+  // 播放：第一步從住宿出發，寫怎麼去、游標換成那一種的圖示
+  await inn.page.evaluate(() => { const b = document.querySelector('.daycollapse.open .dm-play').getBoundingClientRect(); window.scrollBy({ top: Math.max(0, b.bottom - innerHeight + 140), behavior: 'instant' }); });
+  await sleep(200);
+  await tapOn(inn.page, '.daycollapse.open .dm-play');
+  const first = await inn.page.waitForFunction(() => {
+    const dm = document.querySelector('.daycollapse.open .daymap'), b = dm.querySelector('.dm-player'), img = dm.querySelector('.rm-cursor:not([hidden]) img');
+    return b.dataset.phase === 'move' && b.dataset.from === 'stay' && img ? { step: b.dataset.step, mode: b.dataset.mode, text: b.querySelector('.dm-where').textContent, img: img.getAttribute('src') } : false;
+  }, { timeout: 15000, polling: 30 }).then((v) => v.jsonValue(), () => null);
+  await tapOn(inn.page, '.daycollapse.open .dm-play');
+  yes(!!first && first.step === '1' && first.mode === 'car' && first.text.includes('從住宿往第 1 站') && first.text.includes('搭車') && first.img.endsWith('car.png'), 'RB39 播放的第一步：寫「從住宿往第 1 站」和搭車，游標是搭車的圖示', J(first));
+  // 總覽也照選的畫
+  await showDay(inn.page, 0);
+  r = await until(inn.page, (q) => legOf(q, sid('寅'), STAY).some((l) => l.road));
+  const all2 = [legOf(r, STAY, sid('子')), legOf(r, sid('寅'), STAY)].map((l) => l.map((x) => x.dots));
+  yes(J(all2) === J([[false], [true]]), 'RB40 總覽也照選的畫：搭車那一段實線、走路那一段點線', J(all2));
+  await inn.page.close();
 
   // ---------- 路線服務連不上 ----------
   const off = await open({ osrm: false });

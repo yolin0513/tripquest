@@ -23,7 +23,7 @@ import { aiConfigCard, mapsConfigCard, keyNotice, AI_WHY } from './ai-config.js'
 import { mapsDirUrl, mapsSearchUrl, googlePlaceIdOf } from '../maps.js';
 import { runAutoLegs, pairsToQuery, legOnDemand, altLegs, minutesFor, round5, storedLegMin } from '../autolegs.js';
 import { spotTimes, stayText, etaChain, fmtHHMM, dayStartOf } from '../spottime.js';
-import { countdownText, defaultDay, weekdayLabel, dayRoute, timelineStates, markDayJump, takeDayJump, dayPickText, dayPickOf, planGaps, gapText } from '../tripday.js';
+import { countdownText, defaultDay, weekdayLabel, dayRoute, timelineStates, markDayJump, takeDayJump, dayPickText, dayPickOf, dayIso, planGaps, gapText } from '../tripday.js';
 import { mascotBadge, reducedMotion } from '../glyphs.js';
 import { dayStrip, tripSpanDays, dayDate } from '../daystrip.js';
 import { openStop } from '../stopsheet.js';
@@ -34,7 +34,8 @@ import { isGoogleTrip, googleDayMap, googleOverviewMap } from '../gtrip.js';
 import { legShapes } from '../legshape.js';
 import { LEG_MODES, LEG_LABEL, LEG_ART, LEG_NO_DURATION, legModeOf } from '../legs.js';
 import { buyCounts } from '../buylist.js';
-import { staysOf, stayMapUrl, prevNightOf } from '../stays.js';
+import { staysOf, stayMapUrl } from '../stays.js';
+import { stayEnds, legSlot } from '../staylegs.js';
 import { flightsOf, nextFlight, flightCountdown } from '../flights.js';
 import { dayForToday, tripEnded, todayIso, tonightStays, staysOn, nextStop, leftToday, hereSpotOf, pickedStay, setPickedStay, flightNow } from '../here.js';
 
@@ -885,14 +886,6 @@ async function pickHereSpot(tripId) {
   refreshPage();
 }
 
-// 第幾天 → YYYY-MM-DD（沒有開始日就 null）。住宿、航班存的是實際日期（js/stays.js、js/flights.js 檔頭）
-function dayIso(t, day) {
-  if (!t.startDate) return null;
-  const d = new Date(t.startDate + 'T00:00:00');
-  if (Number.isNaN(d.getTime())) return null;
-  d.setDate(d.getDate() + (day - 1));
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
 // 2026-12-10 Yolin 實機（第 4 點選甲）：住宿、航班照日期出現在每天的行程裡——從住宿、航班的資料算出來顯示，
 // 不是景點（不排序、不能刪、不存任何東西）。住宿：入住日 ≤ 這天 < 退房日（只填入住日的，只有入住那天）。
 function dayFlights(tripId, iso) {
@@ -919,9 +912,7 @@ function dayFlights(tripId, iso) {
   return out;
 }
 function dayStays(tripId, iso) {
-  if (!iso) return [];
-  return staysOf(tripId).filter((s) => s.checkIn && (s.checkOut ? s.checkIn <= iso && iso < s.checkOut : s.checkIn === iso))
-    .map((s) => h('a', { class: 'itin-extra itin-stay-night', target: '_blank', rel: 'noopener',
+  return staysOn(tripId, iso).map((s) => h('a', { class: 'itin-extra itin-stay-night', target: '_blank', rel: 'noopener',
       href: stayMapUrl(s, 'search') }, ...iconText('hotel', `今晚住 ${s.name}`)));
 }
 
@@ -1048,27 +1039,22 @@ function itinQuick(tripId, toPlan) {
 
 // 當日地圖（查看路線；js/realmap.js）：有座標的站才畫得上去，沒座標的在圖下列出來；沒網路退回示意圖（js/daymap.js）。
 // 2026-11-13 從任務頁搬到「行程」分頁。
-// 這一天前一晚住哪（js/stays.js prevNightOf）、今晚住哪（跟行程頁「今晚住」那一列同一份 staysOn）；行程沒填日期、那一晚沒有住宿 → null
-const stayOnMap = (st) => (st ? { name: st.name, placeId: st.placeId || '', lat: st.lat, lng: st.lng } : null);
-function originStayOf(tripId, day) {
-  const t = store.get(tripId);
-  return stayOnMap(t ? prevNightOf(staysOf(tripId), dayIso(t, day)) : null);
-}
-function tonightStayOf(tripId, day) {
-  const t = store.get(tripId);
-  return stayOnMap(t ? staysOn(tripId, dayIso(t, day))[0] : null);
-}
-const staysByDay = (tripId, days, of) => new Map(days.map((d) => [d, of(tripId, d)]).filter(([, st]) => st));
-// 行程頁那一段現在寫的「約 N 分」（存著的、或路線服務補上的，都寫在那顆按鈕裡）：地圖上點那一段時照著寫，兩邊不會不一樣
-const legTimeText = (a, b) => [...document.querySelectorAll('.tl-leg-min')].find((x) => x.dataset.from === a.id && x.dataset.to === b.id)?.textContent || '';
+// 行程頁那一段現在寫的「約 N 分」（存著的、或路線服務補上的，都寫在那顆按鈕裡）：地圖上點那一段時照著寫，兩邊不會不一樣。
+// 整頁重畫、地圖接著亮剛剛那一段時，那一頁還沒放上去、找不到那顆按鈕：存著的分鐘照樣寫（v1.150.0；以前牌子上的分鐘會不見）
+const legTimeText = (a, b) => {
+  const el = [...document.querySelectorAll('.tl-leg-min')].find((x) => x.dataset.from === a.id && x.dataset.to === b.id);
+  const v = el && el.textContent ? null : storedLegMin(a, b);
+  return v != null ? `約 ${fmtLegMin(v)}` : (el ? el.textContent : '');
+};
 function dayMap(daySpots, tripId, day) {
   // v1.112：有開 Google 的行程畫在 Google 地圖上（js/gtrip.js）；沒開的照舊
   const google = isGoogleTrip(store.get(tripId), store.spotsOf(tripId));
   const draw = google ? (sp, tf, o) => googleDayMap(tripId, sp, tf, o) : dayRealMap;
+  const ends = stayEnds(store.get(tripId), day, daySpots);
   return draw(daySpots, (s) => spotTimes(s).startTime || '', {
     day,
-    originStay: originStayOf(tripId, day),   // v1.129.0：路線圖從前一晚的住宿出發（不用自己多排一站）
-    tonightStay: tonightStayOf(tripId, day),   // v1.148.0：最後一站接回今晚的住宿
+    originStay: ends.origin,   // v1.129.0：路線圖從前一晚的住宿出發（不用自己多排一站）
+    tonightStay: ends.tonight,   // v1.148.0：最後一站接回今晚的住宿
     legTime: legTimeText,
     shapes: legShapes(tripId, google, store.spotsOf(tripId)),   // v1.148.0：線沿著路畫（js/legshape.js）
     playKey: `${tripId}:${day}`,   // 播放中整頁重畫（同步進來）時，新畫出來的播放器接著播
@@ -1131,10 +1117,12 @@ const legArt = (k, px) => h('img', { class: 'tl-leg-art', src: LEG_ART[k], alt: 
 // 兩站之間「怎麼去」的那一列。prev＝現在排在前面的那一站；顯示與否完全交給 legModeOf：
 // 記下的前一站不是現在這一站（重排、刪站、換天）就當成沒設定——舊選擇不套到沒人選過的路段上。
 // 沒設定就寫「還沒設定」，不預選任何一種（不拿最常見的去填）。
+// v1.150.0：從住宿出發（prev 是住宿）、回住宿（s 是住宿）也用這一列；選了寫進哪一站、哪幾欄由 js/staylegs.js 的 legSlot 決定。
+// 住宿那兩段不自動查（沒有人選過的方式不寫進去），點了方式才查一次。
 function legRow(prev, s, i) {
-  const cur = legModeOf(prev, s);
+  const cur = legModeOf(prev, s), slot = legSlot(prev, s);
   const name = (x) => x.name || '（沒有名字）';
-  const pick = h('div', { class: 'tl-leg-pick', role: 'group', 'aria-label': `第 ${i} 站到第 ${i + 1} 站怎麼去` });
+  const pick = h('div', { class: 'tl-leg-pick', role: 'group', 'aria-label': `${prev.stay ? '住宿' : `第 ${i} 站`}到${s.stay ? '住宿' : `第 ${i + 1} 站`}怎麼去` });
   pick.hidden = true;
   // v1.135.0（Yolin 2026-12-17：「調整移動方式後原本查到或自行輸入的時間會消失，且輸入時間後還是需要一個儲存按鈕」）：
   // 點方式只改這個面板，不寫進行程、面板不關；按「儲存」才一起寫（方式＋分鐘）並收起來。沒儲存就收起來＝維持原本的。
@@ -1198,17 +1186,17 @@ function legRow(prev, s, i) {
     const okN = raw !== '' && Number.isFinite(n) && n >= 1 && n <= 1440;
     if ((raw !== '' && !okN) || inp.validity.badInput) { note.textContent = '分鐘要填 1～1440，或留空。'; return; }
     const min = okN ? n : null, how = src, wait = asking;
-    await store.patch(s.id, { legFrom: prev.id, legMode: k, legMin: min, legMinOf: okN ? `${prev.id}>${k}` : null });
+    await store.patch(slot.spot, slot.set(k, min));
     await refreshInPlace(row);
     if (!wait || how === 'typed' || how === 'google') return;
     await wait;
-    const got = googleMin(k), now = store.get(s.id);
-    if (got == null || !now || now.legFrom !== prev.id || now.legMode !== k || (now.legMin ?? null) !== min) return;
-    await store.patch(s.id, { legMin: got, legMinOf: `${prev.id}>${k}` });
+    const got = googleMin(k), now = store.get(slot.spot);
+    if (got == null || !now || !slot.has(now, k, min)) return;
+    await store.patch(slot.spot, slot.set(k, got));      // 方式沒變：只有分鐘那幾欄算改過（store.patch 逐組比）
     // 不自己重畫：這一筆寫進去，watchHere 就會畫（選單開著時等收起來）；兩邊都畫會閃兩次
   }
   async function clear() {                               // 方式與時間一起清；只有設過才有這顆
-    await store.patch(s.id, { legFrom: null, legMode: null, legMin: null, legMinOf: null, legAutoFrom: prev.id });   // legAutoFrom：自己清掉的，不要又自動填回來
+    await store.patch(slot.spot, slot.none);
     refreshInPlace(row);
   }
   // 2026-11-11 Yolin 選 A：點開後是兩欄格子，最上面一行寫「甲 → 乙 怎麼去？」；每格圖示在上、名字在下（名字一律一行，見 css）。
@@ -1220,7 +1208,7 @@ function legRow(prev, s, i) {
   const minEl = cur ? h('span', { class: 'tl-leg-min', dataset: { from: prev.id, to: s.id, mode: cur } }, stored != null ? `約 ${fmtLegMin(stored)}` : '') : null;
   const label = cur
     ? [legArt(cur, 36), h('span', { class: 'tl-leg-lbl' }, LEG_LABEL[cur]), minEl]
-    : ['怎麼去：還沒設定'];
+    : [s.stay ? '回住宿：還沒設定' : '怎麼去：還沒設定'];
   const btn = h('button', {
     class: 'tl-leg-btn' + (cur ? '' : ' is-unset'), type: 'button', 'aria-expanded': 'false',
     ...(cur ? { dataset: { mode: cur } } : {}),   // 和紙主題照選的方式上色（css .tl-leg-btn[data-mode]）
@@ -1234,7 +1222,12 @@ function legRow(prev, s, i) {
   // 分鐘數（按鈕裡的 .tl-leg-min）：存著的約略時間優先；沒有存的只在走路／開車、而且路線服務真的算出來（src 'osrm'）時才補上（fillLegMinutes）；
   // 電車、公車、船、飛機沒有班次資料——不拿開車時間冒充，就不寫分鐘。
   // v1.133.0（Yolin 2026-12-16）：站與站中間不寫「甲 → 乙」——上下兩張卡就是甲和乙。v1.134.0 起連那一行也沒有了，時間在按鈕裡。
-  const row = h('li', { class: 'tl-leg', dataset: { spot: s.id, mode: cur || '' } }, btn, pick);
+  // 從住宿出發：上面沒有那一間的卡，寫一行是哪一間（同一晚登記了兩間時只認第一間，要看得出是哪一間）。
+  // 回住宿：下面緊接著就是「今晚住 ○○」那張卡，只在推得出來時寫約幾點到（fillEta 填）。
+  const row = h('li', { class: 'tl-leg' + (prev.stay ? ' is-out' : s.stay ? ' is-back' : ''), dataset: { spot: slot.row, mode: cur || '' } },
+    prev.stay ? h('div', { class: 'tl-leg-where' }, uiIcon('hotel', 18, true), h('span', { class: 'tl-leg-inn' }, name(prev)), h('span', {}, '出發')) : null,
+    btn, pick,
+    s.stay ? h('div', { class: 'tl-leg-eta' }) : null);
   return row;
 }
 
@@ -1299,9 +1292,11 @@ async function autoLegsFor(tripId) {
   setTimeout(() => { legSkip = false; }, 50);      // 重畫沒走到行程分頁的話別留著，下次進來才會查
 }
 
-function legTimeline(daySpots, item) {
-  const ol = h('ol', { class: 'timeline' }, ...daySpots.flatMap((s, i) => [i > 0 ? legRow(daySpots[i - 1], s, i) : null, item(s)]).filter(Boolean));
-  queueMicrotask(() => { fillLegMinutes(ol, daySpots).then((mins) => fillEta(ol, daySpots, mins)).catch(() => {}); });
+// out／back：從住宿出發、回住宿那兩段的住宿（js/staylegs.js；沒有就 null）
+function legTimeline(daySpots, item, { out, back }) {
+  const all = [out, ...daySpots, back].filter(Boolean), first = out ? 1 : 0;
+  const ol = h('ol', { class: 'timeline' }, ...all.flatMap((s, i) => [i > 0 ? legRow(all[i - 1], s, i - first) : null, s.stay ? null : item(s)]).filter(Boolean));
+  queueMicrotask(() => { fillLegMinutes(ol, all).then((mins) => fillEta(ol, daySpots, mins, back)).catch(() => {}); });
   return ol;
 }
 
@@ -1309,13 +1304,14 @@ function legTimeline(daySpots, item) {
 // 降級成直線估算（src 'est'）就不寫——那是猜的。跨區長途也不寫。
 // 回傳真的寫上去的那幾段：「甲 id>乙 id」→ 分鐘（跟畫面上「約 N 分」同一個取整），給 fillEta 推下一站幾點到。
 // 哪幾種方式查、哪一段能寫、寫幾分：route.js 的 LEG_ROUTE_MODE／legUsable／legMinutes（行程海報用同一套，v1.89）。
-async function fillLegMinutes(ol, daySpots) {
+// 住宿那兩段只寫存著的分鐘，不問路線服務：住宿的位置多半是 Google 給的，不能送去別家（條款）。
+async function fillLegMinutes(ol, all) {
   const mins = new Map();
   let route;
   try { route = await import('../route.js'); } catch { return mins; }
   const LEG_ROUTE_MODE = route.LEG_ROUTE_MODE;
   // v1.113：存著的約略時間（第一次自動查的，或使用者改的）優先，任何方式都寫；路線服務只補沒有存的那幾段
-  const byId = new Map(daySpots.map((s) => [s.id, s]));
+  const byId = new Map(all.map((s) => [s.id, s]));
   for (const x of ol.querySelectorAll('.tl-leg-min')) {
     const a = byId.get(x.dataset.from), b = byId.get(x.dataset.to);
     const v = a && b ? storedLegMin(a, b) : null;
@@ -1327,7 +1323,7 @@ async function fillLegMinutes(ol, daySpots) {
   }
   const slots = [...ol.querySelectorAll('.tl-leg-min')].filter((x) => LEG_ROUTE_MODE[x.dataset.mode] && x.dataset.src !== 'saved');
   if (!slots.length) return mins;
-  const placed = daySpots.filter((s) => s.lat != null && s.lng != null);
+  const placed = all.filter((s) => !s.stay && s.lat != null && s.lng != null);
   const at = new Map(placed.map((s, i) => [s.id, i]));
   for (const mode of new Set(slots.map((x) => LEG_ROUTE_MODE[x.dataset.mode]))) {
     const mine = slots.filter((x) => LEG_ROUTE_MODE[x.dataset.mode] === mode && at.has(x.dataset.from) && at.has(x.dataset.to));
@@ -1352,16 +1348,23 @@ async function fillLegMinutes(ol, daySpots) {
 // 斷在選了鐵路／公車的那一段（沒有車程資料，legs.js 的 LEG_NO_DURATION），寫「鐵路／公車沒有車程資料…」（v1.87.1）。還沒選怎麼去的那一段留白。
 // 使用者自己填了時間的站，etaChain 一律回 est:false（用他填的），這裡就不會寫——「不覆蓋」只靠那一條規則，不在這裡另擋一道
 // （另擋一道的話單獨拿掉也不會有任何測試紅，§5.12）。時間那一格是每一站 li 的第一個 .tl-time（跟 daySpots 同一個順序）。
-function fillEta(ol, daySpots, mins) {
+// back：今晚的住宿接在最後面一起推，推得出來就在回住宿那一列寫「約 HH:MM 回到住宿」；推不出來什麼都不寫（上面幾站已經講過斷在哪）。
+function fillEta(ol, daySpots, mins, back = null) {
   if (!ol.isConnected) return;
   const cells = [...ol.children].filter((li) => li.classList.contains('tl-item')).map((li) => li.querySelector(':scope > .tl-time'));
   if (cells.length !== daySpots.length) return;
   // 2026-12-11（SPEC §0-4）：上一站沒設停留就用推算的停留（stayForSpot，類別對照表）接著推，那一格講明是推算的；推算值不存
   // 鐵路／公車有存約略時間（v1.113）就照它推，不算「沒有車程資料」
-  etaChain(daySpots, (a, b) => mins.get(`${a.id}>${b.id}`) ?? null, (a, b) => LEG_NO_DURATION.includes(legModeOf(a, b)) && !mins.has(`${a.id}>${b.id}`), (s) => stayForSpot(s)).forEach((c, i) => {
+  const guessed = (c) => `（上一站停留以約 ${stayText(c.stayGuess).replace('停留 ', '')}推算）`;
+  etaChain(back ? [...daySpots, back] : daySpots, (a, b) => mins.get(`${a.id}>${b.id}`) ?? null, (a, b) => LEG_NO_DURATION.includes(legModeOf(a, b)) && !mins.has(`${a.id}>${b.id}`), (s) => stayForSpot(s)).forEach((c, i) => {
+    if (i === daySpots.length) {
+      const e = c.est ? ol.querySelector('.tl-leg-eta') : null;
+      if (e) e.replaceChildren(`約 ${fmtHHMM(c.arrive)} 回到住宿`, ...(c.stayGuess ? [h('span', {}, guessed(c))] : []));   // 括號那一句整句換行，不從中間斷
+      return;
+    }
     const cell = cells[i];
     if (!cell) return;
-    if (c.est && c.stayGuess) { cell.textContent = `約 ${fmtHHMM(c.arrive)} 到（上一站停留以約 ${stayText(c.stayGuess).replace('停留 ', '')}推算）`; cell.classList.add('tl-eta'); }
+    if (c.est && c.stayGuess) { cell.textContent = `約 ${fmtHHMM(c.arrive)} 到${guessed(c)}`; cell.classList.add('tl-eta'); }
     else if (c.est) { cell.textContent = `約 ${fmtHHMM(c.arrive)} 到`; cell.classList.add('tl-eta'); }
     else if (c.noData) { cell.textContent = '鐵路／公車沒有車程資料，之後幾站推不出幾點到'; cell.classList.add('tl-eta-miss'); }
     else if (c.missStay) { cell.textContent = '上一站沒設停留時間，推不出幾點到'; cell.classList.add('tl-eta-miss'); }
@@ -2416,6 +2419,7 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
     const dayNums = [...spotDays, ...extraDays()].sort((a, b) => a - b);
     const allDays = new Map(byDay);
     for (const d of dayNums) if (!allDays.has(d)) allDays.set(d, []);
+    const ends = new Map(dayNums.map((d) => [d, stayEnds(t, d, allDays.get(d))]));   // 每一天前一晚、今晚住哪，那兩段怎麼去
     const todayDay = dayForToday(t);
     const many = dayNums.length > 1;
     let sel = dayNums.includes(todayDay) ? todayDay : dayNums[0];
@@ -2435,7 +2439,8 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
     if (many) {
       planPane.append(strip.el);
       const google = isGoogleTrip(t, spots);
-      const ovOpts = { onPickDay: pickDay, playKey: `${tripId}:overview`, originStays: staysByDay(tripId, spotDays, originStayOf), tonightStays: staysByDay(tripId, dayNums, tonightStayOf), shapes: legShapes(tripId, google, spots) };
+      const inn = (end, days) => new Map(days.map((d) => [d, ends.get(d)[end]]).filter(([, st]) => st));
+      const ovOpts = { onPickDay: pickDay, playKey: `${tripId}:overview`, originStays: inn('origin', spotDays), tonightStays: inn('tonight', dayNums), shapes: legShapes(tripId, google, spots) };
       const ov = h('section', { class: 'daycollapse dc-overview' + (sel === 0 ? ' open' : ''), dataset: { day: '0' } },
         h('div', { class: 'dc-head' }, h('span', { class: 'dc-daynum' }, '總覽'), h('span', { class: 'dc-meta' }, `全部 ${dayNums.length} 天・${spots.length} 個景點`)),
         h('div', { class: 'dc-body' }, h('div', { class: 'dc-inner' },
@@ -2460,7 +2465,7 @@ export async function itinerary(tripId, { drawPage, setTop } = {}) {
             h('span', { class: 'tl-dot', 'aria-hidden': 'true' }),
             // 點一站就能改時間、搬到別天（js/stopsheet.js；2026-12-24）
             h('button', { class: 'itin-stop', type: 'button', dataset: { spot: s.id }, 'aria-haspopup': 'dialog', onclick: () => openItinStop(tripId, s.id) }, itinStopHead(s),
-              spotTimes(s).stayMin ? h('span', { class: 'itin-stay' }, stayText(spotTimes(s).stayMin)) : null))),
+              spotTimes(s).stayMin ? h('span', { class: 'itin-stay' }, stayText(spotTimes(s).stayMin)) : null)), ends.get(day)),
           ...dayStays(tripId, dayIso(t, day)),
           // 當天直接加一站（2026-12-24）；結束了就不放
           ended ? null : h('button', { class: 'itin-add', type: 'button', onclick: () => navigate(`/trip/${tripId}/findspot?day=${day}`, { top: true }) }, `＋ 加景點到第 ${day} 天`),
@@ -2505,7 +2510,7 @@ function itinSignature(tripId) {
   const { total, left } = buyCounts(tripId);
   const fl = flightsOf(tripId).map((f) => [f.id, f.flightNo, f.depDate, f.depTime, f.depPlace, f.arrDate, f.arrTime, f.arrPlace].join(',')).join(';');
   const sp = store.spotsOf(tripId).map((s) => [s.id, s.name, s.emoji, s.day, s.order, s.startMin, s.startTime, s.stayMin, s.endTime,
-    s.legFrom, s.legMode, s.legMin, s.legMinOf, ...(wikiPos(s) ? ['', ''] : [s.lat, s.lng])].join(',')).join(';');
+    s.legFrom, s.legMode, s.legMin, s.legMinOf, s.backTo, s.backMode, s.backMin, ...(wikiPos(s) ? ['', ''] : [s.lat, s.lng])].join(',')).join(';');
   // v1.130.0：住宿看內容、不只看幾間——路線圖從前一晚的住宿出發（v1.129.0），旅伴同步進來換了一間、改了日期、
   // 重新用 Google 選過，間數都沒變；只看間數的話這一頁不會重畫，出發點與圖下那句話停在舊的（gmaptest GH08 基準跑紅在這）。
   const st = staysOf(tripId).map((s) => [s.id, s.name, s.checkIn, s.checkOut, s.placeId, s.lat, s.lng].join(',')).join(';');

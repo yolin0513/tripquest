@@ -1311,6 +1311,17 @@ try {
     const h3b = await dayRead(3);
     yes(!!h3b && h3b.origin === 'nopos' && h3b.note.includes('合成乙館') && h3b.note.includes('這次取不到') && !h3b.note.includes('用 Google 找'),
       'GH08 住宿是從 Google 選的、但這次取不到座標：圖下寫「這次取不到地圖位置」，不叫他再去「用 Google 找」', J(h3b));
+
+    // GH10（v1.150.0）：從住宿出發那一段選過怎麼去。換上 Google 座標時節點要整個帶著走，不然地圖上又變回不知道怎麼走
+    await B.evaluate(async (t) => {
+      const s = await import('./js/store.js'), { stayEnds, legSlot } = await import('./js/staylegs.js');
+      const day = s.spotsOf(t).filter((x) => x.day === 2), slot = legSlot(stayEnds(s.get(t), 2, day).out, day[0]);
+      await s.patch(slot.spot, slot.set('car', 12));
+    }, TRIP_SORT);
+    await openDay(B, TRIP_SORT, 2);
+    const h2b = await dayRead(2), p2b = await playDay(2);
+    yes(!!h2b && h2b.origin === 'stay' && h2b.from.length === 1 && p2b.seq[0] === 'move:1:stay' && p2b.text.includes('從住宿往第 1 站') && p2b.text.includes('搭車'),
+      'GH10 從住宿出發選了搭車：Google 地圖上播第一步寫「從住宿往第 1 站」和搭車（對照 GH02：沒選時寫「從住宿出發」）', J({ from: h2b && h2b.from, p2b }));
   }
 
   // CSP：Maps JS 要的放寬（Yolin A 同意）

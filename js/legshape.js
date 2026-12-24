@@ -8,7 +8,7 @@
 //   鐵路 → 日本用 App 自帶的鐵路資料在手機上找路（js/railpath.js），兩種行程都一樣——Google 的大眾運輸在日本查不到（2026-12-23 實測 5 段全空白）；
 //     日本以外只有開 Google 的行程查得到。
 //   船、飛機、其他 → 沒有路可沿。
-// 沒選方式的：直線 1.5 公里內當走路（線照畫實線、不寫字）；再遠的不猜。住宿出發、回住宿那兩段沒有地方選，遠的照其他段最常選的（farKindOf）。
+// 沒選方式的：直線 1.5 公里內當走路（線照畫實線、不寫字）；再遠的不猜。住宿出發、回住宿那兩段沒選時，遠的照其他段最常選的（farKindOf）。
 //
 // 只存在這支手機（IndexedDB 的 meta，鍵 shape:…），最多 30 天（Google 條款），過期真的刪掉。不寫進任何記錄、不同步、不進匯出與備份。
 import * as db from './db.js';
@@ -30,7 +30,7 @@ const PFX = 'shape:', REV = '2';                            // REV：線存得�
 const KIND = { walk: 'walk', car: 'drive', bus: 'drive', train: 'rail' };
 
 // ---------- 純函式 ----------
-// 住宿出發、回住宿那兩段遠的時候照哪一種：那一天其他段最常選的；那一天沒有就看整趟；平手不猜（直連）。回 第幾天 → 'drive'｜'rail'｜null
+// 住宿出發、回住宿那兩段沒選、又遠的時候照哪一種：那一天其他段最常選的；那一天沒有就看整趟；平手不猜（直連）。回 第幾天 → 'drive'｜'rail'｜null
 export function farKindOf(spots) {
   const days = new Map();
   for (const s of spots) { const d = s.day || 1; if (!days.has(d)) days.set(d, []); days.get(d).push(s); }

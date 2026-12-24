@@ -53,7 +53,7 @@ export const LEG_ART = Object.freeze({
   other: './media/legs/other.png',
 });
 
-// prev：當天排在前面的那一站（沒有就是 null，每天第一站沒有進站段）；spot：到達站。
+// prev：當天排在前面的那一站；每天第一站的前面是前一晚的住宿（v1.150.0，js/staylegs.js 給，那天沒有就是 null）。spot：到達站。
 // 回傳代號或 null。
 export function legModeOf(prev, spot) {
   if (!prev || !spot || !prev.id) return null;

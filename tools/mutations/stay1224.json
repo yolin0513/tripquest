@@ -1,0 +1,426 @@
+[
+  {
+    "name": "stay1224 住宿鑰匙：只用記錄 id",
+    "why": "（事前寫：2026-12-24，跑之前）把同一筆住宿改成另一間，舊的選擇會套過去。別的記錄 id 仍分得開，所以 SL5、SL8、SL12 不紅。",
+    "expect": [
+      "SL3 名稱、地點代號、記錄 id",
+      "SL6 住宿刪掉重加"
+    ],
+    "file": "js/staylegs.js",
+    "find": "export const stayKey = (st) => `${st.id}@${hashStr(`${st.placeId || ''}|${st.name || ''}`).toString(36)}`;",
+    "replace": "export const stayKey = (st) => `${st.id}@0`;",
+    "cmd": "node scripts/legtest.mjs"
+  },
+  {
+    "name": "stay1224 住宿鑰匙：不看地點代號",
+    "why": "（事前寫：2026-12-24，跑之前）改名仍分得開，只有「地點代號不同」分不開。",
+    "expect": [
+      "SL3 名稱、地點代號、記錄 id"
+    ],
+    "file": "js/staylegs.js",
+    "find": "hashStr(`${st.placeId || ''}|${st.name || ''}`)",
+    "replace": "hashStr(`|${st.name || ''}`)",
+    "cmd": "node scripts/legtest.mjs"
+  },
+  {
+    "name": "stay1224 住宿鑰匙：不看名稱",
+    "why": "（事前寫：2026-12-24，跑之前）沒有地點代號的住宿改成別間（手動打的）就分不開。",
+    "expect": [
+      "SL3 名稱、地點代號、記錄 id",
+      "SL6 住宿刪掉重加"
+    ],
+    "file": "js/staylegs.js",
+    "find": "hashStr(`${st.placeId || ''}|${st.name || ''}`)",
+    "replace": "hashStr(`${st.placeId || ''}|`)",
+    "cmd": "node scripts/legtest.mjs"
+  },
+  {
+    "name": "stay1224 住宿鑰匙：直接放飯店名稱",
+    "why": "（事前寫：2026-12-24，跑之前）比對照樣對得上，只有「看不到飯店名稱」那一條紅。",
+    "expect": [
+      "SL2 住宿的鑰匙"
+    ],
+    "file": "js/staylegs.js",
+    "find": "`${st.id}@${hashStr(`${st.placeId || ''}|${st.name || ''}`).toString(36)}`",
+    "replace": "`${st.id}@${st.placeId || ''}|${st.name || ''}`",
+    "cmd": "node scripts/legtest.mjs"
+  },
+  {
+    "name": "stay1224 回住宿：不看是不是今晚這一間",
+    "why": "（事前寫：2026-12-24，跑之前）換一間住，舊的回程照樣顯示。",
+    "expect": [
+      "SL5 那一晚變成別間",
+      "SL6 住宿刪掉重加"
+    ],
+    "file": "js/staylegs.js",
+    "find": "if (tonight && last && last.backTo === tonight.id)",
+    "replace": "if (tonight && last && last.backTo)",
+    "cmd": "node scripts/legtest.mjs"
+  },
+  {
+    "name": "stay1224 回住宿：不帶存著的分鐘",
+    "why": "（事前寫：2026-12-24，跑之前）方式在、分鐘不見。沒存分鐘的 SL9 不紅。",
+    "expect": [
+      "SL4 出發寫在第 1 站",
+      "SL5 那一晚變成別間",
+      "SL6 住宿刪掉重加",
+      "SL7 換了第 1 站"
+    ],
+    "file": "js/staylegs.js",
+    "find": "legMode: last.backMode, legMin: last.backMin,",
+    "replace": "legMode: last.backMode, legMin: null,",
+    "cmd": "node scripts/legtest.mjs"
+  },
+  {
+    "name": "stay1224 同一間：不看 Google 地點代號",
+    "why": "（事前寫：2026-12-24，跑之前）",
+    "expect": [
+      "SL10 第 1 站"
+    ],
+    "file": "js/staylegs.js",
+    "find": "  if (a && b && a === b) return true;",
+    "replace": "  if (a && b && a === b) return false;",
+    "cmd": "node scripts/legtest.mjs"
+  },
+  {
+    "name": "stay1224 同一間：放寬到 100 公尺",
+    "why": "（事前寫：2026-12-24，跑之前）78 公尺外的另一個地方被當成住的那一間。",
+    "expect": [
+      "SL10 第 1 站"
+    ],
+    "file": "js/staylegs.js",
+    "find": "const HERE = 60; ",
+    "replace": "const HERE = 100; ",
+    "cmd": "node scripts/legtest.mjs"
+  },
+  {
+    "name": "stay1224 同一間：位置對不上也看名字",
+    "why": "（事前寫：2026-12-24，跑之前）連鎖飯店同名不同間會被當成同一間。",
+    "expect": [
+      "SL10 第 1 站"
+    ],
+    "file": "js/staylegs.js",
+    "find": "  return !(a && b) && !!st.name && st.name === s.name; ",
+    "replace": "  return !!st.name && st.name === s.name; ",
+    "cmd": "node scripts/legtest.mjs"
+  },
+  {
+    "name": "stay1224 清掉從住宿出發那一段：也記「查過了」",
+    "why": "（事前寫：2026-12-24，跑之前）那一欄記的是站與站之間查過哪一段，被住宿蓋掉會讓換過順序的那一段又自動查一次。",
+    "expect": [
+      "SL9 只有一站"
+    ],
+    "file": "js/staylegs.js",
+    "find": "...(prev.stay ? {} : { legAutoFrom: prev.id })",
+    "replace": "...(prev.stay ? { legAutoFrom: prev.id } : { legAutoFrom: prev.id })",
+    "cmd": "node scripts/legtest.mjs"
+  },
+  {
+    "name": "stay1224 清掉站與站之間：不記「查過了」",
+    "why": "（事前寫：2026-12-24，跑之前）自己清掉的會又被自動填回來。",
+    "expect": [
+      "SL9 對照"
+    ],
+    "file": "js/staylegs.js",
+    "find": "...(prev.stay ? {} : { legAutoFrom: prev.id })",
+    "replace": "...(prev ? {} : { legAutoFrom: prev.id })",
+    "cmd": "node scripts/legtest.mjs"
+  },
+  {
+    "name": "stay1224 晚回來的分鐘：不確認還是不是同一間",
+    "why": "（事前寫：2026-12-24，跑之前）",
+    "expect": [
+      "SL12 晚回來的分鐘"
+    ],
+    "file": "js/staylegs.js",
+    "find": "has: (r, k, min) => r.backTo === s.id && r.backMode === k",
+    "replace": "has: (r, k, min) => r.backMode === k",
+    "cmd": "node scripts/legtest.mjs"
+  },
+  {
+    "name": "stay1224 legback 沒登記（legtest）",
+    "why": "（事前寫：2026-12-24，跑之前）沒登記就跟著整筆走：旅伴晚一點改同一站就被蓋掉。SL14 較晚的那一份本來就整筆贏，不紅。",
+    "expect": [
+      "SL1 回住宿自成一組",
+      "SL13 一人選回住宿",
+      "SL15 舊版手機"
+    ],
+    "file": "js/merge.js",
+    "find": "    legback: ['backTo', 'backMode', 'backMin'],",
+    "replace": "    // legback 拿掉了",
+    "cmd": "node scripts/legtest.mjs"
+  },
+  {
+    "name": "stay1224 legback 分鐘另外一組",
+    "why": "（事前寫：2026-12-24，跑之前）會合出「較晚的方式配較早的分鐘」。SL13 是跑過之後補的（事後）：測試裡那一筆沒有替多出來的那一組蓋章，兩邊同時間、比值比輸了。",
+    "expect": [
+      "SL1 回住宿自成一組",
+      "SL13 一人選回住宿",
+      "SL14 回住宿整組一起贏"
+    ],
+    "file": "js/merge.js",
+    "find": "    legback: ['backTo', 'backMode', 'backMin'],",
+    "replace": "    legback: ['backTo', 'backMode'], legbackmin: ['backMin'],",
+    "cmd": "node scripts/legtest.mjs"
+  },
+  {
+    "name": "stay1224 legback 沒登記（mergetest）",
+    "why": "（事前寫：2026-12-24，跑之前）等於新伺服器跟舊伺服器一樣。LB3 講的是舊伺服器，不紅。LB2 是跑過之後補的（事後）：選的那支手機用的也是同一份 merge.js，沒登記時連它自己手上那一份都掉了。",
+    "expect": [
+      "LB0 前置",
+      "LB1 新伺服器",
+      "LB2 舊伺服器"
+    ],
+    "file": "js/merge.js",
+    "find": "    legback: ['backTo', 'backMode', 'backMin'],",
+    "replace": "    // legback 拿掉了",
+    "cmd": "node scripts/mergetest.mjs"
+  },
+  {
+    "name": "stay1224 legback 沒登記（真的 Worker）",
+    "why": "（事前寫：2026-12-24，跑之前）等於舊版 Worker：旅伴晚一點改名，選好的回住宿就從 D1 掉了。",
+    "expect": [
+      "【回住宿】選好的回住宿存進 D1"
+    ],
+    "file": "js/merge.js",
+    "find": "    legback: ['backTo', 'backMode', 'backMin'],",
+    "replace": "    // legback 拿掉了",
+    "cmd": "node scripts/workertest.mjs"
+  },
+  {
+    "name": "stay1224 不認得的欄位從輸的那一份補回來",
+    "why": "（事前寫：2026-12-24，跑之前）證明 LB2、LB3 量的是真的 merge.js：舊伺服器哪天留得住了，這兩條就要紅、回頭改部署順序的說明。",
+    "expect": [
+      "LB2 舊伺服器",
+      "LB3 先推了網頁"
+    ],
+    "file": "js/merge.js",
+    "find": "  const out = { ...base };",
+    "replace": "  const out = { ...cur, ...base };",
+    "cmd": "node scripts/mergetest.mjs"
+  },
+  {
+    "name": "stay1224 行程頁：回住宿改了不重畫",
+    "why": "（事前寫：2026-12-24，跑之前）行程頁靠簽章決定要不要重畫，少了這三欄，旅伴改的看不到。ST10 也是背景寫入，一起紅；自己在面板存的那幾條是存完直接重畫，不紅。",
+    "expect": [
+      "ST09 旅伴改了回住宿",
+      "ST10 選了搭車"
+    ],
+    "file": "js/views/trip.js",
+    "find": "s.legMinOf, s.backTo, s.backMode, s.backMin, ",
+    "replace": "s.legMinOf, ",
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
+  },
+  {
+    "name": "stay1224 行程頁：第幾站多算一站",
+    "why": "（事前寫：2026-12-24，跑之前）最上面多了住宿那一列，站次沒有扣掉。只影響有住宿那一趟。",
+    "expect": [
+      "ST02 從住宿出發",
+      "ST04 回住宿"
+    ],
+    "file": "js/views/trip.js",
+    "find": "legRow(all[i - 1], s, i - first)",
+    "replace": "legRow(all[i - 1], s, i)",
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
+  },
+  {
+    "name": "stay1224 行程頁：存完不留位置",
+    "why": "（事前寫：2026-12-24，跑之前）跟 fix135 同一種壞法；站與站之間（LP1）、回住宿那一列（ST05）都要紅。第一次跑 ST05 沒紅：Chrome 在有日期列的行程會自己把位置放回去（iPhone 不會），測試改成先關掉那個（overflow-anchor）再存，兩條都紅。",
+    "expect": [
+      "LP1 ",
+      "ST05 按「儲存」"
+    ],
+    "file": "js/views/trip.js",
+    "find": "  const hash = location.hash, y = window.scrollY;",
+    "replace": "  return refreshPage();\n  const hash = location.hash, y = window.scrollY;",
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
+  },
+  {
+    "name": "stay1224 任務代碼：住宿那一段也帶出去",
+    "why": "（事前寫：2026-12-24，跑之前）",
+    "expect": [
+      "ST12 任務代碼"
+    ],
+    "file": "js/share.js",
+    "find": "s.legMode && ids.has(s.legFrom)",
+    "replace": "s.legMode && s.legFrom",
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
+  },
+  {
+    "name": "stay1224 行程頁：帶著住宿的位置去問路線服務",
+    "why": "（事前寫：2026-12-24，跑之前）",
+    "expect": [
+      "ST10 選了搭車"
+    ],
+    "file": "js/views/trip.js",
+    "find": "all.filter((s) => !s.stay && s.lat != null",
+    "replace": "all.filter((s) => s.lat != null",
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
+  },
+  {
+    "name": "stay1224 從住宿出發：拿成當晚那一間",
+    "why": "（事前寫：2026-12-24，跑之前）第 1 天多一列、第 3 天變成乙館、第 4 天少一列。第 2 天前一晚跟當晚是同一間，ST02～ST06 不紅；ST08 把行程往後挪一天時才分得出來。",
+    "expect": [
+      "ST01 前一晚有住宿",
+      "ST07 只有一站",
+      "ST08 行程挪天"
+    ],
+    "file": "js/staylegs.js",
+    "find": "endsOf({ from: prevNightOf(staysOf(trip.id), iso), to:",
+    "replace": "endsOf({ from: staysOn(trip.id, iso)[0], to:",
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
+  },
+  {
+    "name": "stay1224 行程頁：不推幾點回到住宿",
+    "why": "（事前寫：2026-12-24，跑之前）凡是要讀到「約幾點回到住宿」的都紅。",
+    "expect": [
+      "ST04 回住宿",
+      "ST06 關掉重開",
+      "ST07 只有一站",
+      "ST08 行程挪天",
+      "ST09 旅伴改了回住宿"
+    ],
+    "file": "js/views/trip.js",
+    "find": "etaChain(back ? [...daySpots, back] : daySpots,",
+    "replace": "etaChain(daySpots,",
+    "cmd": "node scripts/legviewtest.mjs",
+    "done": "^交通方式畫面：\\d+ 項通過"
+  },
+  {
+    "name": "stay1224 路線圖：住宿那兩段照舊不看選了什麼",
+    "why": "（事前寫：2026-12-24，跑之前）v1.150.0 以前的寫法。播放列自己算怎麼去，但它讀的是這一段的方式（start.mode），RB39 一起紅。",
+    "expect": [
+      "RA13 從住宿出發",
+      "RB36 ",
+      "RB37 ",
+      "RB38 ",
+      "RB39 ",
+      "RB40 "
+    ],
+    "file": "js/routeart.js",
+    "find": "const mode = gap ? null : legModeOf(sa, sb);",
+    "replace": "const mode = stay || gap ? null : legModeOf(sa, sb);",
+    "cmd": "node scripts/routearttest.mjs"
+  },
+  {
+    "name": "stay1224 路線圖：重畫後牌子的分鐘只看畫面上的按鈕",
+    "why": "（事前寫：2026-12-24，跑之前）v1.150.0 以前的寫法：整頁重畫時地圖先畫好、時間軸還沒放上去，找不到按鈕就空著。RB37 是在時間軸已經在的時候點的，不紅。",
+    "expect": [
+      "RB38 "
+    ],
+    "file": "js/views/trip.js",
+    "find": "const v = el && el.textContent ? null : storedLegMin(a, b);",
+    "replace": "const v = null;",
+    "cmd": "node scripts/routearttest.mjs"
+  },
+  {
+    "name": "stay1224 時刻鏈：不管出發時刻是不是推算的",
+    "why": "（事前寫：2026-12-24，跑之前）",
+    "expect": [
+      "RT-S3 ",
+      "RT-S5 "
+    ],
+    "file": "js/route.js",
+    "find": "let soft = !!opts.softStart;",
+    "replace": "let soft = false;",
+    "cmd": "node scripts/routetest.mjs"
+  },
+  {
+    "name": "stay1224 調整行程：旅伴改了怎麼去就整張重畫",
+    "why": "（事前寫：2026-12-24，跑之前）數字會對，但正要按的 ▲▼ 被換掉。",
+    "expect": [
+      "RT-S6 "
+    ],
+    "file": "js/views/plan.js",
+    "find": "if (whole) draw(); else annotateTravel()",
+    "replace": "if (whole || lastSig) draw(); else annotateTravel()",
+    "cmd": "node scripts/routetest.mjs"
+  },
+  {
+    "name": "stay1224 調整行程：自己設了幾點出發也算推算的",
+    "why": "（事前寫：2026-12-24，跑之前）",
+    "expect": [
+      "RT-S7 "
+    ],
+    "file": "js/views/plan.js",
+    "find": "const softStart = lead != null && !Number.isFinite(((trip && trip.dayStarts) || {})[String(d)]);",
+    "replace": "const softStart = lead != null;",
+    "cmd": "node scripts/routetest.mjs"
+  },
+  {
+    "name": "stay1224 調整行程：從住宿過去那幾分鐘沒加上去",
+    "why": "（事前寫：2026-12-24，跑之前）那一行還在，但第 1 站照舊從 09:00 推。RT-S8 本來就不加，不紅。",
+    "expect": [
+      "RT-S5 ",
+      "RT-S7 "
+    ],
+    "file": "js/views/plan.js",
+    "find": "startMin: dayStartOf(trip, d) + (lead || 0)",
+    "replace": "startMin: dayStartOf(trip, d) + 0",
+    "cmd": "node scripts/routetest.mjs"
+  },
+  {
+    "name": "stay1224 調整行程：第 1 站上面不寫那一行",
+    "why": "（事前寫：2026-12-24，跑之前）時間往後推了卻沒說為什麼。",
+    "expect": [
+      "RT-S5 ",
+      "RT-S7 ",
+      "RT-S8 "
+    ],
+    "file": "js/views/plan.js",
+    "find": "if (i === 0 && lead != null) row.prepend(",
+    "replace": "if (i === 0 && lead != null) h('div').prepend(",
+    "cmd": "node scripts/routetest.mjs"
+  },
+  {
+    "name": "stay1224 Google 地圖：住宿只帶名稱與座標",
+    "why": "（事前寫：2026-12-24，跑之前）v1.150.0 以前的寫法：換上 Google 座標時把怎麼去弄丟了。",
+    "expect": [
+      "GH10 "
+    ],
+    "file": "js/gtrip.js",
+    "find": "return c ? { ...rest, placeId: pid, lat: c.lat, lng: c.lng }",
+    "replace": "return c ? { name: st.name, placeId: pid, lat: c.lat, lng: c.lng }",
+    "cmd": "node scripts/gmaptest.mjs"
+  },
+  {
+    "name": "stay1224 調整行程照舊放 SOS",
+    "why": "（事前寫：2026-12-24，跑之前）蓋住右下角那一站的 ▼：照看到的位置按下去會跑去求助頁。",
+    "expect": [
+      "調整行程這一頁沒有 SOS 鈕",
+      "按下去：那一站往後移一位"
+    ],
+    "file": "js/app.js",
+    "find": "sosFab.hidden = /\\/(sos|plan)$/.test(p);",
+    "replace": "sosFab.hidden = /\\/sos$/.test(p);",
+    "cmd": "node scripts/plantest.mjs"
+  },
+  {
+    "name": "stay1224 景點設定頁上方又寫第幾天",
+    "why": "（事前寫：2026-12-24，跑之前）證明 plantest 修好的那一條舊斷言會紅：以前讀的是不存在的元素，永遠成立。",
+    "expect": [
+      "上方不再顯示「第幾天」"
+    ],
+    "file": "js/views/spot.js",
+    "find": "  drawPage(h('div', { class: 'page form compact' },",
+    "replace": "  drawPage(h('div', { class: 'page form compact' }, h('p', {}, '第 1 天'),",
+    "cmd": "node scripts/plantest.mjs"
+  },
+  {
+    "name": "stay1224 刪掉景點後跑回任務頁",
+    "why": "（事前寫：2026-12-24，跑之前）證明 plantest 修好的另一條舊斷言會紅：以前只要網址裡有 /trip/ 就算過。",
+    "expect": [
+      "刪除後留在「調整每天的行程」"
+    ],
+    "file": "js/views/spot.js",
+    "find": "if (await askRemoveSpot(spotId)) back(`/trip/${tripId}/plan`);",
+    "replace": "if (await askRemoveSpot(spotId)) back(`/trip/${tripId}`);",
+    "cmd": "node scripts/plantest.mjs"
+  }
+]

@@ -17,7 +17,7 @@ const H = 320, PAD = [26, 30];            // 地圖高；整天看得到時四�
 export function dayRealMap(daySpots, timeOf, opts = {}) {
   // engine：底圖。不給＝免費地圖（tileMap）；有開 Google 的行程由 js/gtrip.js 給 Google 那一個（v1.112）
   // day：第幾天，決定顏色（跟總覽同一天同一色）。
-  // originStay（v1.129.0，Yolin 2026-12-15「路線圖自動從前一晚住宿出發」）、tonightStay（v1.148.0）：前一晚、今晚住的那一間 { name, lat?, lng? }。
+  // originStay（v1.129.0，Yolin 2026-12-15「路線圖自動從前一晚住宿出發」）、tonightStay（v1.148.0）：前一晚、今晚住的那一間（js/staylegs.js 的節點：name、lat?、lng?，加上那一段怎麼去）。
   // 有位置 → 地圖上多一個不編號的「住」、一條線接到當天第一個（最後一個）有位置的站，回放從前一晚那一間出發；它不是一站（不進標籤列、不佔編號、不產生任務）。
   // 前一晚那一間沒位置 → 不畫；Google 底圖時在圖下寫明（免費地圖的行程住宿本來就沒有位置資料，不每天提醒）。
   // legTime(前一站, 這一站)：行程頁那一段寫的「約 N 分」（沒有就空字串）；shapes：沿路的線從哪裡來（js/legshape.js）
@@ -32,8 +32,9 @@ export function dayRealMap(daySpots, timeOf, opts = {}) {
   const stays = new Map();
   for (const s of [origin, tonight]) if (s && !stays.has(s.key)) stays.set(s.key, { ...s, days: [day] });
   const legs = dayLegs(day, m.placed, daySpots.length, spotOf, origin, tonight);
-  // 牌子上只寫 App 裡有的：使用者選的交通方式、行程頁寫的分鐘數。沒選方式、住宿那兩段沒有資料 → 不掛牌子
-  for (const g of legs) if (g.mode) g.tag = { img: LEG_ART[g.mode], text: () => [LEG_LABEL[g.mode], legTime(spotOf(g.from), spotOf(g.to))].filter(Boolean).join('・') };
+  // 牌子上只寫 App 裡有的：使用者選的交通方式、行程頁寫的分鐘數（住宿那兩段也是，v1.150.0）。沒選方式 → 不掛牌子
+  for (const g of legs) if (g.mode) g.tag = { img: LEG_ART[g.mode], text: () => [LEG_LABEL[g.mode], legTime(g.sa, g.sb)].filter(Boolean).join('・') };
+  const outLeg = legs.find((g) => g.a.stay), start = origin && { ...origin, mode: outLeg ? outLeg.mode : null };   // 回放從住宿出發時那一段怎麼去
 
   // 「整天」一律明講框進全部的站：引擎的 fit 會把「回家」改成最後一次 fit 的那幾點，放大過一區之後 home() 會回到那一區
   const allPts = [...stops, ...stays.values()].map((p) => ({ lat: p.lat, lng: p.lng }));
@@ -129,7 +130,7 @@ export function dayRealMap(daySpots, timeOf, opts = {}) {
       if (!s) { art.at(null); if (!legOn) art.solo(null); if (playZone !== null && playZone >= 0) all(); playZone = null; }   // 走完：回到整天
     },
     // 這一天第一個放得上地圖的站，從前一晚的住宿出發（還沒有「上一站」的時候）
-    originOf: (s, last) => (origin && !last && !near(origin, s) ? origin : null),
+    originOf: (s, last) => (start && !last && !near(start, s) ? start : null),
   }, map.el, playKey);
 
   const hasGap = legs.some((g) => g.gap);

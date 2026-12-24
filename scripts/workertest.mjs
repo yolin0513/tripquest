@@ -164,6 +164,24 @@ try {
       `【新組·對照】另外讀 D1：讀得到新值、leg 的時間戳、seq 前進（seq ${seq0} → ${p2.seq}）`, JSON.stringify(got));
   }
 
+  // ---------- 回住宿怎麼去 legback（v1.150.0）走真的 Worker ----------
+  // 全新的一組欄位；部署順序的依據（舊伺服器會掉）在 mergetest 的 LB2、LB3。這裡驗部署上去的這一份：以前就有的站（沒有這一組），
+  // 一支手機選好回住宿怎麼去；另一支還沒收到、晚一點改了同一站的名字 → D1 裡兩邊都在。
+  {
+    const auth = { headers: { authorization: 'Bearer ' + secret } };
+    const onD1 = async () => ((await (await fetch(`${B}/pull?g=${gid}&since=0`, auth)).json()).records || []).find((x) => x.id === 'K1');
+    const tK = Date.now() - 50_000;
+    await push(gid, secret, [{ id: 'K1', type: 'spot', tripId: 'r1', name: '最後一站', day: 1, order: 3, updatedAt: tK, deviceId: 'dA',
+      _f: { name: tK, slot: tK, time: tK, pinned: tK, pos: tK, leg: tK, legmin: tK } }]);
+    const both = await onD1();                                       // 兩支手機手上都是這一份
+    await push(gid, secret, [{ ...both, backTo: 'st1@x', backMode: 'bus', backMin: 20, updatedAt: tK + 1000, deviceId: 'dA', _f: { ...both._f, legback: tK + 1000 } }]);
+    const picked = await onD1();
+    r = await push(gid, secret, [{ ...both, name: '改名', updatedAt: tK + 2000, deviceId: 'dB', _f: { ...both._f, name: tK + 2000 } }]);
+    const end = await onD1(), back = (x) => JSON.stringify([x.name, x.backTo, x.backMode, x.backMin, x._f.legback === tK + 1000]);
+    yes(both._f.legback === undefined && back(picked) === '["最後一站","st1@x","bus",20,true]' && r.ok && back(end) === '["改名","st1@x","bus",20,true]',
+      `【回住宿】選好的回住宿存進 D1；另一支手機還沒收到、晚一點改名 → 兩邊都在（${back(picked)} → ${back(end)}）`);
+  }
+
   // ---------- 三樣新紀錄 buy／stay／flight（2026-11-06）走真的 Worker ----------
   // 投票（docs/VOTE_2026-11-05_航班待買住宿.md）第 4 步：部署前用 workertest 驗。純函式層（舊版副本、寫入次數）在 mergetest；
   // 這裡驗只有真的 Worker＋D1 才驗得到的：_f 存得進去、舊的那份推上去會輸、兩台改不同組都留下、不在表上的型別整筆存整筆回。

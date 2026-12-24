@@ -127,15 +127,16 @@ function utf8FromB64url(s) { try { return new TextDecoder().decode(bytesFromBase
 export async function makeShareCode(tripId) {
   const trip = store.get(tripId);
   const grp = store.get(trip.groupId);
-  const spots = store.spotsOf(tripId);
+  const spots = store.spotsOf(tripId), ids = new Set(spots.map((s) => s.id));
   const quests = store.questsOfTrip(tripId);
   const payload = {
     v: 1, kind: 'questset',
     trip: { title: trip.title, startDate: trip.startDate, endDate: trip.endDate, region: trip.region || '' },
     group: { name: grp?.name || '旅伴' },
     // legFrom／legMode（交通方式）一起帶：匯入端把 legFrom 換成新 id；舊版匯入端不認得這兩欄，照舊忽略。
+    // 只帶「上一站也在這份代碼裡」的：從住宿出發的那一段，legFrom 是住宿的鑰匙（js/staylegs.js），代碼裡沒有住宿，不帶出去。
     spots: spots.map((s) => ({ id: s.id, name: s.name, region: s.region, day: s.day, order: s.order, lat: s.lat, lng: s.lng,
-      ...(s.legMode && s.legFrom ? { legFrom: s.legFrom, legMode: s.legMode } : {}) })),
+      ...(s.legMode && ids.has(s.legFrom) ? { legFrom: s.legFrom, legMode: s.legMode } : {}) })),
     quests: quests.filter((q) => !q.deleted).map((q) => ({ id: q.id, spotId: q.spotId, title: q.title, hint: q.hint, kind: q.kind, order: q.order })),
   };
   return gzip(JSON.stringify(payload));

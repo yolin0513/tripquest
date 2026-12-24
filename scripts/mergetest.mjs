@@ -95,7 +95,7 @@ console.log('— merge.js 純函式 —');
   //
   // 以前只生「齊全」。而「混版在這個專案是常態不是例外」是寫在決策文件裡的前提，
   // 卻是唯一沒有進 fuzz 母體的那一種 —— 這一區的 bug 全部抓不到。
-  const GROUPS = ['name', 'slot', 'time', 'pinned', 'pos'];
+  const GROUPS = ['name', 'slot', 'time', 'pinned', 'pos', 'legback'];
   const shapes = { full: 0, none: 0, partial: 0 };
   let conv = true, convWhy = '';
   for (let i = 0; i < 600 && conv; i++) {
@@ -112,6 +112,7 @@ console.log('— merge.js 純函式 —');
       return f;
     };
     const mk = (d) => ({ id: 'x', type: 'spot', name: 'n' + r(), day: r(), order: r(), pinned: !!(r() % 2), stayMin: r() * 10,
+      backTo: 'k' + r(), backMode: 'm' + r(), backMin: r() * 5,
       updatedAt: 1000 + r() * 100, deviceId: d, _f: mkF() });
     const a = mk('a'), b = mk('b'), c = mk('c');
     const x = mergeRecord(mergeRecord(a, b).rec, c).rec;
@@ -215,6 +216,68 @@ console.log('— merge.js 純函式 —');
   const frozen = sanitizeF({ type: 'trip', _f: { title: 9e15 } });
   yes(frozen._f.title === undefined,
     'sanitizeF：擋掉遠在未來的時間戳（否則任何人都能把一個欄位組永久凍結）', J(frozen._f));
+}
+
+// ================= 回住宿怎麼去 legback（v1.150.0）：新舊版混用、為什麼 Worker 一定要先部署 =================
+//
+// 三票都寫「Worker 先部署」（docs/VOTE_20261224_住宿兩段怎麼去.md）。依據在這裡跑出來，不靠讀程式推：
+//   舊伺服器：旅伴還沒收到這一筆、晚一點改了同一站的別的欄位 → 伺服器整筆照他那份走，選好的回程掉了；**事後補部署也救不回來**——
+//     選的那支手機收到改名、合併之後，手上那一筆的時間與裝置已經跟伺服器同一版，再推只會被跳過。
+//   新伺服器：旅伴用舊版 App 也一樣留得住。
+// 伺服器照抄 workers/worker.mjs 的 plan()：清洗 → 同一版（updatedAt、deviceId 都一樣）就跳過 → 合併、有變才寫。
+{
+  console.log('\n— 回住宿那一組（legback）：新舊版混用 —');
+  const SRC = await readFile(new URL('../js/merge.js', import.meta.url), 'utf8');
+  const tmp = new URL('./_legback_old.mjs', import.meta.url);
+  await writeFile(tmp, SRC.replace(/\n {4}legback: \[[^\]]*\],/g, ''), 'utf8');
+  const Old = await import(tmp.href), New = { mergeRecord, sanitizeF, seedF };
+  await rm(tmp, { force: true });
+  const gs = (T) => Object.keys(T.spot).join();
+  yes(!Old.TRACKED.spot.legback && gs(TRACKED) === `${gs(Old.TRACKED)},legback`, 'LB0 前置：舊版副本只少 legback 這一組', J([gs(Old.TRACKED), gs(TRACKED)]));
+
+  const clone = (r) => JSON.parse(J(r));
+  const server = (M) => {
+    let row = null;
+    return {
+      deploy(next) { M = next; },
+      push(r0) {
+        const rec = M.sanitizeF(clone(r0));
+        if (row && rec.updatedAt === row.updatedAt && rec.deviceId === row.deviceId) return false;
+        const { rec: merged, changed } = M.mergeRecord(row, rec);
+        if (changed) row = merged;
+        return changed;
+      },
+      get row() { return clone(row); },
+    };
+  };
+  // 手機照 js/store.js：改了哪一組就蓋哪一組的章；收進來就合併
+  const phone = (M, id, rec) => ({
+    rec,
+    edit(g, ch, t) { this.rec = { ...this.rec, ...ch, updatedAt: t, deviceId: id, _f: { ...M.seedF(this.rec, this.rec.updatedAt), [g]: t } }; },
+    pull(sv) { this.rec = M.mergeRecord(this.rec, sv.row).rec; },
+  });
+  // A 選好回住宿怎麼去、推上去；B 還沒收到，晚一點改了同一站的名字、推上去；A 再收、再推
+  const run = (S, B) => {
+    const base = { id: 'x', type: 'spot', tripId: 't', name: '某站', day: 1, order: 0, updatedAt: 1000, deviceId: 'z' };
+    const sv = server(S);
+    sv.push({ ...base, _f: Old.seedF(base, 1000) });                 // 這一站是以前就有的（舊版寫的，沒有這一組）
+    const a = phone(New, 'a', sv.row), b = phone(B, 'b', sv.row);
+    a.edit('legback', { backTo: 'st1@x', backMode: 'bus', backMin: 20 }, 2000); sv.push(a.rec);
+    const had = sv.row.backMode;
+    b.edit('name', { name: '改名' }, 3000); sv.push(b.rec);
+    a.pull(sv);
+    const again = sv.push(a.rec);
+    return { sv, a, had, again, name: sv.row.name, back: sv.row.backMode || null, min: sv.row.backMin ?? null, mine: a.rec.backMode, myName: a.rec.name };
+  };
+  const nn = run(New, New), no = run(New, Old), on = run(Old, New), oo = run(Old, Old);
+  const brief = (r) => J([r.had, r.name, r.back, r.min, r.mine, r.again]);
+  yes([nn, no].every((r) => r.had === 'bus' && r.name === '改名' && r.back === 'bus' && r.min === 20 && r.mine === 'bus' && r.myName === '改名'),
+    'LB1 新伺服器：旅伴晚一點改同一站的名字（他用新版或舊版 App 都一樣）→ 選好的回住宿與改名都留下', `${brief(nn)}｜${brief(no)}`);
+  yes([on, oo].every((r) => r.had === 'bus' && r.name === '改名' && r.back === null && r.mine === 'bus' && r.again === false),
+    'LB2 舊伺服器：同樣的操作，伺服器上選好的回住宿掉了（只剩選的那支手機看得到）——所以 Worker 要先部署', `${brief(on)}｜${brief(oo)}`);
+  on.sv.deploy(New);
+  on.a.pull(on.sv);
+  yes(on.sv.push(on.a.rec) === false && !on.sv.row.backMode, 'LB3 先推了網頁才補部署 Worker：已經掉的救不回來（同一版，伺服器跳過）', J(on.sv.row));
 }
 
 // ================= 三樣新紀錄：待買 buy、住宿 stay、航班 flight（2026-11-06）=================

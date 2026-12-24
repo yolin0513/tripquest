@@ -54,6 +54,7 @@ const ETA = [
 // 相鄰兩站的合成車程（秒）：40、16、10、25、12 分；不相鄰的隨便給（用不到）
 const ETA_SEC = [2400, 960, 600, 1500, 720];
 let osrmFake = 0;
+const tables = [];                                          // 向路線服務問過幾分鐘的每一次（網址裡就是座標），第九節用
 // 路線服務的 /table：座標全是這一趟的才回合成的矩陣（其他照舊 404——原本那一趟的行為不變）
 function fakeTable(pathname) {
   const pts = decodeURIComponent(pathname.split('/').pop() || '').split(';').map((s) => s.split(',').map(Number));
@@ -201,6 +202,7 @@ try {
     if (u.hostname === 'tile.openstreetmap.org') { fail++; console.log('✗ 打到真的 OSM'); return rq.abort(); }
     if (u.origin !== ORIGIN) {
       if (u.hostname === 'routing.openstreetmap.de') {
+        if (u.pathname.includes('/table/')) tables.push(decodeURIComponent(u.pathname));
         const body = fakeTable(u.pathname);
         if (body) { osrmFake++; return rq.respond({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' }, body }); }
       }
@@ -331,8 +333,10 @@ try {
   const q0 = await posOf();
   await page.evaluate((dc) => { window.__tlPos = document.querySelector(`${dc} .timeline`); }, DC);
   // headless Chrome 不會重現 iPhone 的跳（突變「不留位置」照樣綠，2026-12-17 實測）。這裡照讀程式推論的原因模擬：
-  // 重畫到一半、頁面還很短的時候量版面（日期列讀 offsetLeft），捲動位置當場被夾到頁尾。只在存的這一下裝上，量完拿掉
-  await page.evaluate(() => {
+  // 重畫到一半、頁面還很短的時候量版面（日期列讀 offsetLeft），捲動位置當場被夾到頁尾。只在存的這一下裝上，量完拿掉（ST05 也用）。
+  // Chrome 有時會自己把位置放回去（2026-12-24：有日期列的行程，夾到 4 之後下一格畫面又回到 670，ST05 因此沒紅），iPhone 不會 → 先關掉
+  const squeeze = () => page.evaluate(() => {
+    document.documentElement.style.overflowAnchor = 'none';
     const d = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetLeft');
     window.__olReads = 0;
     Object.defineProperty(HTMLElement.prototype, 'offsetLeft', { configurable: true, get() {
@@ -341,13 +345,15 @@ try {
       if (window.scrollY > max) window.scrollTo({ top: max, behavior: 'instant' });
       return d.get.call(this);
     } });
-    window.__olBack = () => Object.defineProperty(HTMLElement.prototype, 'offsetLeft', d);
+    window.__olBack = () => { document.documentElement.style.overflowAnchor = ''; Object.defineProperty(HTMLElement.prototype, 'offsetLeft', d); };
   });
+  const unsqueeze = () => page.evaluate(() => { window.__olBack(); return window.__olReads; });
+  await squeeze();
   await eSave.evaluate((b) => b.click());              // 不用座標點：點之前 puppeteer 會自己捲，就量不到「存之前」的位置
   await modeIs(E, 'bus');
   await sleep(900);
   const q1 = await posOf();
-  const reads = await page.evaluate(() => { window.__olBack(); return window.__olReads; });
+  const reads = await unsqueeze();
   const room = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight - window.scrollY);
   const redrawnPos = await page.evaluate((dc) => window.__tlPos !== document.querySelector(`${dc} .timeline`), DC);
   yes(q0.y > 100 && room > 10 && reads > 0 && redrawnPos && Math.abs(q1.top - q0.top) <= 3 && q1.top > 0 && q1.top < q1.view,
@@ -800,6 +806,151 @@ try {
       `${no} 從畫面把子→丑改成${label} → 丑寫「${NODATA}」、寅留白、卯照他填的、辰「約 16:55 到」；那一段不寫分鐘（${J(RN.map((x) => x.t))}；${J(minsN)}）`,
       `點到了：${tapN.ok}、換成${label}：${switched}、現在的網址 ${hashN}`);
   }
+
+  // 九、從住宿出發、回住宿那兩段怎麼去（v1.150.0；js/staylegs.js，資料那一層在 legtest 的 SL、mergetest 的 LB）。另一趟四天、兩間住宿：
+  //    第 1、2 晚合成甲館，第 3 晚合成乙館；第 1 天前一晚、第 4 天當晚沒有住宿。第 2 天 10:00 起三站，站與站之間的分鐘事先存好；第 3 天只有一站。
+  //    日期、名字、座標都是自編的。
+  await page.evaluate(async (firstTrip) => {
+    const s = await import('./js/store.js'), t = 'st-trip';
+    await s.put({ id: t, type: 'trip', groupId: s.get(firstTrip).groupId, title: '範例住宿', region: '宜蘭', startDate: '2031-05-01', endDate: '2031-05-04' });
+    const rows = [['a1', 1], ['a2', 1, '', 0, 'a1', 10], ['b1', 2, '10:00', 60], ['b2', 2, '', 30, 'b1', 20], ['b3', 2, '', 45, 'b2', 10], ['c1', 3, '15:00'], ['d1', 4], ['d2', 4, '', 0, 'd1', 10]];
+    for (const [i, [id, day, at = '', stay = 0, from = '', min = 0]] of rows.entries()) {
+      await s.put({ id: `st-${id}`, type: 'spot', tripId: t, name: `合成${id}`, emoji: '📍', day, order: i, lat: 24.6 + i / 50, lng: 121.7, startTime: at, ...(stay ? { stayMin: stay } : {}),
+        ...(from ? { legFrom: `st-${from}`, legMode: 'car', legMin: min, legMinOf: `st-${from}>car` } : {}) });
+    }
+    await s.put({ id: 'st-x', type: 'stay', tripId: t, name: '合成甲館', checkIn: '2031-05-01', checkOut: '2031-05-03', lat: 24.9, lng: 121.7, note: '' });
+    await s.put({ id: 'st-y', type: 'stay', tripId: t, name: '合成乙館', checkIn: '2031-05-03', checkOut: '2031-05-04', lat: 24.95, lng: 121.7, note: '' });
+  }, tid);
+  const openInn = async () => {
+    await page.goto('about:blank');
+    await page.goto(`${ORIGIN}/#/trip/st-trip/itinerary`, { waitUntil: 'networkidle0' });
+    await page.waitForSelector(`${DC} .timeline`, { timeout: 10000 });
+  };
+  // 點上面那一排的第 d 天；剛好碰上整頁重畫（找到之後節點被換掉）就重找一次再點
+  const toDay = async (d) => {
+    for (let k = 1; ; k++) {
+      try { await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' })); await page.click(`.itin-page .daystrip .ds-day[data-day="${d}"]`); break; }
+      catch (e) { if (k >= 3 || !/detached/i.test(String(e && e.message))) throw e; }
+    }
+    await page.waitForSelector(`.itin-page .daycollapse.open[data-day="${d}"] .timeline`, { timeout: 10000 });
+  };
+  // 打開的那一天從上到下：一站寫「站」；「怎麼去」那一列寫「上面那一行｜按鈕上的字｜下面那一行」
+  const line = () => page.evaluate((dc) => [...document.querySelectorAll(`${dc} .timeline > *`)].map((li) => (li.classList.contains('tl-item') ? '站'
+    : ['.tl-leg-where', '.tl-leg-btn', '.tl-leg-eta'].map((q) => (li.querySelector(q)?.textContent || '').replace('▸', '').trim()).join('｜'))), DC);
+  const lineIs = async (want, ms = 8000) => { let got = null; for (const end = Date.now() + ms; Date.now() < end; await sleep(120)) { got = await line(); if (J(got) === J(want)) break; } return got; };
+  const reach = () => page.evaluate((dc) => [...document.querySelectorAll(`${dc} .timeline > .tl-item`)].map((li) => li.querySelector(':scope > .tl-time')?.textContent || ''), DC);
+  // 記錄：到達那一組［前一站是誰、怎麼去、幾分、自動查過的記號］、回住宿那一組［哪一間、怎麼去、幾分］；住宿的鑰匙只寫到 @
+  const recs = () => page.evaluate(async () => {
+    const s = await import('./js/store.js'), at = (v) => (v || '').replace(/@\w+$/, '@');
+    const one = (i) => { const x = s.get(`st-${i}`); return [at(x.legFrom), x.legMode || '', x.legMin ?? null, x.legAutoFrom || '', at(x.backTo), x.backMode || '', x.backMin ?? null].join(','); };
+    return { b1: one('b1'), b2: one('b2'), b3: one('b3'), c1: one('c1'), inns: J2([s.get('st-x'), s.get('st-y')]) };
+    function J2(v) { return JSON.stringify(v); }
+  });
+  // 使用者的路：點那一列 → 點方式 → 打分鐘 → 儲存。回面板寫的字（給誰看的說明、最上面那一行）
+  const setLeg = async (row, mode, min) => {
+    const open = await pickVia(row), q = `${DC} .tl-leg[data-spot="${row}"]`;
+    const words = await page.evaluate((r) => { const p = document.querySelector(`${r} .tl-leg-pick`); return `${p.getAttribute('aria-label')}／${p.querySelector('.tl-leg-ttl').textContent}`; }, q);
+    await optOf(row, mode);
+    await tapCentered(await page.$(`${q} .tl-leg-mininp`));
+    await page.keyboard.type(String(min));
+    await saveLeg(row);
+    await modeIs(row, mode);
+    return open ? words : `面板沒打開／${words}`;
+  };
+  const WAIT = '怎麼去：還沒設定', BACK0 = '｜回住宿：還沒設定｜';
+  await openInn();
+  const days = [];
+  for (const d of [1, 2, 3, 4]) { await toDay(d); days.push(await line()); }
+  yes(J(days) === J([
+    ['站', '｜搭車約 10 分｜', '站', BACK0],
+    [`合成甲館出發｜${WAIT}｜`, '站', '｜搭車約 20 分｜', '站', '｜搭車約 10 分｜', '站', BACK0],
+    [`合成甲館出發｜${WAIT}｜`, '站', BACK0],
+    [`合成乙館出發｜${WAIT}｜`, '站', '｜搭車約 10 分｜', '站'],
+  ]), 'ST01 前一晚有住宿的那天最上面多一列「○○出發」、當晚有住宿的那天最下面多一列「回住宿」；換住宿那天各寫各的；沒住宿的那一頭沒有；一開始都是還沒設定', J(days));
+
+  await toDay(2);
+  const r0 = await recs(), t0 = await reach();
+  const w1 = await setLeg('st-b1', 'car', 10);
+  const day2a = await lineIs([`合成甲館出發｜搭車約 10 分｜`, '站', '｜搭車約 20 分｜', '站', '｜搭車約 10 分｜', '站', BACK0]), rA = await recs(), tA = await reach();
+  yes(w1 === '住宿到第 1 站怎麼去／合成甲館 → 合成b1 怎麼去？' && day2a[0] === '合成甲館出發｜搭車約 10 分｜' && r0.b1 === ',,,,,,' && rA.b1 === 'st-x@,car,10,,,,' && rA.b2 === r0.b2 && rA.b3 === r0.b3 && rA.inns === r0.inns,
+    `ST02 從住宿出發：點那一列選搭車、打 10 分、儲存 → 寫在第 1 站，不留「自動查過」的記號；別站、住宿那兩筆都沒動（${rA.b1}）`, J({ w1, day2a, r0, rA }));
+  yes(J(t0) === J(['10:00', '約 11:20 到', '約 12:00 到']) && J(tA) === J(t0), `ST03 第 1 站自己填了 10:00：選了從住宿過去 10 分，後面每一站的「約幾點到」一字不變（${J(tA)}）`, J([t0, tA]));
+
+  // 回住宿那一列在最下面：用矮一點的螢幕，存完那一列要停在原位（跟 LP1 同一個理由）
+  await page.setViewport({ width: 390, height: 600, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  await pickVia('back:st-b3');
+  await optOf('back:st-b3', 'bus');
+  await tapCentered(await page.$(`${DC} .tl-leg[data-spot="back:st-b3"] .tl-leg-mininp`));
+  await page.keyboard.type('20');
+  const w2 = await page.evaluate((r) => { const p = document.querySelector(`${r} .tl-leg-pick`); return `${p.getAttribute('aria-label')}／${p.querySelector('.tl-leg-ttl').textContent}`; }, `${DC} .tl-leg[data-spot="back:st-b3"]`);
+  await page.evaluate((r) => document.querySelector(`${r} .tl-leg-btn`).scrollIntoView({ block: 'center', behavior: 'instant' }), `${DC} .tl-leg[data-spot="back:st-b3"]`);
+  await sleep(200);
+  const topOf = () => page.evaluate((r) => ({ top: Math.round(document.querySelector(`${r} .tl-leg-btn`).getBoundingClientRect().top), y: Math.round(window.scrollY) }), `${DC} .tl-leg[data-spot="back:st-b3"]`);
+  const p0b = await topOf();
+  await squeeze();
+  await page.evaluate((r) => document.querySelector(`${r} .tl-leg-save`).click(), `${DC} .tl-leg[data-spot="back:st-b3"]`);   // 不用座標點：點之前會自己捲，就量不到「存之前」的位置
+  await modeIs('back:st-b3', 'bus');
+  const DAY2 = ['合成甲館出發｜搭車約 10 分｜', '站', '｜搭車約 20 分｜', '站', '｜搭車約 10 分｜', '站', '｜公車約 20 分｜約 13:05 回到住宿'];
+  const day2b = await lineIs(DAY2);
+  await sleep(700);
+  const p1b = await topOf(), read5 = await unsqueeze(), rB = await recs();
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+  yes(w2 === '第 3 站到住宿怎麼去／合成b3 → 合成甲館 怎麼去？' && J(day2b) === J(DAY2) && r0.b3 === 'st-b2,car,10,,,,' && rB.b3 === 'st-b2,car,10,,st-x@,bus,20' && rB.b1 === rA.b1 && rB.inns === r0.inns,
+    `ST04 回住宿：選公車、20 分 → 寫在最後一站自己的那一組，它原本怎麼來的沒動；下面寫「${(day2b.at(-1) || '').split('｜')[2]}」（12:00 到、停 45 分、再 20 分）`, J({ w2, day2b, rB }));
+  yes(p0b.y > 100 && read5 > 0 && Math.abs(p1b.top - p0b.top) <= 3, `ST05 按「儲存」之後那一列停在原位（${J([p0b, p1b])}）`, J({ read5 }));
+
+  await openInn();
+  await toDay(2);
+  const again = await lineIs(DAY2);
+  yes(J(again) === J(DAY2), `ST06 關掉重開：兩段都還在（${J([again[0], again.at(-1)])}）`);
+  // 任務代碼（給別人複製一份任務清單）裡沒有住宿：站與站之間的照樣帶，從住宿出發、回住宿的不帶出去
+  const code = await page.evaluate(async () => { const sh = await import('./js/share.js'); return sh.__gunzip(await sh.makeShareCode('st-trip')); });
+  const sent = JSON.parse(code).spots.filter((s) => s.day === 2).map((s) => [s.id, s.legFrom || '', s.legMode || ''].join(','));
+  yes(J(sent) === J(['st-b1,,', 'st-b2,st-b1,car', 'st-b3,st-b2,car']) && !/合成甲館|st-x@|backTo|backMode/.test(code), `ST12 任務代碼：站與站之間怎麼去照樣帶，住宿那兩段不帶出去（${J(sent)}）`);
+
+  // 只有一站的那天：去、回各存各的；清掉回程，去程還在
+  await toDay(3);
+  await setLeg('st-c1', 'walk', 8);
+  await setLeg('back:st-c1', 'car', 15);
+  const ONE = ['合成甲館出發｜走路約 8 分｜', '站', '｜搭車約 15 分｜約 16:15 回到住宿（上一站停留以約 1 小時推算）'];
+  const one = await lineIs(ONE), rC = await recs();
+  await pickVia('back:st-c1');
+  await tapCentered(await page.$(`${DC} .tl-leg[data-spot="back:st-c1"] .tl-leg-clear`));
+  const wiped = await lineIs([ONE[0], '站', BACK0]), rD = await recs();
+  yes(J(one) === J(ONE) && rC.c1 === 'st-x@,walk,8,,st-y@,car,15' && J(wiped) === J([ONE[0], '站', BACK0]) && rD.c1 === 'st-x@,walk,8,,,,',
+    `ST07 只有一站的那天：從甲館來、回乙館各存各的（${rC.c1}）；清掉回程，去程還在（${rD.c1}）`, J({ one, wiped }));
+
+  // 行程、住宿改了：每一天重算是哪一間，資料不清掉，改回來就還在。用背景寫入（等於旅伴改的），這一頁不重新整理
+  await toDay(2);
+  const say = (id, v) => page.evaluate(async (i, x) => { const s = await import('./js/store.js'); await s.patch(i, x); }, id, v);
+  const lost = ['合成甲館出發｜搭車約 10 分｜', ...DAY2.slice(1, 6), BACK0], none2 = DAY2.slice(0, 6), fresh = [`合成甲館出發｜${WAIT}｜`, ...DAY2.slice(1, 6), BACK0];
+  const steps9 = [];
+  const step = async (what, id, v, want) => { await say(id, v); const got = await lineIs(want); steps9.push([what, J(got) === J(want), J(got) === J(want) ? '' : J(got)]); };
+  await step('整趟晚一天：當晚變成乙館', 'st-trip', { startDate: '2031-05-02', endDate: '2031-05-05' }, lost);
+  await step('改回來', 'st-trip', { startDate: '2031-05-01', endDate: '2031-05-04' }, DAY2);
+  await step('甲館少住一晚：當晚沒有住宿', 'st-x', { checkOut: '2031-05-02' }, none2);
+  await step('改回來', 'st-x', { checkOut: '2031-05-03' }, DAY2);
+  await step('甲館換成別間', 'st-x', { name: '合成丙館' }, fresh.map((x) => x.replace('甲館', '丙館')));
+  await step('改回來', 'st-x', { name: '合成甲館' }, DAY2);
+  await say('st-x', { note: '有早餐', address: '合成路 1 號' });
+  await sleep(700);
+  steps9.push(['只改備註與地址：照舊', J(await line()) === J(DAY2), '']);
+  yes(steps9.length === 7 && steps9.every((x) => x[1]), `ST08 行程挪天、住宿改日期、換一間都會重算，資料不清掉，改回來就還在（${steps9.map((x) => x[0]).join('、')}）`, J(steps9));
+  await step('旅伴改成走路 7 分', 'st-b3', { backMode: 'walk', backMin: 7 }, [...DAY2.slice(0, 6), '｜走路約 7 分｜約 12:52 回到住宿']);
+  yes(steps9.at(-1)[1], 'ST09 旅伴改了回住宿怎麼去：不用重新整理就看得到', J(steps9.at(-1)));
+
+  // 選了搭車但沒填分鐘：不寫分鐘、也推不出幾點回到；問路線服務的時候不帶住宿的位置（開 Google 的行程，住宿的位置是 Google 給的）
+  const n9 = tables.length;
+  await say('st-b3', { backMode: 'car', backMin: null });
+  const bare = await lineIs([...DAY2.slice(0, 6), '｜搭車｜']);
+  await say('st-b2', { legMin: null, legMinOf: null });             // 對照：站與站之間沒有存分鐘的那一段，真的有去問
+  for (let i = 0; i < 60 && tables.length === n9; i++) await sleep(100);
+  await sleep(600);
+  const asked9 = tables.slice(n9);
+  yes(bare.at(-1) === '｜搭車｜' && asked9.length > 0 && !asked9.some((u) => /24\.9(?!\d*[1-9])|24\.95/.test(u)),
+    `ST10 選了搭車、沒填分鐘：不寫幾分、不寫幾點回到；向路線服務問分鐘時不帶住宿的位置（問了 ${asked9.length} 次）`, J({ bare, asked9 }));
+  const blank9 = await blankTextScan(page);
+  yes(blank9.ok && blank9.texts > 0 && blank9.hits.length === 0, `ST11 整頁沒有空值被印成字（掃了 ${blank9.texts} 個文字節點、${blank9.attrs} 個屬性）`, blank9.hits.slice(0, 3).map((h) => `${h.where}［${h.kind}］${h.text}`).join('；'));
 } catch (e) {
   fail++; console.log('✗ 例外 ' + (e && e.stack || e));
 } finally {
